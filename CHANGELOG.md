@@ -14,6 +14,16 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-11-30, evening — the alerts of a window found by when they were sent
+
+server_db's slow-query log named `user_job_state` among the largest readers left once the features had moved: eleven
+looks that day, about a second each. Latency's found → delivered (`libs.ops.latency._spans`) and Pipeline's "Alert
+sent" (`libs.ops.pipeline`) ask for everybody's alerts sent in the last 24 hours, and the only index on `notified_at`
+(`sent`) starts with `user_id`, so each read every row anybody was ever sent: 214,855 to find 11,805. `notified`
+(`notified_at`) lets Latency read the window's rows alone, and Pipeline count them in the index without reading one
+(tested on the plan each asks for). Nearly every row has `notified_at`, so a partial index would hold as many. Latency
+still reads each row's posting, once per alert sent, which is what it measures.
+
 ## 2026-11-30, evening — the features' move is gone, done on server_db
 
 The deploy of 2026-11-28's features beside the posting moved every one: on server_db no posting is left at version 3

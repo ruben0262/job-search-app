@@ -228,6 +228,38 @@ def test_a_backfill_never_reports_itself_as_pipeline_latency(db):
     assert rows["found_to_delivered"]["samples"] == 0
 
 
+def test_the_alerts_of_the_window_are_found_by_when_they_were_sent_not_by_reading_every_one(db):
+    """Latency's found → delivered and Pipeline's "Alert sent" ask for every account's alerts sent in the
+    window. With no index on when alone, each read every row anybody was ever sent: 215,000 to find 11,800
+    on server_db, about a second a look (2026-11-30)."""
+    from libs.ops.latency import stage_breakdown
+    from libs.ops.pipeline import pipeline
+
+    job, found = _posting(db, minutes_ago=60, described_after=10)
+    for _ in range(2):
+        _delivered(db, job, found + timedelta(minutes=20))
+    old, long_ago = _posting(db, minutes_ago=60 * 24 * 9)
+    for _ in range(3):
+        _delivered(db, old, long_ago + timedelta(minutes=20))
+
+    db.command("profile", 2)
+    try:
+        measured = {row["key"]: row for row in stage_breakdown(db, hours=24)}
+        shown = {row["key"]: row for row in pipeline(db)["stages"]}
+        db.command("profile", 0)
+        asked = [op for op in db["system.profile"].find({"command.aggregate": UserJobState.COLLECTION})
+                 if list(op["command"]["pipeline"][0].get("$match", {})) == ["notified_at"]]
+    finally:
+        db.command("profile", 0)
+        db.drop_collection("system.profile")  # the database refuses the next test's emptying of it
+    assert measured["found_to_delivered"]["samples"] == 2
+    assert shown["deliver"]["entered"] == 2
+    assert [op["planSummary"] for op in asked] == [
+        "IXSCAN { notified_at: 1 }",      # Latency: the rows of the window, then each one's posting
+        "COUNT_SCAN { notified_at: 1 }",  # Pipeline: counted in the index, no row read
+    ], "it read every row"
+
+
 def test_both_admin_views_read_the_same_backlogs(db):
     """Pipeline's waiting and Latency's backlog are one function's answer, for the step with a queue."""
     from libs.ops.latency import stage_detail

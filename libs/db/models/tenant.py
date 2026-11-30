@@ -17,6 +17,8 @@ class UserJobState(Document):
     INDEXES = (IndexModel([("user_id", 1), ("job_id", 1)], unique=True, name="one_per_job"),
                IndexModel("job_id", name="by_job"),
                IndexModel([("user_id", 1), ("notified_at", 1)], name="sent"),
+               # Everybody's alerts sent in a window: the Latency and Pipeline pages (`libs.ops`).
+               IndexModel("notified_at", name="notified"),
                # What one alert of theirs found, the latest first: the Alerts page's list of it.
                IndexModel([("user_id", 1), ("alerts", 1), ("alerted_at", -1)], name="found_by_alert"))
 
