@@ -185,17 +185,21 @@ def test_a_button_is_only_what_was_offered_and_only_for_whoever_asked(api, monke
 # ── who pays ──────────────────────────────────────────────────────────────────────────────────
 
 def test_a_platform_paid_answer_uses_one_request_and_an_own_key_none(api, monkeypatch):
+    from libs import settings
     from libs.llm import ai_requests_today
     from libs.secrets import SecretStore
 
     model = Scripted(("Hello.", []), ("Hello again.", []))
     _answers(monkeypatch, model)
+    # The chat's own model (2026-11-30), never the one CVs are written with.
+    settings.put(api.db, "document_models", {"cv": {"anthropic": "for-cvs"},
+                                             "chat": {"anthropic": "for-the-chat"}})
 
     _ask(api)
     assert ai_requests_today(api.db, api.user.id) == 1
     assert api.http.get("/support").json()["ai"] == {"payer": "platform", "provider": "Gemini",
                                                     "left": 19, "per_day": 20}
-    assert model.seen[0]["model"] == "claude-haiku-5-5", "the operator's model for that provider"
+    assert model.seen[0]["model"] == "for-the-chat", "the operator's model for that provider and the chat"
 
     from libs.llm import accounts
 

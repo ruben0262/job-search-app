@@ -2404,6 +2404,10 @@ export interface components {
         };
         /** AiAccount */
         AiAccount: {
+            /** Cover Model */
+            cover_model: string;
+            /** Cv Model */
+            cv_model: string;
             /** Id */
             id: string;
             /** In Use */
@@ -2420,8 +2424,6 @@ export interface components {
              * Format: date-time
              */
             linked_at: string;
-            /** Model */
-            model: string | null;
             /** Plan Limits */
             plan_limits: boolean;
         };
@@ -3792,6 +3794,10 @@ export interface components {
         PlatformSettings: {
             /** Ats Companies Per Cycle */
             ats_companies_per_cycle: number;
+            /** Claude Effort */
+            claude_effort: {
+                [key: string]: string;
+            };
             /** Corpus Retention Days */
             corpus_retention_days: number;
             /** Describe Per Cycle */
@@ -3800,7 +3806,9 @@ export interface components {
             document_keep_hours: number;
             /** Document Models */
             document_models: {
-                [key: string]: string;
+                [key: string]: {
+                    [key: string]: string;
+                };
             };
             /** Email Digest Hour */
             email_digest_hour: number;
@@ -4164,6 +4172,17 @@ export interface components {
         };
         /** SettingsNow */
         SettingsNow: {
+            /**
+             * Efforts
+             * @default [
+             *       "low",
+             *       "medium",
+             *       "high",
+             *       "xhigh",
+             *       "max"
+             *     ]
+             */
+            efforts: string[];
             settings: components["schemas"]["PlatformSettings"];
         };
         /** SignInCancel */

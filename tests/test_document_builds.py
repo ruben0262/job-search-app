@@ -512,7 +512,7 @@ def test_an_ai_document_on_their_own_account_writes_with_the_operators_model(api
 
     _platform(monkeypatch)
     _own(api)
-    settings.put(api.db, "document_models", {"gemini": "gemini-chosen-in-the-panel"})
+    settings.put(api.db, "document_models", {"cv": {"gemini": "gemini-chosen-in-the-panel"}})
     sent = _providers(monkeypatch)
 
     build_id = _ask(api, mode="ai").json()["id"]
@@ -523,6 +523,41 @@ def test_an_ai_document_on_their_own_account_writes_with_the_operators_model(api
     assert sent[0].headers["x-goog-api-key"] == OWN_GEMINI
     assert OWN_GEMINI not in str(sent[0].url), "a key in the URL ends up in every error message"
     assert ai_requests_today(api.db, api.user.id) == 0, "the help chat's allowance, not a document's"
+
+
+def test_a_cv_and_a_letter_are_each_written_with_the_model_and_effort_admin_set_for_it(api, monkeypatch):
+    """Owner, 2026-11-30: "add models for both the cv and the cover to switch if needed and set the effort of
+    the models too". One model a provider wrote both before, at one effort fixed in the code, so a letter
+    could not go to a bigger model or think harder without every CV going with it. Every call a document
+    takes, a second one included, is asked the same way."""
+    from libs import settings
+    from libs.llm import providers
+
+    asked: list[tuple[str, str]] = []
+
+    class Claude:
+        def __init__(self, key):
+            pass
+
+        def complete_text(self, *, model, effort=None, **_):
+            asked.append((model, effort))
+            return WRITTEN
+
+    monkeypatch.setattr(providers, "AnthropicClient", Claude)
+    _own(api, "claude_api", "sk-ant-api03-" + "c" * 40)
+    settings.put(api.db, "document_models", {"cv": {"anthropic": "claude-for-cvs"},
+                                             "cover": {"anthropic": "claude-for-letters"}})
+    settings.put(api.db, "claude_effort", {"cv": "low", "cover": "high"})
+
+    cv = _ask(api).json()["id"]
+    _work(api)
+    written_cv, asked[:] = list(asked), []
+    letter = _ask(api, kind="cover").json()["id"]
+    _work(api)
+
+    assert _status(api, cv)["state"] == _status(api, letter)["state"] == "ready"
+    assert written_cv and set(written_cv) == {("claude-for-cvs", "low")}
+    assert asked and set(asked) == {("claude-for-letters", "high")}
 
 
 def test_their_own_key_pays_and_is_never_counted_against_the_allowance(api, monkeypatch):

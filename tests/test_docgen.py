@@ -115,8 +115,8 @@ def test_a_chatgpt_letter_is_written_lean_and_a_cv_as_before():
             return replies.pop(0)
 
     client = Codex("codex_login", "{}", [].append)
-    build.draft(client, _request("cover"), model="gpt-6.2-sol")
-    build.draft(client, _request("cv"), model="gpt-6.2-sol")
+    build.draft(client, _request("cover"), model="gpt-6.2-sol", effort="medium")
+    build.draft(client, _request("cv"), model="gpt-6.2-sol", effort="medium")
 
     assert told == [True, None] and client.lean is None
 
@@ -333,13 +333,14 @@ def test_a_line_of_the_answer_quoted_after_it_is_not_taken_for_the_document():
                                                                                                "cover")
     # And when a line is all there is, there is no document: the build fails and is tried again.
     with pytest.raises(build.BuildFailed):
-        build.draft(FakeClient(f"The CV starts {quoted} and then <cv><p>ran out"), _request(), model=MODEL)
+        build.draft(FakeClient(f"The CV starts {quoted} and then <cv><p>ran out"), _request(), model=MODEL,
+                    effort="medium")
 
 
 @pytest.mark.parametrize("reply", ["", "Here is the CV.", "<cv><p>cut off", "<cv>   </cv>"])
 def test_a_reply_with_no_complete_answer_is_a_build_failure(reply):
     with pytest.raises(build.BuildFailed):
-        build.draft(FakeClient(reply), _request(), model=MODEL)
+        build.draft(FakeClient(reply), _request(), model=MODEL, effort="medium")
 
 
 def test_em_dashes_leave_a_cvs_sentences_and_stay_in_its_titles():
@@ -519,7 +520,7 @@ def _session(monkeypatch, *, description="Backend role. Python.", documents=None
 
 
 def _ai(session, user, client=None, **kwargs):
-    return run.run_ai(session, user.id, 7, client=client or FakeClient(), model=MODEL,
+    return run.run_ai(session, user.id, 7, client=client or FakeClient(), model=MODEL, effort="low",
                       kind=kwargs.pop("kind", "cv"), **kwargs)
 
 
@@ -1201,7 +1202,7 @@ def test_a_fault_is_said_back_once_and_the_answer_without_it_kept(monkeypatch, f
     assert result.calls == 2 and result.revised
     assert '"applying"' in client.calls[1]["messages"][2]["content"]
     assert "applying" not in fake_chrome["html"][-1]
-    assert client.calls[0]["effort"] == build.EFFORT, "every call says how hard to think"
+    assert [call["effort"] for call in client.calls] == ["low", "low"], "the second as hard as the first"
 
 
 def test_a_profile_written_as_several_paragraphs_is_laid_out_as_one():

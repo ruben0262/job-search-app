@@ -57,13 +57,19 @@ and tell it what to ignore. Do not tell it what you hope to find. For cover lett
 >    ("That is what draws me to…"), a hedge ("I would want to"), a stock bridge ("I would bring the same
 >    care to…"), a list of tools or certificates, the reader told what their own job is or what their own
 >    company does, a label for an employer the reader already knows ("at a financial services
->    organisation"), the posting's own phrases said back.
+>    organisation"), the posting's own phrases said back. And the three a reader of many letters learns to
+>    spot (owner, 2026-11-30): predictable linking phrases ("Additionally", "Beyond that", "That is why",
+>    "I also want", "In this role I would"); a repeated structure (paragraphs built alike, sentences all of one
+>    length and rhythm, several begun "I want", a fact or phrase said twice); and a paragraph that ends on a
+>    hollow sentence that only sums up or points back ("That is the ownership I am looking for", "…, which is
+>    work I am good at").
 > 3. THE FIRST AND LAST PARAGRAPHS. Many readers skim to these two, so they weigh most. A strong opening
 >    tells you what this person would do for you in this job, why they want to do it here and who they are.
 >    A strong close ties their strongest point to what the job needs in a sentence, asks confidently to
 >    meet, and thanks you: that shape is what this employer expects and is not counted against as stock.
 >    A close that retells the letter, or trails off, is weaker.
-> 4. CONFIDENCE AND WARMTH. Sure, plain and interested in the work, neither stiff nor chatty.
+> 4. TONE. A capable person, sure of their work and glad of the chance: confident and warm, plain and
+>    interested in the work, never eager, grand or selling, neither stiff nor chatty.
 > 5. Whether it makes you want to meet the person.
 >
 > Do not reward length. Do not penalise contractions as such; judge whether the register is consistent and
@@ -71,11 +77,13 @@ and tell it what to ignore. Do not tell it what you hope to find. For cover lett
 >
 > Write your answers as JSON and nothing else to `<path to answers.json>`: a list with one object a set, in
 > order: `{"set": 1, "ranking": ["B", "A", "C"], "flow": {"A": 7, "B": 8, "C": 5}, "opening": {"A": 6,
-> "B": 8, "C": 5}, "close": {"A": 7, "B": 7, "C": 4}, "clear": true, "why": "one sentence on what
+> "B": 8, "C": 5}, "close": {"A": 7, "B": 7, "C": 4}, "rewrite": {"A": 1, "B": 0, "C": 3}, "clear": true,
+> "why": "one sentence on what
 > separates best from worst", "weakest_sentence_of_best": "copied exactly", "worst_fault_of_worst": "a few
 > words"}`. "ranking" lists every letter of the set, best first; "flow", "opening" and "close" mark every
-> letter from 1 to 10 (the first paragraph and the last, each read alone as a skimmer would); "clear" is
-> true when the best is clearly better than the second.
+> letter from 1 to 10 (the first paragraph and the last, each read alone as a skimmer would); "rewrite" counts,
+> for every letter, the sentences you would change before you sent it as your own; "clear" is true when the
+> best is clearly better than the second.
 >
 > When the file is written, reply with only: how many sets you judged, and the three faults you saw most
 > often in the letters you ranked first, one line each with one copied example.

@@ -78,7 +78,8 @@ def _with_ai(db, job: QueueJob, *, job_id: int, kind: str, payer: str | None):
         client, provider = paid
         try:
             return run.run_ai(db, job.user_id, job_id, client=client, kind=kind, http=http,
-                              model=settings.document_model(db, provider))
+                              model=settings.document_model(db, provider, kind),
+                              effort=settings.claude_effort(db, kind))
         except LlmError as exc:
             # Their own account: a sign-in that expired or a plan used up for now is theirs to fix, not an
             # operator's, so it is said to them as a refusal rather than paged as a dead letter.

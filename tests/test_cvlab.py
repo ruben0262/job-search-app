@@ -321,7 +321,7 @@ def test_the_bench_writes_a_chatgpt_letter_lean_as_production_does():
                              "company": "Acme", "description": "We need a nurse."})
 
     bench.write_one(client, candidate, posting, template="Write it. {{job}} <letter></letter>",
-                    model="gpt-6.2-sol", kind="cover")
+                    model="gpt-6.2-sol", effort="medium", kind="cover")
 
     assert told == [True]
 
@@ -1309,8 +1309,9 @@ def test_two_wordings_are_set_side_by_side_unnamed_and_a_readers_ranking_is_give
                for number, case in key.items()]
     first = key[str(answers[0]["set"])]
     answers[0]["opening"] = {label: 9 if first[label] == "next" else 3 for label in "AB"}
+    answers[0]["rewrite"] = {label: 0 if first[label] == "next" else 2 for label in "AB"}
     (tmp_path / "answers.json").write_text(json.dumps(answers), encoding="utf-8")
     found = look.unblind(tmp_path / "answers.json", tmp_path / "key.json")["some-model@medium"]
-    assert found["next"] == {"first": 2, "of": 2, "place": 1.0, "flow": 8.0, "opening": 9.0}
-    assert found["live"] == {"first": 0, "of": 2, "place": 2.0, "flow": 5.0, "opening": 3.0}
+    assert found["next"] == {"first": 2, "of": 2, "place": 1.0, "flow": 8.0, "opening": 9.0, "rewrite": 0.0}
+    assert found["live"] == {"first": 0, "of": 2, "place": 2.0, "flow": 5.0, "opening": 3.0, "rewrite": 2.0}
     assert "next > live" in capsys.readouterr().out

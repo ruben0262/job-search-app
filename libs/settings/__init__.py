@@ -282,7 +282,10 @@ def source_min_ages(db: Database | Snapshot) -> dict[str, int]:
     return merged
 
 
-# The model each provider writes a CV or cover letter with, until the operator says otherwise.
+# The model each provider writes each thing with, until the operator says otherwise: a CV, a cover letter, and
+# the help chat's answers (`WRITES`). One model a provider for all three until 2026-11-30, when the owner
+# asked for "models for both the cv and the cover to switch if needed": a letter could not go to a bigger
+# model without every CV and the chat going with it.
 #
 # **Haiku, deliberately**: the fast tier, for a CV done in under 20 s. Haiku 5.5 since 2026-11-10 (owner),
 # chosen before the new CV and cover-letter prompts are written and tuned on it, Claude's first; a model
@@ -293,9 +296,9 @@ def source_min_ages(db: Database | Snapshot) -> dict[str, int]:
 # documented recommendation on 2026-10-28: "For any new projects, use our latest models: 3.5
 # Flash-Lite or 3.8 Flash" (ai.google.dev), and GPT-6 Luna "for cost-sensitive, high-volume
 # workloads" (developers.openai.com), whose `gpt-5-mini` is deprecated.
-CV_MODEL = "claude-haiku-5-5"
-DEFAULT_DOCUMENT_MODELS: dict[str, str] = {
-    "anthropic": CV_MODEL,
+WRITES = ("cv", "cover", "chat")
+_EACH_PROVIDER = {
+    "anthropic": "claude-haiku-5-5",
     "gemini": "gemini-3.8-flash",
     "openai": "gpt-6-luna",
     # A ChatGPT sign-in, through Codex (`libs.llm.cli`). Sol, named (owner, 2026-11-19): left empty it was
@@ -304,6 +307,15 @@ DEFAULT_DOCUMENT_MODELS: dict[str, str] = {
     # letter and wrote weaker closes and reasons; Luna flatter ones (CHANGELOG 2026-11-19, evening).
     "codex": "gpt-6.2-sol",
 }
+DEFAULT_DOCUMENT_MODELS: dict[str, dict[str, str]] = {kind: dict(_EACH_PROVIDER) for kind in WRITES}
+
+# How hard Claude thinks before it writes a CV or a letter (`output_config.effort`; Claude Code's `--effort`),
+# told on every call so an API key and a Claude sign-in write alike: unset, a key ran at the model's own
+# default and a sign-in at Claude Code's, which nobody had chosen. Medium, measured 2026-11-11 (CHANGELOG).
+# Claude's alone: the OpenAI and Gemini clients take no effort, and a ChatGPT sign-in thinks at Codex's own
+# setting for its model.
+CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+DEFAULT_CLAUDE_EFFORT: dict[str, str] = {"cv": "medium", "cover": "medium"}
 
 # How long a built document waits to be downloaded before the docgen worker deletes it (D9:
 # generated documents are ephemeral). An hour covers "build, then download" with room to spare; a
@@ -312,7 +324,7 @@ DEFAULT_DOCUMENT_KEEP_HOURS = 1
 
 # Whether the help chat answers (`services/api/support_routes.py`): 1 is on. Its prompt,
 # `libs/prompts/support.md`, was approved by the owner on 2026-10-30 (CLAUDE.md §3a). It answers with
-# `document_models`.
+# `document_models`' "chat".
 DEFAULT_SUPPORT_CHAT_ENABLED = 1
 
 # How many days free a membership starts with (owner, 2026-11-11: "a 7 day free trial"), for somebody who
@@ -482,6 +494,7 @@ DEFAULTS: dict[str, object] = {
     "describe_per_cycle": DEFAULT_DESCRIBE_PER_CYCLE,
     "proxy_exits": DEFAULT_PROXY_EXITS,
     "document_models": DEFAULT_DOCUMENT_MODELS,
+    "claude_effort": DEFAULT_CLAUDE_EFFORT,
     "document_keep_hours": DEFAULT_DOCUMENT_KEEP_HOURS,
     "support_chat_enabled": DEFAULT_SUPPORT_CHAT_ENABLED,
     "corpus_retention_days": DEFAULT_CORPUS_RETENTION_DAYS,
@@ -527,7 +540,10 @@ def all_settings(db: Database) -> dict[str, object]:
     """Every setting with its current value — what the admin panel renders."""
     stored = snapshot(db)
     values = {key: stored.get(key, default) for key, default in DEFAULTS.items()}
-    return values | {"socials": social_links(stored)}
+    models = {kind: {provider: document_model(stored, provider, kind) for provider in each}
+              for kind, each in DEFAULT_DOCUMENT_MODELS.items()}
+    return values | {"socials": social_links(stored), "document_models": models,
+                     "claude_effort": {kind: claude_effort(stored, kind) for kind in DEFAULT_CLAUDE_EFFORT}}
 
 
 def social_links(db: Database | Snapshot) -> dict[str, str]:
@@ -587,10 +603,18 @@ def proxy_exits(db: Database) -> int:
     return max(1, int(get(db, "proxy_exits")))
 
 
-def document_model(db: Database, provider: str) -> str:
-    """The model this provider writes documents with: the operator's choice, else the default."""
-    chosen = (get(db, "document_models") or {}).get(provider)
-    return str(chosen) if chosen else DEFAULT_DOCUMENT_MODELS[provider]
+def document_model(db: Database | Snapshot, provider: str, kind: str) -> str:
+    """The model this provider writes this (`WRITES`) with: the operator's choice, else the default. A row
+    saved before a kind was added, or in the shape before 2026-11-30 (one model a provider), names none for
+    it, and the default is used; Admin's next save writes the whole shape."""
+    chosen = (get(db, "document_models") or {}).get(kind)
+    named = (chosen if isinstance(chosen, dict) else {}).get(provider)
+    return str(named or DEFAULT_DOCUMENT_MODELS[kind][provider])
+
+
+def claude_effort(db: Database | Snapshot, kind: str) -> str:
+    """How hard Claude thinks before it writes a CV or a letter (`CLAUDE_EFFORTS`)."""
+    return str((get(db, "claude_effort") or {}).get(kind) or DEFAULT_CLAUDE_EFFORT[kind])
 
 
 def document_keep_hours(db: Database) -> int:

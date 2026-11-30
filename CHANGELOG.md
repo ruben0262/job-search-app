@@ -14,6 +14,37 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-11-30, evening — a model and an effort for CVs and for letters, apart, in Admin
+
+The owner: "add models for both the cv and the cover to switch if needed and set the effort of the models too". One
+model a provider wrote every CV, letter and help-chat answer, and how hard Claude thought (`build.EFFORT`, medium) was a
+constant in the code: a letter could not go to Sonnet or think harder without every CV going with it, and an effort
+change was a deploy.
+
+- `document_models` (`libs/settings`) is a model a provider for each thing written: `cv`, `cover` and `chat`. The help
+  chat has a row of its own because it read the one model before, and would otherwise have followed the CVs' without
+  anybody seeing it. Defaults unchanged: Haiku 5.5, Sol, Luna, Gemini 3.8 Flash.
+- `claude_effort` is Claude's effort for a CV and for a letter, one of Haiku 5.5's five (`CLAUDE_EFFORTS`, low to max),
+  medium for both as before. `build.EFFORT` is gone: the docgen worker reads the setting and tells both calls of a
+  document the same. Claude's alone: the OpenAI and Gemini clients take none, and a ChatGPT sign-in thinks at Codex's
+  own setting, left as it was (owner: "leave the gpt responses for now").
+- Admin → Settings: a table of models (provider by CV, cover letter and help chat) and a select for each effort, whose
+  levels the server sends (`SettingsNow.efforts`) rather than a copy in the page. A save is refused unless it is a name
+  of at most 100 characters for a known provider and thing written, or a known level.
+- A row saved in the shape before (one model a provider) reads as the defaults instead of breaking Admin, and Admin's
+  next save writes the whole shape. If the live site had a model saved in Admin, it is back at the default after the
+  deploy: look at the table once.
+- Settings → AI accounts names both models where they differ ("Writes CVs with … and cover letters with …").
+- The bench (`scripts/cvlab/run.py`) defaults to production's model and effort for its `--kind`. The blind reader of
+  letters (the prompt-lab skill's `blind-read.md`) also weighs the owner's three faults of the day (predictable
+  linking phrases, a repeated structure, hollow paragraph endings) and the tone, and counts for every letter the
+  sentences it would change before sending it, which `look.py unblind` averages ("we should also not be needed to
+  rewrite anything").
+
+Tests, each shown failing on the commit before in a scratch worktree: a CV and a letter each written with the model and
+effort Admin set for it, through the docgen worker on a Claude key, a letter's second call included; Admin's save and
+read of both settings with an old-shape row stored; each account's two models; the help chat on its own model.
+
 ## 2026-11-30 — Sonnet against Haiku on the same letter, Haiku kept; v58 live: a personal reason first, fewer "I'd like"s, fewer contractions
 
 The owner, with a reader's notes on their own v57 letter: "too many contractions like 'I'd like', this appears too many

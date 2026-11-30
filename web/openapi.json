@@ -639,6 +639,14 @@
       },
       "AiAccount": {
         "properties": {
+          "cover_model": {
+            "title": "Cover Model",
+            "type": "string"
+          },
+          "cv_model": {
+            "title": "Cv Model",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -668,17 +676,6 @@
             "title": "Linked At",
             "type": "string"
           },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
           "plan_limits": {
             "title": "Plan Limits",
             "type": "boolean"
@@ -690,7 +687,8 @@
           "label",
           "in_use",
           "linked_at",
-          "model",
+          "cv_model",
+          "cover_model",
           "plan_limits"
         ],
         "title": "AiAccount",
@@ -4730,6 +4728,13 @@
             "title": "Ats Companies Per Cycle",
             "type": "integer"
           },
+          "claude_effort": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Claude Effort",
+            "type": "object"
+          },
           "corpus_retention_days": {
             "title": "Corpus Retention Days",
             "type": "integer"
@@ -4744,7 +4749,10 @@
           },
           "document_models": {
             "additionalProperties": {
-              "type": "string"
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
             },
             "title": "Document Models",
             "type": "object"
@@ -4863,6 +4871,7 @@
           "describe_per_cycle",
           "proxy_exits",
           "document_models",
+          "claude_effort",
           "document_keep_hours",
           "support_chat_enabled",
           "corpus_retention_days",
@@ -5693,6 +5702,20 @@
       },
       "SettingsNow": {
         "properties": {
+          "efforts": {
+            "default": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Efforts",
+            "type": "array"
+          },
           "settings": {
             "$ref": "#/components/schemas/PlatformSettings"
           }

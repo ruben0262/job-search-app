@@ -59,6 +59,9 @@ from libs.ops.latency import stage_breakdown, stage_detail
 from libs.ops.pipeline import pipeline
 from libs.ops.pipeline import sources as found_by_source
 from libs.settings import (
+    CLAUDE_EFFORTS,
+    DEFAULT_CLAUDE_EFFORT,
+    DEFAULT_DOCUMENT_MODELS,
     DEFAULT_SOURCE_MIN_AGE_HOURS,
     DEFAULTS,
     HARVEST_SOURCES,
@@ -482,12 +485,13 @@ class SettingPatch(BaseModel):
 
 
 def _kind(default: object) -> Any:
-    """What a setting holds, read off its default (`libs.settings.DEFAULTS`): a number, a line of text, or
-    one of either to a name. Anything else to a name is taken as it is."""
+    """What a setting holds, read off its default (`libs.settings.DEFAULTS`): a number, a line of text, one of
+    either to a name, or a name to those (`document_models`). Anything else to a name is taken as it is."""
     if not isinstance(default, dict):
         return type(default)
-    kinds = {type(each) for each in default.values()}
-    return dict[str, kinds.pop() if len(kinds) == 1 and kinds <= {int, str} else Any]
+    kinds = {_kind(each) for each in default.values()}
+    plain = {int, str, dict[str, int], dict[str, str]}
+    return dict[str, kinds.pop() if len(kinds) == 1 and kinds <= plain else Any]
 
 
 # Every setting with what it holds: what Admin is sent, and what it may store. Made from the defaults, so a
@@ -498,6 +502,8 @@ PlatformSettings = create_model(
 
 class SettingsNow(BaseModel):
     settings: PlatformSettings
+    # What `claude_effort` may be set to, so Admin offers the server's list rather than a copy of it.
+    efforts: list[str] = list(CLAUDE_EFFORTS)
 
 
 @router.get("/settings")
@@ -552,6 +558,8 @@ def write_setting(key: str, body: SettingPatch, db: Database = Depends(get_db),
                 f"The legal details are {', '.join(OPERATOR_FIELDS)}: a line of text each, 300 characters at "
                 "most."))
         body.value = {field: body.value.get(field, "").strip() for field in OPERATOR_FIELDS}
+    if key in ("document_models", "claude_effort"):
+        body.value = _writers(key, body.value)
     try:
         # What the setting holds, or nothing is stored: text kept for a number was read back by the harvester
         # as it stood, which stops on it, every run, and Admin could no longer be sent its own settings.
@@ -564,6 +572,26 @@ def write_setting(key: str, body: SettingPatch, db: Database = Depends(get_db),
 
     audit(logger, "admin.settings_write", user=admin.id, setting=key)
     return SettingsNow(settings=all_settings(db))
+
+
+def _writers(key: str, value: object) -> object:
+    """A model's name for each provider and each thing written (`libs.settings.WRITES`), or Claude's effort
+    for each document, or a 400. Whether a provider knows a name is not known here: a wrong one fails
+    everything written on it, which Admin's hint says."""
+    if key == "claude_effort":
+        if not isinstance(value, dict) or set(value) - set(DEFAULT_CLAUDE_EFFORT) or any(
+                level not in CLAUDE_EFFORTS for level in value.values()):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
+                f"Claude's effort is one of {', '.join(CLAUDE_EFFORTS)}, for a CV or a cover letter."))
+        return value
+    if not isinstance(value, dict) or set(value) - set(DEFAULT_DOCUMENT_MODELS) or any(
+            not isinstance(each, dict) or set(each) - set(DEFAULT_DOCUMENT_MODELS[kind]) or any(
+                not isinstance(name, str) or len(name) > 100 for name in each.values())
+            for kind, each in value.items()):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
+            f"Models are named for {', '.join(DEFAULT_DOCUMENT_MODELS)}, each for "
+            f"{', '.join(DEFAULT_DOCUMENT_MODELS['cv'])}: a name of 100 characters at most."))
+    return {kind: {provider: name.strip() for provider, name in each.items()} for kind, each in value.items()}
 
 
 class AdminFlag(BaseModel):

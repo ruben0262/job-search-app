@@ -168,11 +168,17 @@ def blind(out: pathlib.Path, versions: dict[str, str], sets: pathlib.Path, key: 
     return len(coded)
 
 
+# What a reader marks each letter for: flow, the first and last paragraphs, and the sentences it would
+# rewrite.
+PARTS = ("flow", "opening", "close", "rewrite")
+
+
 def unblind(answers: pathlib.Path, key: pathlib.Path) -> dict[str, dict[str, dict[str, float]]]:
     """What a reader's rankings say of each wording, by writer: how many sets it was ranked first in, its mean
-    place and its mean mark for flow, and for the opening and the close where the reader marked them (the
-    two paragraphs a skimming reader reads, owner 2026-11-28). Printed with a line a set; returned for the
-    caller."""
+    place and its mean mark for flow, and for the opening and the close where the reader marked them (the two
+    paragraphs a skimming reader reads, owner 2026-11-28), and the sentences the reader would change before
+    sending it, where it counted them (owner, 2026-11-30: "we should also not be needed to rewrite anything").
+    Printed with a line a set; returned for the caller."""
     coded = json.loads(key.read_text(encoding="utf-8"))
     places: dict[str, dict[str, list[int]]] = {}
     marked: dict[tuple[str, str, str], list[float]] = {}
@@ -181,7 +187,7 @@ def unblind(answers: pathlib.Path, key: pathlib.Path) -> dict[str, dict[str, dic
         ranked = [case[label] for label in answer["ranking"]]
         for place, name in enumerate(ranked, start=1):
             places.setdefault(case["writer"], {}).setdefault(name, []).append(place)
-        for part in ("flow", "opening", "close"):
+        for part in PARTS:
             for label, mark in (answer.get(part) or {}).items():
                 marked.setdefault((case["writer"], case[label], part), []).append(mark)
         gap = "clear" if answer.get("clear") else "close"
@@ -191,8 +197,7 @@ def unblind(answers: pathlib.Path, key: pathlib.Path) -> dict[str, dict[str, dic
     for writer, by_name in sorted(places.items()):
         for name, got in sorted(by_name.items()):
             means = {part: round(statistics.mean(marked.get((writer, name, part)) or [0]), 2)
-                     for part in ("flow", "opening", "close")
-                     if part == "flow" or (writer, name, part) in marked}
+                     for part in PARTS if part == "flow" or (writer, name, part) in marked}
             found.setdefault(writer, {})[name] = {"first": got.count(1), "of": len(got),
                                                   "place": round(statistics.mean(got), 2), **means}
             print(f"{writer} | {name} | first in {got.count(1)} of {len(got)} | mean place "

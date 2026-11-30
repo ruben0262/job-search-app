@@ -1054,7 +1054,9 @@ def test_a_setting_is_stored_only_as_what_it_holds(api):
     before = settings.describe_per_cycle(db)
 
     for key, wrong in (("describe_per_cycle", "many"), ("source_freshness_hours", {"linkedin": "soon"}),
-                       ("support_email", 5), ("document_models", ["gpt"])):
+                       ("support_email", 5), ("document_models", ["gpt"]),
+                       ("document_models", {"cover": {"anthropic": 5}}), ("document_models", {"letter": {}}),
+                       ("claude_effort", {"cover": "extreme"}), ("claude_effort", {"chat": "high"})):
         refused = http.put(f"/admin/settings/{key}", json={"value": wrong})
         assert refused.status_code == 400, (key, refused.text)
     assert settings.describe_per_cycle(db) == before
@@ -1064,3 +1066,30 @@ def test_a_setting_is_stored_only_as_what_it_holds(api):
     assert kept.status_code == 200 and kept.json()["settings"]["describe_per_cycle"] == before + 5
     assert settings.describe_per_cycle(db) == before + 5
     assert http.get("/admin/settings").json()["settings"]["describe_per_cycle"] == before + 5
+
+
+def test_admin_sets_a_model_for_each_thing_written_and_claudes_effort_for_each_document(api):
+    """Owner, 2026-11-30: "add models for both the cv and the cover to switch if needed and set the effort of
+    the models too". What Admin saves is what the docgen worker reads. A row saved in the shape before (one
+    model a provider for everything) reads as the defaults, and Admin still opens."""
+    from libs import settings
+
+    http, db, operator, _, sign_in = api
+    sign_in(http, operator)
+    settings.put(db, "document_models", {"anthropic": "claude-in-the-old-shape"})
+
+    shown = http.get("/admin/settings").json()
+    assert shown["settings"]["document_models"] == settings.DEFAULT_DOCUMENT_MODELS
+    assert shown["efforts"] == list(settings.CLAUDE_EFFORTS)
+
+    models = shown["settings"]["document_models"]
+    saved = http.put("/admin/settings/document_models", json={"value": {
+        **models, "cover": {**models["cover"], "anthropic": " claude-sonnet-5-5 "}}})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["settings"]["document_models"]["cover"]["anthropic"] == "claude-sonnet-5-5"
+    assert settings.document_model(db, "anthropic", "cover") == "claude-sonnet-5-5"
+    assert settings.document_model(db, "anthropic", "cv") == "claude-haiku-5-5", "a CV stays where it was"
+
+    thinks = http.put("/admin/settings/claude_effort", json={"value": {"cv": "medium", "cover": "xhigh"}})
+    assert thinks.json()["settings"]["claude_effort"] == {"cv": "medium", "cover": "xhigh"}
+    assert (settings.claude_effort(db, "cv"), settings.claude_effort(db, "cover")) == ("medium", "xhigh")

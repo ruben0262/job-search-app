@@ -35,6 +35,12 @@ const OPERATOR: [string, string][] = [
   ["hosting", "Hosting provider: its name, address and email"],
 ];
 
+/** What each provider and each thing written is called here; the lists themselves are the server's. */
+const PROVIDER_NAMES: Record<string, string> = {
+  anthropic: "Claude", codex: "ChatGPT", openai: "OpenAI key", gemini: "Gemini",
+};
+const WRITTEN_NAMES: Record<string, string> = { cv: "CV", cover: "Cover letter", chat: "Help chat" };
+
 
 
 /** The four questions an operator arrives with, in the order they ask them. */
@@ -86,10 +92,12 @@ export function AdminPage({ tab: asked }: { tab: string }) {
   };
   const health = kept.health.data;
   const settings = kept.settings.data?.settings ?? null;
+  const efforts = kept.settings.data?.efforts ?? [];
   const sources = kept.sources.data?.sources ?? null;
   const ats = kept.sources.data?.ats ?? null;
   const setHealth = (next: Health) => kept.health.set(() => next);
-  const setSettings = (next: Settings) => kept.settings.set(() => ({ settings: next }));
+  const setSettings = (next: Settings) =>
+    kept.settings.set((now) => ({ efforts: now?.efforts ?? [], settings: next }));
   const setSources = (change: (rows: Source[] | null) => Source[] | null) =>
     kept.sources.set((now) => now && { ...now, sources: change(now.sources) ?? now.sources });
   const setAts = (change: (row: AtsInfo | null) => AtsInfo | null) =>
@@ -185,12 +193,19 @@ export function AdminPage({ tab: asked }: { tab: string }) {
     setHealth(fresh);
   });
 
-  // One provider's model, saved when the field is left.
-  const saveModel = useAction(async (provider: string, model: string) => {
-    if (!model || model === settings?.document_models[provider]) return;
-    const next = { ...(settings?.document_models ?? {}), [provider]: model };
+  // One provider's model for one thing written, saved when the field is left.
+  const saveModel = useAction(async (kind: string, provider: string, model: string) => {
+    const now = settings?.document_models ?? {};
+    if (!model || model === now[kind]?.[provider]) return;
+    const next = { ...now, [kind]: { ...now[kind], [provider]: model } };
     const body = await api.put<Schema<"SettingsNow">>(
       "/admin/settings/document_models", { value: next });
+    setSettings(body.settings);
+  });
+
+  const saveEffort = useAction(async (kind: string, level: string) => {
+    const next = { ...(settings?.claude_effort ?? {}), [kind]: level };
+    const body = await api.put<Schema<"SettingsNow">>("/admin/settings/claude_effort", { value: next });
     setSettings(body.settings);
   });
 
@@ -517,24 +532,61 @@ export function AdminPage({ tab: asked }: { tab: string }) {
           </select>
           <Error>{savePlatform.error}</Error>
 
-          <p className="label" style={{ marginTop: "1.5rem" }}>AI document models</p>
+          <p className="label" style={{ marginTop: "1.5rem" }}>AI models</p>
           <span className="hint">
-            The model each provider writes AI documents with, on an API key or a sign-in. The CV prompts
-            were measured on Claude Haiku; the others run them unmeasured. A name the provider does not
-            know fails every AI document on it. Codex left empty picks its own, from the person's plan.
+            The model each provider writes with, on an API key or a sign-in: a CV, a cover letter, and the
+            help chat&apos;s answers. The prompts were measured on Claude Haiku and ChatGPT&apos;s Sol; other
+            models run them unmeasured. A name the provider does not know fails everything it writes.
           </span>
-          {["anthropic", "gemini", "openai", "codex"].map((provider) => (
-            <label key={provider} className="small" style={{ display: "block", marginTop: "0.5rem" }}>
-              {provider}{" "}
-              <input
-                defaultValue={settings.document_models[provider]}
-                disabled={saveModel.busy}
-                onBlur={(event) => void saveModel.run(provider, event.target.value.trim())}
-                style={{ maxWidth: "16rem" }}
-              />
+          <div className="table-scroll"><table>
+            <thead>
+              <tr>
+                <th>Provider</th>
+                {Object.keys(settings.document_models).map((kind) => (
+                  <th key={kind}>{WRITTEN_NAMES[kind] ?? kind}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Object.keys(settings.document_models.cv ?? {}).map((provider) => (
+                <tr key={provider}>
+                  <td>{PROVIDER_NAMES[provider] ?? provider}</td>
+                  {Object.entries(settings.document_models).map(([kind, models]) => (
+                    <td key={kind}>
+                      <input
+                        defaultValue={models[provider]}
+                        aria-label={`${PROVIDER_NAMES[provider] ?? provider}, ${WRITTEN_NAMES[kind] ?? kind}`}
+                        disabled={saveModel.busy}
+                        onBlur={(event) => void saveModel.run(kind, provider, event.target.value.trim())}
+                        style={{ maxWidth: "12rem" }}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+          <Error>{saveModel.error}</Error>
+
+          <p className="label" style={{ marginTop: "1.5rem" }}>How hard Claude thinks</p>
+          <span className="hint">
+            Before it writes. Higher writes slower and uses more of the person&apos;s plan or key. ChatGPT,
+            OpenAI and Gemini think at their own setting.
+          </span>
+          {Object.entries(settings.claude_effort).map(([kind, level]) => (
+            <label key={kind} className="small" style={{ display: "block", marginTop: "0.5rem" }}>
+              {WRITTEN_NAMES[kind] ?? kind}{" "}
+              <select
+                value={level}
+                disabled={saveEffort.busy}
+                onChange={(event) => void saveEffort.run(kind, event.target.value)}
+                style={{ maxWidth: "10rem" }}
+              >
+                {efforts.map((each) => <option key={each} value={each}>{each}</option>)}
+              </select>
             </label>
           ))}
-          <Error>{saveModel.error}</Error>
+          <Error>{saveEffort.error}</Error>
 
           <p className="label" style={{ marginTop: "1.5rem" }}>Daily email goes out at</p>
           <span className="hint">
@@ -583,7 +635,7 @@ export function AdminPage({ tab: asked }: { tab: string }) {
 
           <p className="label" style={{ marginTop: "1.5rem" }}>Help chat</p>
           <span className="hint">
-            Answers questions on the Help page, with the AI document models above.
+            Answers questions on the Help page, with the help chat models above.
           </span>
           <select
             value={settings.support_chat_enabled}

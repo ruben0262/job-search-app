@@ -69,7 +69,8 @@ def test_a_key_is_checked_linked_put_in_use_and_never_shown_back(api):
 
     assert linked.status_code == 200
     (account,) = linked.json()["accounts"]
-    assert set(account) == {"id", "kind", "label", "in_use", "linked_at", "model", "plan_limits"}
+    assert set(account) == {"id", "kind", "label", "in_use", "linked_at", "cv_model", "cover_model",
+                            "plan_limits"}
     assert (account["kind"], account["label"], account["in_use"]) == ("claude_api", "Claude API key", True)
     shown = http.get("/ai-accounts").text + linked.text
     assert API_KEY not in shown and API_KEY[-4:] not in shown
@@ -118,18 +119,21 @@ def test_several_can_be_linked_and_switching_one_on_switches_the_others_off(api)
 
 
 @needs_db
-def test_each_account_says_the_model_it_writes_with_the_one_admin_picked(api):
-    """One model a provider, chosen by the platform (owner, 2026-11-10), and shown where it is used: the
-    name the docgen worker will ask for."""
+def test_each_account_says_the_models_it_writes_with_the_ones_admin_picked(api):
+    """Chosen by the platform (owner, 2026-11-10), a CV's and a letter's apart (2026-11-30), and shown where
+    they are used: the names the docgen worker will ask for."""
     from libs.settings import DEFAULT_DOCUMENT_MODELS, put
 
     http, db, _, _ = api
     (claude,) = _key(http).json()["accounts"]
-    assert claude["model"] == DEFAULT_DOCUMENT_MODELS["anthropic"]
+    assert (claude["cv_model"], claude["cover_model"]) == (DEFAULT_DOCUMENT_MODELS["cv"]["anthropic"],
+                                                           DEFAULT_DOCUMENT_MODELS["cover"]["anthropic"])
 
-    put(db, "document_models", {**DEFAULT_DOCUMENT_MODELS, "anthropic": "claude-sonnet-5-5"})
+    put(db, "document_models", {"cover": {"anthropic": "claude-sonnet-5-5"}})
 
-    assert http.get("/ai-accounts").json()["accounts"][0]["model"] == "claude-sonnet-5-5"
+    (claude,) = http.get("/ai-accounts").json()["accounts"]
+    assert (claude["cv_model"], claude["cover_model"]) == (DEFAULT_DOCUMENT_MODELS["cv"]["anthropic"],
+                                                           "claude-sonnet-5-5")
 
 
 @needs_db
@@ -205,7 +209,7 @@ def test_a_chatgpt_sign_in_waits_until_openais_page_has_the_code(api, monkeypatc
     linked = second.json()["accounts"]["accounts"][0]
     assert linked["label"] == "ChatGPT Plus · sam@example.com"
     # Sol, named, as the docgen worker asks for it (owner, 2026-11-19); empty, the plan's default wrote.
-    assert linked["model"] == "gpt-6.2-sol"
+    assert (linked["cv_model"], linked["cover_model"]) == ("gpt-6.2-sol", "gpt-6.2-sol")
 
 
 @needs_db

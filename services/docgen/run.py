@@ -55,9 +55,10 @@ class Built:
     tokens: int | None = None
 
 
-def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, kind: str,
+def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: str, kind: str,
            http: object | None = None) -> Built:
-    """The document for this job, written by the model on the account that pays for it."""
+    """The document for this job, written by the model on the account that pays for it, as hard as `effort`
+    asks (`libs.settings.claude_effort`)."""
     user, job = _load(db, user_id, job_id)
     if not (job.description or "").strip():
         # Without the posting there is nothing to tailor to, and the result is the generic CV.
@@ -76,7 +77,7 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, kind: st
     # Where the time goes and what each call used, said with the document (`_done`).
     seconds: dict[str, float] = {"write": 0.0, "render": 0.0}
     with _timed(seconds, "write"):
-        reply, body = build.draft(client, request, model=model)
+        reply, body = build.draft(client, request, model=model, effort=effort)
     used = [getattr(reply, "usage", None)]
     # The model that wrote the answer that is kept, where the provider names it; else the one asked for.
     wrote = getattr(reply, "model", None) or model
@@ -94,7 +95,7 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, kind: st
         calls = 2
         try:
             with _timed(seconds, "write"):
-                again, second = build.draft(client, request, model=model,
+                again, second = build.draft(client, request, model=model, effort=effort,
                                             revision=(reply, build.feedback(request, check, report.pages)))
         except build.BuildFailed as exc:
             logger.warning("docgen: the second %s for %s came back unusable (%s); keeping the first", kind,

@@ -163,9 +163,17 @@ export function AiAccounts() {
                       {account.kind.endsWith("_api") ? "API key" : "Signed in"} · linked{" "}
                       {linked.format(new Date(account.linked_at))}
                     </span>
-                    {/* The one model its provider writes with, picked by us, not by them (owner, 2026-11-10). */}
+                    {/* The models its provider writes with, picked by us, not by them (owner, 2026-11-10); a CV's
+                        and a letter's may differ (2026-11-30). */}
                     <span className="small muted">
-                      Writes with {account.model ? <code>{account.model}</code> : "the model your plan includes"}
+                      {account.cv_model === account.cover_model ? (
+                        <>Writes with <code>{account.cv_model}</code></>
+                      ) : (
+                        <>
+                          Writes CVs with <code>{account.cv_model}</code> and cover letters with{" "}
+                          <code>{account.cover_model}</code>
+                        </>
+                      )}
                     </span>
                     {account.plan_limits ? <PlanLimits account={account} /> : null}
                   </span>

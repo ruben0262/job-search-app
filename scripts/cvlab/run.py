@@ -72,7 +72,7 @@ from libs import templates  # noqa: E402
 from libs.corpus import companies  # noqa: E402
 from libs.documents.needs import BASE  # noqa: E402
 from libs.llm import cli, client_for, rest  # noqa: E402
-from libs.settings import CV_MODEL, DEFAULT_DOCUMENT_MODELS  # noqa: E402
+from libs.settings import DEFAULT_CLAUDE_EFFORT, DEFAULT_DOCUMENT_MODELS  # noqa: E402
 from scripts.cvlab import checkers, cvchecks  # noqa: E402
 from services.docgen import build, pdf  # noqa: E402
 
@@ -225,7 +225,7 @@ def request_for(candidate: Candidate, posting: Posting, template: str | None, ki
 
 
 def write_one(client, candidate: Candidate, posting: Posting, *, template: str, model: str,
-              effort: str = build.EFFORT, kind: str = "cv",
+              effort: str, kind: str = "cv",
               look: str = templates.DEFAULT) -> tuple[str, dict]:
     """One document, through the production call: its whole page, and what writing it took (the seconds
     the call ran, and its tokens in and out where the account's tool counts them)."""
@@ -1286,12 +1286,13 @@ def main() -> int:
                         help="cells in flight at once. Higher finishes sooner and trips the "
                              "account's rate limit sooner; a 429 is waited out, not fatal. Always one "
                              "with --account")
-    parser.add_argument("--provider", default=None, choices=sorted(DEFAULT_DOCUMENT_MODELS),
+    parser.add_argument("--provider", default=None, choices=sorted(DEFAULT_DOCUMENT_MODELS["cv"]),
                         help="with --account: write on the account they linked for this provider (codex is "
                              "a ChatGPT sign-in) instead of the one in use, with the model it writes "
                              "documents with; the reviewer stays on the account in use")
-    parser.add_argument("--model", default=None, help=f"default {CV_MODEL}, or the provider's own")
-    parser.add_argument("--effort", default=build.EFFORT, help="how hard the model thinks (low … max)")
+    parser.add_argument("--model", default=None, help="default: what production writes this --kind with")
+    parser.add_argument("--effort", default=None,
+                        help="how hard Claude thinks (low … max); default: production's for this --kind")
     parser.add_argument("--research", action="store_true",
                         help="let a Claude sign-in search the web while it writes (production never does)")
     parser.add_argument("--codex-effort", default=None, choices=["minimal", "low", "medium", "high"],
@@ -1305,7 +1306,7 @@ def main() -> int:
     parser.add_argument("--reviewer", default="letter", choices=("letter", "hire"),
                         help="with --kind cover --judge: the letter's reviewer (eval_cover.md), or the "
                              "hiring manager's read (eval_hire.md), whose verdicts are kept beside it")
-    parser.add_argument("--judge-provider", default=None, choices=sorted(DEFAULT_DOCUMENT_MODELS),
+    parser.add_argument("--judge-provider", default=None, choices=sorted(DEFAULT_DOCUMENT_MODELS["cv"]),
                         help="with --account: the reviewer on the account linked for this provider, lean, "
                              "its verdicts kept apart from the default reviewer's")
     parser.add_argument("--judge-model", default=None, help="with --judge-provider: the reviewer's model")
@@ -1332,8 +1333,8 @@ def main() -> int:
     cli.CODEX_LEAN = args.codex_lean
     rest.GEMINI_THINKING = args.gemini_thinking
     cli.WEB_SEARCH = args.research
-    if args.model is None:
-        args.model = DEFAULT_DOCUMENT_MODELS[args.provider] if args.provider else CV_MODEL
+    args.model = args.model or DEFAULT_DOCUMENT_MODELS[args.kind][args.provider or "anthropic"]
+    args.effort = args.effort or DEFAULT_CLAUDE_EFFORT[args.kind]
     args.checkers = [each for each in args.checkers.split(",") if each]
     if unknown := set(args.checkers) - set(checkers.CHECKERS):
         parser.error(f"no such checker: {', '.join(sorted(unknown))}")

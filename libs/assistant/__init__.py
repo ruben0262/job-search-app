@@ -407,7 +407,7 @@ def _answer(db: Database, row: SetupMessage, user: User, payer: str, reply: _Rep
             if paid is None:
                 raise LlmError("the key that was to pay for this answer has been removed")
             client, provider = paid
-            model = settings.document_model(db, provider)
+            model = settings.document_model(db, provider, "chat")
             for _ in range(ROUNDS):
                 answer = client.complete_tools(model=model, system=load("support.md"),
                                                messages=messages, tools=tools.schemas(),

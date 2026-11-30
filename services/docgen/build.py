@@ -58,10 +58,6 @@ MAX_PAGES = {"cv": 2, "cover": 1}
 # (`libs.llm.client.TIMEOUT_SEC`), and it is inside each provider's own limit (Haiku 5.5 and GPT-6 Luna
 # 128,000, Gemini 3.8 Flash 65,536).
 MAX_TOKENS = 32_000
-# How hard the model thinks before it writes (`output_config.effort`; Claude Code's `--effort`), given on
-# every call so an API key and a Claude sign-in write alike: unset, a key ran at Haiku 5.5's own default
-# and a sign-in at Claude Code's, which nobody had chosen. Measured 2026-11-11 (CHANGELOG).
-EFFORT = "medium"
 # The documents a ChatGPT sign-in writes lean, from this platform's instructions alone and without Codex's own
 # and its tools (`libs.llm.cli.CliClient.lean`). A letter: 8,824 tokens in against 19,890, about half the
 # person's plan, with both reviewers, the ATS checks and a blind language read level or better (owner,
@@ -169,11 +165,11 @@ def look_up(client, job, *, model: str) -> tuple[str, str]:
     return (found[-1][1].strip(), found[-1][0].strip()) if found else ("", "")
 
 
-def draft(client, request: Request, *, model: str, revision: tuple[str, str] | None = None,
-          effort: str = EFFORT) -> tuple[str, str]:
-    """One call: the model's whole reply, and the document in it, cleaned. `revision` is the reply
-    before and what was wrong with it: the second call is that conversation, continued. `effort` is the CV
-    bench's to vary."""
+def draft(client, request: Request, *, model: str, effort: str,
+          revision: tuple[str, str] | None = None) -> tuple[str, str]:
+    """One call: the model's whole reply, and the document in it, cleaned. `revision` is the reply before and
+    what was wrong with it: the second call is that conversation, continued. `effort` is how hard Claude
+    thinks (`libs.settings.claude_effort`)."""
     messages = [{"role": "user", "content": request.prompt}]
     if revision is not None:
         messages += [{"role": "assistant", "content": revision[0]}, {"role": "user", "content": revision[1]}]
