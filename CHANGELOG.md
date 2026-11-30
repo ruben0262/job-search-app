@@ -14,6 +14,19 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-11-30, evening — the features' move is gone, done on server_db
+
+The deploy of 2026-11-28's features beside the posting moved every one: on server_db no posting is left at version 3
+and 2,070,940 are at 4, none of 2,000 picked at random holds `fit` inside, and a posting is 853 bytes on average where
+it was ~2,910 (`corpus`, 1.69 GB of data). `libs.fit.move_once`, its call in `python -m libs.db` and its test are
+deleted, as the text's move was on 2026-11-28: it could only find none again.
+
+What server_db showed after, at its 1.5 GB cache: mongod at 1.4 GB; 37 MB read into the cache in ten quiet minutes
+(222 MB an hour), where it read 121 GB in 71 hours (1.7 GB an hour) at 3.5 GB before; the admin's counts by source
+examine no posting (`COUNT_SCAN`), and nothing slow reads `corpus_fit`. The largest readers left in its slow-query
+log that day: the Jobs page's lists by terms (7, 461,302 postings in all) and a read of `user_job_state` by no index
+(11, 206,396 rows in all).
+
 ## 2026-11-30, evening — a model and an effort for CVs and for letters, apart, in Admin
 
 The owner: "add models for both the cv and the cover to switch if needed and set the effort of the models too". One

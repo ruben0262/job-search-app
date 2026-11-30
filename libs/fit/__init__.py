@@ -67,11 +67,10 @@ logger = logging.getLogger(__name__)
 # posting is read again (`catch_up`) and every profile on its next use (`profile`). 2: roles read from role
 # phrases, and what a posting requires (2026-11-16, night). 3: a pharmacist's registration apart from a
 # technician's, and the credentials the third held-out set found missing (2026-11-17). 4: kept beside the
-# posting (`CorpusFit`) rather than in it, read the same (2026-11-28); 3's are moved there by `move_once`.
+# posting (`CorpusFit`) rather than in it, read the same (2026-11-28).
 VERSION = 4
-# Postings written per round trip by `catch_up`, and moved per round trip by `move_once`.
+# Postings written per round trip by `catch_up`.
 _BATCH = 500
-_MOVED_AT_ONCE = 2_000
 # The positions a word can take in the arrays a request sends: 8,192 measured the same as exact words (0.673
 # against 0.677 on the evaluation set) and 2,048 lost 0.04 (2026-11-16).
 POSITIONS = 8192
@@ -191,28 +190,6 @@ def forget(db: Database, ids: Iterable[int]) -> None:
     """The features of postings that are gone (`libs.corpus.archive`)."""
     if ids := list(ids):
         db[CorpusFit.COLLECTION].delete_many({"_id": {"$in": ids}})
-
-
-def move_once(db: Database) -> int:
-    """Every posting's features stored inside it by `VERSION` 3, moved beside it and marked `VERSION`, a
-    batch at a time; how many postings. Found by their version (`fit_queue`), so once none is left the
-    question reads one index key, not the corpus. A posting gives up its features only once they are stored
-    beside it; one marked 3 with none is left to `catch_up`. The deploy runs it (`python -m libs.db`)."""
-    corpus, moved, started = db[CorpusJob.COLLECTION], 0, monotonic()
-    while rows := list(corpus.find({"fit_version": 3}, {"fit": 1}).limit(_MOVED_AT_ONCE)):
-        held = {row["_id"]: row["fit"] for row in rows if row.get("fit")}
-        if held:
-            db[CorpusFit.COLLECTION].bulk_write([ReplaceOne({"_id": key}, {"fit": features}, upsert=True)
-                                                 for key, features in held.items()], ordered=False)
-            corpus.update_many({"_id": {"$in": list(held)}, "fit_version": 3},
-                               {"$set": {"fit_version": VERSION}, "$unset": {"fit": ""}})
-        if empty := [row["_id"] for row in rows if not row.get("fit")]:
-            corpus.update_many({"_id": {"$in": empty}, "fit_version": 3}, {"$unset": {"fit_version": ""}})
-        moved += len(rows)
-    if moved:
-        logger.info("fit: %d posting(s) gave their features to %s in %.1f s", moved, CorpusFit.COLLECTION,
-                    monotonic() - started)
-    return moved
 
 
 # ── a person ───────────────────────────────────────────────────────────────────────────────────
