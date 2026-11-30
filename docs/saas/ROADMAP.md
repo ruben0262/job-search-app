@@ -3821,6 +3821,11 @@ work, or opening and closing sessions faster, would help):
       found one for 38 of 58 employers, Sol 11 of 16; recruiters answered with nothing. **Waiting:** (1) letters
       with a looked-up note measured on the bench against letters from the posting alone. (2) Whether to look up
       the companies people apply to most ahead of time, so no first letter waits the ~14 s.
+    - **2026-11-30: v58 live, Haiku kept** (CHANGELOG). Sonnet 5.5 was preferred to Haiku in 18 of 19 letters on the
+      same prompt (17 s against 42 s, ~7x the API price); the owner kept Haiku. v58 answers a reader's notes (a
+      personal reason first, "I'd like" 1.3 to 0.2 a letter, fewer contractions): blind, Haiku 12 of 19 over v57.
+      **Waiting:** (1) two Haiku closes in 19 twisted round to avoid "I". (2) Haiku's cost, 11,559 tokens a letter.
+      (3) A letters-only model setting, if Sonnet is wanted for letters later.
 
 54. **Plans and the landing page: what waits for the owner** (2026-11-16, CHANGELOG).
     - At Stripe, live: a Starter product with a recurring monthly price of £2.99; its id as

@@ -49,6 +49,8 @@ _ASKS_TO_MEET = re.compile(
     r"\b(?:talk|meet|discuss|conversation|speak|chat|call|interview|hear)"
     r"|\blook(?:ing)? forward to\b[^.?!]{0,60}\b(?:talk|meet|discuss|hearing|speak|conversation)"
     r"|\b(?:could|can|shall|may) we\b[^.?!]{0,30}\b(?:talk|meet|discuss|speak)\b"
+    r"|\b(?:talk|meet|meeting|discuss|speak|conversation|chat)\b[^.?!]{0,80}"
+    r"\b(?:welcome|glad|happy|keen|pleased|delighted)\b"
     r"|\b(?:talk|meet|discuss|speak|conversation|chat)\b[^.!]{0,80}\?")
 
 # What reads as written by AI (owner, 2026-11-19: "make sure it passes without using any AI language"): the

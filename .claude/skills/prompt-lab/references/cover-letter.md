@@ -35,7 +35,8 @@ and close by asking to talk. They are short, sound like one person, and leave th
    properly"): one line of thought from why, through what they did, to what they would do; each paragraph
    led in from the one before; no fact standing alone; the practical things (a move, a licence, shifts)
    inside the sentence they belong with, never a sentence or a line of their own. In this person's own
-   words for their work, contractions only as their own writing has them. 220 to 280 words, one page.
+   words for their work, two or three contractions at most, never "I'd like", fewer than half the sentences
+   begun with "I". 220 to 280 words, one page.
 6. Every fact about them exactly as strong as their record. The reason for wanting the job may be reasoned
    out ("a logical and calculated inference", the one "that sells the user best"); a fact may not.
 
@@ -112,14 +113,11 @@ and close by asking to talk. They are short, sound like one person, and leave th
   first-person remark and nothing shaped like a key (`companies.learned`). Where neither says anything the
   letter has only the posting. The bench passes `company/<slug>.txt` instead.
 
-## Known and left, as of v57 (live 2026-11-28, `d885402c2e45`)
+## Known and left, as of v58 (live 2026-11-30, `924719d40112`)
 
-- Haiku now and then treats a recruiter as the employer ("take it with Dara People", "Adecco offers both"),
-  opens "I am applying for…" (1 of 19), gives a reason about its own life ("Monday to Friday hours suit my
-  family"). No check counts these yet.
-- Sol opens "I like…" for most people (6 of 8 on the look; v48 7 of 15). The close is the owner's conventional
-  one by design, so "Thank you for your time" and "how I could help" are in every letter.
-- Haiku writes about 10,000 tokens out a letter and takes about 42 s, 10% more than v48; the prompt is 4,501
-  words. Sol about 380 and 12.5 s.
-- A letter with no close is sent back in code (`checks._ASKS_TO_MEET`). A colon before a list is a comma
-  (`build._colon_as_comma`); a letter without its `<letter>` tags is kept (`build._BARE_LETTER`).
+- Haiku stays the Claude writer by the owner's choice; Sonnet 5.5 was preferred blind in 18 of 19 letters on the same
+  prompt, 17 s against 42 s, about 7x the API price. A letters-only model setting would be needed to switch.
+- Two Haiku closes in 19 twisted round to avoid "I"; the fix tried (v59) read worse. Sol opens "After X, I want …"
+  for most people. Haiku now and then treats a recruiter as the employer, or stops before the close (sent back).
+- Haiku 11,559 tokens out and 49 s a letter; each counting rule in the final check costs thinking.
+- One letter a pair and one reader a comparison: splits near 10 of 19 are inside the noise.

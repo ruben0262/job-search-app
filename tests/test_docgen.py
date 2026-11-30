@@ -1007,6 +1007,11 @@ def test_a_letter_that_ends_without_asking_to_meet_is_sent_back_and_a_thank_you_
     thanks_apart = GOOD_LETTER.replace(f"<p>{close}</p>", f"<p>{close}</p><p>Thank you for your time.</p>")
 
     assert any("no closing paragraph" in fault for fault in checks.letter(without, company="Northwind"))
+    # The ask said back to front, as Haiku wrote it on 2026-11-30, is still an ask.
+    backwards = GOOD_LETTER.replace("I would be glad to talk it through.",
+                                    "Meeting to talk it through would be the next step I would welcome.")
+    assert backwards != GOOD_LETTER
+    assert not any("no closing paragraph" in fault for fault in checks.letter(backwards, company="Northwind"))
     assert not any("no closing paragraph" in fault
                    for fault in checks.letter(thanks_apart, company="Northwind"))
     assert checks.letter(GOOD_LETTER, company="Northwind") == []

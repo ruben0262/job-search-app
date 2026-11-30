@@ -14,6 +14,66 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-11-30 — Sonnet against Haiku on the same letter, Haiku kept; v58 live: a personal reason first, fewer "I'd like"s, fewer contractions
+
+The owner, with a reader's notes on their own v57 letter: "too many contractions like 'I'd like', this appears too many
+times as well. Feel like every sentence begins like 'I'd like...'", and paragraph one should say "why this company and
+role, personally why"; "at the beginning is sounds off". The close: "The last paragraph is strong I like that". First
+question: whether Sonnet writes better than Haiku on the live prompt, and at what cost.
+
+**Sonnet 5.5 against Haiku 5.5, live v57, the same 19 pairs** (look, the owner's posting twice, six held-out people),
+medium effort as production calls Claude:
+
+| | Haiku 5.5 | Sonnet 5.5 |
+|---|---|---|
+| a fresh reader's first places, blind, of 19 | 1 | 18 (16 clear) |
+| flow / opening / close, of 10 | 5.37 / 5.84 / 5.95 | 7.11 / 7.00 / 7.00 |
+| tokens in, out, seconds a letter | 10,757, 10,065, 42.3 s | 10,736, 2,189, 17.4 s |
+| on an API key (Haiku $0.10/$0.50, Sonnet $2/$10 per million) | about $0.006 | about $0.043 |
+| filters (sent back, ATS in six looks, one page, AI list, facts) | clean | clean |
+
+Sonnet named one weakness from the person's own words ("Phone calls come more slowly"). The owner kept Haiku and asked
+for the prompt to be tuned ("Stay on Haiku, tune prompt").
+
+**v58** (`libs/prompts/write_cover.md`, version `924719d40112`, was `d885402c2e45`), on the owner's "Make v58 live":
+
+- The opening's first sentence is the person's own reason for wanting this job at this employer, joined to something
+  true about them, as a person explains a choice; never "I like …, and I want to do that as the …".
+- Words written out in full, as a careful letter is: two or three contractions at most, never "I'd like".
+- The final check counts: fewer than half the sentences begun with "I", "I would like" at most once, no two sentences
+  in a row begun with the same words.
+
+| against live v57, 38 sets, one fresh blind reader | Haiku | Sol |
+|---|---|---|
+| first places, of 19 | 12 (the owner's two both) | 10 |
+| flow / opening / close (v57 in brackets) | 6.37 / 6.32 / 6.63 (6.11 / 6.16 / 6.53) | 6.79 / 6.79 / 7.00 (6.89 / 7.00 / 7.16) |
+| "I'd like" a letter, look (v57) | 0.2 (1.3) | 0.2 (0.8) |
+| sentences begun with "I", look (v57) | 39% (57%) | 27% (51%) |
+| contractions a letter, look (v57) | 1.4 (1.7) | 0.7 (4.0) |
+| first drafts sent back, of 19 | 1 (Lineage not named) | 0 |
+| ATS in six looks, one page, AI list, facts | clean | clean |
+| tokens out, seconds a letter (v57) | 11,559, 49.4 s (10,065, 42.3 s) | 400, 13.5 s (382, 12.5 s) |
+
+One letter a pair and one reader a comparison: Haiku's 12 of 19 leans to v58 but could be partly noise; the counts the
+reader complained of moved without doubt. Left: two of nineteen Haiku closes twisted round to avoid "I" ("A meeting to
+talk through how I could help your team would suit me well"); Sol opens "After X, I want …" for most people.
+
+**v59, not adopted**: v58 with the close kept plain and out of the "I" count, the reason and the job in one paragraph,
+"That is why I have chosen" banned. The closes came back plain, but a blind reader preferred v57 (Haiku 8 of 19, Sol 5
+of 19: overlong opening sentences, "which is why I am interested in" back on Sol, a letter with no close), and Haiku
+spent 13,184 tokens a letter.
+
+**In code.** The no-close check (`checks._ASKS_TO_MEET`) takes an ask said back to front ("Meeting to talk it through
+would be the next step I would welcome"), which it had sent back as no close; over the 766 kept letters on the wordings
+that ask for a close it now flags only the seven with none.
+
+**Not run.** The reviewers of gates 2 and 9; more than one sample a pair, except the owner's two; other languages; CVs
+on Sonnet.
+
+**Tests.** A close whose ask comes after the meeting it asks for is not sent back as no close (fails before).
+
+---
+
 ## 2026-11-28, night — what a company says of itself: kept for good, and read from its own website where its postings say nothing
 
 The owner: "lets keep company data always, even if its 30 days or older, we don't need to update it", and where our
