@@ -1,7 +1,7 @@
 """Source registry."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import NamedTuple
 
 from services.harvester.sources import ats, http_apis
@@ -10,7 +10,7 @@ from services.harvester.sources.base import JobLink
 
 class Source(NamedTuple):
     key: str
-    adapter: Callable[..., list[JobLink]]
+    adapter: Callable[..., Iterator[list[JobLink]]]
     needs_ats_repo: bool = False
 
 
@@ -50,12 +50,7 @@ REGISTRY: dict[str, Source] = {
     )
 }
 
-# Outer fan-out cap, carried over from the 2026-07-24 CHANGELOG fix.
-OUTER_CONCURRENCY = 8
-
-
 __all__ = [
-    "OUTER_CONCURRENCY",
     "REGISTRY",
     "JobLink",
     "Source",

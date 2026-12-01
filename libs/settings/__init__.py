@@ -30,16 +30,19 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     # Newest first by when a posting went up or was renewed: everything renewed in the last hour is on its
     # first four pages, and a run walks until a page has nothing inside the window (measured 2026-11-04).
     "nofluffjobs": 2,
+    # Read from its sitemaps since 2026-12-01: what changed since the last full read, a day when never read.
     "profession": 24,
-    # Its first three pages, in no date order, held every job listed in the last hour (2026-11-22).
+    # Its whole API every run, each job of the last day kept: it lists a job from half an hour to hours after
+    # it went up, and in no strict order (2026-12-01).
     "arbeitnow": 24,
     # The whole board in one request, so a wider window costs nothing: 100 jobs over a day and a half, the
     # newest 33 hours old on a Sunday evening, when a day's window kept none (2026-11-22).
     "remoteok": 72,
     # What went up in the last two hours, newest first, asked every fifteen minutes, as No Fluff Jobs is.
     "platsbanken": 2,
+    # Its site's list, read since 2026-12-01, gives a time to the second and reaches 27 hours back: a day.
+    "reed": 24,
     # A job's date has no time, so a window counts from midnight: two days hold today's and yesterday's.
-    "reed": 48,
     "teachingvacancies": 48,
     # Feina Activa's offers are dated without a time too; its file is made as asked, so today's are in it.
     "feinaactiva": 48,
@@ -85,7 +88,8 @@ DEFAULT_SOURCE_QUERIES_PER_CYCLE: dict[str, int] = {
 # How many results one query may bring back, per source.
 DEFAULT_SOURCE_RESULTS_PER_QUERY: dict[str, int] = {
     "justjoinit": 100,
-    "jobicy": 50,
+    # The most it sends: its 100 newest were 41 minutes of a burst on 2026-12-01, and it has no next page.
+    "jobicy": 100,
 }
 
 # How many company boards each ATS polls in one cycle, the rest on the next cycles in turn; 0 is every board,
@@ -115,35 +119,6 @@ DEFAULT_DESCRIBE_PER_CYCLE = 200
 # went to six addresses on 2026-11-05, and the count stayed four in code, reading at most two thirds of
 # what six allow.
 DEFAULT_PROXY_EXITS = 6
-
-# How deep a paginated source reads in one cycle, per source.
-DEFAULT_SOURCE_PAGES_PER_CYCLE: dict[str, int] = {
-    # Newest-first at 20 a page, and the walk stops once a page is older than the freshness window.
-    "workday": 5,
-    # Newest-first at 100 a page, about ten offers an hour, and the walk stops the same way.
-    "justjoinit": 5,
-    # Newest-first at 20 a page, about 2,000 new jobs a day: five pages are its last hour, and a run comes
-    # every fifteen minutes (measured 2026-11-03). It was asked once per word, 20 jobs each.
-    "himalayas": 5,
-    # Newest first, and the walk stops at a page with nothing new: four pages hold the last hour
-    # (measured 2026-11-04). The most a run walks, if the harvest was down a while.
-    "nofluffjobs": 10,
-    # Newest first, unmeasured (no key here); the walk stops once a page is older than the window.
-    "findwork": 5,
-    # 300 a page in no date order: every job listed in the last hour was on the first two (53 and 9 of 62,
-    # 2026-11-22), so three, one to spare.
-    "arbeitnow": 3,
-    # 100 a page, newest first, the walk ending at a short page: the most a run reads, after a stoppage.
-    "platsbanken": 10,
-    # 100 a page in an order of its own: the 15 jobs made in 15.7 minutes were all on its first page, and the
-    # 79 older ones that rose into its first thousand on the first three (2026-11-23, a Monday, 08:30 UTC).
-    "reed": 3,
-    # 100 a page, newest first, the walk ending at the page past the window: a Monday's first two pages were
-    # that day's (2026-11-23). The most a run reads, after a stoppage.
-    "teachingvacancies": 10,
-    # Up to 1,000 changes a page; two hours of a Monday afternoon were 86: one page, then the feed's end.
-    "nav": 5,
-}
 
 # How long a posting stays in the corpus before it is archived to a file and deleted
 # (`libs.corpus.archive`). Thirty days, the job shelf life (owner, 2026-11-12: "show jobs as old as 30 days
@@ -489,7 +464,6 @@ DEFAULTS: dict[str, object] = {
     "source_min_age_hours": SOURCE_MIN_AGE_HOURS,
     "source_queries_per_cycle": DEFAULT_SOURCE_QUERIES_PER_CYCLE,
     "source_results_per_query": DEFAULT_SOURCE_RESULTS_PER_QUERY,
-    "source_pages_per_cycle": DEFAULT_SOURCE_PAGES_PER_CYCLE,
     "ats_companies_per_cycle": DEFAULT_ATS_COMPANIES_PER_CYCLE,
     "describe_per_cycle": DEFAULT_DESCRIBE_PER_CYCLE,
     "proxy_exits": DEFAULT_PROXY_EXITS,
@@ -569,14 +543,6 @@ def queries_per_cycle(db: Database | Snapshot, source: str) -> int | None:
     if source in per_source and source in DEFAULT_SOURCE_QUERIES_PER_CYCLE:
         return int(per_source[source])
     return DEFAULT_SOURCE_QUERIES_PER_CYCLE.get(source)
-
-
-def pages_per_cycle(db: Database | Snapshot, source: str) -> int | None:
-    """How many pages this source may walk in one cycle, or `None` when it does not paginate."""
-    stored = get(db, "source_pages_per_cycle") or {}
-    if source in stored:
-        return int(stored[source])
-    return DEFAULT_SOURCE_PAGES_PER_CYCLE.get(source)
 
 
 def results_per_query(db: Database | Snapshot, source: str) -> int | None:

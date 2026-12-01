@@ -296,3 +296,30 @@ def test_a_posting_that_names_no_place_stores_no_country(repo):
                       title="Backend Engineer", company="Acme", location="Remote")
 
     assert _get(s, job_id).country is None
+
+
+def test_a_job_stored_under_another_address_for_its_number_is_stored(repo):
+    """A Reed job's address on its site and in its API differ where its title has an "&", and a Profession
+    ad's changes when it is edited: by its number it is the job already stored, and is neither read nor
+    stored again (2026-12-01)."""
+    corpus, _session = repo
+    corpus.add(url="https://www.reed.co.uk/jobs/cook-amp-cleaner/57630504", source="reed", title="Cook")
+
+    asked = ["https://www.reed.co.uk/jobs/cook-cleaner/57630504", "https://www.reed.co.uk/jobs/cook-cleaner/1"]
+    assert corpus.stored_urls(asked) == {asked[0]}
+
+
+def test_a_stored_number_board_posting_is_known_by_its_number_once_ever(repo):
+    """Postings stored before 2026-12-01 kept the words of their address in their canonical one."""
+    from libs.corpus.repository import canonical_once
+    from libs.db.models import CorpusJob
+
+    corpus, session = repo
+    job_id = corpus.add(url="https://www.profession.hu/allas/welder-acme-budapest-3060326/sponsored",
+                        source="profession", title="Welder")
+    old = "profession.hu/allas/welder-3060326/sponsored"
+    session[CorpusJob.COLLECTION].update_one({"_id": job_id}, {"$set": {"canonical_url": old}})
+
+    assert canonical_once(session) == 1 and canonical_once(session) == 0
+    row = session[CorpusJob.COLLECTION].find_one({"_id": job_id})
+    assert row["canonical_url"] == "profession.hu/job/3060326"

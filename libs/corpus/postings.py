@@ -134,7 +134,8 @@ def _layout(lines: list[str]) -> str:
 
 
 def _jsonld_objects(html_text: str) -> list[dict]:
-    """Every schema.org JobPosting object embedded in a page."""
+    """Every schema.org JobPosting object embedded in a page, one inside a `@graph` too: Profession.hu's are,
+    and none of its pages' texts was read from it until 2026-12-01."""
     if not BeautifulSoup:
         return []
     found = []
@@ -145,8 +146,9 @@ def _jsonld_objects(html_text: str) -> list[dict]:
         except Exception:
             continue
         for obj in (data if isinstance(data, list) else [data]):
-            if isinstance(obj, dict) and "JobPosting" in str(obj.get("@type", "")):
-                found.append(obj)
+            for each in (obj.get("@graph") or [obj]) if isinstance(obj, dict) else []:
+                if isinstance(each, dict) and "JobPosting" in str(each.get("@type", "")):
+                    found.append(each)
     return found
 
 
@@ -160,7 +162,7 @@ def jsonld_description(html_text: str) -> str | None:
 
 
 def jsonld_posting(html_text: str) -> dict | None:
-    """Title, company, location and description from a page's JSON-LD, or None if absent."""
+    """Title, company, location, description and when it went up from a page's JSON-LD, or None if absent."""
     for obj in _jsonld_objects(html_text):
         org = obj.get("hiringOrganization") or {}
         company = org.get("name") if isinstance(org, dict) else (org if isinstance(org, str) else "")
@@ -178,7 +180,8 @@ def jsonld_posting(html_text: str) -> dict | None:
         return {"title": (obj.get("title") or "").strip(),
                 "company": (company or "").strip(),
                 "location": (place or "").strip(),
-                "description": strip_html(obj.get("description") or "")}
+                "description": strip_html(obj.get("description") or ""),
+                "posted": str(obj.get("datePosted") or "") or None}
     return None
 
 
@@ -524,6 +527,13 @@ def fetch_job(url: str, *, client: httpx.Client, snippet: str = "", title: str =
                            tally=tally)
 
 
+def _no_answer(status: int) -> bool:
+    """A refusal (429) or the server's own failure (5xx): no word about the posting. Counted against it, two
+    in a row gave up on a live job for good: 1,398 of server_db's 2,417 Workday jobs, whose pages all read
+    whole when asked again (2026-12-01). A 403 is counted: a board that refuses us for good."""
+    return status == 429 or status >= 500
+
+
 # A board whose page holds its posting in one element, read from that alone: the rest is the site's menus and
 # its foot, 40% of a Feina Activa offer's page (2026-11-23). Without it there, the whole page is read.
 _PAGE_PART = {"feinaactiva.gencat.cat": "content-detail"}
@@ -559,8 +569,11 @@ def _fetch_board(url: str, *, client: httpx.Client, snippet: str, title: str,
                     out["description"] = text
                     return out
             tally(f"generic_http_{response.status_code}")
+            out["throttled"] = _no_answer(response.status_code)
     except Exception:
+        # A timeout, a refused connection, a name the resolver gave up on: the same.
         tally("generic_error")
+        out["throttled"] = True
     tally("thin")
     out["description"] = snippet or title
     return out
@@ -583,8 +596,12 @@ def _from_api(board: str, address: str, read, *, client: httpx.Client, snippet: 
             return out
         else:
             tally(f"{board}_same" if text is not None else f"{board}_http_{response.status_code}")
+            # A 403 from a board's API is its limit, not the posting: 158 of a run's Reed jobs, each read
+            # whole when asked again an hour later (2026-12-01).
+            out["throttled"] = _no_answer(response.status_code) or response.status_code == 403
     except Exception:
         tally(f"{board}_error")
+        out["throttled"] = True
     out["description"] = snippet or title
     return out
 

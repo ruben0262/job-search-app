@@ -5,7 +5,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from libs import settings
-from libs.settings import DEFAULT_SOURCE_MIN_AGE_HOURS, HARVEST_SOURCES, SOURCE_MIN_AGE_HOURS
+from libs.settings import (
+    DEFAULT_SOURCE_MIN_AGE_HOURS,
+    HARVEST_SOURCES,
+    PLATFORM_TICK_MIN,
+    SOURCE_MIN_AGE_HOURS,
+)
 
 # A posting time at midnight is a date, not a time, and so is none at all: a board that gives only a day.
 DATE_ONLY = {"$or": [{"$eq": [{"$ifNull": ["$posted_at", None]}, None]},
@@ -90,3 +95,12 @@ def candidate_since(max_age_hours: int, source_min_ages, *, now: datetime) -> da
     floors = dict(source_min_ages) or SOURCE_MIN_AGE_HOURS
     widest = max([*floors.values(), DEFAULT_SOURCE_MIN_AGE_HOURS, max_age_hours])
     return now - timedelta(hours=widest + 24)
+
+
+def read_since(read_at: datetime | None, *, now: datetime, most: float, oldest: datetime) -> datetime:
+    """From when a list is read this run (a LinkedIn place, a board): its last read to the end and one run
+    before it, so a job listed at the edge of one read is inside the next, however long ago that was, as far
+    back as `oldest` (`candidate_since`); `most` hours, the operator's window, for a list never read whole."""
+    if read_at is None:
+        return now - timedelta(hours=most)
+    return max(oldest, read_at.replace(tzinfo=read_at.tzinfo or UTC) - timedelta(minutes=PLATFORM_TICK_MIN))

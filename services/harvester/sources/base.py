@@ -1,15 +1,68 @@
-"""The shape every source adapter yields."""
+"""The shape every source adapter yields, and how a list kept newest first is read.
+
+An adapter is a generator: it yields the jobs it reads a page (or a company board) at a time, and the run stores
+each batch as it arrives (`cycle._gather`). Returning means its list was read to its end, so the next run reads
+back to here and no further; raising means it was not, and the next run reaches back to the last read that was.
+"""
 from __future__ import annotations
 
+import itertools
 import math
 import time
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from libs.corpus.filters import parse_date
 from libs.corpus.workfilter import classify
 from libs.settings import PLATFORM_TICK_MIN
+
+
+class Unfinished(Exception):
+    """A list not read to its end this run: out of time, or a page the board sent twice."""
+
+
+def since_of(cfg: dict) -> datetime:
+    """From when a run reads a source's list: the run's own answer (`cycle`), else its window back from now."""
+    return cfg.get("since") or datetime.now(UTC) - timedelta(hours=float(cfg.get("max_age_hours", 24)))
+
+
+def is_since(date: str | None, since: datetime) -> bool:
+    """Whether a posting went up at or after `since`. One without a date is taken as new, as the windows take it."""
+    moment = parse_date(date)
+    return moment is None or moment >= since
+
+
+def newest_first(read_page: Callable[[int], list], posted: Callable[[Any], str | None], since: datetime, *,
+                 size: int = 0, until: float | None = None) -> Iterator[list]:
+    """The pages of a list kept newest first (`read_page(0)`, `read_page(1)`, ...), each as it is read, to the first
+    page with nothing posted since `since`, an empty one, or one shorter than `size`: everything that went up since
+    the last full read, however many pages that is. A page that repeats the one before (an offset the board ignores)
+    or the run's time spent (`until`) leaves the list `Unfinished`, so nothing is taken for its end."""
+    previous: list | None = None
+    for number in itertools.count():
+        if until is not None and time.monotonic() >= until:
+            raise Unfinished(f"the run's time ran out at page {number + 1}")
+        page = read_page(number)
+        if page and page == previous:
+            raise Unfinished(f"page {number + 1} came back the same as page {number}")
+        yield page
+        if not page or len(page) < size or not any(is_since(posted(item), since) for item in page):
+            return
+        previous = page
+
+
+def each_at_once(read: Callable[[Any], Any], items: list, at_once: int) -> Iterator:
+    """`read` of each item, `at_once` at a time, the answers in the items' order. The first to fail ends it, and
+    the items not begun are never read: a pool closed by its `with` reads every one of them first, so a refusal
+    went on being asked for, each in turn refused (Reed's API, from 2026-12-01 17:41 until past 19:25)."""
+    pool = ThreadPoolExecutor(at_once)
+    try:
+        yield from pool.map(read, items)
+    finally:
+        pool.shutdown(cancel_futures=True)
 
 
 def turn(count: int, per_run: int, *, now: float | None = None) -> range:

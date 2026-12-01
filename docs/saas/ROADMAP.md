@@ -3921,22 +3921,26 @@ work, or opening and closing sessions faster, would help):
     | Source | Time it can be asked for | A run reaches |
     |---|---|---|
     | LinkedIn | seconds (`f_TPR`) | every picked country, back to its last full read; 1,000 a list at most |
-    | Platsbanken (SE) | minutes (`published-after`) | the last 2 h, newest first, every page |
-    | NAV (NO) | seconds (`If-Modified-Since`) | everything changed in the last 2 h, every page; a withdrawn ad closed |
+    | Platsbanken (SE) | minutes (`published-after`) | back to its last full read, newest first, every page (2,000 at most) |
+    | NAV (NO) | seconds (`If-Modified-Since`) | everything changed since its last full read, every page; a withdrawn ad closed |
     | Adzuna | days (`max_days_old`) | 2 countries a run on the free tier, each its newest 50: not all |
-    | Reed (UK) | none, and no sort | its first 3 pages in its own order: every job made in 15 min was on the first |
-    | Teaching Vacancies (UK) | none | newest first until a page passes 48 h (a day has no time), 10 pages at most |
-    | Arbeitnow | none | its first 3 pages, in no date order: the last hour's were on the first two |
+    | Reed (UK) | none in its API; its site's list is newest first | its site's list back to its last full read (~27 h deep), its sitemaps after each rebuild |
+    | Teaching Vacancies (UK) | none | newest first back to the day of its last full read (a day has no time) |
+    | Arbeitnow | none | the whole API every run (30 pages, 10 MB as sent): each site's list is newest first only roughly |
     | Remote OK | none | the whole board |
     | Feina Activa (ES) | none | the whole file every run (7.5 MB), its last 48 h kept (a day has no time) |
-    | Himalayas | none | newest first until older than 12 h, 5 pages at most |
-    | Just Join IT (PL) | none | newest first until older than 12 h, 5 pages at most |
-    | No Fluff Jobs (PL) | none | newest first by renewal until a page has nothing in 2 h, 10 pages at most |
-    | Profession (HU) | none | its 15 newest, about 3 h |
+    | Himalayas | none | newest first back to its last full read, however many pages |
+    | Just Join IT (PL) | none | newest first back to its last full read, however many pages |
+    | No Fluff Jobs (PL) | none | newest first by renewal back to its last full read, however many pages |
+    | Profession (HU) | sitemaps' `lastmod` | every ad changed since its last full read, from its 23 sitemaps, each new one's page; an edited ad keeps its page's day |
     | Working Nomads | none | the whole list |
-    | Jobicy | none | its 50 newest, about 6 h |
-    | Findwork | none | newest first, 5 pages (not read: no key) |
-    | Company boards (10 ATS) | none | every board whole, every run (Admin: "Every company"): the laptop's 626 in 71 s |
+    | Jobicy | none | its 100 newest, the most it sends (41 minutes of a burst): said when that is not back far enough |
+    | Findwork | none | newest first back to its last full read (not read: no key) |
+    | Company boards (10 ATS) | none | every board whole, every run (Admin: "Every company"); Workday's to its window's edge |
+
+    Since 2026-12-01 a list read back to its last full read keeps a mark per board as LinkedIn's places do, a read
+    that failed leaves it, and every board is read at once, each batch stored as it is read (CHANGELOG). Adzuna is
+    the one that cannot be: its free calls are a few a run. `check_sources.py --complete HOURS` measures every board.
 
     **2026-11-23, afternoon** (owner: why six sources showed nothing; Jooble and motorsport.com; other suggestions):
     Workday's boards were learned unreadable and The Muse's API is gone (both fixed, CHANGELOG); Teamtailor became a

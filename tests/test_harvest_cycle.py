@@ -49,7 +49,7 @@ def test_a_cycle_ingests_and_dedups(ctx):
     found = [_link(), _link()]
 
     report = run_cycle(s, source_configs=_sources(himalayas={}),
-                       run_source=lambda source, cfg, repo: list(found))
+                       run_source=lambda source, cfg, repo: [list(found)])
 
     assert report.links_found == 2
     assert report.new_jobs == 2
@@ -65,7 +65,7 @@ def test_a_board_keeps_only_jobs_in_a_country_somebody_picked_and_any_it_cannot_
                      location=where, source="greenhouse")
              for n, where in enumerate(["London", "Berlin, Germany", "Austin, TX", "Remote"])]
 
-    report = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: list(found),
+    report = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [list(found)],
                           describe=False)
 
     assert sorted(s[CorpusJob.COLLECTION].distinct("location")) == ["London", "Remote"]
@@ -92,10 +92,11 @@ def test_a_job_its_board_says_was_withdrawn_is_closed_here(ctx):
 
 
 
-def test_the_company_boards_stop_at_their_share_of_the_run_and_nothing_else_does(ctx):
+def test_every_board_stops_at_the_boards_share_of_the_run(ctx):
     """Every board a crawl lists (10,730 measured) took 23 minutes in one run on the laptop, past the run's
     budget, which kills it with nothing stored (2026-11-23). So a run gives the company boards a deadline,
-    their share of its own budget from its start, and the other boards none."""
+    their share of its own budget from its start; and a list read back to its last full read, however many
+    pages that is, the same one (2026-12-01)."""
     from time import monotonic
 
     from libs.settings import BOARDS_SHARE_OF_RUN, HARVEST_CYCLE_BUDGET_SECONDS
@@ -113,7 +114,7 @@ def test_the_company_boards_stop_at_their_share_of_the_run_and_nothing_else_does
 
     share = HARVEST_CYCLE_BUDGET_SECONDS * BOARDS_SHARE_OF_RUN
     assert before + share <= given["greenhouse"]["until"] <= after + share
-    assert "until" not in given["himalayas"]
+    assert given["himalayas"]["until"] == given["greenhouse"]["until"]
 
 def test_the_same_job_twice_is_ingested_once(ctx):
     """Two sources listing one posting is the normal case, not the exception."""
@@ -121,8 +122,8 @@ def test_the_same_job_twice_is_ingested_once(ctx):
     _active_user(s)
     link = _link()
 
-    first = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [link])
-    second = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [link])
+    first = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [[link]])
+    second = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [[link]])
 
     assert first.new_jobs == 1
     assert second.new_jobs == 0
@@ -134,7 +135,7 @@ def test_a_snippet_saves_the_description_fetch(ctx):
     s = ctx
     _active_user(s)
     run_cycle(s, source_configs=_sources(himalayas={}),
-              run_source=lambda *a: [_link(snippet="A real description. " * 30)])
+              run_source=lambda *a: [[_link(snippet="A real description. " * 30)]])
 
     from libs.corpus.texts import texts
 
@@ -157,7 +158,7 @@ def test_only_active_accounts_countries_keep_jobs(ctx):
                      location=where, source="greenhouse")
              for n, where in enumerate(["London", "Berlin, Germany"])]
 
-    report = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: list(found),
+    report = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [list(found)],
                        describe=False)
 
     assert s[CorpusJob.COLLECTION].distinct("location") == ["London"]
@@ -175,13 +176,135 @@ def test_one_dead_source_cannot_sink_the_cycle(ctx):
     def flaky(source, cfg, repo):
         if source.key == "himalayas":
             raise RuntimeError("upstream changed its JSON again")
-        return [good]
+        return [[good]]
 
     report = run_cycle(s, source_configs=_sources(himalayas={}, nofluffjobs={}),
                        run_source=flaky)
 
     assert "himalayas" in report.source_failures
     assert report.new_jobs == 1, "the healthy source still delivered"
+
+
+# ── every board at once, stored as it reads, back to its last full read (2026-12-01) ───────────
+
+def test_every_board_is_read_at_the_same_time_however_many_there_are(ctx):
+    """Eight boards were read at a time, the company boards first in line, so the job boards waited for a slot
+    while the company boards took minutes. Here twelve each wait for all the others to be under way."""
+    import threading
+
+    from services.harvester.sources import REGISTRY
+
+    _active_user(ctx)
+    names = sorted(REGISTRY)[:12]
+    together = threading.Barrier(len(names), timeout=5)
+
+    def board(source, cfg, repo):
+        together.wait()
+        return []
+
+    report = run_cycle(ctx, source_configs=_sources(**{key: {} for key in names}), run_source=board,
+                       describe=False)
+
+    assert len(names) == 12 and not report.source_failures
+
+
+def test_a_boards_jobs_are_stored_as_it_reads_them(ctx):
+    """Nothing was stored until the slowest board was done, minutes into a run. A board hands its jobs over a
+    page at a time, and each page is stored before the next is read."""
+    _active_user(ctx)
+    first, second = _link(), _link()
+    stored_first: list[bool] = []
+
+    def board(source, cfg, repo):
+        yield [first]
+        stored_first.append(ctx[CorpusJob.COLLECTION].find_one({"url": first.url}) is not None)
+        yield [second]
+
+    report = run_cycle(ctx, source_configs=_sources(himalayas={}), run_source=board, describe=False)
+
+    assert stored_first == [True], "the first page was in the corpus before the second was read"
+    assert report.new_jobs == 2 and report.new_by_source == {"himalayas": 2}
+
+
+def test_a_board_is_read_back_to_its_last_full_read_and_a_failed_read_is_read_back_past(ctx, monkeypatch):
+    """A board was read a number of pages a run, or its newest few, whatever had gone up since the run before:
+    Profession's 15 newest were four minutes of a weekday morning (2026-12-01). Each list is now read back to
+    its last read to the end, one run before it, as LinkedIn's places are; a read that failed leaves it there,
+    and a long gap widens the window kept to it. The company boards, read whole each time they change, are
+    not marked."""
+    from datetime import UTC, datetime, timedelta
+
+    from libs.db.models import SweptPlace
+    from libs.settings import PLATFORM_TICK_MIN
+
+    _active_user(ctx)
+    given: dict[str, list[dict]] = {}
+    failing = {"himalayas": False}
+
+    def board(source, cfg, repo):
+        given.setdefault(source.key, []).append(cfg)
+        if failing.get(source.key):
+            raise RuntimeError("a page failed")
+        return []
+
+    def run() -> None:
+        run_cycle(ctx, source_configs=_sources(himalayas={"max_age_hours": 12}, greenhouse={}),
+                  run_source=board, describe=False)
+
+    def mark() -> datetime:
+        return ctx[SweptPlace.COLLECTION].find_one({"_id": "himalayas"})["swept_at"].replace(tzinfo=UTC)
+
+    before = datetime.now(UTC)
+    run()
+    first = given["himalayas"][-1]
+    assert abs(first["since"] - (before - timedelta(hours=12))) < timedelta(minutes=1), "never read: a window"
+    read_to_end = mark()
+
+    run()
+    tick = timedelta(minutes=PLATFORM_TICK_MIN)
+    assert abs(given["himalayas"][-1]["since"] - (read_to_end - tick)) < timedelta(seconds=1)
+
+    failing["himalayas"], second = True, mark()
+    run()
+    failing["himalayas"] = False
+    run()
+    since = given["himalayas"][-1]["since"]
+    assert mark() > second and abs(since - (second - tick)) < timedelta(seconds=1), \
+        "the failed read did not move the mark, so the run after it read back past it"
+
+    ctx[SweptPlace.COLLECTION].update_one({"_id": "himalayas"},
+                                          {"$set": {"swept_at": datetime.now(UTC) - timedelta(days=2)}})
+    run()
+    assert given["himalayas"][-1]["max_age_hours"] >= 48, "two days unread: two days kept"
+    assert all("since" not in cfg for cfg in given["greenhouse"])
+    assert ctx[SweptPlace.COLLECTION].count_documents({"_id": "greenhouse"}) == 0
+
+
+def test_the_completeness_check_counts_each_boards_jobs_of_the_window_against_what_is_held(ctx):
+    """How many of the jobs each board listed from a moment on are held, the measure of every source being
+    read whole (owner, 2026-12-01). Inside the window by the board's own date, in a country somebody picked;
+    held under its address or as another board's; one listed in the last half hour is not counted yet."""
+    from datetime import UTC, datetime, timedelta
+
+    from libs.corpus.repository import CorpusRepository
+    from services.harvester.coverage import coverage
+
+    _active_user(ctx)  # the United Kingdom
+
+    def job(n: int, minutes: float, where: str = "London", company: str = "Acme") -> JobLink:
+        return JobLink(url=f"https://himalayas.app/jobs/{n}", title="Nurse", company=company, location=where,
+                       source="himalayas",
+                       date_posted=(datetime.now(UTC) - timedelta(minutes=minutes)).isoformat())
+
+    held, elsewhere_board = job(1, 60), job(5, 60, company="Mercy")
+    CorpusRepository(ctx).add(**held.as_corpus_row())
+    CorpusRepository(ctx).add(**{**elsewhere_board.as_corpus_row(), "url": "https://boards.greenhouse.io/m/jobs/5"})
+    listed = [held, elsewhere_board, job(2, 90, company="Bupa"), job(3, 10),
+              job(4, 60, where="Berlin, Germany"), job(6, 300)]
+
+    (result,) = coverage(ctx, _sources(himalayas={}), hours=2, read=lambda *_: listed)
+
+    assert (result.listed, result.held, result.missing) == (3, 2, ["https://himalayas.app/jobs/2"])
 
 
 # ── the budget ────────────────────────────────────────────────────────────────────────────────
@@ -205,7 +328,7 @@ def test_a_cycle_close_to_its_budget_says_so_while_there_is_still_margin(ctx, mo
 
     with caplog.at_level("WARNING", logger="services.harvester.cycle"):
         run_cycle(s, source_configs=_sources(himalayas={}),
-                  run_source=lambda source, cfg, repo: [_link()])
+                  run_source=lambda source, cfg, repo: [[_link()]])
 
     warned = [r.getMessage() for r in caplog.records
               if r.levelname == "WARNING" and "budget" in r.getMessage()]
@@ -221,7 +344,7 @@ def test_an_ordinary_cycle_is_not_warned_about(ctx, monkeypatch, caplog):
 
     with caplog.at_level("WARNING", logger="services.harvester.cycle"):
         run_cycle(s, source_configs=_sources(himalayas={}),
-                  run_source=lambda source, cfg, repo: [_link()])
+                  run_source=lambda source, cfg, repo: [[_link()]])
 
     assert not [r for r in caplog.records
                 if r.levelname == "WARNING" and "budget" in r.getMessage()]
@@ -526,65 +649,48 @@ def test_a_board_taken_off_the_list_stops_even_holding_its_key(monkeypatch):
     assert "findwork" in built, "and the rest are read as before"
 
 
-# ── how deep a paginated source walks (ROADMAP 6ag) ───────────────────────────────────────────
+# ── a company's Workday board read to its window's edge (2026-12-01) ──────────────────────────
 
-
-def test_the_operators_page_depth_reaches_the_two_sources_that_paginate():
-    """Both were constants inside their adapters and neither appeared anywhere an operator looks."""
-    from services.harvester.source_config import build_source_configs
-
-    built = build_source_configs({}, env={}, pages={"himalayas": 8, "workday": 2})
-
-    assert built["himalayas"]["max_pages"] == 8
-    assert built["workday"]["max_pages"] == 2
-
-
-def test_a_source_with_no_page_setting_keeps_its_own_default():
-    """An operator who has tuned one source must not silently reset every other one."""
-    from services.harvester.source_config import build_source_configs
-
-    built = build_source_configs({}, env={}, pages={"himalayas": 8})
-
-    assert "max_pages" not in built.get("workday", {})
-
-
-def test_workday_walks_the_number_of_pages_it_was_given():
-    """The setting has to reach the request, not just the config dict."""
+def test_a_workday_board_is_read_to_its_windows_edge_however_many_pages_that_is():
+    """Five pages a board were a run's most: Circle K listed 630 jobs in four days and Hitachi 212, and a run
+    read 100 of each (2026-12-01). A board is read to the first page reaching past its window, and a page the
+    same as the one before ends it rather than going round for ever."""
     from services.harvester.sources import ats
 
     seen: list[int] = []
 
-    # A full page of fresh postings, so the loop's own early exits — an empty page, a short page.
-    page = {"jobPostings": [
-        {"externalPath": f"/job/{n}", "title": f"Engineer {n}", "postedOn": "Posted Today",
-         "locationsText": "Berlin"}
-        for n in range(20)]}
+    def page(offset: int) -> dict:
+        posted = "Posted Today" if offset < 140 else "Posted 30+ Days Ago"
+        return {"jobPostings": [{"externalPath": f"/job/{offset + n}", "title": f"Cashier {offset + n}",
+                                 "postedOn": posted, "locationsText": "Dallas"} for n in range(20)]}
 
     class _Response:
-        status_code = 200
+        def __init__(self, body: dict):
+            self.status_code, self._body = 200, body
 
-        @staticmethod
-        def json():
-            return page
+        def json(self) -> dict:
+            return self._body
 
     class _Client:
-        def itself(self):
-            return self
+        def __init__(self, same_from: int | None = None):
+            self.same_from = same_from
 
         def post(self, _url, json=None, **_kw):
             seen.append(json["offset"])
-            return _Response()
+            offset = min(json["offset"], self.same_from) if self.same_from is not None else json["offset"]
+            return _Response(page(offset))
 
-    client = _Client()
     original = ats._http
-    ats._http = client.itself
     try:
-        ats.fetch_workday("tenant:wd3:site", pages=2)
+        ats._http = _Client
+        jobs, _ = ats.fetch_workday("circlek:wd3:circlekstorejobs", within=96)
+        assert len(jobs) == 140 and seen == list(range(0, 160, 20)), "seven pages of today's, and the eighth"
+        seen.clear()
+        ats._http = lambda: _Client(same_from=40)
+        jobs, _ = ats.fetch_workday("circlek:wd3:circlekstorejobs", within=96)
+        assert seen == [0, 20, 40, 60] and len(jobs) == 60, "the third page again: the end"
     finally:
         ats._http = original
-
-    # Two pages at 20 a page, and no third request.
-    assert seen == [0, 20]
 
 
 # ── LinkedIn beside the boards, and no proxy (ROADMAP Phase 8) ──────────────────────────────
@@ -656,7 +762,7 @@ def test_with_no_site_proxy_every_board_but_linkedin_is_harvested(ctx, monkeypat
 
     def board(source, cfg, repo):
         asked.add(source.key)
-        return [_link(title="Welder")] if source.key == "himalayas" else []
+        return [[_link(title="Welder")]] if source.key == "himalayas" else []
 
     report = run_cycle(s, source_configs=_sources(**{key: {} for key in shared}),
                        run_source=board, describe=False)

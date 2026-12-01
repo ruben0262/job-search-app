@@ -108,12 +108,17 @@ class CorpusRepository:
     # ── dedup ────────────────────────────────────────────────────────────────────────────────
 
     def stored_urls(self, urls: Iterable[str]) -> set[str]:
-        """Which of these addresses a posting is already stored under: the first of `find_duplicate`'s four
-        questions, asked once for all of a run's links. Most of a run's links are ones the last run stored
-        (824 of 972 in the log), and each was asked about on its own: 744 ms a thousand against 12
-        (2026-11-20)."""
+        """Which of these addresses a posting is already stored under, as itself or as its canonical
+        address: the first two of `find_duplicate`'s four questions, asked once for all of a run's links. Most
+        of a run's links are ones the last run stored (824 of 972 in the log), and each was asked about on its
+        own: 744 ms a thousand against 12 (2026-11-20)."""
         asked = list(dict.fromkeys(url for url in urls if url))
-        return {row["url"] for row in self._corpus.find({"url": {"$in": asked}}, {"_id": 0, "url": 1})}
+        by_canon = {canon: url for url in asked if (canon := canonical_url(url))}
+        found = set()
+        either = {"$or": [{"url": {"$in": asked}}, {"canonical_url": {"$in": list(by_canon)}}]}
+        for row in self._corpus.find(either, {"_id": 0, "url": 1, "canonical_url": 1}):
+            found |= {row["url"], by_canon.get(row.get("canonical_url"), row["url"])}
+        return found & set(asked)
 
     def find_duplicate(self, url: str, title: str = "", company: str = "", location: str = "",
                        application_url: str | None = None) -> DuplicateMatch | None:
@@ -345,6 +350,23 @@ class CorpusRepository:
     # trimming nulled the description and vector in place, which dropped the row out of every future
     # training set without raising, and `pinned` was a denormalised copy of "somebody labelled or
     # acted on this" that two of the three label writers never set.
+
+
+def canonical_once(db: Database) -> int:
+    """The canonical address of every stored Profession.hu and Reed posting made its number, once ever, as
+    `keys.canonical_url` makes it now (2026-12-01): stored under the words of an address that has changed
+    since, each would be stored a second time from the address it has now. How many changed."""
+    if next_ids(db, "corpus.canonical_once")[0] != 1:
+        return 0
+    corpus, writes, changed = db[CorpusJob.COLLECTION], [], 0
+    for row in corpus.find({"url": {"$regex": r"^https://www\.(profession\.hu/allas/|reed\.co\.uk/jobs/)"}},
+                           {"url": 1, "canonical_url": 1}):
+        if (canon := canonical_url(row["url"])) != row.get("canonical_url"):
+            writes.append(UpdateOne({"_id": row["_id"]}, {"$set": {"canonical_url": canon}}))
+        if len(writes) == 1_000:
+            changed += corpus.bulk_write(writes, ordered=False).modified_count
+            writes = []
+    return changed + (corpus.bulk_write(writes, ordered=False).modified_count if writes else 0)
 
 
 def read_places_once(db: Database) -> int:

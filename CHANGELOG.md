@@ -14,6 +14,159 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-01, evening — Reed in its own site's order, a safety net from its sitemaps, Workday and Arbeitnow whole, every board measured
+
+The owner: "read into reed as much as possible deeper first and then daily safety net as well ... look into workday
+as well ... measure all the sources and that we are fetching all the newest jobs confirmed from all the sources",
+robots.txt aside where permission is given.
+
+**Reed.** Its API's search reaches 2,000 jobs (10,000 answers 500) in an order of its own. Its site's own list,
+`/jobs`, is newest first by when each job was shown, to the second (London time, no offset), 25 a page in 0.4 s,
+about 400 shown an hour, and goes back about 27 hours before sending its last page again. A run now reads that list
+back to its last full read (`http_apis.reed_list`; four pages a quarter-hour), takes the repeated page as its end,
+and the job's text still comes from the API. Its window is a day (24 h, from 48: its dates have a time now). Behind
+it, `_reed_sitemaps`: its three live-jobs sitemaps (107,793 jobs, 1.9 MB) say when they were rebuilt (twice a day,
+a 12-hour cache; they answer no "unchanged since" request), so each run asks only that, and after a rebuild every
+job changed in the window and not held is read from its own page, whose JobPosting has its title, company, place
+and whole text, one at a time (`http_apis.job_pages`, Profession's reader too): 80 in 23 s with no refusal, where four
+at once were refused (429) in a run's first seconds. It read them from the API at first, 8 at
+once: 1,231 in 19.9 s with no refusal the first time; the second, after 1,390, the API answered 403 (its limit is
+published nowhere; the same jobs read whole an hour later), the read's pool went on to ask for every job behind the
+first refused, each refused in turn, and the describer, which reads the list's jobs' texts from the same API and
+whose jobs are not shown until read, had 158 refused and counted against the jobs (two give a job up). The API is
+now the describer's alone; a 403 from a board's API is no answer about the posting (`postings._from_api`); and the
+first refusal of any page read ends the read, unfinished, the pages not begun never asked (`base.each_at_once`), so
+the next run reads on from the last full read. The sitemaps lag: files said rebuilt at 17:25 held nothing changed
+after 11:02, so the net cannot yet say whether the list lets anything past; it reads what the dev copy, whose list
+reading began at 15:02, never held: 5,864 of a day's 8,625, of which 9 of 11 read had been shown that day before
+15:02 and 2 were older jobs edited, never shown again. Its job sitemaps name the standard's namespace with "https://", its index with "http://": sitemaps are read
+by their tags' own names. Its page count is gone, the last but Workday's.
+
+**A job's number.** A Reed job's address differs between its site and its API where its title has an "&" ("amp"
+in one), as a Profession ad's changes when edited: `keys.canonical_url` makes both boards' addresses their number,
+`stored_urls` asks by address or canonical address, and `repository.canonical_once` (run by `python -m libs.db`,
+once ever) gives every stored Profession and Reed posting the new form, so none is stored twice at the switch.
+
+**Workday.** 1,398 of server_db's 2,417 Workday jobs were given up after two failed text reads, by whole runs at
+once (96 runs all failed, 124 all read, 148 mixed; weekdays the worst), and every one read whole when asked again
+from here, 150 straight after a poll of all 32 boards too, where the dev copy had given up 14 of 1,281. The server's
+own answer is in its log (`grep "describe:" logs/harvester.log`). Whatever it was, a refusal (429), a server's
+failure (5xx) or no answer (a timeout, a name the resolver gave up on) said nothing about the posting and was
+counted against it: now none is (`postings._no_answer`), and a board's refusal no longer stops every other board's
+texts for the run (the stop is LinkedIn's allowance alone). And a board was read at most five pages: Circle K listed
+630 jobs in four days and Hitachi 212, of which a run read 100 each. Each board is now read to its window's edge, a
+page repeated ending it; with that the page-count setting has no source left, and is gone from `libs.settings`, the
+admin API (`pages_per_cycle`) and Admin's sources table.
+
+**Arbeitnow, its API read whole.** Each of its API's pages is a slice of each of its five sites' lists (100 of
+the .com's, 50 each of .co.uk, .fr, .ch and .nl): 30 pages, 6,023 jobs of its last seven days, 2 MB a page as read
+but half a megabyte as sent, 10 MB in all. Each site's list is newest first only roughly: the .com's held 60 jobs
+under a day old among older ones, one 0.7 hours old on its 26th page of 27, so no page says the rest are older, and
+the runs that read its first pages held 2 of the 22 jobs of two hours. It is now read whole each run, a page every
+three seconds (`ARBEITNOW_PACE`), a minute and a half, and every job of the last day is kept. Its limit says 50
+and not over what time: read whole a page every two seconds twice a quarter-hour apart, it refused (429) the second
+time at its 26th page; a page every three, twice, it did not. Its pages come through a cache (up to half an hour
+old), which counts for nothing. The API carries each job's text, so no page of its own is read. Two other ways
+were tried and dropped. Its sitemaps, one per site with every job to the second, date a job by when it was last
+looked at, about 500 an hour (6,257 in a day): 16 of 16 changed in the last three hours and not held had gone
+up between August and November, so reading them stored old jobs as today's, and at the pace its site allows (one
+page every two seconds: it refused 59 in 8 s at 8 at once, and one a second from the 30th) each of eight runs read
+162 and ran out of time. And its job
+numbers are in no order of time (216 of 762 steps down on the .com, in date order).
+
+**An edited Profession ad keeps its day.** Its sitemaps list an ad at the moment it last changed, and 5 of 25
+changed in a day had gone up 1 to 20 days before. An ad is dated by its sitemap, to the second, where its page's
+JobPosting says it went up that day, and by its page's day otherwise (`http_apis._went_up`).
+
+**Himalayas lists a job late.** Of server_db's 2,037 in three days, half were first seen 50 minutes after their own
+time, nine in ten 104, 99 in 100 132: read back to its last full read, a run stopped at a page of such jobs, and
+held 12 of the 17 of four hours. It reads back two and a half hours past it (`HIMALAYAS_LATE`).
+
+**Measured.** `services.harvester.coverage` (`check_sources.py --complete HOURS`) reads each board's own list an
+hour further back than a run, and counts the jobs it listed in the window (to half an hour ago, in a country somebody
+picked) that are held by address, number or as another board's: it writes nothing. On server_db, which runs the code
+before these changes, the last 6 hours: Profession **51.1%** (453 of 887), Himalayas **71.4%** (175 of 245),
+Teamtailor 77.6% (38 of 49), Reed **80.1%** (1,827 of 2,281), Jobicy 84.2% (48 of 57), Workday 94.4% (268 of 284),
+Teaching Vacancies 94.5% (222 of 235); Arbeitnow, Ashby, Breezy, Feina Activa, Greenhouse, Just Join IT, Lever, No
+Fluff Jobs, Personio, Platsbanken, Recruitee, SmartRecruiters and Workable 100%; Remote OK and Working Nomads listed
+none in the window. With these changes, on the dev copy, the last 2.8 hours (twelve runs a quarter-hour apart, the
+last two with every change here): Reed 673 of 673, Teaching Vacancies 293 of 293, Just Join IT 183 of 183, Feina
+Activa 130 of 130, Himalayas 96 of 96, Profession 75 of 75, Platsbanken 41 of 41, Greenhouse 28, SmartRecruiters 11,
+Breezy 3, Recruitee 2, Lever 1 and Personio 1, all held; Workday 478 of 479 and Ashby 21 of 22, the one missing from
+each listed on its board after the board's last read (the dev copy reads 100 of its 253 Ashby boards a run, its cap
+on companies); Arbeitnow 102 of 102 over three hours once read after its cache had changed: it lists a job from half
+an hour to three hours after the job's own time, and its pages are up to 35 minutes old, so a check straight after a
+run counted 29 of 102, and the next read stored the other 73. Jobicy, No Fluff Jobs, Remote OK, Teamtailor, Workable
+and Working Nomads listed none in the window. Reed's check reads its list, so it cannot see what the list lets past:
+that is the sitemaps' net, which the dev copy, whose list reading began at 15:02, is still working through (828 and
+659 of 4,853 a run, one page at a time, no refusal).
+
+## 2026-12-01 — every board at once, each read back to its last full read, stored as it is read; Profession whole
+
+The owner asked why an engineer's job on Profession.hu (HM Arzenál, Nyírtelek, ad 3059176, up 2026-11-25) never
+arrived. Production (server_db, read only) held **6,271 of the 10,301 ads Profession listed (61%)**, and 45–60% of
+those created in the last ten days. The adapter read its RSS feed of the 15 newest ads every 15 minutes; at
+10:05–10:14 UTC on a Tuesday those 15 were four minutes. 74 runs had found all 15 new, so the feed had rolled past
+ads between runs, and the share held fell with how busy the board was: 90% of ads changed in a quarter-hour with five
+or fewer, 79% at 6–15, 72% at 16–30, 50% at 31 or more (the busiest had 102). The feed also sorts by a date an ad can
+carry before it goes live (3059170: a 25 November number, published on the 30th), so a late ad can sort below fifteen
+newer ones and never be in it; 3059176's neighbours 3059175/78 were stored by runs that were not full. robots.txt
+bars the feed's address (`Disallow: *?rss$`). Reed was measured too: 618 jobs dated that day in its first 2,000, 98 on
+the three pages a run reads, 77% held. Every board but LinkedIn was read eight at a time (`OUTER_CONCURRENCY`), the
+ten company-board families first in line, and nothing was stored until the slowest board was done.
+
+What changed, with the owner's brief ("each source starts to fetch at the same time ... fetch ALL the jobs ... read
+until a certain time or until we notice we already have jobs ... like how linkedin works"):
+
+- **Every board starts at once**, each in a thread of its own (`cycle._gather`); `OUTER_CONCURRENCY` is gone. The
+  company boards stay bounded by `ats.AT_ONCE` across all ten families, as before.
+- **Each list is read back to its last full read.** A board's mark is kept where LinkedIn's places keep theirs
+  (`swept_places`, by its key) and the window comes from the same rule, now `freshness.read_since`: the last read
+  to its end and one run before it, as far back as a posting can still be shown; the operator's window when it was
+  never read. A list kept newest first is walked page by page to the first page with nothing since then
+  (`base.newest_first`), however many pages that is: Himalayas (five pages were half an hour of a weekday
+  afternoon), Just Join IT, No Fluff Jobs, Teaching Vacancies (back to the day: its dates have none), Platsbanken and NAV (asked from then),
+  Findwork. A read that fails, runs out of the boards' share of the run, or gets a page twice (an offset a board
+  ignores) leaves its mark, so the next run reads back past it; a long gap widens the window kept to it. Their page
+  counts are gone from `DEFAULT_SOURCE_PAGES_PER_CYCLE` and from Admin; a page count stored for one is ignored.
+- **Stored as it is read.** An adapter yields a page, or a company board, at a time, and the reading thread stores
+  each batch then, one writer at a time so a job two boards list is kept once. Storing all of 1,194 real jobs took
+  0.46 s, so one writer is not what anybody waits for.
+- **Profession from its sitemaps.** `sitemap-listings-index-hu.xml` names 23 sitemaps, one a field, listing every live
+  ad with when it last changed (10,301 ads, 1.7 MB, each under 0.5 s; robots.txt points crawlers there). A field
+  unchanged since the last full read is not asked; an ad changed since then and not stored is read from its own page,
+  whose JobPosting gives its title, **company** (none of the 8,350 stored had one), town and whole text, 8 at a time
+  (1.3–1.8 s a page). A gone ad answers 301 to a search page (41 of 589) and is not followed. Profession's own
+  User-Agent, the RSS helpers and the city list go with the feed. A page's JobPosting inside a `@graph` is now read
+  (`postings._jsonld_objects`), which Profession's are.
+- **A Profession ad is its number** in the duplicate check (`keys.canonical_url`): its address is rewritten when the
+  ad is edited and was read with `/sponsored` while promoted, and 160 live ads were held under another address than
+  their sitemap's, 52 with `/sponsored`. Rows stored before keep their old canonical address, so an ad among those
+  edited after the deploy can be stored once more; they leave with the 30-day archive.
+- **Jobicy asks for 100**, the most it sends (100 were 41 minutes of a burst; it was 50), and says so when its
+  newest 100 all came after the last full read. `PLATFORM_DEFAULTS["jobicy"]`, a second 50 beside the setting, is gone.
+- **Logs**: one line a run, each board's listed/new and seconds; a board that stopped says after how many and why,
+  once (`__main__` no longer repeats it).
+
+Not changed here: **Reed**, whose API lists in an order of its own (read from its site's list since, in the entry
+above). **Adzuna** is held to its free calls. The **company boards** keep their own window and are not marked: each
+is read whole whenever it changed.
+
+Measured on the live sites from the laptop's dev copy (680 company boards, against production's ~14,000), one run of
+each: the old code fetched in 21.7 s, then stored for 80.1 s (3,026 new, the copy not harvested since 25 November),
+peak 629 MB. The new code with every board marked half an hour back: Profession found 753 ads changed in a day that
+the copy did not hold, 744 new, and read them until the boards' share ran out (4 pages at once); at 8 at once the next
+run read 548 more in 121 s with no refusal. Then at steady state, fetching and storing together: 19.3 s and 38.6 s
+(Lever's slow boards the longest), peak 409 and 301 MB; Profession read the 20 and then 14 ads changed since its last
+read, the second run's all new. With the company boards left out the job boards took 5.5 s in all; inside the run
+each takes about 3–10 s, the threads sharing one process's CPU to clean their texts, and the company boards' burst of
+names at a resolver slower than production's.
+
+On the deploy: Profession's first run reads the ads of the last 24 hours it does not hold (about 700 by the 61%), so
+it may take the boards' share of one run and finish in the next. Tests: 7 new, each failing on the last commit (every
+board at once; stored as read; read back to the last full read and past a failed one; Profession's sitemaps; a
+`@graph`; read past the old page counts; a page sent twice), and every adapter's test moved to batches.
+
 ## 2026-11-30, evening — the alerts of a window found by when they were sent
 
 server_db's slow-query log named `user_job_state` among the largest readers left once the features had moved: eleven

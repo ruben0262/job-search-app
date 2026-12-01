@@ -119,7 +119,7 @@ def test_a_fetch_that_returns_nothing_leaves_the_row_for_the_next_pass(repo):
     job_id = _board(corpus)
     corpus.set_description(job_id, "teaser")
 
-    report = describe_pending(corpus, FakeClient("", 429), linkedin=False)
+    report = describe_pending(corpus, FakeClient("", 200), linkedin=False)
 
     assert report.described == 0 and report.still_thin == 1
     assert _text(session, job_id) == "teaser"
@@ -394,6 +394,32 @@ def test_a_board_posting_that_says_it_is_closed_is_marked_closed(repo):
 
     assert get(session, CorpusJob, job_id).closed_at is not None
     assert report.closed == 1
+
+
+@pytest.mark.parametrize("answer", [429, 503, "timeout"])
+def test_a_board_that_did_not_answer_is_asked_again_however_often(repo, answer):
+    """A refusal, a server's failure or no answer at all counted as a page with no text, and two gave a live
+    job up for good: 1,398 of server_db's 2,417 Workday jobs, whose pages all read whole when asked again
+    (2026-12-01). None of them says anything about the posting; nor does one board's stop the rest."""
+    import httpx
+
+    corpus, session = repo
+    job_id, other = _board(corpus), _board(corpus)
+
+    class NoAnswer(FakeClient):
+        def get(self, url: str, **_: object) -> FakeResponse:
+            self.requested.append(url)
+            if answer == "timeout":
+                raise httpx.ReadTimeout("no answer")
+            return FakeResponse("", answer)
+
+    for _ in range(3):
+        client = NoAnswer()
+        report = describe_pending(corpus, client, linkedin=False)
+        assert (report.throttled, report.still_thin, report.abandoned) == (2, 0, 0)
+        assert len(client.requested) == 2, "one board's refusal did not stop the pass"
+    assert {job.id for job in corpus.awaiting_description(linkedin=False)} == {job_id, other}
+    assert get(session, CorpusJob, job_id).describe_failures in (None, 0)
 
 
 def test_a_board_refusing_us_is_not_a_posting_ending(repo):

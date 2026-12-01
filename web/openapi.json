@@ -4822,13 +4822,6 @@
             "title": "Source Min Age Hours",
             "type": "object"
           },
-          "source_pages_per_cycle": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Source Pages Per Cycle",
-            "type": "object"
-          },
           "source_queries_per_cycle": {
             "additionalProperties": {
               "type": "integer"
@@ -4866,7 +4859,6 @@
           "source_min_age_hours",
           "source_queries_per_cycle",
           "source_results_per_query",
-          "source_pages_per_cycle",
           "ats_companies_per_cycle",
           "describe_per_cycle",
           "proxy_exits",
@@ -5980,17 +5972,6 @@
             "title": "Name",
             "type": "string"
           },
-          "pages_per_cycle": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pages Per Cycle"
-          },
           "queries_per_cycle": {
             "anyOf": [
               {
@@ -6019,8 +6000,7 @@
           "hours",
           "min_age_hours",
           "queries_per_cycle",
-          "results_per_query",
-          "pages_per_cycle"
+          "results_per_query"
         ],
         "title": "SourceRow",
         "type": "object"

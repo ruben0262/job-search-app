@@ -7,6 +7,10 @@ lists nothing, fails, or leaves postings out is named.
 
     set -a; . certificates/dev.env; set +a          # or certificates/server.env on the server
     python deploy/scripts/check_sources.py [--linkedin]
+
+With `--complete HOURS`, no cycle: each board's own list read back further than a run reads it, and how many
+of the jobs it listed from HOURS ago to half an hour ago are held, with the first that are not
+(`services.harvester.coverage`). It reads the boards and the database, and writes nothing.
 """
 from __future__ import annotations
 
@@ -26,6 +30,7 @@ from libs.secrets import install
 from libs.tenant.repository import TenantRepository
 from services.harvester import linkedin
 from services.harvester.__main__ import source_configs_for
+from services.harvester.coverage import coverage
 from services.harvester.cycle import _run_source, run_cycle
 from services.harvester.source_config import ATS_SOURCES, union_locations
 
@@ -58,25 +63,30 @@ def _elsewhere(links, wanted) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--linkedin", action="store_true", help="also run the LinkedIn pass")
+    parser.add_argument("--complete", type=float, metavar="HOURS",
+                        help="no cycle: how many of each board's jobs of the last HOURS are held")
     args = parser.parse_args(argv)
     configure("check_sources")
     install()
     logging.getLogger().setLevel(logging.WARNING)
-    ensure_schema()
     db = database()
+    if args.complete:
+        return _complete(db, args.complete)
+    ensure_schema()
     corpus = CorpusRepository(db)
 
     listed: dict[str, list] = {}
     failed: dict[str, str] = {}
 
     def recording(source, cfg, repo):
+        found = listed.setdefault(source.key, [])
         try:
-            found = _run_source(source, cfg, repo)
+            for batch in _run_source(source, cfg, repo):
+                found += batch
+                yield batch
         except Exception as exc:
             failed[source.key] = f"{type(exc).__name__}: {exc}"[:120]
             raise
-        listed[source.key] = found
-        return found
 
     configs = source_configs_for(db)
     report = run_cycle(db, source_configs=configs, run_source=recording)
@@ -110,6 +120,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{key:16s} {len(links):7d} {_age(links):>8s} {stored:5d}/{len(links):<4d}  {note}")
     print(f"\ncycle: {report.links_found} links, {report.new_jobs} new, "
           f"{report.duplicates_total} already known")
+    return 0
+
+
+def _complete(db, hours: float) -> int:
+    """Each board's jobs of the last `hours` against what is held."""
+    print(f"\n{'board':18s} {'listed':>7s} {'held':>6s} {'share':>7s}  not held")
+    for each in sorted(coverage(db, source_configs_for(db), hours=hours), key=lambda each: each.source):
+        share = f"{each.held / each.listed:.1%}" if each.listed else "-"
+        note = each.failed or " ".join(each.missing[:3])
+        print(f"{each.source:18s} {each.listed:7d} {each.held:6d} {share:>7s}  {note}")
     return 0
 
 

@@ -50,7 +50,6 @@ PLATFORM_DEFAULTS: dict[str, dict] = {
     "himalayas": {"endpoint": "https://himalayas.app/jobs/api"},
     # RemoteOK rate-limits a burst from one IP; the delay is from the reference and is not a guess.
     "workingnomads": {"endpoint": "https://www.workingnomads.com/api/exposed_jobs/"},
-    "jobicy": {"count": 50},
     # The direct-ATS family. How many boards a run polls is the operator's (`ats_companies_per_cycle`) alone:
     # a 400 here as well was what a stored "every board" fell back to (2026-11-23).
     **{
@@ -98,7 +97,6 @@ def build_source_configs(
     *,
     env: Mapping[str, str] | None = None,
     freshness: Mapping[str, int] | None = None,
-    pages: Mapping[str, int] | None = None,
     results: Mapping[str, int] | None = None,
     queries: Mapping[str, int] | None = None,
     ats_companies: int | None = None,
@@ -139,10 +137,6 @@ def build_source_configs(
         # How many company boards one ATS cycle polls, 0 being every one: passed on as set, 0 included.
         if ats_companies is not None and source in ATS_SOURCES:
             cfg["max_companies"] = int(ats_companies)
-        # How deep a paginated source walks.
-        page_depth = (pages or {}).get(source)
-        if page_depth:
-            cfg["max_pages"] = int(page_depth)
         if source == "adzuna":
             cfg["countries"] = adzuna_countries(locations)
             # `queries_per_cycle`, not `results_per_query`: this is how many calls the source may make,

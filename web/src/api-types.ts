@@ -3848,10 +3848,6 @@ export interface components {
             source_min_age_hours: {
                 [key: string]: number;
             };
-            /** Source Pages Per Cycle */
-            source_pages_per_cycle: {
-                [key: string]: number;
-            };
             /** Source Queries Per Cycle */
             source_queries_per_cycle: {
                 [key: string]: number;
@@ -4277,8 +4273,6 @@ export interface components {
             min_age_hours: number;
             /** Name */
             name: string;
-            /** Pages Per Cycle */
-            pages_per_cycle: number | null;
             /** Queries Per Cycle */
             queries_per_cycle: number | null;
             /** Results Per Query */

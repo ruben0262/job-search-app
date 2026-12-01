@@ -19,6 +19,13 @@ _COMPANY_SUFFIX = {"inc", "ltd", "llc", "gmbh", "kft", "bv", "ag", "co", "corp",
 # job-boards.greenhouse.io and boards.greenhouse.io are the same board behind two hostnames.
 _GH_HOST = {"job-boards.greenhouse.io": "boards.greenhouse.io"}
 
+# A job's address on these two boards is its title (and company and town) and then its number, and the words
+# change: a Profession.hu ad's when it is edited, or with "/sponsored" after them while promoted (160 of the
+# 6,314 live ads held were stored under another address than their sitemap's, 52 with "/sponsored"), a Reed
+# job's between its site and its API (an "&" written "amp" in one). Its number is the job (2026-12-01).
+_BY_NUMBER = {"profession.hu": re.compile(r"/allas/[^/]*-(\d+)(?:/.*)?"),
+              "reed.co.uk": re.compile(r"/jobs/[^/]+/(\d+)/?")}
+
 
 def _norm_tokens(s: str) -> list[str]:
     """Lowercase, drop parenthesised groups, split on anything non-alphanumeric."""
@@ -44,4 +51,6 @@ def canonical_url(url: str) -> str | None:
         return None
     host = p.netloc.lower().removeprefix("www.")
     host = _GH_HOST.get(host, host)
+    if host in _BY_NUMBER and (job := _BY_NUMBER[host].fullmatch(p.path)):
+        return f"{host}/job/{job.group(1)}"
     return f"{host}{p.path.rstrip('/')}".lower()   # boards are case-insensitive on tokens

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from collections import Counter
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -16,12 +17,12 @@ from pymongo.errors import PyMongoError
 from libs.corpus.archive import archive_expired
 from libs.corpus.ats import AtsRepository
 from libs.corpus.ats_urls import tokens_from_urls
-from libs.corpus.freshness import platform_windows
+from libs.corpus.freshness import candidate_since, platform_windows, read_since
 from libs.corpus.geo import allows, posting_country, wanted_countries
 from libs.corpus.keys import content_key
 from libs.corpus.repository import TYPED, CorpusRepository
 from libs.db import lease
-from libs.db.models import CorpusJob
+from libs.db.models import CorpusJob, SweptPlace
 from libs.obs import Timings, audit, report_timings, timed
 from libs.settings import (
     ATS_DISCOVERY_LOOKBACK_HOURS,
@@ -35,8 +36,8 @@ from libs.tenant.repository import TenantRepository
 from services.harvester.describe import SHARED_LIMIT as DESCRIBE_PER_CYCLE_DEFAULT
 from services.harvester.describe import describe_pending
 from services.harvester.fetch import make_shared_client
-from services.harvester.source_config import ATS_SOURCES, union_locations
-from services.harvester.sources import OUTER_CONCURRENCY, REGISTRY, JobLink, Source
+from services.harvester.source_config import ATS_SOURCES, DEFAULT_HARVEST_WINDOW_HOURS, union_locations
+from services.harvester.sources import REGISTRY, JobLink, Source
 from services.harvester.sources.ats import FETCHERS, spellings
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,8 @@ class CycleReport:
     describe_outcomes: dict[str, int] = field(default_factory=dict)
     # Per source, so "the cycle found 200 links" cannot hide "and four of six sources found none".
     links_by_source: dict[str, int] = field(default_factory=dict)
+    new_by_source: dict[str, int] = field(default_factory=dict)
+    seconds_by_source: dict[str, float] = field(default_factory=dict)
     source_failures: dict[str, str] = field(default_factory=dict)
     # Company boards learned from posting URLs this cycle, not polled for.
     ats_tokens_found: int = 0
@@ -80,8 +83,8 @@ def harvest_lock(db: Database):
     return lease(db, "harvest", HARVEST_CYCLE_BUDGET_SECONDS)
 
 
-def _run_source(source: Source, cfg: dict, repo: AtsRepository) -> list[JobLink]:
-    """Invoke one adapter."""
+def _run_source(source: Source, cfg: dict, repo: AtsRepository) -> Iterable[list[JobLink]]:
+    """Invoke one adapter: the jobs it reads, a batch at a time."""
     kwargs = {"repo": repo} if source.needs_ats_repo else {}
     return source.adapter(cfg, logger, **kwargs)
 
@@ -92,7 +95,7 @@ def run_cycle(
     *,
     source_configs: dict[str, dict] | None = None,
     describe_limit: int = DESCRIBE_PER_CYCLE_DEFAULT,
-    run_source: Callable[[Source, dict, AtsRepository], list[JobLink]] = _run_source,
+    run_source: Callable[[Source, dict, AtsRepository], Iterable[list[JobLink]]] = _run_source,
     describe: bool = True,
 ) -> CycleReport:
     """Run one shared harvest cycle: every enabled board read whole for its window, what is new stored, the
@@ -117,19 +120,13 @@ def run_cycle(
             # A cycle with no active accounts keeps nothing, and reads like a healthy quiet run.
             logger.warning("harvest: no active accounts — this cycle keeps nothing")
 
-        # 2. Read every enabled board. LinkedIn is a pass of its own beside this one. The company boards stop
-        # at their share of the run, the boards asked longest ago first: the rest are the next run's first.
-        until = started + HARVEST_CYCLE_BUDGET_SECONDS * BOARDS_SHARE_OF_RUN
-        source_configs = {name: {**cfg, "until": until} if name in ATS_SOURCES else cfg
-                          for name, cfg in source_configs.items()}
+        # 2-5. Read every enabled board, all at once, and store what each reads as it arrives. LinkedIn is a
+        # pass of its own beside this one. The company boards stop at their share of the run, the boards asked
+        # longest ago first: the rest are the next run's first.
         with timed("gather", report.timings):
-            links = _gather(source_configs, ats, run_source, report)
-        report.links_found = len(links)
-
-        # 4-5. Dedup and upsert.
-        with timed("ingest", report.timings):
-            report.new_jobs = _ingest(corpus, links, report,
-                                      wanted=wanted_countries(union_locations(configs)))
+            _gather(db, corpus, source_configs, ats, run_source=run_source, report=report,
+                    wanted=wanted_countries(union_locations(configs)),
+                    until=started + HARVEST_CYCLE_BUDGET_SECONDS * BOARDS_SHARE_OF_RUN)
 
         # 5b. Fetch the postings' own text for rows that arrived with a thin snippet, and can still be shown.
         if describe:
@@ -211,41 +208,64 @@ def _warn_if_near_budget(elapsed: float, report: CycleReport) -> None:
         slowest[0] if slowest else "none", (slowest[1] / 60_000) if slowest else 0.0)
 
 
-def _gather(source_configs: dict[str, dict], ats: AtsRepository,
-            run_source: Callable[..., list[JobLink]], report: CycleReport) -> list[JobLink]:
-    """Read every enabled board, `OUTER_CONCURRENCY` of them at a time, the company boards among them: they
-    were read one family after another before anything else began, when the boards they ask are nine
-    different sites. What bounds them is how many boards are read at once (`sources.ats.AT_ONCE`)."""
+def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, dict], ats: AtsRepository, *,
+            run_source: Callable[..., Iterable[list[JobLink]]], report: CycleReport,
+            wanted: frozenset[str] | None, until: float) -> None:
+    """Read every enabled board at once, each in a thread of its own, and store each batch it reads the moment
+    it is read, one writer at a time so a job two boards list is kept once. Eight were read at a time until
+    2026-12-01, the company boards first in line, and nothing was stored before the slowest board was done.
+
+    A board's list is read back to its last full read (`freshness.read_since`, as LinkedIn's places are), and
+    kept by its window, widened to that read when the last one was longer ago. One read to its end is noted as
+    the next run's start; one that failed is not, so the next run reads back past it. The company boards are
+    read whole each time they changed, by their own window: they are not marked."""
     shared = [s for s in REGISTRY.values() if source_configs.get(s.key, {}).get("enabled")]
-    links: list[JobLink] = []
     if not shared:
         # Every source disabled looks exactly like every source finding nothing.
         logger.warning("harvest: no shared sources are enabled — nothing will be fetched")
+        return
+    now = datetime.now(UTC)
+    windows = platform_windows(db)
+    oldest = candidate_since(windows.max_age_hours, windows.source_min_ages, now=now)
+    marks = {row["_id"]: row["swept_at"]
+             for row in db[SweptPlace.COLLECTION].find({"_id": {"$in": [s.key for s in shared]}})}
+    storing = threading.Lock()
 
-    def _config_for(source: Source) -> dict:
-        return dict(source_configs.get(source.key, {}))
+    def read(source: Source) -> None:
+        cfg = {**source_configs[source.key], "until": until, "stored": corpus.stored_urls}
+        marked = source.key not in ATS_SOURCES
+        if marked:
+            most = float(cfg.get("max_age_hours") or DEFAULT_HARVEST_WINDOW_HOURS)
+            since = read_since(marks.get(source.key), now=now, most=most, oldest=oldest)
+            cfg.update(since=since, max_age_hours=max(most, (now - since).total_seconds() / 3600))
+        begun, listed, new = monotonic(), 0, 0
+        try:
+            for batch in run_source(source, cfg, ats):
+                listed += len(batch)
+                with storing:
+                    new += _ingest(corpus, batch, report, wanted=wanted)
+        except Exception as exc:                                    # noqa: BLE001
+            logger.warning("source %s stopped after %d listed, %d new, and is read back past this run next "
+                           "time: %s: %s", source.key, listed, new, type(exc).__name__, exc)
+            report.source_failures[source.key] = f"{type(exc).__name__}: {exc}"[:200]
+        else:
+            if marked:
+                db[SweptPlace.COLLECTION].update_one({"_id": source.key}, {"$set": {"swept_at": now}},
+                                                     upsert=True)
+            if not listed:
+                logger.warning("source %s returned nothing: down, or nothing in its window", source.key)
+        with storing:
+            report.links_by_source[source.key] = listed
+            report.new_by_source[source.key] = new
+            report.seconds_by_source[source.key] = round(monotonic() - begun, 1)
+            report.links_found += listed
+            report.new_jobs += new
 
-    if shared:
-        with ThreadPoolExecutor(max_workers=min(OUTER_CONCURRENCY, len(shared))) as pool:
-            futures = {pool.submit(run_source, s, _config_for(s), ats): s for s in shared}
-            for future, source in futures.items():
-                try:
-                    found = future.result()
-                except Exception as exc:                            # noqa: BLE001
-                    logger.warning("source %s failed: %s", source.key, exc)
-                    report.source_failures[source.key] = str(exc)[:200]
-                else:
-                    _record_source(report, source, found, links)
-    return links
-
-
-def _record_source(report: CycleReport, source: Source, found: list[JobLink],
-                   links: list[JobLink]) -> None:
-    """Collect a source's results, and say so when a source that was asked returns nothing."""
-    links.extend(found)
-    report.links_by_source[source.key] = len(found)
-    if not found:
-        logger.warning("source %s returned nothing: down, or nothing in its window", source.key)
+    with ThreadPoolExecutor(max_workers=len(shared)) as pool:
+        list(pool.map(read, shared))
+    logger.info("harvest: by source, listed/new in seconds: %s", {
+        key: f"{report.links_by_source[key]}/{report.new_by_source[key]} in {report.seconds_by_source[key]}s"
+        for key in sorted(report.links_by_source)})
 
 
 def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleReport, *,

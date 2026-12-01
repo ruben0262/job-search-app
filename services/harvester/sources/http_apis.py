@@ -7,16 +7,17 @@ Field maps and quirks below were confirmed against the live APIs (2026-06/07):
   Himalayas        GET  jobs/api?limit=                          pubDate (epoch s)              job["applicationLink"]  (remote-focused)
   JustJoin.it      GET  candidate-api/offers?from=&itemsCount= (newest first)  publishedAt (ISO)  justjoin.it/job-offer/slug workplaceType
   NoFluffJobs      POST search/posting (rawSearch body)          posted (epoch ms)              nofluffjobs.com/job/url fullyRemote=bool
-  WorkingNomads    GET  RSS feed per category                    pubDate (RFC 2822)             <link>                  (all remote)
-  Profession.hu    GET  /allasok/1,0,0,<kw>?rss (keyword RSS)    pubDate (RFC 2822)             <guid>                  (HU on-site mostly)
-  Arbeitnow        GET  api/job-board-api?page= (no date order)   created_at (epoch s)           job["url"]              (Europe, DE most)
+  WorkingNomads    GET  api/exposed_jobs/ (the whole board)      pub_date (ISO)                 url                     (all remote)
+  Profession.hu    GET  sitemap-listings-*-hu.xml, then each new ad's page   lastmod, else its page's day   <loc>   (HU on-site mostly)
+  Arbeitnow        GET  api/job-board-api?page= (whole, no date order)  created_at (epoch s)           job["url"]              (Europe, DE most)
   Remote OK        GET  api (the whole board, its terms first)   date (ISO)                     job["url"]              (all remote)
   Platsbanken      GET  search?published-after=&sort=pubdate-desc  publication_date (Stockholm)  webpage_url             (Sweden, CC0)
-  Reed             GET  api/1.0/search?resultsToSkip= (own order) date (dd/mm/yyyy, no time)     jobUrl                  (UK, key)
+  Reed             GET  jobs?pageno= (its site's list), sitemaps  displayDate (London)           url                     (UK, key)
 
-Every adapter applies the client-side recency filter (max_age_hours) on the
-source's own date field, never raises (logs + returns [] on failure), and caps
-output so one source can't flood the queue.
+Every adapter is a generator (`base`): it yields what it reads a page at a time, keeps what went up inside its
+window (`max_age_hours`) by the source's own date, reads a list kept newest first back to the last full read
+(`since`, `base.newest_first`) however many pages that is, and raises when it could not read to its end, which the
+run says and the next run reads back past.
 
 **Five adapters were removed on 2026-08-04** — Remotive, Arbeitnow, RemoteOK, WeWorkRemotely and
 DreamJobs — along with the VC-board module. Each was pinged from the production box with a real
@@ -41,27 +42,36 @@ user's proxy.
 """
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
-import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party feeds
+import time
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime, parsedate_to_datetime
+from time import monotonic
 from typing import Any
-from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-import httpx
+import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party feeds
 
-from libs.corpus.filters import epoch_to_iso, is_within_hours
-from libs.corpus.postings import strip_html
+from libs.corpus.filters import epoch_to_iso, is_within_hours, parse_date
+from libs.corpus.postings import jsonld_posting, strip_html
 from libs.settings import DEFAULT_SOURCE_QUERIES_PER_CYCLE
 from services.harvester.fetch import make_shared_client
-from services.harvester.sources.base import JobLink, turn
+from services.harvester.sources.base import (
+    JobLink,
+    Unfinished,
+    each_at_once,
+    is_since,
+    newest_first,
+    since_of,
+    turn,
+)
 
 # What a JSON API is asked for; the rest of every request's headers is `PAGE_HEADERS` (`fetch._options`).
 _JSON = {"Accept": "application/json"}
-_TIMEOUT = httpx.Timeout(30.0)
 
 
 # Every board here is read whole: each job it lists in its window is kept, and people's words are matched
@@ -72,138 +82,123 @@ _TIMEOUT = httpx.Timeout(30.0)
 
 # Himalayas answers at most 20 jobs a page, whatever `limit` asks for (measured 2026-11-03).
 HIMALAYAS_PAGE = 20
+# How long after its own time a Himalayas job can first be listed: of server_db's 2,037 in three days, half 50
+# minutes after, nine in ten 104, 99 in 100 132 (2026-12-01). A run reads back that much past its last full read,
+# where reading back to it lost 5 of the 17 of four hours.
+HIMALAYAS_LATE = timedelta(minutes=150)
 
 
-def gather_himalayas(cfg: dict[str, Any], logger) -> list[JobLink]:
-    """Himalayas' whole list, newest first, 20 a page, until a page is older than the window or
-    `max_pages` (`source_pages_per_cycle`) are read: ~2,000 new jobs a day, so five pages are its last
-    hour (measured 2026-11-03), and a run comes every fifteen minutes. A search per word cost a request per
-    word, 20 jobs each; the list costs the same however many words there are.
+def gather_himalayas(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Himalayas' whole list, newest first, 20 a page, back to the last full read and `HIMALAYAS_LATE` before it: a
+    page was six minutes of a Tuesday afternoon (2026-12-01), when five pages a run, the most it was read to before,
+    were half an hour.
+    A search per word cost a request per word, 20 jobs each; the list costs the same however many words there are.
     """
     endpoint = cfg.get("endpoint", "https://himalayas.app/jobs/api")
     max_age = cfg.get("max_age_hours", 24)
-    out: list[JobLink] = []
     with make_shared_client() as client:
-        for page in range(int(cfg.get("max_pages", 1))):
-            try:
-                jobs = client.get(endpoint, params={"limit": HIMALAYAS_PAGE, "offset": page * HIMALAYAS_PAGE}
-                                  ).raise_for_status().json().get("jobs", [])
-            except Exception as exc:
-                logger.warning("himalayas page %d failed: %s", page, exc)
-                break
+        def page(number: int) -> list[dict]:
+            return client.get(endpoint, params={"limit": HIMALAYAS_PAGE, "offset": number * HIMALAYAS_PAGE}
+                              ).raise_for_status().json().get("jobs", [])
+
+        for jobs in newest_first(page, lambda j: epoch_to_iso(j.get("pubDate")), since_of(cfg) - HIMALAYAS_LATE,
+                                 size=HIMALAYAS_PAGE, until=cfg.get("until")):
+            out = []
             for j in jobs:
                 iso = epoch_to_iso(j.get("pubDate"))
-                if not is_within_hours(iso, max_age):
-                    continue
-                text = _striptags(j.get("description")) or j.get("excerpt", "")
                 url = j.get("applicationLink") or j.get("guid")
-                if not url:
+                if not url or not is_within_hours(iso, max_age):
                     continue
                 loc = j.get("locationRestrictions") or []
                 out.append(JobLink(
                     url=url, title=j.get("title", ""), company=j.get("companyName", ""),
                     location=", ".join(loc) if isinstance(loc, list) else str(loc),
-                    source="himalayas", date_posted=iso, snippet=text,
-                    is_remote=True,
-                ))
-            if len(jobs) < HIMALAYAS_PAGE or not is_within_hours(epoch_to_iso(jobs[-1].get("pubDate")), max_age):
-                break
-    return out
+                    source="himalayas", date_posted=iso,
+                    snippet=_striptags(j.get("description")) or j.get("excerpt", ""), is_remote=True))
+            yield out
 
 
 # ── JustJoin.it (v2 cursor API) ──────────────────────────────────────
 
-def gather_justjoinit(cfg: dict[str, Any], logger) -> list[JobLink]:
-    """Just Join IT's own offer API, newest first, `itemsCount` a page from the cursor `from`.
+def gather_justjoinit(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Just Join IT's own offer API, newest first by `publishedAt`, `itemsCount` a page from the cursor `from`, back
+    to the last full read. One run added 323 offers in the three days to 2026-12-01, past the 300 three pages held.
 
     Moved 2026-11-02: `api.justjoin.it/v2/user-panel/offers/by-cursor` has answered 503 to everything
     since 2026-11-01, and the site itself reads `justjoin.it/api/candidate-api/offers`, which carries the
-    same records. About ten offers go up an hour, so the walk goes page by page until an offer is older
-    than the window, at most `max_pages` (`source_pages_per_cycle`). A page that fails keeps the ones
-    already read."""
+    same records."""
     endpoint = cfg.get("endpoint", "https://justjoin.it/api/candidate-api/offers")
     max_age = cfg.get("max_age_hours", 24)
     per_page = int(cfg.get("per_page", 100))
-    out: list[JobLink] = []
-    data: list[dict] = []
-    try:
-        with make_shared_client() as client:
-            for page in range(int(cfg.get("max_pages", 1))):
-                batch = client.get(endpoint, params={"from": page * per_page, "itemsCount": per_page}
-                                   ).raise_for_status().json().get("data", [])
-                data += batch
-                if len(batch) < per_page or not is_within_hours(batch[-1].get("publishedAt"), max_age):
-                    break
-    except Exception as exc:
-        logger.warning("justjoinit fetch failed after %d offer(s): %s", len(data), exc)
-    for j in data:
-        posted = j.get("publishedAt") or j.get("lastPublishedAt")
-        if not is_within_hours(posted, max_age):
-            continue
-        skills = " ".join(s.get("name", "") for s in (j.get("requiredSkills") or []) if isinstance(s, dict))
-        slug = j.get("slug")
-        if not slug:
-            continue
-        # workplaceType is exact: remote / hybrid / office. Hybrid must not become
-        # is_remote=False (reads as on-site) — tag the location instead.
-        wt = (j.get("workplaceType") or "").lower()
-        loc = j.get("city", "") or ""
-        if wt == "hybrid":
-            loc = f"{loc} (Hybrid)".strip()
-        out.append(JobLink(
-            url=f"https://justjoin.it/job-offer/{slug}", title=j.get("title", ""),
-            company=j.get("companyName", ""), location=loc,
-            source="justjoinit", date_posted=posted, snippet=skills,
-            is_remote=(True if wt == "remote" else (False if wt == "office" else None)),
-        ))
-    return out
+    with make_shared_client() as client:
+        def page(number: int) -> list[dict]:
+            return client.get(endpoint, params={"from": number * per_page, "itemsCount": per_page}
+                              ).raise_for_status().json().get("data", [])
+
+        for offers in newest_first(page, lambda j: j.get("publishedAt"), since_of(cfg), size=per_page,
+                                   until=cfg.get("until")):
+            out = []
+            for j in offers:
+                posted = j.get("publishedAt") or j.get("lastPublishedAt")
+                slug = j.get("slug")
+                if not slug or not is_within_hours(posted, max_age):
+                    continue
+                skills = " ".join(s.get("name", "") for s in (j.get("requiredSkills") or []) if isinstance(s, dict))
+                # workplaceType is exact: remote / hybrid / office. Hybrid must not become
+                # is_remote=False (reads as on-site) — tag the location instead.
+                wt = (j.get("workplaceType") or "").lower()
+                loc = j.get("city", "") or ""
+                if wt == "hybrid":
+                    loc = f"{loc} (Hybrid)".strip()
+                out.append(JobLink(
+                    url=f"https://justjoin.it/job-offer/{slug}", title=j.get("title", ""),
+                    company=j.get("companyName", ""), location=loc,
+                    source="justjoinit", date_posted=posted, snippet=skills,
+                    is_remote=(True if wt == "remote" else (False if wt == "office" else None)),
+                ))
+            yield out
 
 
 # ── NoFluffJobs (POST search) ────────────────────────────────────────
 
-def gather_nofluffjobs(cfg: dict[str, Any], logger) -> list[JobLink]:
-    """No Fluff Jobs' whole list, newest first by when each posting went up or was last renewed: 19,629
-    postings over 130 pages, and every one renewed in the last hour on the first four (measured
-    2026-11-04; the whole list read in 36 s). A run walks from the first page until a page has nothing
-    renewed inside the window, at most `max_pages`, and keeps every posting that went up inside it. The
-    page number goes in the address; in the body it is ignored. Config keys: `cities` (optional),
-    `source_label` (default nofluffjobs).
+def gather_nofluffjobs(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """No Fluff Jobs' whole list, newest first by when each posting went up or was last renewed: 17,835 postings
+    over 131 pages, a page about 45 minutes (2026-12-01). A run walks from the first page back to the last full
+    read, by the time a posting was renewed, and keeps every posting that went up inside its window. The page
+    number goes in the address; in the body it is ignored. Config keys: `cities` (optional), `source_label`
+    (default nofluffjobs).
     """
     endpoint = cfg.get("endpoint", "https://nofluffjobs.com/api/search/posting")
     max_age = cfg.get("max_age_hours", 24)
     cities = cfg.get("cities") or []
     label = cfg.get("source_label", "nofluffjobs")
     criteria: dict[str, Any] = {"city": [c.lower() for c in cities]} if cities else {}
-    postings: list[dict] = []
-    with make_shared_client(headers={**_JSON, "Content-Type": "application/json"}, follow_redirects=True) as client:
-        for page in range(1, int(cfg.get("max_pages", 1)) + 1):
-            try:
-                batch = client.post(endpoint, params={"page": page, "salaryCurrency": cfg.get("currency", "PLN"),
-                                                      "salaryPeriod": "month", "region": "pl"},
-                                    json={"criteriaSearch": criteria, "page": page}).raise_for_status().json().get("postings") or []
-            except Exception as exc:
-                logger.warning("%s page %d failed: %s", label, page, exc)
-                break
-            postings += batch
-            if not any(is_within_hours(epoch_to_iso(j.get("renewed") or j.get("posted")), max_age) for j in batch):
-                break
-    out: list[JobLink] = []
     seen: set[str] = set()
-    for j in postings:
-        slug = j.get("url")
-        iso = epoch_to_iso(j.get("posted"))
-        if not slug or slug in seen or not is_within_hours(iso, max_age):
-            continue
-        seen.add(slug)
-        title = j.get("title", "")
-        out.append(JobLink(
-            url=f"https://nofluffjobs.com/job/{slug}", title=title,
-            company=j.get("name", ""), location=_nofluffjobs_place(j.get("location")), source=label,
-            date_posted=iso, snippet=title,
-            # fullyRemote=false could be hybrid — unknown, not on-site.
-            is_remote=(True if j.get("fullyRemote") else None),
-        ))
-    return out
+    with make_shared_client(headers={**_JSON, "Content-Type": "application/json"}, follow_redirects=True) as client:
+        def page(number: int) -> list[dict]:
+            return client.post(endpoint, params={"page": number + 1, "salaryCurrency": cfg.get("currency", "PLN"),
+                                                 "salaryPeriod": "month", "region": "pl"},
+                               json={"criteriaSearch": criteria, "page": number + 1}
+                               ).raise_for_status().json().get("postings") or []
+
+        for postings in newest_first(page, lambda j: epoch_to_iso(j.get("renewed") or j.get("posted")),
+                                     since_of(cfg), until=cfg.get("until")):
+            out = []
+            for j in postings:
+                slug = j.get("url")
+                iso = epoch_to_iso(j.get("posted"))
+                if not slug or slug in seen or not is_within_hours(iso, max_age):
+                    continue
+                seen.add(slug)
+                title = j.get("title", "")
+                out.append(JobLink(
+                    url=f"https://nofluffjobs.com/job/{slug}", title=title,
+                    company=j.get("name", ""), location=_nofluffjobs_place(j.get("location")), source=label,
+                    date_posted=iso, snippet=title,
+                    # fullyRemote=false could be hybrid — unknown, not on-site.
+                    is_remote=(True if j.get("fullyRemote") else None),
+                ))
+            yield out
 
 
 def _nofluffjobs_place(location: Any) -> str:
@@ -219,82 +214,24 @@ def _nofluffjobs_place(location: Any) -> str:
     return ", ".join(part for part in ((there or {}).get("city", ""), country) if part)
 
 
-# ── RSS date helper ───────────────────────────────────────────────────
-
-def _rss_date_to_iso(date_str: str | None) -> str | None:
-    """Convert RFC 2822 RSS pubDate to ISO-8601 string (returns None on failure)."""
-    if not date_str:
-        return None
-    try:
-        return parsedate_to_datetime(date_str.strip()).isoformat()
-    except Exception:
-        return date_str  # pass through to is_within_hours which handles various formats
-
-
-
-# ── RSS parsing (tolerant) ────────────────────────────────────────────
-_RSS_ENTITY_RE = re.compile(r"&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)")
-_RSS_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
-
-
-def _rss_root(resp, feed_url: str, logger, label: str):
-    """Parse an RSS body into an ElementTree root, tolerating the malformed feeds seen in the
-    wild: bare `&` ampersands (WorkingNomads), stray control chars, a BOM, or an empty body
-    (WeWorkRemotely sometimes returns nothing). Returns None on failure — logged, so the caller
-    just skips that feed instead of raising. Empty bodies log at INFO (transient, not a bug);
-    only genuinely unparseable XML (after a repair pass) warns."""
-    text = (resp.text or "").lstrip("﻿").strip()
-    if not text:
-        logger.info("%s feed %s: empty response (HTTP %s) — skipping", label, feed_url, resp.status_code)
-        return None
-    try:
-        return ET.fromstring(text)
-    except ET.ParseError:
-        # Repair pass: escape bare ampersands + drop invalid XML control chars, then retry once.
-        repaired = _RSS_CTRL_RE.sub("", _RSS_ENTITY_RE.sub("&amp;", text))
-        try:
-            return ET.fromstring(repaired)
-        except ET.ParseError as exc:
-            logger.warning("%s feed %s: unparseable RSS even after repair (%s) — skipping",
-                           label, feed_url, exc)
-            return None
-
-
-# ── generic RSS gather (WeWorkRemotely + Working Nomads share everything but the
-#    title format, so one loop + a per-source title parser) ─────────────────────
-
-def gather_workingnomads(cfg: dict[str, Any], logger) -> list[JobLink]:
+def gather_workingnomads(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Working Nomads public JSON API (/api/exposed_jobs/) — all-remote board.
 
     Reprobed 2026-07-23: the old RSS feeds (`?category=...&format=rss`) now 301-redirect to HTML
-    and no longer parse. `GET /api/exposed_jobs/` returns the full current listing (~44 jobs) as a
-    JSON array — no auth. Field map: `url` (direct), `title`, `company_name`, `description` (HTML),
-    `tags` (comma string), `location` (free text, e.g. "REMOTE, Canada"/"Germany"/"Global"),
-    `pub_date` ISO-8601 with tz offset. Every job is kept, its words matched here; recency on
-    pub_date. is_remote=True (remote-only board)."""
+    and no longer parse. `GET /api/exposed_jobs/` returns the full current listing (36 jobs over three
+    weeks, 2026-12-01) as a JSON array — no auth, so one request is all of it. Field map: `url` (direct),
+    `title`, `company_name`, `description` (HTML), `tags` (comma string), `location` (free text, e.g.
+    "REMOTE, Canada"/"Germany"/"Global"), `pub_date` ISO-8601 with tz offset. is_remote=True (remote-only board)."""
     endpoint = cfg.get("endpoint", "https://www.workingnomads.com/api/exposed_jobs/")
     max_age = cfg.get("max_age_hours", 24)
-    out: list[JobLink] = []
-    try:
-        with make_shared_client() as client:
-            data = client.get(endpoint).raise_for_status().json()
-    except Exception as exc:
-        logger.warning("workingnomads fetch failed: %s", exc)
-        return out
-    for j in (data if isinstance(data, list) else []):
-        iso = j.get("pub_date")
-        if not is_within_hours(iso, max_age):
-            continue
-        title = (j.get("title") or "").strip()
-        desc = _striptags(j.get("description"))
-        url = (j.get("url") or "").strip()
-        if not url:
-            continue
-        out.append(JobLink(
-            url=url, title=title, company=(j.get("company_name") or "").strip(),
-            location=(j.get("location") or "Remote").strip(), source="workingnomads",
-            date_posted=iso, snippet=desc, is_remote=True))
-    return out
+    with make_shared_client() as client:
+        data = client.get(endpoint).raise_for_status().json()
+    yield [JobLink(url=j["url"].strip(), title=(j.get("title") or "").strip(),
+                   company=(j.get("company_name") or "").strip(),
+                   location=(j.get("location") or "Remote").strip(), source="workingnomads",
+                   date_posted=j.get("pub_date"), snippet=_striptags(j.get("description")), is_remote=True)
+           for j in (data if isinstance(data, list) else [])
+           if (j.get("url") or "").strip() and is_within_hours(j.get("pub_date"), max_age)]
 
 
 def _striptags(html: str | None) -> str:
@@ -305,90 +242,75 @@ def _striptags(html: str | None) -> str:
 
 # ── Jobicy ────────────────────────────────────────────────────────────
 
-def gather_jobicy(cfg: dict[str, Any], logger) -> list[JobLink]:
+# The most Jobicy sends a request, whatever `count` asks for (2026-12-01).
+JOBICY_MOST = 100
+
+def gather_jobicy(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Jobicy public JSON API (jobicy.com/api/v2/remote-jobs) — free, no auth, all remote.
 
-    One GET per configured tag (?tag=<t>&count=<n>), the newest first: 100 reach back about six hours
-    (measured 2026-11-03). Every job is kept. Where it may be done (`jobGeo`, "USA" or "Anywhere") is
-    its location, which each person's countries judge: a fixed list of regions to keep, the reference
-    instance's own Europe and Hungary, dropped every other person's.
+    One GET per configured tag (?tag=<t>&count=<n>), the newest first, at most 100 a request and no page after
+    it: 100 were 41 minutes of a burst on 2026-12-01, so a list whose oldest job is newer than the last full read
+    may have lost the ones between, and says so. Every job is kept. Where it may be done (`jobGeo`, "USA" or
+    "Anywhere") is its location, which each person's countries judge.
     """
     endpoint = cfg.get("endpoint", "https://jobicy.com/api/v2/remote-jobs")
     max_age = cfg.get("max_age_hours", 24)
-    count = int(cfg.get("count", 50))
-    tags: list[str] = cfg.get("tags", []) or [""]
-    out: list[JobLink] = []
+    count = int(cfg.get("count", JOBICY_MOST))
+    since = since_of(cfg)
     seen: set[str] = set()
     with make_shared_client() as client:
-        for tag in tags:
-            params = {"count": count}
-            if tag:
-                params["tag"] = tag
-            try:
-                jobs = client.get(endpoint, params=params).raise_for_status().json().get("jobs", [])
-            except Exception as exc:
-                logger.warning("jobicy tag %r failed: %s", tag, exc)
-                continue
+        for tag in cfg.get("tags", []) or [""]:
+            jobs = client.get(endpoint, params={"count": count, **({"tag": tag} if tag else {})}
+                              ).raise_for_status().json().get("jobs", [])
+            if len(jobs) >= count and all(is_since(j.get("pubDate"), since) for j in jobs):
+                logger.warning("jobicy%s: its %d newest all went up after the last full read at %s, so jobs between "
+                               "may be missing", f" tag {tag!r}" if tag else "", len(jobs), f"{since:%Y-%m-%d %H:%M} UTC")
+            out = []
             for j in jobs:
                 url = j.get("url")
-                if not url or url in seen:
+                if not url or url in seen or not is_within_hours(j.get("pubDate"), max_age):
                     continue
-                iso = j.get("pubDate")
-                if not is_within_hours(iso, max_age):
-                    continue
-                # The whole text: the excerpt is 150 characters, and kept as the job's text it was never
-                # read in full, as anything past `MIN_DESCRIPTION` counts as described.
-                text = _striptags(j.get("jobDescription") or j.get("jobExcerpt"))
-                title = j.get("jobTitle", "")
                 seen.add(url)
                 out.append(JobLink(
-                    url=url, title=title, company=j.get("companyName", ""),
-                    location=j.get("jobGeo") or "Remote", source="jobicy",
-                    date_posted=iso, snippet=text, is_remote=True,
-                ))
-    return out
+                    url=url, title=j.get("jobTitle", ""), company=j.get("companyName", ""),
+                    location=j.get("jobGeo") or "Remote", source="jobicy", date_posted=j.get("pubDate"),
+                    # The whole text: the excerpt is 150 characters, and kept as the job's text it was never
+                    # read in full, as anything past `MIN_DESCRIPTION` counts as described.
+                    snippet=_striptags(j.get("jobDescription") or j.get("jobExcerpt")), is_remote=True))
+            yield out
 
 
 # ── Findwork.dev ──────────────────────────────────────────────────────
 
-def gather_findwork(cfg: dict[str, Any], logger) -> list[JobLink]:
+def gather_findwork(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Findwork.dev API (findwork.dev/api/jobs/) — dev-focused, remote flag. Requires a FREE
-    token: set FINDWORK_API_KEY in .env. Disabled (returns []) when the key is absent."""
+    token: set FINDWORK_API_KEY in .env. Disabled (nothing read) when the key is absent. Its whole list, newest
+    first, back to the last full read. Unmeasured: no key here."""
     token = os.environ.get("FINDWORK_API_KEY") or cfg.get("api_key") or ""
     if not token:
         logger.info("findwork: no FINDWORK_API_KEY set — skipping (free key at findwork.dev/developers/ after sign-in)")
-        return []
+        return
     endpoint = cfg.get("endpoint", "https://findwork.dev/api/jobs/")
     max_age = cfg.get("max_age_hours", 24)
-    headers = {**_JSON, "Authorization": f"Token {token}"}
-    out: list[JobLink] = []
     seen: set[str] = set()
-    # Its whole list, newest first, page by page until a page is older than the window, at most
-    # `max_pages`. It was asked for "python", "backend" and "golang" only. Unmeasured: no key here.
-    with make_shared_client(headers=headers, follow_redirects=True) as client:
-        for page in range(1, int(cfg.get("max_pages", 1)) + 1):
-            try:
-                results = client.get(endpoint, params={"sort_by": "date", "page": page}).raise_for_status().json().get("results", [])
-            except Exception as exc:
-                logger.warning("findwork page %d failed: %s", page, exc)
-                break
+    with make_shared_client(headers={**_JSON, "Authorization": f"Token {token}"}, follow_redirects=True) as client:
+        def page(number: int) -> list[dict]:
+            return client.get(endpoint, params={"sort_by": "date", "page": number + 1}
+                              ).raise_for_status().json().get("results", [])
+
+        for results in newest_first(page, lambda j: j.get("date_posted"), since_of(cfg), until=cfg.get("until")):
+            out = []
             for j in results:
                 url = (j.get("url") or "").strip()
-                if not url or url in seen:
-                    continue
-                iso = j.get("date_posted")
-                if not is_within_hours(iso, max_age):
+                if not url or url in seen or not is_within_hours(j.get("date_posted"), max_age):
                     continue
                 seen.add(url)
                 out.append(JobLink(
                     url=url, title=j.get("role", ""), company=j.get("company_name", ""),
                     location=j.get("location") or "Remote", source="findwork",
-                    date_posted=iso, snippet=_striptags(j.get("text")),
-                    is_remote=(True if j.get("remote") else None),
-                ))
-            if not results or not is_within_hours(results[-1].get("date_posted"), max_age):
-                break
-    return out
+                    date_posted=j.get("date_posted"), snippet=_striptags(j.get("text")),
+                    is_remote=(True if j.get("remote") else None)))
+            yield out
 
 
 # ── Adzuna ────────────────────────────────────────────────────────────
@@ -406,31 +328,31 @@ ADZUNA_COUNTRIES: frozenset[str] = frozenset({
 # while the code reads another, with nothing erroring.
 
 
-def gather_adzuna(cfg: dict[str, Any], logger) -> list[JobLink]:
+def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Adzuna aggregator API — broad EU coverage, native recency (max_days_old). Requires FREE
     credentials: set ADZUNA_APP_ID and ADZUNA_APP_KEY in .env. Disabled when either is absent.
 
     One GET per country somebody picked, with no word: its newest `results_per_page` jobs. The free
     tier allows ~250 calls a day against a run every fifteen minutes, so `max_queries` countries are
     asked a run and the rest on the next (`turn`): a whole country is more than the tier can read, so
-    each is read at its newest. Unmeasured: no key here. is_remote is left None (Adzuna has no exact
-    remote flag) so the workplace filter decides."""
+    each is read at its newest: the one board here that is not read back to its last full read, by its plan.
+    Unmeasured: no key here. is_remote is left None (Adzuna has no exact remote flag) so the workplace filter
+    decides."""
     app_id = os.environ.get("ADZUNA_APP_ID") or cfg.get("app_id") or ""
     app_key = os.environ.get("ADZUNA_APP_KEY") or cfg.get("app_key") or ""
     if not (app_id and app_key):
         logger.info("adzuna: ADZUNA_APP_ID/ADZUNA_APP_KEY not set — skipping (free key at developer.adzuna.com)")
-        return []
+        return
     max_age = cfg.get("max_age_hours", 24)
     per_page = int(cfg.get("results_per_page", 50))
     countries: list[str] = [c for c in cfg.get("countries") or [] if c in ADZUNA_COUNTRIES]
     if not countries:
         logger.warning("adzuna: nobody has picked a country Adzuna serves — asking for nothing this cycle")
-        return []
+        return
     budget = int(cfg.get("max_queries") or DEFAULT_SOURCE_QUERIES_PER_CYCLE["adzuna"])
     asked = [countries[index] for index in turn(len(countries), budget)]
 
     max_days = max(1, round(max_age / 24))
-    out: list[JobLink] = []
     seen: set[str] = set()
     with make_shared_client(headers=_JSON, follow_redirects=True) as client:
         for country in asked:
@@ -442,6 +364,7 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> list[JobLink]:
             except Exception as exc:
                 logger.warning("adzuna %s failed: %s", country, exc)
                 continue
+            out = []
             for j in results:
                 url = (j.get("redirect_url") or "").strip()
                 if not url or url in seen:
@@ -457,150 +380,166 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> list[JobLink]:
                     source="adzuna", date_posted=iso,
                     snippet=_striptags(j.get("description")), is_remote=None,
                 ))
-    return out
+            yield out
 
 
-# ── Profession.hu (Hungary's market-leading board, ~80% share) ────────
+# ── Profession.hu, read from its sitemaps ─────────────────────────────
 
-# Major Hungarian cities as they appear in profession.hu ad slugs (accent-stripped).
-# The token before the ad id is only trusted as a city when it's on this list —
-# otherwise it can be the company-name tail (e.g. "...grafton-recruitment-2945977").
-_HU_CITIES = {
-    "budapest", "debrecen", "szeged", "miskolc", "pecs", "gyor", "nyiregyhaza",
-    "kecskemet", "szekesfehervar", "szombathely", "szolnok", "tatabanya", "kaposvar",
-    "erd", "veszprem", "bekescsaba", "zalaegerszeg", "sopron", "eger", "nagykanizsa",
-    "dunaujvaros", "hodmezovasarhely", "salgotarjan", "cegled", "baja", "vac",
-    "godollo", "mosonmagyarovar", "esztergom", "budaors", "paks", "gyongyos",
-    "szentendre", "siofok", "hatvan", "komarom", "tata", "papa", "varpalota",
-}
+PROFESSION = "https://www.profession.hu"
+# Its ad pages read at once: one takes 1.3 to 1.8 s, and a busy quarter of an hour lists up to a hundred.
+PROFESSION_AT_ONCE = 8
 
-def gather_profession(cfg: dict[str, Any], logger) -> list[JobLink]:
-    """Profession.hu's RSS feed — the dominant Hungarian general job board.
 
-    `/allasok/1,0,0,<keyword>?rss` is an RSS 2.0 feed of the 15 newest ads with that word, and with
-    no word, of the 15 newest ads of every kind: they reach back about three hours (measured
-    2026-11-03), and a run comes every fifteen minutes. So one request a run reads all of it, where a
-    request per word read only the words somebody had, and cost more with every new one. There is no
-    pagination: the page number in the URL is ignored. Field map: <guid> is the clean ad URL (the <link> variant
-    carries `?utm_source=rss` plus a trailing space — use guid); <pubDate> is RFC 2822;
-    <description> is a JSON array of highlight bullets. The feed has NO company field —
-    company stays empty and the description fetch at scoring time fills the JD.
-    Location is parsed from the ad slug (`...-<company>-<city>-<id>`): the token before
-    the trailing numeric id is the city. Ads are mostly Hungarian-language (JOB_LANGUAGES
-    keeps hu) and mostly on-site Hungary, which the workplace filter allows. is_remote:
-    True only on an explicit remote word in the title; hybrid tags the location."""
-    base = cfg.get("endpoint", "https://www.profession.hu/allasok/1,0,0,{kw}?rss")
-    max_age = cfg.get("max_age_hours", 24)
-    out: list[JobLink] = []
-    seen: set[str] = set()
-    # Not a browser's User-Agent: Profession answers one with a 500 page and the feed to anything else
-    # (measured 2026-11-03, 15 items either side of it). The one adapter that says who it is.
-    feed = {"User-Agent": "Mozilla/5.0 (compatible; job-search-bot/1.0)",
-            "Accept": "application/rss+xml, text/xml, application/xml"}
-    feed_url = base.format(kw="")
-    try:
-        with make_shared_client(headers=feed, follow_redirects=True) as client:
-            resp = client.get(feed_url)
-            resp.raise_for_status()  # a refusal's page parses as a feed with nothing in it
-    except Exception as exc:
-        logger.warning("profession feed failed: %s", exc)
-        return out
-    root = _rss_root(resp, feed_url, logger, "profession")
-    if root is None:
-        return out
-    for item in root.findall(".//item"):
-        url = (item.findtext("guid") or item.findtext("link") or "").strip()
-        url = url.split("?", 1)[0]
-        if not url or url in seen:
-            continue
-        pub_date = _rss_date_to_iso(item.findtext("pubDate"))
-        if not is_within_hours(pub_date, max_age):
-            continue
-        seen.add(url)
-        title = (item.findtext("title") or "").strip()
-        low = title.lower()
-        # Slug shape: .../allas/<title-company>-<city>-<id>[/pro] — city precedes the
-        # numeric id; some ads append a trailing "/pro" segment, so scan path segments
-        # for the one that ends in the id. The token is only a city if it's a known HU
-        # city — otherwise it's usually the company-name tail (fails open to "Hungary").
-        city = ""
-        for seg in reversed(url.rstrip("/").split("/")):
-            tokens = seg.split("-")
-            if len(tokens) >= 2 and tokens[-1].isdigit():
-                if tokens[-2] in _HU_CITIES:
-                    city = tokens[-2].capitalize()
-                break
-        location = f"{city}, Hungary" if city else "Hungary"
+def gather_profession(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Every ad Profession.hu lists, from the sitemaps it publishes for crawlers: one per field of work, 23 of them,
+    10,301 ads in 1.7 MB, each with the moment it last changed (2026-12-01), read by `sitemap_board`. Remote only on a
+    remote word in its title; hybrid tags its place.
+
+    Its RSS feed, read until 2026-12-01, held its 15 newest ads, four minutes of a weekday morning, sorted by a date
+    an ad can carry before it goes live, and robots.txt bars it: the platform held 61% of the ads Profession listed,
+    and none of their companies (CHANGELOG)."""
+    def job(url: str, posting: dict, posted: str | None) -> JobLink:
+        title, low = posting["title"], posting["title"].lower()
+        location = f"{posting['location']}, Hungary" if posting["location"] else "Hungary"
         if "hibrid" in low or "hybrid" in low:
             location += " (Hybrid)"
-        # Description is a JSON array of highlight bullets.
-        desc_raw = (item.findtext("description") or "").strip()
-        try:
-            bullets = json.loads(desc_raw)
-            snippet = "\n".join(f"• {b}" for b in bullets) if isinstance(bullets, list) else desc_raw
-        except Exception:
-            snippet = _striptags(desc_raw)
-        out.append(JobLink(
-            url=url, title=title, company="", location=location,
-            source="profession", date_posted=pub_date,
-            snippet=snippet or title,
-            # Explicit remote word only; absence is unknown, and unknown is kept.
-            is_remote=(True if ("remote" in low or "távmunka" in low) else None),
-        ))
+        return JobLink(url=url, title=title, company=posting["company"], location=location, source="profession",
+                       date_posted=posted, snippet=posting["description"],
+                       is_remote=True if ("remote" in low or "távmunka" in low) else None)
+
+    yield from sitemap_board(cfg, logger, [f"{PROFESSION}/sitemap-listings-index-hu.xml"], job,
+                             at_once=PROFESSION_AT_ONCE)
+
+
+def sitemap_board(cfg: dict[str, Any], logger, indexes: list[str],
+                  job: Callable[[str, dict, str | None], JobLink], *, at_once: int) -> Iterator[list[JobLink]]:
+    """A board read from the sitemaps it publishes: every listing changed since the last full read (`sitemap_listed`),
+    and each one not stored yet read from its own page, `at_once` at a time, whose schema.org JobPosting gives its
+    title, company, place and whole text (`job` makes it a job, dated by `_went_up`). Not a wider window: a listing
+    stored from another board, or under its address before an edit, would be read again every run while it lasted
+    (13 of a run's 20 on Profession, 2026-12-01). A listing gone but still in its sitemap answers a redirect or a
+    404 (41 of 589 on Profession, 2026-12-01), and is passed over.
+
+    Only for a board whose sitemaps date a listing by when it changed: Arbeitnow's date one by when it was last
+    looked at, about 500 an hour (2026-12-01)."""
+    stored = cfg.get("stored") or (lambda urls: set())
+    with make_shared_client() as client:
+        changed = sitemap_listed(client, indexes, since_of(cfg))
+        known = stored(list(changed))
+        new = [url for url in changed if url not in known]
+        for url, posting in job_pages(client, new, at_once=at_once, until=cfg.get("until"), logger=logger):
+            yield [job(url, posting, _went_up(changed[url], posting["posted"]))]
+
+
+def job_pages(client, urls: list[str], *, at_once: int, until: float | None,
+              logger) -> Iterator[tuple[str, dict]]:
+    """Each address's own page read for its schema.org JobPosting, `at_once` at a time: the address and its posting
+    for each page that has one. A page gone (a redirect, a 404, a 410) is passed over, and one without a JobPosting
+    is said and not stored. A refusal (403, 429) ends the read, unfinished, and the pages not begun are not asked."""
+    def page(url: str) -> dict | None:
+        if until is not None and monotonic() >= until:
+            raise Unfinished("the run's time ran out before every new listing was read")
+        response = client.get(url, follow_redirects=False)
+        if response.status_code in (301, 302, 404, 410):
+            return {}
+        if response.status_code in (403, 429):
+            raise Unfinished(f"its site refused us ({response.status_code}) with {len(urls)} pages to read")
+        return jsonld_posting(response.raise_for_status().text)
+
+    unread: list[str] = []
+    for url, posting in zip(urls, each_at_once(page, urls, at_once), strict=True):
+        if posting is None:
+            unread.append(url)
+        elif posting:
+            yield url, posting
+    if unread:
+        logger.warning("%s: %d page(s) had no JobPosting to read, so were not stored, e.g. %s",
+                       unread[0].split("/")[2], len(unread), unread[0])
+
+
+def _went_up(changed: str | None, posted: str | None) -> str | None:
+    """When a sitemap's listing went up: the moment its sitemap says it changed, where its page says it went up that
+    day, else the page's own date. An ad edited is listed again at the moment of the edit: 5 of 25 Profession ads
+    changed in a day had gone up from 1 to 20 days before (2026-12-01)."""
+    moment, day = parse_date(changed), parse_date(posted)
+    return changed if day is None or (moment is not None and moment.date() == day.date()) else posted
+
+
+def sitemap_listed(client, indexes: list[str], since: datetime) -> dict[str, str | None]:
+    """Every listing the sitemaps under these indexes say changed since `since`, with when. An index's sitemap not
+    changed since is not asked."""
+    changed: dict[str, str | None] = {}
+    for index in indexes:
+        for address, lastmod in sitemap_entries(client, index, "sitemap"):
+            if is_since(lastmod, since):
+                changed.update((url, at) for url, at in sitemap_entries(client, address, "url")
+                               if url and is_since(at, since))
+    return changed
+
+
+def sitemap_entries(client, address: str, tag: str) -> list[tuple[str, str | None]]:
+    """A sitemap's entries (`url`) or an index's sitemaps (`sitemap`): each address, with when it last changed. By
+    the tags' own names: Reed's job sitemaps name the standard's namespace with "https://", its index and
+    everybody else's with "http://" (2026-12-01)."""
+    def named(element) -> str:
+        return element.tag.rsplit("}", 1)[-1]
+
+    out = []
+    for entry in ET.fromstring(client.get(address).raise_for_status().content).iter():
+        if named(entry) == tag:
+            field = {named(part): (part.text or "").strip() for part in entry}
+            out.append((field.get("loc", ""), field.get("lastmod")))
     return out
 
 
 # ── Arbeitnow ─────────────────────────────────────────────────────────
 
-def gather_arbeitnow(cfg: dict[str, Any], logger) -> list[JobLink]:
-    """Arbeitnow's free API: jobs across Europe, Germany's most, 300 a page with the whole text, no key. Its terms:
-    "a free public API for jobs, please do not abuse", a link back appreciated (a card's "Apply on Arbeitnow").
+ARBEITNOW_API = "https://www.arbeitnow.com/api/job-board-api"
+# Its limit says 50 (its x-ratelimit-limit) and not over what time: read whole a page every two seconds twice a
+# quarter-hour apart, it refused (429) the second time at its 26th page; a page every three, twice, it did not
+# (2026-12-01). Its pages come through a cache, which counts for nothing: one is up to half an hour old.
+ARBEITNOW_PACE = 3.0
 
-    Its pages are in no date order: page 2 held a job 0.9 hours old beside ones 83 hours old, and every job listed
-    in the last hour was on the first two (53 and 9 of 62; measured 2026-11-22). So a run reads the first
-    `max_pages` whatever their dates say, keeping each job listed inside the window, and a page that fails keeps
-    the ones before it."""
-    max_age = cfg.get("max_age_hours", 24)
-    out: list[JobLink] = []
+
+def gather_arbeitnow(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Arbeitnow's free API, read whole each run: the jobs of its five sites (.com, .co.uk, .fr, .ch, .nl) with
+    their whole text, each page a slice of each site's list, 100 of .com's and 50 of each other's; 30 pages, 6,023
+    jobs of its last seven days, 10 MB as sent, a page every `ARBEITNOW_PACE` seconds (2026-12-01). Each site's list is newest first only roughly: .com's
+    held 60 jobs under a day old among older ones, one 0.7 hours old on its 26th page of 27, so no page says the
+    rest are older. Its sitemaps date a job by when it was last looked at, about 500 an hour (16 of 16 not held had
+    gone up between August and November), and its job numbers are in no order of time. Its terms: "a free public
+    API for jobs, please do not abuse", a link back appreciated (a card's "Apply on Arbeitnow")."""
+    max_age, until = cfg.get("max_age_hours", 24), cfg.get("until")
     with make_shared_client(headers=_JSON) as client:
-        for page in range(1, int(cfg.get("max_pages", 1)) + 1):
-            try:
-                body = client.get("https://www.arbeitnow.com/api/job-board-api", params={"page": page}
-                                  ).raise_for_status().json()
-            except Exception as exc:
-                logger.warning("arbeitnow page %d failed: %s", page, exc)
-                break
-            for j in body.get("data") or []:
-                iso = epoch_to_iso(j.get("created_at"))
-                if j.get("url") and is_within_hours(iso, max_age):
-                    out.append(JobLink(
-                        url=j["url"], title=j.get("title", ""), company=j.get("company_name", ""),
-                        location=j.get("location", ""), source="arbeitnow", date_posted=iso,
-                        snippet=_striptags(j.get("description")),
-                        # Not remote could be hybrid: unknown, not on-site.
-                        is_remote=True if j.get("remote") else None))
+        for page in itertools.count(1):
+            if until is not None and monotonic() >= until:
+                raise Unfinished(f"the run's time ran out at page {page}")
+            body = client.get(ARBEITNOW_API, params={"page": page}).raise_for_status().json()
+            yield [JobLink(url=j["url"], title=j.get("title", ""), company=j.get("company_name", ""),
+                           location=j.get("location", ""), source="arbeitnow",
+                           date_posted=epoch_to_iso(j.get("created_at")), snippet=_striptags(j.get("description")),
+                           # Not remote could be hybrid: unknown, not on-site.
+                           is_remote=True if j.get("remote") else None)
+                   for j in body.get("data") or []
+                   if j.get("url") and is_within_hours(epoch_to_iso(j.get("created_at")), max_age)]
             if not (body.get("links") or {}).get("next"):
-                break
-    return out
+                return
+            time.sleep(ARBEITNOW_PACE)
 
 
 # ── Remote OK ─────────────────────────────────────────────────────────
 
-def gather_remoteok(cfg: dict[str, Any], logger) -> list[JobLink]:
-    """Remote OK's free API: its whole board, newest first with each job's text, in one request (100 jobs over a
-    day and a half, 2026-11-22). The first item is its terms: a link back to the job on Remote OK and its name
-    shown, which a card's "Apply on Remote OK" is (`libs.corpus.boards`)."""
+def gather_remoteok(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Remote OK's free API: its whole board, newest first with each job's text, in one request (100 jobs over five
+    days, 2026-12-01). The first item is its terms: a link back to the job on Remote OK and its name shown, which a
+    card's "Apply on Remote OK" is (`libs.corpus.boards`)."""
     max_age = cfg.get("max_age_hours", 24)
-    try:
-        with make_shared_client(headers=_JSON) as client:
-            data = client.get("https://remoteok.com/api").raise_for_status().json()
-    except Exception as exc:
-        logger.warning("remoteok fetch failed: %s", exc)
-        return []
-    return [JobLink(url=j["url"], title=j.get("position", ""), company=j.get("company", ""),
-                    location=j.get("location") or "Remote", source="remoteok", date_posted=j.get("date"),
-                    snippet=_striptags(j.get("description")), is_remote=True)
-            for j in data if isinstance(j, dict) and j.get("url") and is_within_hours(j.get("date"), max_age)]
+    with make_shared_client(headers=_JSON) as client:
+        data = client.get("https://remoteok.com/api").raise_for_status().json()
+    yield [JobLink(url=j["url"], title=j.get("position", ""), company=j.get("company", ""),
+                   location=j.get("location") or "Remote", source="remoteok", date_posted=j.get("date"),
+                   snippet=_striptags(j.get("description")), is_remote=True)
+           for j in data if isinstance(j, dict) and j.get("url") and is_within_hours(j.get("date"), max_age)]
 
 
 # ── Platsbanken (Sweden's public employment service) ─────────────────
@@ -611,22 +550,25 @@ _STOCKHOLM = ZoneInfo("Europe/Stockholm")
 PLATSBANKEN_PAGE, PLATSBANKEN_LAST = 100, 2000
 
 
-def gather_platsbanken(cfg: dict[str, Any], logger) -> list[JobLink]:
-    """Every ad Sweden's public employment service published in the window, newest first, 100 a page until a short
-    one, each with its whole text and its own link to apply: JobTech's official JobSearch API, no key, the ads
-    under CC0. 148 went up in the 27 hours to a Sunday evening (2026-11-22). The window is asked in minutes, so the
-    API's clock decides it, not ours."""
-    window = int(cfg.get("max_age_hours", 2)) * 60
-    out: list[JobLink] = []
+def gather_platsbanken(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Every ad Sweden's public employment service published since the last full read, newest first, 100 a page until
+    a short one, each with its whole text and its own link to apply: JobTech's official JobSearch API, no key, the
+    ads under CC0. 148 went up in the 27 hours to a Sunday evening (2026-11-22). The window is asked in minutes, so
+    the API's clock decides it, not ours; its search reads no further than its 2,000th ad, which is said."""
+    window = max(1, round((datetime.now(UTC) - since_of(cfg)).total_seconds() / 60))
     with make_shared_client(headers=_JSON) as client:
-        for page in range(min(int(cfg.get("max_pages", 1)), PLATSBANKEN_LAST // PLATSBANKEN_PAGE + 1)):
-            try:
-                hits = client.get("https://jobsearch.api.jobtechdev.se/search", params={
-                    "published-after": window, "sort": "pubdate-desc", "limit": PLATSBANKEN_PAGE,
-                    "offset": page * PLATSBANKEN_PAGE}).raise_for_status().json().get("hits") or []
-            except Exception as exc:
-                logger.warning("platsbanken page %d failed: %s", page, exc)
-                break
+        def page(number: int) -> list[dict]:
+            if number * PLATSBANKEN_PAGE >= PLATSBANKEN_LAST:
+                logger.warning("platsbanken: %d ads went up since the last full read, past the %d its search reads",
+                               number * PLATSBANKEN_PAGE, PLATSBANKEN_LAST)
+                return []
+            return client.get("https://jobsearch.api.jobtechdev.se/search", params={
+                "published-after": window, "sort": "pubdate-desc", "limit": PLATSBANKEN_PAGE,
+                "offset": number * PLATSBANKEN_PAGE}).raise_for_status().json().get("hits") or []
+
+        # Every ad it sends went up inside the window, which the search itself asked for.
+        for hits in newest_first(page, lambda ad: None, since_of(cfg), size=PLATSBANKEN_PAGE, until=cfg.get("until")):
+            out = []
             for ad in hits:
                 if not ad.get("webpage_url"):
                     continue
@@ -640,62 +582,110 @@ def gather_platsbanken(cfg: dict[str, Any], logger) -> list[JobLink]:
                     location=", ".join(part for part in (
                         where.get("municipality"), "Sweden" if country in (None, "", "Sverige") else country) if part),
                     source="platsbanken", snippet=_striptags((ad.get("description") or {}).get("text")),
-                    date_posted=_in_stockholm(posted) if posted else None,
+                    date_posted=_local(posted, _STOCKHOLM) if posted else None,
                     application_url=apply if apply.startswith("http") else None))
-            if len(hits) < PLATSBANKEN_PAGE:
-                break
-    return out
+            yield out
 
 
-def _in_stockholm(posted: str) -> str:
-    """A Platsbanken time as one with its offset: Stockholm's where it gives none."""
+def _local(posted: str | None, zone: ZoneInfo) -> str | None:
+    """A board's time as one with its offset: its country's (Platsbanken's Stockholm, Reed's London) where it
+    gives none."""
+    if not posted:
+        return None
     when = datetime.fromisoformat(posted)
-    return (when if when.tzinfo else when.replace(tzinfo=_STOCKHOLM)).isoformat()
+    return (when if when.tzinfo else when.replace(tzinfo=zone)).isoformat()
 
 
 # ── Reed (the UK) ─────────────────────────────────────────────────────
 
-# 100 a page, the most its search answers, in an order of its own: not by date, though most of its first pages had
-# gone up that day (2026-11-23). It offers no filter by time and no sort.
-REED_PAGE = 100
+REED = "https://www.reed.co.uk"
+# Its site's own list of jobs, newest first by when each was shown, 25 a page (0.4 s); past about its 400th page,
+# 27 hours back, it sends that page again (2026-12-01). Its API's search lists them in an order of its own, neither by
+# date nor by id, with no sort: of the 618 dated 2026-12-01 in its first 2,000, a run's three pages held 98.
+REED_PAGE = 25
+_LONDON = ZoneInfo("Europe/London")
+_NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S)
+# Job pages read at once, for those its sitemaps list and the list did not give: one at a time read 80 in 23 s
+# with no refusal, where four at once were refused (429) in a run's first seconds (2026-12-01).
+REED_AT_ONCE = 1
 
 
-def gather_reed(cfg: dict[str, Any], logger) -> list[JobLink]:
-    """Reed's jobseeker API: the UK's jobs with no search word, the first `max_pages` in its own order, each dated
-    inside the window kept. Its key (`REED_API_KEY`) is added by the fetch layer, for its API alone. A job's date has
-    no time, so a window counts from midnight. The search's text is a teaser of 450 characters ending "...", left
-    out on purpose: the whole text is read from Reed's details API (`libs.corpus.postings`), with where the job is
-    applied to."""
-    max_age = cfg.get("max_age_hours", 48)
-    out: list[JobLink] = []
-    with make_shared_client(headers=_JSON) as client:
-        for page in range(int(cfg.get("max_pages", 1))):
-            try:
-                results = client.get("https://www.reed.co.uk/api/1.0/search", params={
-                    "resultsToTake": REED_PAGE, "resultsToSkip": page * REED_PAGE}
-                ).raise_for_status().json().get("results") or []
-            except Exception as exc:
-                logger.warning("reed page %d failed: %s", page, exc)
-                break
-            for j in results:
-                posted = _reed_day(j.get("date"))
-                where = j.get("locationName") or ""
-                if j.get("jobUrl") and is_within_hours(posted, max_age):
-                    out.append(JobLink(
-                        url=j["jobUrl"], title=j.get("jobTitle") or "", company=j.get("employerName") or "",
-                        # A town the place list does not know is still in the UK, the only country Reed lists.
-                        location=where if "united kingdom" in where.lower() else f"{where}, United Kingdom".lstrip(", "),
-                        source="reed", date_posted=posted))
-            if len(results) < REED_PAGE:
-                break
-    return out
+def gather_reed(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """The UK's jobs from Reed: its site's list, newest first by when each was shown, back to the last full read
+    (`reed_list`), then its sitemaps each time they are rebuilt (`_reed_sitemaps`)."""
+    with make_shared_client() as client:
+        yield from reed_list(client, cfg, logger)
+        yield from _reed_sitemaps(client, cfg, logger)
 
 
-def _reed_day(day: str | None) -> str | None:
-    """Reed's "23/11/2026" as an ISO date, or `None` where it gives none."""
+def reed_list(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Reed's site's own list of jobs, newest first by when each was shown, back to the last full read. Its page has
+    no text but a teaser: the whole is read from Reed's details API by the describer (`libs.corpus.postings`), with
+    where it is applied to. Times are London's, written without an offset. It goes back about 27 hours and then
+    sends its last page again: taken as its end, said, and what lies past it left to the sitemaps."""
+    since, until, max_age = since_of(cfg), cfg.get("until"), cfg.get("max_age_hours", 24)
+    last: list[int] = []
+
+    def page(number: int) -> list[dict]:
+        found = _NEXT_DATA.search(client.get(f"{REED}/jobs", params={"pageno": number + 1}).raise_for_status().text)
+        if found is None:
+            raise ValueError("Reed's list page carried no list: its site has changed")
+        jobs = [{**item["jobDetail"], "url": item["url"]}
+                for item in json.loads(found.group(1))["props"]["pageProps"]["searchResults"]["jobs"]]
+        if jobs and last and jobs[0]["jobId"] == last[0]:
+            logger.warning("reed: its list ends %s, after the last full read at %s; its sitemaps bring the rest",
+                           jobs[-1].get("displayDate"), f"{since:%Y-%m-%d %H:%M} UTC")
+            return []
+        last[:] = [jobs[0]["jobId"]] if jobs else []
+        return jobs
+
+    for jobs in newest_first(page, lambda j: _local(j.get("displayDate"), _LONDON), since, size=REED_PAGE,
+                             until=until):
+        yield [JobLink(url=REED + j["url"], title=j.get("jobTitle") or "", company=j.get("ouName") or "",
+                       location=_in_uk(j.get("displayLocationName")), source="reed",
+                       date_posted=_local(j.get("dateCreated"), _LONDON),
+                       is_remote=True if j.get("workingOption") == "remote" else None)
+               for j in jobs if j.get("url") and is_within_hours(_local(j.get("displayDate"), _LONDON), max_age)]
+
+
+def _reed_sitemaps(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Reed's live-jobs sitemaps, every job it has open (111,308 in three files, 1.9 MB, 2026-12-01), said to be
+    rebuilt about twice a day (they say when; a 12-hour cache), and read once after each rebuild: every job changed
+    inside the window that is not held is read from its own page, whose JobPosting has its title, company, place and
+    whole text (`job_pages`), one at a time. The safety net behind the list, for a stoppage longer than the list
+    reaches or a job it let past. Not from its API, which read them first: after 1,390 in one run it refused (403) the describer's reads
+    of the list's jobs too, for an hour, and those are not shown until read (2026-12-01). What they list lags: a file
+    said rebuilt at 17:25 held nothing changed after 11:02."""
+    since, until, max_age = since_of(cfg), cfg.get("until"), cfg.get("max_age_hours", 24)
+    stored = cfg.get("stored") or (lambda urls: set())
+    files = [address for address, _ in sitemap_entries(client, f"{REED}/sitemap.xml", "sitemap") if "/live-jobs-" in address]
+    rebuilt = [address for address in files if is_since(_http_time(client.head(address).headers.get("last-modified")),
+                                                        since)]
+    if not rebuilt:
+        return
+    changed = {url: at for address in rebuilt for url, at in sitemap_entries(client, address, "url")
+               if url and is_within_hours(at, max_age)}
+    known = stored(list(changed))
+    missing = [url for url in changed if url not in known]
+    for url, posting in job_pages(client, missing, at_once=REED_AT_ONCE, until=until, logger=logger):
+        yield [JobLink(url=url, title=posting["title"], company=posting["company"],
+                       location=_in_uk(posting["location"]), source="reed", date_posted=posting["posted"],
+                       snippet=posting["description"])]
+    logger.info("reed: its sitemaps were rebuilt; %d jobs changed in the window, %d the list had not given, read "
+                "from their pages", len(changed), len(missing))
+
+
+def _in_uk(where: str | None) -> str:
+    """A Reed place, in the UK: a town the place list does not know is still there, the only country Reed lists."""
+    where = where or ""
+    return where if "united kingdom" in where.lower() else f"{where}, United Kingdom".lstrip(", ")
+
+
+def _http_time(text: str | None) -> str | None:
+    """An HTTP date ("Tue, 01 Dec 2026 13:53:43 GMT") as ISO, or `None`, which `is_since` takes as new."""
     try:
-        return datetime.strptime(day or "", "%d/%m/%Y").date().isoformat()
-    except ValueError:
+        return parsedate_to_datetime(text or "").isoformat()
+    except (TypeError, ValueError):
         return None
 
 
@@ -704,33 +694,32 @@ def _reed_day(day: str | None) -> str | None:
 TEACHING_PAGE = 100
 
 
-def gather_teachingvacancies(cfg: dict[str, Any], logger) -> list[JobLink]:
+def gather_teachingvacancies(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """The Department for Education's open API of every school job in England: 100 a page, newest first, each a
     schema.org JobPosting with its whole text, no key, under the Open Government Licence (its one exception: no
-    fee for contacting, interviewing or hiring somebody who answered a listing). 6,370 jobs on 2026-11-23, its
-    first two pages that day's. A date has no time, so a window counts from midnight; the walk ends at the
-    page that reaches past it."""
+    fee for contacting, interviewing or hiring somebody who answered a listing). 5,782 jobs on 2026-12-01, its
+    first page that day's. A date has no time, so the walk reads back to the start of the day of the last full
+    read, and ends at the first page with nothing from then."""
     max_age = cfg.get("max_age_hours", 48)
-    out: list[JobLink] = []
+    since = since_of(cfg).replace(hour=0, minute=0, second=0, microsecond=0)
     with make_shared_client(headers=_JSON) as client:
-        for page in range(1, int(cfg.get("max_pages", 1)) + 1):
-            try:
-                jobs = client.get("https://teaching-vacancies.service.gov.uk/api/v1/jobs.json",
-                                  params={"page": page}).raise_for_status().json().get("data") or []
-            except Exception as exc:
-                logger.warning("teachingvacancies page %d failed: %s", page, exc)
-                break
-            fresh = [j for j in jobs if j.get("url") and is_within_hours(j.get("datePosted"), max_age)]
-            for j in fresh:
+        def page(number: int) -> list[dict]:
+            return client.get("https://teaching-vacancies.service.gov.uk/api/v1/jobs.json",
+                              params={"page": number + 1}).raise_for_status().json().get("data") or []
+
+        for jobs in newest_first(page, lambda j: j.get("datePosted"), since, size=TEACHING_PAGE,
+                                 until=cfg.get("until")):
+            out = []
+            for j in jobs:
+                if not j.get("url") or not is_within_hours(j.get("datePosted"), max_age):
+                    continue
                 town = (((j.get("jobLocation") or {}).get("address") or {}).get("addressLocality") or "").strip()
                 out.append(JobLink(
                     url=j["url"], title=j.get("title") or "",
                     company=(j.get("hiringOrganization") or {}).get("name") or "",
                     location=f"{town}, United Kingdom".lstrip(", "), source="teachingvacancies",
                     date_posted=j.get("datePosted"), snippet=_striptags(j.get("description"))))
-            if len(jobs) < TEACHING_PAGE or len(fresh) < len(jobs):
-                break
-    return out
+            yield out
 
 
 # ── NAV Arbeidsplassen (Norway's public employment service) ───────────
@@ -738,23 +727,21 @@ def gather_teachingvacancies(cfg: dict[str, Any], logger) -> list[JobLink]:
 NAV_FEED = "https://pam-stilling-feed.nav.no"
 
 
-def gather_nav(cfg: dict[str, Any], logger) -> list[JobLink]:
+def gather_nav(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Norway's job ads, most of those advertised in the country, from NAV's official feed: everything changed
-    since the window (If-Modified-Since), page after page (86 changes in two hours of a Monday afternoon, 76
-    live; 2026-11-23). Its terms let a job site show the ads, and ask that a withdrawn one leave at once: it is
-    passed on closed. Its token (`NAV_API_TOKEN`, asked of NAV by email) is added by the fetch layer. A live ad's
-    text, when it went up and its link to apply are read from its entry (`libs.corpus.postings`), once. Each
-    change is an entry, so an ad changed twice in the window is in it twice (75 entries for 65 ads in two hours,
-    2026-11-23): it is passed on once, as it stands at the last."""
-    since = format_datetime(datetime.now(UTC) - timedelta(hours=int(cfg.get("max_age_hours", 2))), usegmt=True)
-    address, headers, latest = f"{NAV_FEED}/api/v1/feed", {"If-Modified-Since": since}, {}
+    since the last full read (If-Modified-Since), page after page to its end (86 changes in two hours of a Monday
+    afternoon, 76 live; 2026-11-23). Its terms let a job site show the ads, and ask that a withdrawn one leave at
+    once: it is passed on closed. Its token (`NAV_API_TOKEN`, asked of NAV by email) is added by the fetch layer. A
+    live ad's text, when it went up and its link to apply are read from its entry (`libs.corpus.postings`), once.
+    Each change is an entry, so an ad changed twice is in it twice (75 entries for 65 ads in two hours,
+    2026-11-23): it is passed on once, as it stands at the last, after the feed's end."""
+    address, headers = f"{NAV_FEED}/api/v1/feed", {"If-Modified-Since": format_datetime(since_of(cfg), usegmt=True)}
+    until, latest = cfg.get("until"), {}
     with make_shared_client(headers=_JSON) as client:
-        for _page in range(int(cfg.get("max_pages", 1))):
-            try:
-                page = client.get(address, headers=headers).raise_for_status().json()
-            except Exception as exc:
-                logger.warning("nav feed failed: %s", exc)
-                break
+        while True:
+            if until is not None and monotonic() >= until:
+                raise Unfinished("the run's time ran out before the feed's end")
+            page = client.get(address, headers=headers).raise_for_status().json()
             for item in page.get("items") or []:
                 entry = item.get("_feed_entry") or {}
                 if entry.get("uuid"):
@@ -766,7 +753,7 @@ def gather_nav(cfg: dict[str, Any], logger) -> list[JobLink]:
             if not page.get("items") or not page.get("next_url"):
                 break
             address, headers = f"{NAV_FEED}{page['next_url']}", {}
-    return list(latest.values())
+    yield list(latest.values())
 
 
 # ── Feina Activa (Catalonia's public employment service, the SOC) ─────
@@ -774,19 +761,15 @@ def gather_nav(cfg: dict[str, Any], logger) -> list[JobLink]:
 FEINA_ACTIVA = "https://feinaactiva.gencat.cat/api/offers/offers-xml"
 
 
-def gather_feinaactiva(cfg: dict[str, Any], logger) -> list[JobLink]:
+def gather_feinaactiva(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Catalonia's public employment service (the SOC): every offer it publishes, in one XML file made as it is
     asked, in two lists, its board's and its offices' (4,949 offers on 2026-11-23, 116 dated that day by 17:00).
     Under the Generalitat's open licence: reuse, commercial too, crediting the SOC and leaving the text as it
     is. 7.5 MB a read, not compressed and with nothing to ask from, so the whole file each run. A date has no
     time, so a window counts from midnight. Its text is the offer's own parts, one after another, contract and
     hours with them: 420 of 4,949 had under 200 characters without, 208 with."""
-    try:
-        with make_shared_client() as client:
-            root = ET.fromstring(client.get(FEINA_ACTIVA).raise_for_status().content)
-    except Exception as exc:
-        logger.warning("feinaactiva failed: %s", exc)
-        return []
+    with make_shared_client() as client:
+        root = ET.fromstring(client.get(FEINA_ACTIVA).raise_for_status().content)
     out: list[JobLink] = []
     for ad in root.iter("ad"):
         day, url = (ad.findtext("date") or "").strip().split("/"), (ad.findtext("url") or "").strip()
@@ -802,4 +785,4 @@ def gather_feinaactiva(cfg: dict[str, Any], logger) -> list[JobLink]:
         out.append(JobLink(url=url, title=(ad.findtext("title") or "").strip(),
                            company=(ad.findtext("company") or "").strip(), location=f"{town}, Spain".lstrip(", "),
                            source="feinaactiva", date_posted=posted, snippet="\n\n".join(p for p in parts if p)))
-    return out
+    yield out

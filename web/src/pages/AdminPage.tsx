@@ -156,15 +156,6 @@ export function AdminPage({ tab: asked }: { tab: string }) {
       rows?.map((row) => (row.name === name ? { ...row, queries_per_cycle: value } : row)) ?? rows);
   });
 
-  const savePages = useAction(async (name: string, value: number) => {
-    const next = { ...(settings?.source_pages_per_cycle ?? {}), [name]: value };
-    const body = await api.put<Schema<"SettingsNow">>(
-      "/admin/settings/source_pages_per_cycle", { value: next });
-    setSettings(body.settings);
-    setSources((rows) =>
-      rows?.map((row) => (row.name === name ? { ...row, pages_per_cycle: value } : row)) ?? rows);
-  });
-
   const saveFreshness = useAction(async (name: string, hours: number) => {
     const next = { ...(settings?.source_freshness_hours ?? {}), [name]: hours };
     const body = await api.put<Schema<"SettingsNow">>(
@@ -372,7 +363,6 @@ export function AdminPage({ tab: asked }: { tab: string }) {
               <span>keep</span>
               <span>calls</span>
               <span>results</span>
-              <span>pages</span>
             </div>
             {(sources ?? []).map((source) => (
               <div key={source.name} className="source-row">
@@ -415,7 +405,6 @@ export function AdminPage({ tab: asked }: { tab: string }) {
                   </select>
                 )}
                 <Results source={source} save={saveResults} />
-                <Pages source={source} save={savePages} />
               </div>
             ))}
           </div>
@@ -1683,28 +1672,6 @@ function Results({ source, save }: {
       onChange={(event) => void save.run(source.name, Number(event.target.value))}
     >
       {choices([20, 30, 40, 50, 100, 200], source.results_per_query).map((n) => (
-        <option key={n} value={n}>{n}</option>
-      ))}
-    </select>
-  );
-}
-
-/** How deep a paginated source walks in one cycle. */
-function Pages({ source, save }: {
-  source: Source;
-  save: { busy: boolean; run: (name: string, value: number) => Promise<unknown> };
-}) {
-  if (source.pages_per_cycle === null) {
-    return <span className="small muted">—</span>;
-  }
-  return (
-    <select
-      value={source.pages_per_cycle}
-      disabled={save.busy}
-      aria-label={`${source.name} pages per cycle`}
-      onChange={(event) => void save.run(source.name, Number(event.target.value))}
-    >
-      {choices([1, 2, 3, 5, 8, 12, 20], source.pages_per_cycle).map((n) => (
         <option key={n} value={n}>{n}</option>
       ))}
     </select>

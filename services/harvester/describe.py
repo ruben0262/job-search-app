@@ -84,7 +84,10 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
             return exc, outcomes
         with lock:
             in_a_row[0] = in_a_row[0] + 1 if posting.get("throttled") else 0
-            if in_a_row[0] >= max(workers, 1):
+            # LinkedIn's allowance spent: no LinkedIn page will fare better. A board's refusal says nothing
+            # of the next page, another board's, and stopped every board's text after one Workday refusal
+            # (2026-12-01).
+            if linkedin is not False and in_a_row[0] >= max(workers, 1):
                 busy.set()
         return posting, outcomes
 

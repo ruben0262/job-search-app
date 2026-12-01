@@ -2,18 +2,20 @@
 from __future__ import annotations
 
 import html
+import itertools
 import json
 import os
 import re
 import threading
 import unicodedata
+from dataclasses import dataclass, field
 import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party feeds
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from time import monotonic
-from functools import partial
 from typing import Any, Callable
 
 import httpx
@@ -82,8 +84,10 @@ _LATER = object()
 
 def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
                fetch_company: Callable[[str, str | None], tuple[list[JobLink] | None, str | None]]
-               ) -> list[JobLink]:
-    """Poll every known company board for one ATS, conditionally where the board supports ETags.
+               ) -> Iterator[list[JobLink]]:
+    """Poll every known company board for one ATS, conditionally where the board supports ETags, each board's jobs
+    passed on the moment it answers: a family's boards took minutes, and a job read in its first second waited for
+    the last of them before it was stored (2026-12-01).
 
     A board is given up (`AtsRepository.record_polls`) only when its ATS says it is not there (`GONE`). One
     that did not answer (a timeout, a 429, a 5xx, the resolver down) says nothing about itself, and one
@@ -102,7 +106,7 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
         # polled every run and the rest never.
         companies = companies[:cap]
     if not companies:
-        return []
+        return
     max_age = int(cfg.get("posted_within_hours", 0)) or int(cfg.get("max_age_hours", 24))
     use_cond = cfg.get("conditional", True)
     etags = _load_etags(repo, ats) if use_cond else {}
@@ -122,47 +126,61 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
             # Why, without the board's own address, so the boards that failed alike are counted together.
             return token, _FAILED, None, re.sub(r"https?://\S+", "<url>", f"{type(exc).__name__}: {exc}")[:90]
 
-    out: list[JobLink] = []
-    seen: set[str] = set()
-    unchanged = 0
-    # Per-board outcomes, applied to the repository after the pool drains.
-    outcomes: list[tuple[str, str | None, bool]] = []
+    tally, seen = _Tally(), set()
     # Per-ATS worker cap: some boards (Recruitee) answer 429 to a burst, so `concurrency` goes lower.
     workers = int(cfg.get("concurrency", 30))
     with ThreadPoolExecutor(max_workers=max(1, min(len(companies), workers))) as pool:
-        answers = list(pool.map(_one, companies))
         # A board that did not answer is asked once more, after the rest: of one run's, nearly all were the
         # resolver giving up on a burst of new addresses, and answered a moment later (2026-11-23).
-        again = [token for token, jobs, _etag, _why in answers if jobs is _FAILED]
-        answers = [answer for answer in answers if answer[1] is not _FAILED] + list(pool.map(_one, again))
-    unanswered: Counter[str] = Counter()
-    later = [token for token, jobs, _etag, _why in answers if jobs is _LATER]
-    repo.record_asked(ats, [token for token, jobs, _etag, _why in answers if jobs is not _LATER])
-    for token, jobs, etag, why in answers:
-        if jobs is _LATER:
-            continue
-        if jobs is _FAILED:                       # no answer, twice: nothing learnt about the board
-            unanswered[why] += 1
-            continue
-        if use_cond:
-            outcomes.append((token, etag, jobs is not GONE))
-        if jobs is None:                          # 304 Not Modified -> nothing new to ingest
-            unchanged += 1
-            continue
-        for jl in jobs:
-            jl.company = jl.company or names.get(token) or token.replace("-", " ").title()
-            if is_within_hours(jl.date_posted, max_age) and jl.url and jl.url not in seen:
-                seen.add(jl.url)
-                out.append(jl)
+        for first in (True, False):
+            for future in as_completed([pool.submit(_one, token) for token in (companies if first else tally.again)]):
+                token, jobs, etag, why = future.result()
+                kept = []
+                for jl in tally.answered(token, jobs, etag, why, first=first):
+                    jl.company = jl.company or names.get(token) or token.replace("-", " ").title()
+                    if is_within_hours(jl.date_posted, max_age) and jl.url and jl.url not in seen:
+                        seen.add(jl.url)
+                        kept.append(jl)
+                if kept:
+                    yield kept
+    repo.record_asked(ats, tally.asked)
     if use_cond:
-        repo.record_polls(ats, outcomes)
-    if unanswered:
+        repo.record_polls(ats, tally.outcomes)
+    if tally.unanswered:
         logger.warning("%s: %d of %d boards did not answer twice, and are asked next run: %s", ats,
-                       sum(unanswered.values()), len(companies), dict(unanswered.most_common(3)))
+                       sum(tally.unanswered.values()), len(companies), dict(tally.unanswered.most_common(3)))
     logger.info("%s: polled %d companies (%d unchanged/304, %d asked twice, %d did not answer, %d left for the next "
-                "run) -> %d relevant recent jobs", ats, len(companies) - len(later), unchanged, len(again),
-                sum(unanswered.values()), len(later), len(out))
-    return out
+                "run) -> %d relevant recent jobs", ats, len(companies) - len(tally.later), tally.unchanged,
+                len(tally.again), sum(tally.unanswered.values()), len(tally.later), len(seen))
+
+
+@dataclass
+class _Tally:
+    """What one family's poll learnt of its boards, written to the repository once every board has answered."""
+
+    asked: list[str] = field(default_factory=list)
+    later: list[str] = field(default_factory=list)
+    again: list[str] = field(default_factory=list)
+    unchanged: int = 0
+    outcomes: list[tuple[str, str | None, bool]] = field(default_factory=list)
+    unanswered: Counter[str] = field(default_factory=Counter)
+
+    def answered(self, token: str, jobs: Any, etag: str | None, why: str, *, first: bool) -> list[JobLink]:
+        """The jobs one board's answer gives, the board noted for the repository and the log."""
+        if jobs is _LATER:
+            self.later.append(token)
+        elif jobs is _FAILED and first:
+            self.again.append(token)
+        elif jobs is _FAILED:                     # no answer, twice: nothing learnt about the board
+            self.asked.append(token)
+            self.unanswered[why] += 1
+        else:
+            self.asked.append(token)
+            self.outcomes.append((token, etag, jobs is not GONE))
+            if jobs is None:                      # 304 Not Modified -> nothing new to ingest
+                self.unchanged += 1
+            return jobs or []
+        return []
 
 # ── per-ATS fetch: (token, prev_etag) -> (jobs|None, new_etag) ────────────
 # None means 304 Not Modified (board unchanged, skip); `GONE` a board that is not there; [] one with nothing
@@ -367,8 +385,6 @@ def fetch_breezy(token: str, etag: str | None = None,
     return out, new_etag
 
 
-# 20/page; the listing is newest-first, so we stop early once a page goes stale.
-_WD_PAGES = 5
 
 
 def _wd_date(posted_on: str | None) -> str | None:
@@ -386,9 +402,12 @@ def _wd_date(posted_on: str | None) -> str | None:
     return (datetime.now(timezone.utc).date() - timedelta(days=days)).isoformat()
 
 
-def fetch_workday(token: str, etag: str | None = None, within: float | None = None, *,
-                  pages: int = _WD_PAGES) -> tuple[list[JobLink] | None, str | None]:
-    """token = 'tenant:wdN:site' (all three live in every myworkdayjobs.com job URL)."""
+def fetch_workday(token: str, etag: str | None = None,
+                  within: float | None = None) -> tuple[list[JobLink] | None, str | None]:
+    """token = 'tenant:wdN:site' (all three live in every myworkdayjobs.com job URL). Its list is newest first,
+    20 a page, by the day each went up, and is read to the first page reaching past the window: five pages a
+    board were a run's most until 2026-12-01, when Circle K listed 630 jobs in four days and Hitachi 212, and a
+    run read 100 of each. A page the same as the one before ends it, as the end."""
     try:
         tenant, wd, site = token.split(":", 2)
     except ValueError:
@@ -396,7 +415,8 @@ def fetch_workday(token: str, etag: str | None = None, within: float | None = No
     api = f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs"
     base = f"https://{tenant}.{wd}.myworkdayjobs.com/{site}"
     out: list[JobLink] = []
-    for page in range(pages):
+    previous: list | None = None
+    for page in itertools.count():
         r = _http().post(api, json={"appliedFacets": {}, "limit": 20,
                                     "offset": page * 20, "searchText": ""})
         # 401/403 = tenant gates the API; 404/422 = tenant or site segment doesn't exist.
@@ -405,7 +425,9 @@ def fetch_workday(token: str, etag: str | None = None, within: float | None = No
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         postings = r.json().get("jobPostings") or []
-        stale = False
+        if postings == previous:
+            break
+        previous, stale = postings, False
         for j in postings:
             path = (j.get("externalPath") or "").strip()
             title = (j.get("title") or "").strip()
@@ -548,45 +570,43 @@ def spellings(name: str) -> list[str]:
     return list(dict.fromkeys(["".join(words), "-".join(words)])) if words else []
 
 
-def gather_greenhouse(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
+def gather_greenhouse(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="greenhouse", fetch_company=fetch_greenhouse)
 
 
-def gather_ashby(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
+def gather_ashby(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="ashby", fetch_company=fetch_ashby)
 
 
-def gather_lever(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
+def gather_lever(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="lever", fetch_company=fetch_lever)
 
 
-def gather_smartrecruiters(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
+def gather_smartrecruiters(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="smartrecruiters", fetch_company=fetch_smartrecruiters)
 
 
-def gather_recruitee(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
+def gather_recruitee(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="recruitee", fetch_company=fetch_recruitee)
 
 
-def gather_breezy(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
+def gather_breezy(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="breezy", fetch_company=fetch_breezy)
 
 
-def gather_workday(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
-    # Bound rather than threaded.
-    fetch = partial(fetch_workday, pages=int(cfg.get("max_pages") or _WD_PAGES))
-    return gather_ats(cfg, logger, repo=repo, ats="workday", fetch_company=fetch)
+def gather_workday(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
+    return gather_ats(cfg, logger, repo=repo, ats="workday", fetch_company=fetch_workday)
 
 
-def gather_personio(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
+def gather_personio(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="personio", fetch_company=fetch_personio)
 
 
-def gather_workable(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
+def gather_workable(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="workable", fetch_company=fetch_workable)
 
 
-def gather_teamtailor(cfg: dict[str, Any], logger, repo: AtsRepository) -> list[JobLink]:
+def gather_teamtailor(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="teamtailor", fetch_company=fetch_teamtailor)
 
 

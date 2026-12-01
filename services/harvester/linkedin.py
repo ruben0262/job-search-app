@@ -19,7 +19,7 @@ from time import monotonic
 import httpx
 from bs4 import BeautifulSoup
 
-from libs.corpus.freshness import candidate_since, platform_windows
+from libs.corpus.freshness import candidate_since, platform_windows, read_since
 from libs.corpus.geo import COUNTRIES, COUNTRY_LABELS
 from libs.corpus.postings import LI_BACKOFF, LI_RETRIES, posted_from
 from libs.corpus.repository import CorpusRepository
@@ -29,7 +29,7 @@ from libs.obs import audit
 from libs.proxy import ENV as PROXY_ENV
 from libs.proxy import site_proxy
 from libs.secrets import redacting
-from libs.settings import HARVEST_CYCLE_BUDGET_SECONDS, PLATFORM_TICK_MIN, freshness_hours, proxy_exits
+from libs.settings import HARVEST_CYCLE_BUDGET_SECONDS, freshness_hours, proxy_exits
 from libs.tenant.repository import TenantRepository
 from services.harvester.fetch import make_site_client
 from services.harvester.governor import linkedin_enabled
@@ -117,16 +117,12 @@ def wanted_places(configs: dict) -> list[str]:
 
 def sweep_window(swept_at: datetime | None, *, now: datetime, most: int, oldest: datetime) -> int:
     """How far back, in seconds, a sweep of a place reaches: to its last sweep read to the end and one run
-    before it, so a job listed at the edge of one window is inside the next, however long ago that was, as
-    far as `oldest`, the oldest a job can be and still be shown (`freshness.candidate_since`). A place
-    never read to its end reaches `most` hours, the operator's window. Measured 2026-11-03: a sweep missed 8
-    of 20 jobs listed exactly an hour before, and a wider window held all 8. At most `most` hours before
-    2026-11-13, so a stoppage longer than that lost the jobs listed before its last `most` hours. Then a few
-    seconds more, a number LinkedIn has not been asked lately (`unasked`)."""
-    if swept_at is None:
-        return unasked(most * 3600, now)
-    since = (now - swept_at.replace(tzinfo=swept_at.tzinfo or UTC)).total_seconds()
-    return unasked(int(min((now - oldest).total_seconds(), since + PLATFORM_TICK_MIN * 60)), now)
+    before it (`freshness.read_since`, which the boards are read back to as well). Measured 2026-11-03: a
+    sweep missed 8 of 20 jobs listed exactly an hour before, and a wider window held all 8. At most `most`
+    hours before 2026-11-13, so a stoppage longer than that lost the jobs listed before its last `most` hours.
+    Then a few seconds more, a number LinkedIn has not been asked lately (`unasked`)."""
+    since = read_since(swept_at, now=now, most=most, oldest=oldest)
+    return unasked(int((now - since).total_seconds()), now)
 
 
 def unasked(seconds: int, now: datetime) -> int:

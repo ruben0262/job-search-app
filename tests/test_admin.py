@@ -464,7 +464,6 @@ def test_the_source_list_shows_each_setting_as_it_is_set_from_one_read_of_them(a
         assert row["hours"] == settings.freshness_hours(db, name)
         assert row["queries_per_cycle"] == settings.queries_per_cycle(db, name)
         assert row["results_per_query"] == settings.results_per_query(db, name)
-        assert row["pages_per_cycle"] == settings.pages_per_cycle(db, name)
     assert asked <= 10, f"{asked} reads for one page of settings"
 
 # ── per-user ceilings ─────────────────────────────────────────────────────────────────────────

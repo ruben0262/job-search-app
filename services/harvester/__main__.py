@@ -18,7 +18,6 @@ from libs.settings import (
     ats_companies_per_cycle,
     describe_per_cycle,
     freshness_hours,
-    pages_per_cycle,
     queries_per_cycle,
     results_per_query,
     snapshot,
@@ -47,8 +46,6 @@ def source_configs_for(db) -> dict[str, dict]:
         freshness={name: freshness_hours(stored, name) for name in HARVEST_SOURCES},
         results={name: results_per_query(stored, name) for name in HARVEST_SOURCES
                  if results_per_query(stored, name)},
-        pages={name: pages_per_cycle(stored, name) for name in HARVEST_SOURCES
-               if pages_per_cycle(stored, name)},
         # Adzuna's calls a run, the one source metered by the call.
         queries={name: calls for name in HARVEST_SOURCES if (calls := queries_per_cycle(stored, name))},
         ats_companies=ats_companies_per_cycle(stored))
@@ -95,10 +92,9 @@ def _run_shared() -> int:
         logger.info("skipped — another cycle holds the lock")
         return 0
 
+    # Each failure was said as it happened (`cycle._gather`).
     logger.info("cycle complete: %d links, %d duplicates, %d new, %d source failures",
                 report.links_found, report.duplicates_total, report.new_jobs, len(report.source_failures))
-    for key, error in report.source_failures.items():
-        logger.warning("source %s failed: %s", key, error)
     return 0
 
 

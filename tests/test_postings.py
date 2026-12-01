@@ -160,7 +160,7 @@ def test_the_json_ld_description_is_preferred_over_the_whole_page():
 def test_the_json_ld_posting_carries_title_company_and_location():
     posting = postings.jsonld_posting(JSONLD_PAGE)
     assert posting == {"title": "Data Engineer", "company": "Acme Ltd", "location": "Berlin",
-                       "description": posting["description"]}
+                       "description": posting["description"], "posted": None}
 
 
 def test_a_page_without_json_ld_yields_none_rather_than_an_empty_posting():
@@ -310,6 +310,15 @@ def test_a_reed_job_is_read_whole_from_its_details_api_with_where_it_is_applied_
     assert result.description.startswith("Support adults in their own homes.")
     assert "kakor" not in result.description
     assert result["application_url"] == "https://careers.example.co.uk/apply/1"
+
+
+def test_a_reed_job_its_api_refuses_is_asked_again_not_given_up():
+    """Its API's limit is a 403: 158 of a run's jobs refused, every one read whole an hour later (2026-12-01).
+    Counted against the job, two gave it up for good."""
+    client, _ = _api_and_pages(httpx.Response(403, text="Forbidden"))
+    result = postings.fetch_job(REED_JOB, client=client, title="Support Worker")
+    assert result["throttled"] is True
+    assert result["accepting"] is not False
 
 
 NAV_AD = "https://arbeidsplassen.nav.no/stillinger/stilling/f387cf21-95ff-48ed-86c0-0717bb0dc3c5"

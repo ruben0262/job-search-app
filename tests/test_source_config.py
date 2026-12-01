@@ -113,7 +113,6 @@ def test_every_per_source_setting_names_a_source_the_harvest_reads():
             "SOURCE_MIN_AGE_HOURS": settings.SOURCE_MIN_AGE_HOURS,
             "DEFAULT_SOURCE_QUERIES_PER_CYCLE": settings.DEFAULT_SOURCE_QUERIES_PER_CYCLE,
             "DEFAULT_SOURCE_RESULTS_PER_QUERY": settings.DEFAULT_SOURCE_RESULTS_PER_QUERY,
-            "DEFAULT_SOURCE_PAGES_PER_CYCLE": settings.DEFAULT_SOURCE_PAGES_PER_CYCLE,
             "PLATFORM_DEFAULTS": PLATFORM_DEFAULTS}
     strays = {name: sorted(set(keyed) - set(settings.HARVEST_SOURCES)) for name, keyed in maps.items()}
     assert not any(strays.values()), f"kept for a source the harvest does not read: {strays}"

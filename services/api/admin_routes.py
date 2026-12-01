@@ -70,7 +70,6 @@ from libs.settings import (
     all_settings,
     ats_companies_per_cycle,
     freshness_hours,
-    pages_per_cycle,
     put,
     queries_per_cycle,
     results_per_query,
@@ -675,7 +674,6 @@ class SourceRow(BaseModel):
     min_age_hours: int
     queries_per_cycle: int | None
     results_per_query: int | None
-    pages_per_cycle: int | None
 
 
 class AtsCeiling(BaseModel):
@@ -707,9 +705,7 @@ def sources(db: Database = Depends(get_db), admin: User = Depends(require_admin)
                      # Calls a run, for the one source metered by the call (Adzuna); `None` elsewhere.
                      "queries_per_cycle": queries_per_cycle(stored, name),
                      # `None` where the source has no result cap to set at all.
-                     "results_per_query": results_per_query(stored, name),
-                     # `None` for a source that fetches one response rather than walking pages.
-                     "pages_per_cycle": pages_per_cycle(stored, name)}
+                     "results_per_query": results_per_query(stored, name)}
                     for name in HARVEST_SOURCES],
         # The ATS ceiling, with the number it is a ceiling on.
         "ats": {
