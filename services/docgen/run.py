@@ -86,7 +86,7 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: 
                                       headings=build.headings(body))
     check = build.problems(request, body, report.pages, report.spilled)
     calls = 1
-    if not check.ok:
+    if not check.ok and kind not in build.ONE_CALL:
         # Said back once, with only what was found. Kept only if it is no worse. The faults are not logged:
         # they quote the person's CV.
         logger.info("docgen: %s for %s: %d page(s) over, %d number(s) or name(s) not in their documents, "

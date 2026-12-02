@@ -161,10 +161,10 @@ services:
     # worker killed mid-call leaves none of it on a disk that the restarted container would still hold.
     tmpfs:
       - /tmp
-    # A document takes a minute or more and the call writing it up to four (`libs.llm`): stopped at
+    # A document takes a minute or more and the call writing it up to six (`libs.llm`): stopped at
     # Docker's ten seconds, a deploy threw away a draft the person's own AI plan had paid for, and the
     # retry paid again. The worker finishes the job in hand and stops (`libs.queue.worker`).
-    stop_grace_period: 5m
+    stop_grace_period: 7m
     restart: always
     mem_limit: 1500m
     cpus: 2

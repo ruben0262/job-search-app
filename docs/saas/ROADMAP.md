@@ -3827,6 +3827,14 @@ work, or opening and closing sessions faster, would help):
       **Waiting:** (1) two Haiku closes in 19 twisted round to avoid "I". (2) Haiku's cost, 11,559 tokens a letter.
       (3) A letters-only model setting, if Sonnet is wanted for letters later: **built 2026-11-30** (a model and
       Claude's effort for CVs and for letters apart, in Admin; CHANGELOG).
+    - **2026-12-01: v67 live, letters by Haiku at high effort in one call** (CHANGELOG). v58 said once at half the
+      length, the guards put back one round at a time; blind, 25 sets, place 1.80 against v58's 2.24 at high and
+      2.2 sentences a letter to rewrite against 3.0, holding on six fresh people. Every filter clean on 25. The
+      output cap, the docgen claim (360 s a call) and docgen's stop grace raised for high effort. **Waiting:**
+      (1) v67 on ChatGPT (Sol), which runs it unmeasured from today. (2) A letter takes about two minutes at high;
+      the thinking grows with each rule, and a trimmed final check measured against it may halve it. (3) The
+      faults a reader still finds: the employer told about itself, "At X I would …". (4) Sonnet for letters if Haiku
+      cannot get there (Admin → AI models, since f87aaed).
 
 54. **Plans and the landing page: what waits for the owner** (2026-11-16, CHANGELOG).
     - At Stripe, live: a Starter product with a recurring monthly price of £2.99; its id as

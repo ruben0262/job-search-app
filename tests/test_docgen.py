@@ -1205,6 +1205,22 @@ def test_a_fault_is_said_back_once_and_the_answer_without_it_kept(monkeypatch, f
     assert [call["effort"] for call in client.calls] == ["low", "low"], "the second as hard as the first"
 
 
+def test_a_letter_is_written_in_one_call_and_what_the_checks_find_is_logged(monkeypatch, fake_chrome, caplog):
+    """Owner, 2026-12-01: "a one shot cover letter generation is enough". A letter at high effort takes about
+    two minutes and a second call doubles it, so the letter the checks find a fault in (here, no close that
+    asks to meet) is delivered as it was written, and the fault is logged for the operator. A CV is still said
+    back once (above)."""
+    session, user = _session(monkeypatch)
+    client = FakeClient(LETTER_ANSWER, LETTER_ANSWER.replace("I cut checkout latency", "A second letter"))
+
+    with caplog.at_level("WARNING", logger="services.docgen.run"):
+        result = _ai(session, user, client, kind="cover")
+
+    assert len(client.calls) == 1 and result.calls == 1 and not result.revised
+    assert "I cut checkout latency" in fake_chrome["html"][-1]
+    assert "cover for" in caplog.text and "delivered with" in caplog.text
+
+
 def test_a_profile_written_as_several_paragraphs_is_laid_out_as_one():
     body = build.answer('<cv><p class="profile">Backend engineer.</p>\n<p class="profile">Cut latency '
                         'to 40ms.</p><div class="section"><div class="section-title">Experience</div>'

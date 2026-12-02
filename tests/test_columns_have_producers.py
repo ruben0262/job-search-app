@@ -117,7 +117,7 @@ def test_the_check_can_tell_a_written_column_from_an_unwritten_one(written):
 # Names that legitimately appear in more than one module because they mean different things there.
 KNOWN_COLLISIONS = {
     # Per-call model ceilings.
-    "MAX_TOKENS": "per-call: agents 32k, capture 16k, docgen 32k",
+    "MAX_TOKENS": "per-call: agents 32k, capture 16k, docgen 64k",
     # Per-adapter HTTP timeouts, tuned to what each board tolerates.
     "TIMEOUT": "per-adapter",
     "_UA": "per-adapter: a browser string where a board expects one, a plain one for JSON APIs",

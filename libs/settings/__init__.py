@@ -317,11 +317,12 @@ DEFAULT_DOCUMENT_MODELS: dict[str, dict[str, str]] = {kind: dict(_EACH_PROVIDER)
 
 # How hard Claude thinks before it writes a CV or a letter (`output_config.effort`; Claude Code's `--effort`),
 # told on every call so an API key and a Claude sign-in write alike: unset, a key ran at the model's own
-# default and a sign-in at Claude Code's, which nobody had chosen. Medium, measured 2026-11-11 (CHANGELOG).
-# Claude's alone: the OpenAI and Gemini clients take no effort, and a ChatGPT sign-in thinks at Codex's own
-# setting for its model.
+# default and a sign-in at Claude Code's, which nobody had chosen. Medium, measured 2026-11-11 (CHANGELOG); a
+# letter high since 2026-12-01 (owner: "lets do high effort"; a blind reader preferred high to medium, 10 to 6
+# of 19). Claude's alone: the OpenAI and Gemini clients take no effort, and a ChatGPT sign-in thinks at
+# Codex's own setting for its model.
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-DEFAULT_CLAUDE_EFFORT: dict[str, str] = {"cv": "medium", "cover": "medium"}
+DEFAULT_CLAUDE_EFFORT: dict[str, str] = {"cv": "medium", "cover": "high"}
 
 # How long a built document waits to be downloaded before the docgen worker deletes it (D9:
 # generated documents are ephemeral). An hour covers "build, then download" with room to spare; a

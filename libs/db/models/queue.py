@@ -11,8 +11,11 @@ from libs.db import Document, now
 
 LANES = ("notify", "docgen")
 JOB_STATES = ("ready", "claimed", "done", "dead")
-# How long a claim may stand before another worker may take the job, per lane.
-CLAIM_TIMEOUT_MIN = {"notify": 2, "docgen": 10}
+# How long a claim may stand before another worker may take the job, per lane. docgen's is what a call writing
+# a document may take (`libs.llm.client.TIMEOUT_SEC`, two fifths of it): 15 minutes since 2026-12-01, when
+# letters went to high effort, for 360 s a call. At 10 (240 s) one of 25 high-effort letters ran out of time
+# and was never written; the slowest of 69 that were took 215 s.
+CLAIM_TIMEOUT_MIN = {"notify": 2, "docgen": 15}
 MAX_ATTEMPTS = 5
 # How long a finished job is kept. The longest look back at one is Latency's week (`libs.ops.latency`); a
 # month is past any of them. None ever left, and every count of the queue read all there had ever been.

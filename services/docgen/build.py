@@ -47,17 +47,17 @@ TAGS = {"cv": "cv", "cover": "letter"}
 # What a whole document has, in the markup: a CV a section, a letter its body. A line of one quoted
 # between the tags is not the document.
 WHOLE = {"cv": 'class="section', "cover": 'class="letter"'}
-# The most pages of A4 each may be. More is said back once.
+# The most pages of A4 each may be. More is said back once, for a CV (`ONE_CALL`).
 MAX_PAGES = {"cv": 2, "cover": 1}
 
-# Room for a two-page CV after its thinking, which is spent inside this on an API key (a sign-in's tool
-# sets its own). 16,000 was too little: the proposed CV wording's largest of 18 took 15,457, and 11 of
-# the 164 CVs the bench wrote with other wordings went over, to 22,275 (2026-11-15); the same ceiling
-# once ended builds with nothing written (b7845ed). Billed by what is produced, not by what is allowed.
-# At the slowest rate measured on claude-haiku-5-5, 239 tokens a second, this is 134 s of a call's 240
-# (`libs.llm.client.TIMEOUT_SEC`), and it is inside each provider's own limit (Haiku 5.5 and GPT-6 Luna
-# 128,000, Gemini 3.8 Flash 65,536).
-MAX_TOKENS = 32_000
+# Room for a document after its thinking, which is spent inside this on an API key (a sign-in's tool sets its
+# own). 16,000 was too little for a CV (to 22,275, 2026-11-15; the same ceiling once ended builds with nothing
+# written, b7845ed), and 32,000 for a letter at high effort: 23 of 69 that Haiku 5.5 wrote went over, to
+# 47,785 (2026-12-01), each a letter an API key would have paid for and never received. Billed by what is
+# produced, not by what is allowed. At the slowest rate measured on claude-haiku-5-5, 239 tokens a second,
+# this is 268 s of a call's 360 (`libs.llm.client.TIMEOUT_SEC`), and it is inside each provider's own limit
+# (Haiku 5.5 and GPT-6 Luna 128,000, Gemini 3.8 Flash 65,536).
+MAX_TOKENS = 64_000
 # The documents a ChatGPT sign-in writes lean, from this platform's instructions alone and without Codex's own
 # and its tools (`libs.llm.cli.CliClient.lean`). A letter: 8,824 tokens in against 19,890, about half the
 # person's plan, with both reviewers, the ATS checks and a blind language read level or better (owner,
@@ -227,6 +227,12 @@ _CLAUSE = re.compile(r"(?i)(?:I|you|we|they|it|he|she|there|this|that|these|thos
 def _colon_as_comma(body: str) -> str:
     return _COLON.sub(lambda colon: colon.group(0) if _CLAUSE.match(body, colon.end()) else ", ", body)
 
+
+# What is written in one call and delivered as it comes (owner, 2026-12-01: "a one shot cover letter
+# generation is enough"): a letter at high effort takes about two minutes, and a second call would double it.
+# What the checks find in one is logged, never said back; 0 of 25 letters of the wording made live that day
+# would have been.
+ONE_CALL = frozenset({"cover"})
 
 # A letter sets one thing in bold, the job's title (`write_cover.md`).
 _BOLD = re.compile(r"(?s)<strong>(.*?)</strong>")

@@ -35,8 +35,9 @@ and close by asking to talk. They are short, sound like one person, and leave th
    properly"): one line of thought from why, through what they did, to what they would do; each paragraph
    led in from the one before; no fact standing alone; the practical things (a move, a licence, shifts)
    inside the sentence they belong with, never a sentence or a line of their own. In this person's own
-   words for their work, two or three contractions at most, never "I'd like", fewer than half the sentences
-   begun with "I". 220 to 280 words, one page.
+   words for their work, two or three contractions at most, never "I'd like", "I want" twice at most, no
+   sentence turned round to avoid "I", no linking phrases and no paragraph ending on a summing-up (owner, 2026-11-30).
+   220 to 280 words, one page.
 6. Every fact about them exactly as strong as their record. The reason for wanting the job may be reasoned
    out ("a logical and calculated inference", the one "that sells the user best"); a fact may not.
 
@@ -69,6 +70,11 @@ and close by asking to talk. They are short, sound like one person, and leave th
 | a letter with no close (three paragraphs, then "Kind regards,") | v43, v46, v52, v54, Haiku | `checks._ASKS_TO_MEET` sends it back; the close said last in the prompt |
 | the opening as the posting's first duty with "I want to" in front | v49 to v53 (a blind reader: "restates the programme") | the opening begins with the person (v54) |
 | "N years of X is what I would bring" in every close | v50 (Haiku, 10 of 11) | "I'm confident that…", never a thing handed over |
+| sentences turned round to obey a count ("An SMSTS sits alongside 14 years") | v58 to v60 (counts of "I" starts, more rules) | no count of "I" starts; "never turned round to avoid starting with I" |
+| one example taken as the frame of many openings | v63 (6 of 13: "… is the part of my work I would least give up") | three examples of different shapes, said to be never a frame |
+| a wish for a different job ("I want to become a senior carer" for a support worker) | v61 to v64 (the rule lost in the shortening) | the never-list: a promotion out of this job, unless the posting names it |
+| the letter in the posting's language (German) | v65 (the language inside the Tone line) | a Language rule of its own |
+| the posting's own text's name for the job, not its listed title ("Vehicle Technician") | v65, v66 | the "Job title:" line, word for word |
 
 ## What was learned about judging letters
 
@@ -106,6 +112,14 @@ and close by asking to talk. They are short, sound like one person, and leave th
   the last lines before the answer (v57). A rule a model must never miss goes last.
 - **One reader's marks drift.** Three blind readers marked the same live letters' closes 5.11, 5.89 and 5.79.
   A split near 10 of 19 is inside one reader's noise; read the reasons, and trust a split like 18 of 19.
+- **Shorter beat longer (2026-12-01).** v58 said once at half the length read better on Haiku than v58 and than v58
+  with more rules (v60, which made Haiku turn sentences round to obey them). But the long wording's every guard held a
+  past mistake, and the short one lost five: put them back one at a time, each against what the letters show.
+- **Haiku copies an example.** One example of an opening became the opening of 6 of 13 letters (v63). Give three of
+  different shapes, and never a real posting's employer or a panel person's job in one: the panel is read on them.
+- **Effort.** Haiku at high read better than at medium (blind, first 10 of 19 against 6, the same wording) and sends
+  nothing back; xhigh changed nothing a count could see and timed out. Every rule in the final check costs thinking:
+  v61 19,932 tokens out a letter, v65 28,100. A letter at high is about two minutes.
 - **The company note** (`libs/corpus/companies.py`) holds what a company says of itself, kept for good once
   found (owner, 2026-11-28): from its own postings by rule, else, the first time anybody makes a letter for
   it, from its own website, looked up by that letter's model with the provider's web search
@@ -113,11 +127,11 @@ and close by asking to talk. They are short, sound like one person, and leave th
   first-person remark and nothing shaped like a key (`companies.learned`). Where neither says anything the
   letter has only the posting. The bench passes `company/<slug>.txt` instead.
 
-## Known and left, as of v58 (live 2026-11-30, `924719d40112`)
+## Known and left, as of v67 (live 2026-12-01, `4580597ff9d4`)
 
-- Haiku stays the Claude writer by the owner's choice; Sonnet 5.5 was preferred blind in 18 of 19 letters on the same
-  prompt, 17 s against 42 s, about 7x the API price. A letters-only model setting would be needed to switch.
-- Two Haiku closes in 19 twisted round to avoid "I"; the fix tried (v59) read worse. Sol opens "After X, I want …"
-  for most people. Haiku now and then treats a recruiter as the employer, or stops before the close (sent back).
-- Haiku 11,559 tokens out and 49 s a letter; each counting rule in the final check costs thinking.
-- One letter a pair and one reader a comparison: splits near 10 of 19 are inside the noise.
+- Haiku 5.5 at high effort, one call a letter (`build.ONE_CALL`): about 27,000 tokens out and two minutes. Sonnet is a
+  setting away (Admin → AI models, `document_models["cover"]`); on v57 it was preferred in 18 of 19 at 17 s.
+- A strict blind reader would still change about two sentences a letter (v58: three): the employer told about itself,
+  an "At X I would …", a stray figure, now and then "I want to do that as …".
+- ChatGPT (Sol) runs v67 unmeasured (owner, 2026-11-30: "leave the gpt responses for now").
+- One letter a pair and one reader a comparison: splits near half are inside the noise.

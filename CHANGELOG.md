@@ -360,6 +360,74 @@ examine no posting (`COUNT_SCAN`), and nothing slow reads `corpus_fit`. The larg
 log that day: the Jobs page's lists by terms (7, 461,302 postings in all) and a read of `user_job_state` by no index
 (11, 206,396 rows in all).
 
+## 2026-12-01 — v67 live: the letter said once at half the length, written by Haiku at high effort in one call
+
+The owner, 2026-11-30: "leave the gpt responses for now, lets optimize for haiku to make sure we get perfect results with
+each prompt submission", "lets try haiku on higher efforts", "set tone, and try our best to eliminate predictable
+transitions, repetitive structure, hollow conclusions. we should also not be needed to rewrite anything"; then "lets
+optimize on the high, and make sure we are getting perfect results back across all the filters"; and, on the result,
+"Make v67 live now" and "lets do high effort but lets make sure these letters don't take ages to generate and they do
+not need to get resubmitted, instead a one shot cover letter generation is enough".
+
+**Effort first, on the live wording (v58), Haiku 5.5, the same 19 letters** (the look's 11, the owner's posting twice,
+six held out). One fresh blind reader (Opus), 19 sets of three:
+
+| v58 | medium (was live) | high | xhigh |
+|---|---|---|---|
+| ranked first, of 19 | 6 | 10 | not read |
+| sentences the reader would rewrite, a letter | 2.95 | 2.68 | not read |
+| tokens out, seconds a letter | 11,156, 47.9 s | 23,733, 97.6 s | 46,152, 188 s |
+| sent back by production's checks | 2 of 19 | 0 of 19 | 0 of 12 |
+
+xhigh changed none of the counts of the three faults (paragraphs begun "I want …" 7 of 10, sentence lengths too even in
+8 of 10) and one call ran past the 240 s a call then had; stopped there, max not run.
+
+**Then the wording, all at high.** More rules (v60: tone, no linking phrases, varied structure, nothing said twice)
+read worse (first 3 of 19 against v58's 10 at high): Haiku turned sentences round to obey them. The change that held was
+a change of concept: v58 said once, at less than half the length (v61), then the guards the long wording held put back
+in short form, one round at a time (v62 to v67, each in `libs/scaffolds/history/` with its README row):
+
+| one fresh blind reader each, Haiku at high | v58 | best new | sets |
+|---|---|---|---|
+| v58 against v61 and v62 | first 4, rewrite 3.7 | v62: first 8, rewrite 2.6 | 19 |
+| v58 against v62 and v65 | first 1, rewrite 3.9 | v65: first 12, rewrite 2.4 | 19 |
+| v58 against v65 and v66 (the 19 and six fresh people) | first 8, place 2.24, rewrite 3.0 | v66: first 10, place 1.80, rewrite 2.2 | 25 |
+| the six fresh people alone | place 2.17, rewrite 3.0 | v66: place 1.83, rewrite 2.3 | 6 |
+
+The owner's own two letters went to the new wording in every read. v67 is v66 with the job named from its "Job title:"
+line: a "Vehicle Mechanic" posting whose own text says "Vehicle Technician" was answered with the second, and the ATS title
+check failed in all six looks. v67 itself was not put to a reader (one phrase from v66).
+
+**v67** (`libs/prompts/write_cover.md`, version `4580597ff9d4`, was `924719d40112`; 2,372 words from 4,636): the opening
+gives the person's own reason for this job at this employer (three examples of different shapes, never a frame: one
+example became the opening of 6 of 13 letters in v63); their case ends on their work; why-here is one reason followed
+through, the employer never told about itself; the close unchanged in shape; language its own rule; "I want" twice at
+most; no linking phrases, no hollow paragraph endings, nothing said twice but the close's recap; the never-miss lines last.
+
+On all 25 letters at high: 0 sent back, nothing on the AI list, one page, no invented number, ATS 100 in all six looks,
+every fact traced to the record, the trap clean (no Go claimed for the Python developer). 27,063 tokens out and 114 s a
+letter on the 19 (31,758 and 133 s on the six fresh), against v58 at high's 23,733 and 98 s. Faults a reader still finds,
+less often: the employer told about itself ("VNOM gives room for your own initiative"), an "At X I would …", a stray
+figure, now and then "I want to do that as …".
+
+**What made high effort safe to ship, in code:**
+
+- `claude_effort`'s default for a letter is high (a CV stays medium).
+- `build.MAX_TOKENS` 32,000 → 64,000: on an API key the thinking is spent inside it, and 23 of 69 letters at high went
+  over 32,000 (to 47,785), each a letter paid for and never written. A sign-in's tool sets its own, so the bench never
+  showed it.
+- The docgen claim 10 → 15 minutes (`CLAIM_TIMEOUT_MIN`), so a call has 360 s (`TIMEOUT_SEC`, two fifths of it): at 240 s
+  one of 25 letters at high was never written; the slowest of 69 that were took 215 s. docgen's `stop_grace_period`
+  5m → 7m, so a deploy still outlasts the longest call (`test_deploy_config`).
+- A letter is written in one call (`build.ONE_CALL`): what the checks find is logged with the letter, never said back for
+  a second call (0 of the 25 would have been). A CV is still said back once. Test: a letter with no close is delivered
+  after one call, with the warning (fails on the commit before).
+
+**Not run:** ChatGPT (Sol) on v67, which the owner left for now: ChatGPT letters run the same wording from today,
+unmeasured. The two reviewers (gate 2) and the hiring manager's read (gate 9). Letters in other languages. Several
+samples a pair (one letter a pair, one reader a comparison: a split near half is inside that reader's noise; v66's lead
+held in all three reads it was in).
+
 ## 2026-11-30, evening — a model and an effort for CVs and for letters, apart, in Admin
 
 The owner: "add models for both the cv and the cover to switch if needed and set the effort of the models too". One
