@@ -758,6 +758,151 @@ def test_czechias_labour_office_is_read_from_each_days_file_changed_since_the_la
     assert parse_date(job.date_posted) == went_up.replace(tzinfo=prague)
 
 
+def test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job_read_whole(monkeypatch):
+    """The Bundesagentur's list is newest change first: it is read back to the last full read, and each job
+    first published inside the window and not held is read from its details, its markdown taken off; a
+    change to an older job and a job held already are not read (2026-12-02)."""
+    from datetime import UTC, datetime, timedelta
+
+    from libs.corpus.filters import parse_date
+    from services.harvester.sources import http_apis
+
+    berlin = http_apis._BERLIN
+    now = datetime.now(berlin).replace(tzinfo=None, microsecond=0)
+    today = f"{now:%Y-%m-%d}"
+
+    def job(ref: str, changed: datetime, first: str = today) -> dict:
+        return {"referenznummer": ref, "stellenangebotsTitel": "Bauzeichner (m/w/d)",
+                "firma": "blue-ing. GmbH",
+                "aenderungsdatum": f"{changed:%Y-%m-%dT%H:%M:%S}.000", "datumErsteVeroeffentlichung": first,
+                "stellenlokationen": [{"adresse": {"ort": "Berlin", "land": "DEUTSCHLAND"}}]}
+
+    pages = {1: [job("10000-1-S", now), job("10000-2-S", now, first="2026-01-05"), job("10000-3-S", now)],
+             2: [job("10000-4-S", now - timedelta(hours=5))]}
+    asked: list[str] = []
+
+    dropped: list[str] = []
+
+    def api(request: httpx.Request) -> httpx.Response:
+        assert request.headers["x-api-key"] == "jobboerse-jobsuche"
+        if "/jobdetails/" in request.url.path and not dropped:
+            dropped.append(request.url.path)
+            raise httpx.RemoteProtocolError("Server disconnected", request=request)
+        if "/jobdetails/" in request.url.path:
+            asked.append(request.url.path.rsplit("/", 1)[1])
+            text = "### Ihre Aufgaben\n**Pläne** zeichnen."
+            return httpx.Response(200, json={"stellenangebotsBeschreibung": text})
+        return httpx.Response(200, json={"ergebnisliste": pages.get(int(request.url.params["page"]), [])})
+
+    monkeypatch.setattr(http_apis, "make_shared_client", lambda **kw: httpx.Client(
+        headers=kw.get("headers"), transport=httpx.MockTransport(api)))
+    held = "https://www.arbeitsagentur.de/jobsuche/jobdetail/10000-3-S"
+    cfg = {"since": datetime.now(UTC) - timedelta(hours=1), "max_age_hours": 48,
+           "stored": lambda urls: {held} & set(urls)}
+    jobs = _read(http_apis.gather_arbeitsagentur(cfg, logging.getLogger("test")))
+
+    assert [job.url.rsplit("/", 1)[1] for job in jobs] == ["10000-1-S"]
+    assert asked == ["MTAwMDAtMS1T"], "only the new job's details, its number in base64"
+    assert len(dropped) == 1, "a dropped connection asked once more"
+    one = jobs[0]
+    assert (one.title, one.company, one.location) == (
+        "Bauzeichner (m/w/d)", "blue-ing. GmbH", "Berlin, Germany")
+    assert one.snippet == "Ihre Aufgaben\nPläne zeichnen."
+    assert parse_date(one.date_posted) == now.replace(tzinfo=berlin)
+
+
+def test_croatias_county_feeds_are_asked_as_changed_and_each_new_ad_read_from_its_printed_page(monkeypatch):
+    """Croatia's employment service makes a feed a county once a day: each is asked as changed since the
+    last full read, and each ad dated inside the window is read from its printed page, its title its
+    heading, its employer's name without its address or contact (2026-12-02). The feed of jobs abroad is
+    not asked."""
+    from datetime import UTC, datetime, timedelta
+
+    from services.harvester.sources import http_apis
+
+    today, old = (f"{datetime.now(UTC) - timedelta(days=days):%d.%m.%Y}" for days in (0, 20))
+    duties = "KLASIRANJE I SLAGANJE OGRIJEVNOG DRVA I OSTALI POSLOVI U PROIZVODNJI. " * 3
+    feed = ("<rss><channel>"
+            f"<item><title></title><pubDate>{today}</pubDate>"
+            "<description>Opis posla: KLASIRANJE</description>"
+            "<link>http://burzarada.hzz.hr/RadnoMjesto_Ispis.aspx?WebSifra=1</link></item>"
+            f"<item><title></title><pubDate>{old}</pubDate><description>Opis posla: STARO</description>"
+            "<link>http://burzarada.hzz.hr/RadnoMjesto_Ispis.aspx?WebSifra=2</link></item></channel></rss>")
+    printed = ("<html><body><h3>Malo pričekajte ...</h3><h3>DRVOPRERAĐIVAČKI RADNIK</h3><h4>Radno mjesto</h4>"
+               "<p>Mjesto rada: NOVAKI PETROVINSKI, ZAGREBAČKA ŽUPANIJA Broj traženih radnika: 3 "
+               f"Opis posla: {duties}"
+               "</p><h4>Posloprimac</h4><p>Radno iskustvo: Nije važno</p><h4>Poslodavac</h4>"
+               "<p>Poslodavac: ŠOŠTARIĆ d.o.o., NOVAKI PETROVINSKI 6A "
+               "Kontakt: e-mailom: komercijala@sostaric.com</p>"
+               "</body></html>")
+    feeds: list[tuple[str, str | None]] = []
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/rss/"):
+            feeds.append((request.url.path, request.headers.get("if-modified-since")))
+            if request.url.path == "/rss/rsszup21.xml":
+                return httpx.Response(200, text=feed)
+            return httpx.Response(304)
+        return httpx.Response(200, text=printed)
+
+    monkeypatch.setattr(http_apis, "make_shared_client",
+                        lambda **_: httpx.Client(transport=httpx.MockTransport(site)))
+    since = datetime.now(UTC) - timedelta(hours=3)
+    links = _read(http_apis.gather_hzz({"since": since, "max_age_hours": 48}, logging.getLogger("test")))
+
+    assert len(feeds) == 21 and "/rss/rsszup1000.xml" not in [path for path, _ in feeds]
+    assert {header for _, header in feeds} == {since.strftime("%a, %d %b %Y %H:%M:%S GMT")}
+    assert [link.url for link in links] == ["https://burzarada.hzz.hr/RadnoMjesto_Ispis.aspx?WebSifra=1"]
+    one = links[0]
+    assert (one.title, one.company, one.location) == (
+        "DRVOPRERAĐIVAČKI RADNIK", "ŠOŠTARIĆ d.o.o.", "Novaki Petrovinski, Croatia")
+    assert duties.strip() in one.snippet and "Nije važno" in one.snippet
+    assert "komercijala@" not in one.snippet and "Kontakt" not in one.snippet
+
+
+def test_net_empregos_is_read_from_its_feed_alone_each_job_in_its_window_not_held(monkeypatch):
+    """Net-Empregos' feed holds its 1,000 newest jobs, each with its company, zone and the start of its offer:
+    the whole feed is read each run, and each job in the window not held is passed on with that text, and its
+    page is never asked, as after about seventy pages it shows a sign-in instead (2026-12-02). One held
+    already, one too short to be shown and one past the window are not."""
+    from datetime import UTC, datetime, timedelta
+    from email.utils import format_datetime
+
+    from services.harvester.sources import http_apis
+
+    now = datetime.now(UTC)
+    offer = "Recepcionista de SPA, a part-time ou a tempo inteiro. Simpatia e responsabilidade contam. " * 3
+
+    def item(number: int, when: datetime, words: str = offer) -> str:
+        return (f"<item><title>Recepção de SPA</title><dc:creator>Confidencial</dc:creator>"
+                f"<link>https://www.net-empregos.com/{number}/recepcao/</link>"
+                "<description>&lt;b&gt;Empresa: &lt;/b&gt;Confidencial&lt;br&gt;"
+                f"&lt;b&gt;Zona: &lt;/b&gt;Porto&lt;br&gt;&lt;b&gt;Descrição: &lt;/b&gt;{words}</description>"
+                f"<pubDate>{format_datetime(when, usegmt=True)}</pubDate></item>")
+
+    feed = ('<rss xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>'
+            f"{item(1, now - timedelta(minutes=20))}{item(2, now - timedelta(hours=5))}"
+            f"{item(3, now - timedelta(minutes=10), words='Part-time.')}{item(4, now - timedelta(hours=1))}"
+            f"{item(5, now - timedelta(days=3))}</channel></rss>")
+    asked: list[str] = []
+
+    def site(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(200, text=feed)
+
+    monkeypatch.setattr(http_apis, "make_shared_client",
+                        lambda **_: httpx.Client(transport=httpx.MockTransport(site)))
+    held = {"https://www.net-empregos.com/4/recepcao/"}
+    cfg = {"since": now - timedelta(minutes=30), "max_age_hours": 48, "stored": lambda urls: held & set(urls)}
+    jobs = _read(http_apis.gather_netempregos(cfg, logging.getLogger("test")))
+
+    assert asked == ["/rss.asp"], "its feed alone"
+    assert [job.url.split("/")[3] for job in jobs] == ["1", "2"], "the whole window, not the last read's"
+    one = jobs[0]
+    assert (one.title, one.company, one.location) == ("Recepção de SPA", "Confidencial", "Porto, Portugal")
+    assert offer.strip() in one.snippet and "Zona: Porto" in one.snippet
+
+
 def test_a_job_carries_its_companys_own_name_where_the_board_does_not_say_it(monkeypatch):
     """Ashby and Lever name no company, so cards read "Openai" and "Elevenlabs". The name the board was
     stored with fills it; a board found from a link has its address in words. SmartRecruiters says

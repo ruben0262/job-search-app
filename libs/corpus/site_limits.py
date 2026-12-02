@@ -82,6 +82,19 @@ JOBICY_MOST = 100
 # Its ad pages read at once: one takes 1.3 to 1.8 s, and a busy quarter of an hour lists up to a hundred.
 PROFESSION_AT_ONCE = 8
 
+# ── The Bundesagentur für Arbeit (Germany) ───────────────────────────
+
+# Its job search's page, and the furthest it reads: page 101 answers 400, "Ergebnismenge überschritten"; 100
+# pages went back 16 hours on a weekday morning (2026-12-02).
+ARBEITSAGENTUR_PAGE, ARBEITSAGENTUR_PAGES = 100, 100
+# Jobs' details read at once: 200 in 1.9 s with no refusal (2026-12-02).
+ARBEITSAGENTUR_AT_ONCE = 8
+
+# ── HZZ Burza rada (Croatia) ─────────────────────────────────────────
+
+# Its ads' printed pages read at once: one takes 0.2 s, 28 KB (2026-12-02).
+HZZ_AT_ONCE = 4
+
 # ── Arbeitnow ────────────────────────────────────────────────────────
 
 # Seconds between its API's pages. Its limit says 50 (its x-ratelimit-limit) and not over what time: read

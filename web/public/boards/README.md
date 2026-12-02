@@ -9,17 +9,20 @@ an SVG could carry script. The logos are their owners' trademarks, shown to say 
 | --- | --- |
 | `adzuna` | https://www.google.com/s2/favicons?domain=www.adzuna.co.uk&sz=256 |
 | `arbeitnow` | its favicon's dot (https://www.arbeitnow.com/), drawn again in its colour, #0891b2 |
+| `arbeitsagentur` | https://web.arbeitsagentur.de/design/dpl/assets/favicons/apple-touch-icon.png (2026-12-02) |
 | `ashby` | https://www.ashbyhq.com/icon.png |
 | `breezy` | https://cdn.prod.website-files.com/6127d83f257132e4fe0bddc6/620bbab0cc5dd2869894749c_breezyhr-icon-large.png |
 | `feinaactiva` | https://web.gencat.cat/content/dam/webgencat/logos/Isologotip.svg |
 | `findwork` | https://findwork.dev/static/jobs/images/favicon.0328f9bd2ddf.ico |
 | `greenhouse` | https://cdn.prod.website-files.com/6668a687e71e2722fccb8357/679a83f9b21b5caab0c682c9_GH-logo-web.png |
 | `himalayas` | https://www.google.com/s2/favicons?domain=himalayas.app&sz=256 |
+| `hzz` | https://www.hzz.hr/apple-touch-icon.png (2026-12-02) |
 | `jobicy` | https://jobicy.com/data/elements/img/icon-default.192.png |
 | `justjoinit` | https://justjoin.it/_next/static/media/favicon_jjit_96x96.37da42b7w2z45.png?dpl=0f2158a |
 | `lever` | https://www.lever.co/images/favicon-lever.png |
 | `linkedin` | https://unavatar.io/linkedin.com?fallback=false |
 | `nav` | https://www.nav.no/apple-touch-icon.png |
+| `netempregos` | https://www.net-empregos.com/apple-touch-icon.png (2026-12-02) |
 | `nofluffjobs` | https://nofluffjobs.com/assets/icons/192x192.png |
 | `personio` | Simple Icons 16.38.0 (CC0), icons/personio.svg |
 | `platsbanken` | https://arbetsformedlingen.se/webdav/files/favicons/favicon-196.png |

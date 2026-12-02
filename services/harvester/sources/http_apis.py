@@ -14,6 +14,9 @@ Field maps and quirks below were confirmed against the live APIs (2026-06/07):
   Platsbanken      GET  search?published-after=&sort=pubdate-desc  publication_date (Stockholm)  webpage_url             (Sweden, CC0)
   Reed             GET  jobs?pageno= (its site's list), sitemaps  displayDate (London)           url                     (UK, key)
   Úřad práce ČR    GET  volna-mista-prirustek-<day>.json (a day's changes)  datumZmeny (Prague)   portalId   (Czechia)
+  Arbeitsagentur   GET  pc/v6/jobs (newest change first), v4 jobdetails  aenderungsdatum (Berlin)   referenznummer  (Germany)
+  HZZ Burza rada   GET  rss/rsszup<county>.xml, each new ad's printed page  pubDate (a day)  WebSifra  (Croatia)
+  Net-Empregos     GET  rss.asp (its 1,000 newest, their text cut)        pubDate (RFC 822)   link  (Portugal)
 
 Every adapter is a generator (`base`): it yields what it reads a page at a time, keeps what went up inside its
 window (`max_age_hours`) by the source's own date, reads a list kept newest first back to the last full read
@@ -43,6 +46,8 @@ user's proxy.
 """
 from __future__ import annotations
 
+import base64
+import html
 import itertools
 import json
 import math
@@ -57,14 +62,19 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party feeds
+import httpx
 
 from libs.corpus.filters import epoch_to_iso, is_within_hours, parse_date
 from libs.corpus.postings import jsonld_posting, strip_html
 from libs.corpus.repository import MIN_DESCRIPTION
 from libs.corpus.site_limits import (
     ARBEITNOW_PACE,
+    ARBEITSAGENTUR_AT_ONCE,
+    ARBEITSAGENTUR_PAGE,
+    ARBEITSAGENTUR_PAGES,
     HIMALAYAS_LATE,
     HIMALAYAS_PAGE,
+    HZZ_AT_ONCE,
     JOBICY_MOST,
     PLATSBANKEN_LAST,
     PLATSBANKEN_PAGE,
@@ -435,11 +445,12 @@ def sitemap_board(cfg: dict[str, Any], logger, indexes: list[str],
             yield [job(url, posting, _went_up(changed[url], posting["posted"]))]
 
 
-def job_pages(client, urls: list[str], *, at_once: int, until: float | None,
-              logger) -> Iterator[tuple[str, dict]]:
-    """Each address's own page read for its schema.org JobPosting, `at_once` at a time: the address and its posting
-    for each page that has one. A page gone (a redirect, a 404, a 410) is passed over, and one without a JobPosting
-    is said and not stored. A refusal (403, 429) ends the read, unfinished, and the pages not begun are not asked."""
+def job_pages(client, urls: list[str], *, at_once: int, until: float | None, logger,
+              read: Callable[[httpx.Response], dict | None] | None = None) -> Iterator[tuple[str, dict]]:
+    """Each address's own page read, `at_once` at a time, for its schema.org JobPosting or as its board's `read`
+    reads it: the address and what was read, for each page that has it. A page gone (a redirect, a 404, a 410) is
+    passed over, and one with nothing to read is said and not stored. A refusal (403, 429) ends the read,
+    unfinished, and the pages not begun are not asked."""
     def page(url: str) -> dict | None:
         if until is not None and monotonic() >= until:
             raise Unfinished("the run's time ran out before every new listing was read")
@@ -448,7 +459,7 @@ def job_pages(client, urls: list[str], *, at_once: int, until: float | None,
             return {}
         if response.status_code in (403, 429):
             raise Unfinished(f"its site refused us ({response.status_code}) with {len(urls)} pages to read")
-        return jsonld_posting(response.raise_for_status().text)
+        return read(response) if read else jsonld_posting(response.raise_for_status().text)
 
     unread: list[str] = []
     for url, posting in zip(urls, each_at_once(page, urls, at_once), strict=True):
@@ -457,7 +468,7 @@ def job_pages(client, urls: list[str], *, at_once: int, until: float | None,
         elif posting:
             yield url, posting
     if unread:
-        logger.warning("%s: %d page(s) had no JobPosting to read, so were not stored, e.g. %s",
+        logger.warning("%s: %d page(s) had nothing to read, so were not stored, e.g. %s",
                        unread[0].split("/")[2], len(unread), unread[0])
 
 
@@ -860,3 +871,179 @@ def _cz_text(ad: dict) -> str:
     if ad.get("pocetHodinTydne"):
         facts.append(f"Úvazek: {ad['pocetHodinTydne']} hodin týdně.")
     return "\n\n".join(part.strip() for part in (*parts, " ".join(facts)) if part.strip())
+
+
+# ── The Bundesagentur für Arbeit (Germany's employment agency) ───────
+
+ARBEITSAGENTUR = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service"
+# The key its job search documents for every caller (bund.dev's jobsuche-api), the same for all: not a secret.
+ARBEITSAGENTUR_KEY = {"X-API-Key": "jobboerse-jobsuche"}
+# Its times are Berlin's, written without an offset: a list read at 09:05 UTC said 10:05 (2026-12-02).
+_BERLIN = ZoneInfo("Europe/Berlin")
+
+
+def gather_arbeitsagentur(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Germany's employment agency's job search (990,388 jobs on 2026-12-02), the owner's permission given
+    (2026-12-02): its list, newest change first, 100 a page, back to the last full read, as far as its 100th page
+    (16 hours of a weekday, 2026-12-02); each job first published inside the window and not held yet read whole
+    from its details, 8 at once (200 in 1.9 s with no refusal, 199 of them with 200 characters or more). A change
+    to an older job is in the list too, and its first publication keeps it out. A refusal (403, 429) ends the run's
+    read unfinished, the jobs not begun not asked. It closes a kept-alive connection as it is reused, now and then
+    ("Server disconnected without sending a response", after 1,264 jobs of a first run, 2026-12-02): such a
+    request is asked once more, on a new one."""
+    since, max_age, until = since_of(cfg), cfg.get("max_age_hours", 48), cfg.get("until")
+    stored = cfg.get("stored") or (lambda urls: set())
+    with make_shared_client(headers={**_JSON, **ARBEITSAGENTUR_KEY}) as client:
+        def page(number: int) -> list[dict]:
+            if number >= ARBEITSAGENTUR_PAGES:
+                logger.warning("arbeitsagentur: its list reads no further than its %d pages, %d jobs, and the "
+                               "last full read was further back", ARBEITSAGENTUR_PAGES,
+                               ARBEITSAGENTUR_PAGES * ARBEITSAGENTUR_PAGE)
+                return []
+            return _again(client, f"{ARBEITSAGENTUR}/pc/v6/jobs", params={
+                "size": ARBEITSAGENTUR_PAGE, "page": number + 1}).raise_for_status().json().get("ergebnisliste") or []
+
+        def details(job: dict) -> dict:
+            if until is not None and monotonic() >= until:
+                raise Unfinished("the run's time ran out before every new job's text was read")
+            number = base64.b64encode(job["referenznummer"].encode()).decode()
+            response = _again(client, f"{ARBEITSAGENTUR}/pc/v4/jobdetails/{number}")
+            if response.status_code in (403, 429):
+                raise Unfinished(f"its job search refused us ({response.status_code})")
+            return response.json() if response.status_code == 200 else {}
+
+        for jobs in newest_first(page, lambda job: _local(job.get("aenderungsdatum"), _BERLIN), since,
+                                 size=ARBEITSAGENTUR_PAGE, until=until):
+            fresh = {f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{job['referenznummer']}": job
+                     for job in jobs if job.get("referenznummer")
+                     and is_within_hours(job.get("datumErsteVeroeffentlichung"), max_age)}
+            known = stored(list(fresh))
+            new = [fresh[url] for url in fresh if url not in known]
+            yield [_arbeitsagentur_job(job, read) for job, read in
+                   zip(new, each_at_once(details, new, ARBEITSAGENTUR_AT_ONCE), strict=True)]
+
+
+def _again(client, url: str, **kwargs) -> httpx.Response:
+    """A request, asked once more if the server closed the connection it was sent on."""
+    try:
+        return client.get(url, **kwargs)
+    except httpx.RemoteProtocolError:
+        return client.get(url, **kwargs)
+
+
+def _arbeitsagentur_job(job: dict, read: dict) -> JobLink:
+    """One job from its place in the list and its details: its text without the markdown it is written in."""
+    where = ((job.get("stellenlokationen") or [{}])[0].get("adresse") or {})
+    land = where.get("land") or "DEUTSCHLAND"
+    text = re.sub(r"(?m)^#{1,6}\s*", "", read.get("stellenangebotsBeschreibung") or "").replace("**", "")
+    return JobLink(url=f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{job['referenznummer']}",
+                   title=job.get("stellenangebotsTitel") or job.get("hauptberuf") or "",
+                   company=job.get("firma") or "",
+                   location=", ".join(part for part in (where.get("ort"), "Germany" if land == "DEUTSCHLAND"
+                                                        else land.title()) if part),
+                   source="arbeitsagentur", snippet=text.strip(), application_url=job.get("externeURL"),
+                   date_posted=_went_up(_local(job.get("aenderungsdatum"), _BERLIN),
+                                        job.get("datumErsteVeroeffentlichung")))
+
+
+# ── HZZ Burza rada (Croatia's employment service) ────────────────────
+
+HZZ = "https://burzarada.hzz.hr"
+# Its feeds, one a county (and Zagreb): 1000 is the jobs abroad, which are their own countries' jobs.
+HZZ_FEEDS = (*range(1, 22),)
+
+
+def gather_hzz(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Every vacancy Croatia's employment service publishes (5,645 in its 21 county feeds on 2026-12-02), the owner's
+    permission given (2026-12-02): each county's feed, made once a day (03:31 UTC), asked as changed since the last
+    full read, so a run with nothing new reads nothing; each ad dated inside the window and not held yet read from
+    its printed page: its title, its employer, and its own two parts, the post and what it asks for, without its
+    employer's contact. The feed's own text is cut short and its title empty. Dated without a time."""
+    since, max_age, until = since_of(cfg), cfg.get("max_age_hours", 48), cfg.get("until")
+    stored = cfg.get("stored") or (lambda urls: set())
+    asked = {"If-Modified-Since": format_datetime(since.astimezone(UTC), usegmt=True)}
+    listed: dict[str, str] = {}
+    with make_shared_client() as client:
+        for feed in HZZ_FEEDS:
+            if until is not None and monotonic() >= until:
+                raise Unfinished(f"the run's time ran out at its feed {feed}")
+            response = client.get(f"{HZZ}/rss/rsszup{feed}.xml", headers=asked)
+            if response.status_code == 304:
+                continue
+            for item in ET.fromstring(response.raise_for_status().content).iter("item"):
+                number = re.search(r"WebSifra=(\d+)", item.findtext("link") or "")
+                day = (item.findtext("pubDate") or "").strip().rstrip(".").split(".")
+                posted = f"{day[2]}-{int(day[1]):02d}-{int(day[0]):02d}" if len(day) == 3 else None
+                if number and is_within_hours(posted, max_age):
+                    listed[f"{HZZ}/RadnoMjesto_Ispis.aspx?WebSifra={number.group(1)}"] = posted
+        known = stored(list(listed))
+        new = [url for url in listed if url not in known]
+        short = 0
+        for url, ad in job_pages(client, new, at_once=HZZ_AT_ONCE, until=until, logger=logger, read=_hzz_ad):
+            if len(ad["description"]) < MIN_DESCRIPTION:
+                short += 1
+                continue
+            yield [JobLink(url=url, title=ad["title"], company=ad["company"], location=ad["location"], source="hzz",
+                           date_posted=listed[url], snippet=ad["description"])]
+    if short:
+        logger.info("hzz: %d new ads passed over, under %d characters", short, MIN_DESCRIPTION)
+
+
+def _hzz_ad(response) -> dict | None:
+    """An ad's printed page: its title the heading over its parts, its place and its employer's name read from
+    them, and its text its first two parts, up to its employer's."""
+    page = response.raise_for_status().text
+    headings = [strip_html(h) for h in re.findall(r"<h[1-4][^>]*>.*?</h[1-4]>", page, re.S)]
+    start, end = page.find(">Radno mjesto<"), page.find(">Poslodavac<")
+    if "Radno mjesto" not in headings or start < 0 or end < start:
+        return None
+    text, employer = strip_html(page[start + 1:end]), strip_html(page[end + 1:])
+    place = re.search(r"Mjesto rada:\s*([^\n]+?)\s+Broj traženih", text)
+    name = re.search(r"Poslodavac:\s*(.+?)(?:,|\s+Kontakt:|$)", employer)
+    town = (place.group(1) if place else "").split(",")[0].strip().title()
+    return {"title": headings[headings.index("Radno mjesto") - 1], "company": name.group(1).strip() if name else "",
+            "location": f"{town}, Croatia".lstrip(", "), "description": text}
+
+
+# ── Net-Empregos (Portugal) ──────────────────────────────────────────
+
+NET_EMPREGOS = "https://www.net-empregos.com"
+
+
+def gather_netempregos(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Portugal's largest free job board, the owner's permission given (2026-12-02): its feed of its 1,000 newest
+    jobs (a day and a quarter, 1.2 MB), whole each run in its one request, as Remote OK's is, each job in the window
+    not held yet with the feed's own text: its company, category, zone and the first 350 characters of its offer.
+    Its pages are not read: after about seventy in a run they showed a candidate's sign-in instead of the offer
+    (927 of 1,000, 2026-12-02). One shorter than a job is shown with is passed over, as its page would give the
+    describer that sign-in."""
+    max_age, stored = cfg.get("max_age_hours", 48), cfg.get("stored") or (lambda urls: set())
+    with make_shared_client() as client:
+        root = ET.fromstring(client.get(f"{NET_EMPREGOS}/rss.asp").raise_for_status().content)
+    items = [item for item in root.iter("item") if (item.findtext("link") or "").startswith(NET_EMPREGOS)]
+    known = stored([item.findtext("link") for item in items])
+    out, short = [], 0
+    for item in items:
+        url, posted = item.findtext("link"), _rfc822(item.findtext("pubDate"))
+        if url in known or not is_within_hours(posted, max_age):
+            continue
+        text = strip_html(html.unescape(item.findtext("description") or "")).replace("Ver Oferta de Emprego", "")
+        if len(text.strip()) < MIN_DESCRIPTION:
+            short += 1
+            continue
+        zone = re.search(r"Zona:\s*([^\n]+)", text)
+        out.append(JobLink(url=url, title=(item.findtext("title") or "").strip(),
+                           company=(item.findtext("{http://purl.org/dc/elements/1.1/}creator") or "").strip(),
+                           location=f"{zone.group(1).strip() if zone else ''}, Portugal".lstrip(", "),
+                           source="netempregos", date_posted=posted, snippet=text.strip()))
+    if short:
+        logger.info("netempregos: %d jobs passed over, under %d characters", short, MIN_DESCRIPTION)
+    yield out
+
+
+def _rfc822(when: str | None) -> str | None:
+    """A feed's date ("Tue, 1 Dec 2026 23:13:34 GMT") in ISO, or None."""
+    try:
+        return parsedate_to_datetime(when).isoformat() if when else None
+    except (TypeError, ValueError):
+        return None

@@ -4007,26 +4007,18 @@ work, or opening and closing sessions faster, would help):
 
     - **Built: Czechia, the labour office** (`uradprace`): the open data above, with the page found, each ad at
       `up.gov.cz/volna-mista-v-cr#/volna-mista-detail/<portalId>`. A file of each day's changes, a day or more late.
-    - **Germany, the Bundesagentur's job search** (990,139 jobs, 44,691 published in a day): its API answers again
-      (v6; v4 is gone, the 403 of 2026-11-22), but its key is its own web app's, and its terms forbid reading it
-      without its leave (Nutzungsbedingungen §2a(3)). Ask for the HR-BA-XML cooperation job boards have
-      (service-haus.vam-accountmgmt@arbeitsagentur.de: an agreement, an employer account, a client certificate),
-      naming the ads to download, or for written leave to read the job search.
-    - **Finland, Työmarkkinatori (KEHA):** an official search API for any organisation that shows its ads, by a
-      form (an EU VAT number, a contact, the fixed addresses that will call it), test keys first. It needs a fixed
-      outbound address; each ad shown names its source, and a withdrawn one leaves at once. No ad address in its
-      spec: confirm in test that `externalId` is the page's uuid.
-    - **Slovakia, the ministry's portal** (sluzbyzamestnanosti.gov.sk, 22,992 ads): its search answers JSON newest
-      first, and each ad has a page drawn by the server, but it publishes no terms or licence: ask MPSVR.
-    - **Slovenia, ZRSZ:** a daily JSON of every vacancy behind a key, and terms forbid copying without written
-      leave: ask kontaktni.center@ess.gov.si for both.
-    - **Croatia, HZZ:** county RSS (no title, text cut at 742 characters, a whole page per ad), terms forbid
-      commercial use without written leave: ask, or ask for the national open licence on its data.gov.hr sets.
-    - **Belgium, Le Forem** (odwb.be, CC BY-SA, 24,563 ads, about 1,100 new a weekday, most in Wallonia): open, but
-      with no text, so none would be shown under the 200-character rule: the owner's decision. VDAB: an agreement.
-    - **Romania, ANOFM** (mediere.anofm.ro, about 7,900 ads, texts empty) and **Austria, AMS** (terms forbid
-      automated use): ask. **Portugal:** Net-Empregos (it feeds Trovit and Careerjet; terms forbid commercial use)
-      or IEFP (no employer, no dates): ask.
+    - **Built the same evening** (owner: permission for these, no VAT number or other details given): Germany's
+      employment agency (its job search, its documented key, about 20,000 to 30,000 jobs a day: watch server_db's
+      size), Croatia's HZZ (county feeds and printed pages), Portugal's Net-Empregos (its feed's own text; its pages
+      ask for a sign-in after about seventy). CHANGELOG 2026-12-02 evening.
+    - **Slovakia, the ministry's portal:** reachable, not built: no time an ad was made, a sort by change only,
+      thousands renewed at once, so each changed ad's page would be read every run (two days did not finish in 13
+      minutes). Ask MPSVR for a creation time or a "made since" filter in its search, or an export.
+    - **Slovenia, ZRSZ:** a key of our own (kontaktni.center@ess.gov.si); the one in its site's script is not ours.
+    - **Austria, AMS:** its job room reads through its web app's own key; a key or an export of our own.
+    - **Finland, Työmarkkinatori:** needs a VAT number and fixed addresses: the owner will not give them.
+    - **Romania, ANOFM:** its ads carry no text. **Portugal, IEFP:** no employer, no dates. **Belgium, Le Forem:** no
+      text, left out by the owner (2026-12-02). VDAB: an agreement.
     - Nothing to ask for: Bulgaria (a captcha; data.egov.bg refused us, worth trying from the server), Cyprus (a
       sign-in), Italy (SPID), Lithuania (a week behind, no ad page), Latvia (public sector only, no text), Estonia
       (no feed), Linz's 25 city jobs (CC BY, too few for a board).

@@ -319,6 +319,15 @@ def test_each_czech_labour_office_ad_is_its_own_job_though_all_share_one_page(re
     assert corpus.stored_urls([f"{page}67314810", f"{page}67306284"]) == {f"{page}67314810"}
 
 
+def test_each_croatian_employment_service_ad_is_its_own_job_though_all_share_one_page(repo):
+    """Croatia's employment service prints every ad at one address, its number after the "?" (2026-12-02)."""
+    corpus, _session = repo
+    page = "https://burzarada.hzz.hr/RadnoMjesto_Ispis.aspx?WebSifra="
+    corpus.add(url=f"{page}168557479", source="hzz", title="Bravar", company="Šoštarić")
+
+    assert corpus.stored_urls([f"{page}168557479", f"{page}168557480"]) == {f"{page}168557479"}
+
+
 def test_a_stored_number_board_posting_is_known_by_its_number_once_ever(repo):
     """Postings stored before 2026-12-01 kept the words of their address in their canonical one."""
     from libs.corpus.repository import canonical_once

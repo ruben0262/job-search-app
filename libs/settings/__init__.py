@@ -52,6 +52,11 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     # December file was still missing at 09:40 UTC on the 2nd (2026-12-02). Four days take in one a day and a
     # half late.
     "uradprace": 96,
+    # Jobs first published inside it, a day's date: two days hold today's and yesterday's. Its list is read
+    # back to the last full read whatever this says.
+    "arbeitsagentur": 48, "hzz": 48,
+    # Its feed holds its 1,000 newest jobs, a day and a quarter (2026-12-02).
+    "netempregos": 48,
     # Company boards, reached when our token list gets there.
     "greenhouse": 72, "ashby": 72, "lever": 72, "smartrecruiters": 72,
     "recruitee": 72, "breezy": 72, "personio": 72, "workable": 72, "teamtailor": 72,
@@ -72,7 +77,7 @@ HARVEST_SOURCES: tuple[str, ...] = (
     "breezy", "workday", "personio", "workable", "teamtailor",
     # European boards, Sweden's public employment service among them.
     "nofluffjobs", "profession", "justjoinit", "arbeitnow", "platsbanken", "reed", "teachingvacancies", "nav",
-    "feinaactiva", "uradprace",
+    "feinaactiva", "uradprace", "arbeitsagentur", "hzz", "netempregos",
     # Key-gated, enabled only with a credential.
     "findwork", "adzuna",
     # The per-user tier, on the user's own proxy.

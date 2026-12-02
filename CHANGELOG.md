@@ -14,6 +14,108 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-02 — Admin: Storage and the archive's copy, stuck texts, account lists, a corpus to search; a Jobs page an alert broke
+
+The owner: storage is the limit now; show what the 21 days of jobs and the archive take, each day; copy the
+archive to a machine on the network by a button and weekly, checked, every session listed; flush jobs stuck in
+Text read; the country chart on Health; more filters on Corpus; accounts filtered, deleted ones kept a while.
+
+**Measured first** (production, read only, 08:30 UTC). The database is 10.7 GB, nearly all of it jobs: `corpus`
+2,246,486 rows in a 5.1 GB file, **4.15 GB of it free space** left by rows deleted or shrunk (MongoDB keeps it
+for new rows and hands it back to the disk only on `compact`), `corpus_texts` 3.2 GB, `corpus_fit` 1.7 GB. The
+keep went from 30 to 21 days at 08:16, so 403,427 jobs were past it: the archive pass moves 5,000 a run, about
+20 hours to catch up. Not a fault.
+
+**A Jobs page that broke.** "Could not read the account" on a cancelled account was not the cancelling: that
+person had marked a job an alert sent them as applied, and an alert's row has no `dismissed_at` at all
+(`libs.alerts._pass` writes only what it caught). `libs.matching.marks` read the field by its key and raised
+KeyError, so their own Jobs page failed as well as Admin's page of them: anybody who applies to a job an alert
+sent. Read as the database reads a field that is missing. The test fails on the last commit with that KeyError.
+
+**Storage** (Admin → Storage; `libs.ops.storage`, `StorageDay`): measured on each harvest run after the archive
+pass, a row a day, the archive's earlier days read from its files' own dates. Room in use and free inside the
+files, jobs inside and past the keep, the archive and the server's disk, and two charts (Corpus's line chart, given
+a value formatter). 0.24 s on production.
+
+**The archive's copy** (`libs.ops.archive_copy`, `ArchiveCopy`): rsync over SSH to a Linux machine (the owner's
+pick over a shared folder). A copy sends by contents (`--checksum`), then a check compares every file
+(`--checksum --dry-run`); nothing there is deleted; today's file waits for its day to end. One at a time under a
+lease of `RUN_SECONDS` (an hour). From Admin's button, in the API, or from the nightly backup when
+`archive_copy_every_days` (7) have passed since the last good copy, counted in days. The machine is a setting, each
+part checked to be a plain name or path, since it reaches ssh; the key and the machine's own key are files
+(`certificates/archive-copy`, SERVER.md §10). The API's image gets rsync and openssh-client, the archive read only
+and the keys; `backup.service` 15 → 75 minutes, held to `RUN_SECONDS` by a test. Tested with real rsync through a
+stand-in ssh, which found that a copy by size and time never repaired a file changed there with both kept: hence
+`--checksum` on the copy too.
+
+**The nightly archive tarball** kept thirty whole copies of the archive on the server's own disk, one a night for
+the backups' thirty days; now only the newest (owner).
+
+**Text read.** The queue reads the newest first, 200 a run for the boards, so a job that waited waits behind every
+new batch (09:30: 196 waiting, the oldest 11.6 h, all Workday, never tried; none over a day). Past the step's
+too-long limit (60 min, `steps.THRESHOLDS`) a job is stuck, and Pipeline offers both (owner): **read them next**
+(`read_next_at`, taken before the newest by every text pass) or **give up** (`describe_failures` to the most: never
+read, never shown).
+
+**Accounts** open on the current ones (`libs.membership.standing`: an address confirmed and a plan not ended, or
+an admin or free access over one that has), with Membership ended, Email not confirmed, Deleted and All beside them;
+`plan_of` moved to `libs.membership`. A deleted account's short record (`DeletedAccount`, written by
+`libs.db.delete_account`, the one way an account goes) is erased by a TTL index after `deleted_account_keep_days`
+(30, Admin → Settings). **The Privacy Policy says so** (§3, §9 and the short version) and `LEGAL_VERSION` is
+2026-12-02: existing accounts are owed the email Terms 19 promises.
+
+**Corpus**: the country chart moved to Health. Filters: words in the title, company or place, a job's number or
+link, source, country, way of working, its text, when it was found. The page first (3 s at most), then a count to
+10,000 in 1 s, else "at least": on production Germany and remote 5.6 → 1.9 s, a word nothing has 10.8 → 3.9 s (and
+it says to narrow), a job's number 2.2 → 0.8 s (any time's counts by source read through the index).
+
+Removed: `CorpusRepository._jobs`, whose one caller now takes the jobs asked for first.
+
+---
+
+## 2026-12-02, evening — Germany's employment agency, Croatia's employment service and Net-Empregos read
+
+The owner, after the afternoon's count: "we need jobs with some text so leave le forem out, and also we have
+permission for all the other apis but i don't want to give out vat number and other sensitive info, so we just need
+to access the ones we can". The permission is the owner's: the terms of the agency, HZZ and Net-Empregos forbid
+automated reading without it. Built, each read only while somebody picks its country (`ONE_COUNTRY`):
+
+**Germany, the Bundesagentur für Arbeit** (`arbeitsagentur`; 990,388 jobs). Its job search's list, newest change
+first, 100 a page, read back to the last full read, as far as its 100th page (page 101 answers 400; 100 pages were
+16 hours of a weekday morning); each job first published inside the window and not held read whole from its
+details, 8 at once (200 in 1.9 s and 1,000 in 9.3 s, no refusal; 199 of 200 with 200 characters or more), its
+markdown taken off. Its key is the one its job search documents for every caller (bund.dev's jobsuche-api), not a
+secret. It closes a kept-alive connection as it is reused now and then ("Server disconnected without sending a
+response", after 1,264 jobs of the first run): that request is asked once more on a new one (`http_apis._again`).
+About 2,300 jobs changed an hour on a weekday morning, three in four of them first published that day. On the dev
+copy three runs stored 1,156, 1,780 and 1,757 new, each stopped by the run's time while it caught up: storing a job
+with its text (its words, its fit) takes about 0.18 s here, which a run spends, not the agency's answers. Kept up,
+a quarter-hour is about 400 new. **That is some 20,000 to 30,000 jobs a day, more than every other board together,
+and a third more postings in the database over 30 days**: the owner's to watch on server_db.
+
+**Croatia, HZZ Burza rada** (`hzz`; 5,645 ads). Its 21 county feeds, made once a day (03:31 UTC), asked as changed
+since the last full read (If-Modified-Since; a run with nothing new reads nothing, 1.3 s); the feed of jobs abroad
+(1000) is left out, its jobs being their own countries'. A feed's title is empty and its text cut at 742
+characters, so each new ad is read from its printed page: its heading, its employer's name, and its own two parts,
+the post and what it asks for, without its employer's contact. Each ad is at one address with its number after the
+"?", which a canonical address drops, so `keys._BY_NUMBER` reads the "?" too: two ads had been one job. Dev: 298 new.
+
+**Portugal, Net-Empregos** (`netempregos`). Its feed of its 1,000 newest jobs (about 29 hours, 1.2 MB), whole each
+run, each job in the window not held passed on with the feed's own text: company, category, zone and the first 350
+characters of its offer. Its pages are not read: after about seventy in a run they showed a candidate's sign-in
+instead of the offer (927 of 1,000), a wall, not to be got past. One under 200 characters is passed over (34 of 928).
+Its partner feeds (`careerjet_all.asp`, `trovit_all.asp`) answer its site's page to us. Dev: 967 new.
+
+**Not built, and why.** Slovakia's portal (its search answers JSON, a page per ad) gives no time an ad was made and
+sorts only by change, and changes thousands at once (5,000 in nine minutes of 1 December): telling new from renewed
+means reading each changed ad's page, and two days of them did not finish in 13 minutes, a read that would start
+again every run, since a renewed old ad is never stored. Slovenia's daily file needs a key issued to us: the one in
+its site's script is that site's. Austria's job room reads through its web app's own key, likewise not ours.
+Romania's ads carry no text. Finland's API needs a VAT number, which the owner will not give. Le Forem: no text.
+
+`http_apis.job_pages` takes a board's own reading of its page (`read`), a schema.org JobPosting the default: Croatia's
+printed pages. The new boards' numbers are in `libs/corpus/site_limits.py`.
+
 ## 2026-12-02, afternoon — every EU country's day counted, and Czechia's labour office read
 
 The owner: "go through all the EU countries and analyse how many jobs we are getting in, in the last 24h and first
