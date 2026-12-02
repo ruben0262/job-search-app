@@ -19,7 +19,7 @@ def _no_backoff(monkeypatch):
     """LinkedIn's retry loop sleeps two seconds six times. Its own wait is set to nothing, not `time.sleep`
     made to do nothing: that is the whole process's, and the database client's threads, which wait with it,
     then spin for as long as the test runs (4 to 7 s for the first test to store a text, 2026-11-26)."""
-    monkeypatch.setattr(postings, "LI_BACKOFF", 0)
+    monkeypatch.setattr(postings, "LINKEDIN_BACKOFF", 0)
 
 
 @pytest.fixture()

@@ -120,8 +120,6 @@ KNOWN_COLLISIONS = {
     "MAX_TOKENS": "per-call: agents 32k, capture 16k, docgen 32k",
     # Per-adapter HTTP timeouts, tuned to what each board tolerates.
     "TIMEOUT": "per-adapter",
-    "_TIMEOUT": "per-adapter",
-    "DEFAULT_TIMEOUT": "per-adapter",
     "_UA": "per-adapter: a browser string where a board expects one, a plain one for JSON APIs",
     # Per-lane sizing.
     "MAX_PER_RUN": "per-lane ceilings: labeller, shadow lane, score lane",

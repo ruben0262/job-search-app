@@ -23,24 +23,11 @@ import httpx
 from libs.corpus.filters import epoch_to_iso, is_within_hours
 from libs.corpus.ats import AtsRepository
 from libs.corpus.postings import strip_html
+from libs.corpus.site_limits import ATS_AT_ONCE, ATS_TIMEOUT, LEVER_TIMEOUT
 from services.harvester.fetch import make_shared_client
 from services.harvester.sources.base import JobLink
 
-_TIMEOUT = 15
-# Lever answers a board it has not served lately slowly, whatever its size, and fast after: Palantir
-# took 40.9 s, Pigment 25.7 s, Spotify 22 s for its first 50 jobs then 3 s for all 86 (2026-11-02).
-# At 15 s every such board failed every pass. Its own limit, so no other board waits this long.
-LEVER_TIMEOUT = 60
-# The three JSON files and their lock are gone.
-
-# How many company boards are being read at any moment, across every ATS: as many as the shared client has
-# connections. The ATS families are read at the same time (`cycle._gather`), each with its own workers, and
-# without this they would outnumber the connections: a read then waits for one on its own clock, and is
-# timed out by a board that never heard of it. A worker waits here instead, on no clock, for its turn.
-# 120 with names asked of a public resolver (`deploy/compose.yml`): 10,730 boards, two runs, 9,099 reached
-# against 6,034 at 60 on the LAN's resolver, at 0.28 GB against 0.26 (2026-11-24). A slow resolver fails at 60.
-AT_ONCE = 120
-_BOARD_TURNS = threading.BoundedSemaphore(AT_ONCE)
+_BOARD_TURNS = threading.BoundedSemaphore(ATS_AT_ONCE)
 
 # One pooled client shared by every board poll.
 _CLIENT: httpx.Client | None = None
@@ -53,8 +40,8 @@ def _http() -> httpx.Client:
         with _CLIENT_LOCK:
             if _CLIENT is None:
                 _CLIENT = make_shared_client(
-                    timeout=_TIMEOUT, follow_redirects=True,
-                    limits=httpx.Limits(max_connections=AT_ONCE, max_keepalive_connections=AT_ONCE // 2))
+                    timeout=ATS_TIMEOUT, follow_redirects=True,
+                    limits=httpx.Limits(max_connections=ATS_AT_ONCE, max_keepalive_connections=ATS_AT_ONCE // 2))
     return _CLIENT
 
 
@@ -192,7 +179,7 @@ _LARGEST_ANSWER = 32_000_000
 
 
 def _conditional_body(url: str, etag: str | None,
-                      timeout: float = _TIMEOUT) -> tuple[bytearray | None, str | None, str]:
+                      timeout: float = ATS_TIMEOUT) -> tuple[bytearray | None, str | None, str]:
     """A board's answer as read, unless it is unchanged (`etag`) or gone: (body|None, new_etag, status), status
     in {'ok','304','dead'}."""
     with _http().stream("GET", url, headers={"if-none-match": etag} if etag else None, timeout=timeout) as r:
@@ -211,7 +198,7 @@ def _conditional_body(url: str, etag: str | None,
 
 
 def _conditional_get(url: str, etag: str | None,
-                     timeout: float = _TIMEOUT) -> tuple[httpx.Response | None, str | None, str]:
+                     timeout: float = ATS_TIMEOUT) -> tuple[httpx.Response | None, str | None, str]:
     """Returns (response|None, new_etag, status). status in {'ok','304','dead'}."""
     body, new_etag, status = _conditional_body(url, etag, timeout)
     return (None if body is None else httpx.Response(200, content=bytes(body))), new_etag, status
@@ -520,7 +507,7 @@ def fetch_teamtailor(token: str, etag: str | None = None,
     for page in range(_TT_PAGES):
         if page:
             r = _http().get(f"https://{token}.teamtailor.com/jobs.rss", params={"offset": page * _TT_PAGE},
-                            timeout=_TIMEOUT)
+                            timeout=ATS_TIMEOUT)
             if r.status_code != 200:
                 break
         try:

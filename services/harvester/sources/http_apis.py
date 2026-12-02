@@ -58,6 +58,16 @@ import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party f
 
 from libs.corpus.filters import epoch_to_iso, is_within_hours, parse_date
 from libs.corpus.postings import jsonld_posting, strip_html
+from libs.corpus.site_limits import (
+    ARBEITNOW_PACE,
+    HIMALAYAS_LATE,
+    HIMALAYAS_PAGE,
+    JOBICY_MOST,
+    PROFESSION_AT_ONCE,
+    REED_AT_ONCE,
+    REED_PAGE,
+    TEACHING_PAGE,
+)
 from libs.settings import DEFAULT_SOURCE_QUERIES_PER_CYCLE
 from services.harvester.fetch import make_shared_client
 from services.harvester.sources.base import (
@@ -79,13 +89,6 @@ _JSON = {"Accept": "application/json"}
 
 
 # ── Himalayas ────────────────────────────────────────────────────────
-
-# Himalayas answers at most 20 jobs a page, whatever `limit` asks for (measured 2026-11-03).
-HIMALAYAS_PAGE = 20
-# How long after its own time a Himalayas job can first be listed: of server_db's 2,037 in three days, half 50
-# minutes after, nine in ten 104, 99 in 100 132 (2026-12-01). A run reads back that much past its last full read,
-# where reading back to it lost 5 of the 17 of four hours.
-HIMALAYAS_LATE = timedelta(minutes=150)
 
 
 def gather_himalayas(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
@@ -242,8 +245,6 @@ def _striptags(html: str | None) -> str:
 
 # ── Jobicy ────────────────────────────────────────────────────────────
 
-# The most Jobicy sends a request, whatever `count` asks for (2026-12-01).
-JOBICY_MOST = 100
 
 def gather_jobicy(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Jobicy public JSON API (jobicy.com/api/v2/remote-jobs) — free, no auth, all remote.
@@ -386,8 +387,6 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
 # ── Profession.hu, read from its sitemaps ─────────────────────────────
 
 PROFESSION = "https://www.profession.hu"
-# Its ad pages read at once: one takes 1.3 to 1.8 s, and a busy quarter of an hour lists up to a hundred.
-PROFESSION_AT_ONCE = 8
 
 
 def gather_profession(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
@@ -495,10 +494,6 @@ def sitemap_entries(client, address: str, tag: str) -> list[tuple[str, str | Non
 # ── Arbeitnow ─────────────────────────────────────────────────────────
 
 ARBEITNOW_API = "https://www.arbeitnow.com/api/job-board-api"
-# Its limit says 50 (its x-ratelimit-limit) and not over what time: read whole a page every two seconds twice a
-# quarter-hour apart, it refused (429) the second time at its 26th page; a page every three, twice, it did not
-# (2026-12-01). Its pages come through a cache, which counts for nothing: one is up to half an hour old.
-ARBEITNOW_PACE = 3.0
 
 
 def gather_arbeitnow(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
@@ -599,15 +594,10 @@ def _local(posted: str | None, zone: ZoneInfo) -> str | None:
 # ── Reed (the UK) ─────────────────────────────────────────────────────
 
 REED = "https://www.reed.co.uk"
-# Its site's own list of jobs, newest first by when each was shown, 25 a page (0.4 s); past about its 400th page,
-# 27 hours back, it sends that page again (2026-12-01). Its API's search lists them in an order of its own, neither by
-# date nor by id, with no sort: of the 618 dated 2026-12-01 in its first 2,000, a run's three pages held 98.
-REED_PAGE = 25
+# Its site's own list is read, not its API's search: that lists jobs in an order of its own, neither by date nor by
+# id, with no sort: of the 618 dated 2026-12-01 in its first 2,000, a run's three pages held 98.
 _LONDON = ZoneInfo("Europe/London")
 _NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S)
-# Job pages read at once, for those its sitemaps list and the list did not give: one at a time read 80 in 23 s
-# with no refusal, where four at once were refused (429) in a run's first seconds (2026-12-01).
-REED_AT_ONCE = 1
 
 
 def gather_reed(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
@@ -690,8 +680,6 @@ def _http_time(text: str | None) -> str | None:
 
 
 # ── Teaching Vacancies (England's schools, the Department for Education) ─────
-
-TEACHING_PAGE = 100
 
 
 def gather_teachingvacancies(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:

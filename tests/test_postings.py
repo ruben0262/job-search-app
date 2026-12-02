@@ -67,7 +67,7 @@ def _no_backoff(monkeypatch):
     """The retry sleep is real seconds and there are six of them per failed fetch. Its own wait is set to
     nothing, not `time.sleep` made to do nothing: that is the whole process's, and a database client's
     threads, which wait with it, then spin for as long as the test runs."""
-    monkeypatch.setattr(postings, "LI_BACKOFF", 0)
+    monkeypatch.setattr(postings, "LINKEDIN_BACKOFF", 0)
 
 
 # ── what comes off a LinkedIn page ────────────────────────────────────────────────────────────
@@ -370,19 +370,19 @@ def test_a_reed_job_it_no_longer_has_is_gone():
 
 def test_a_throttled_linkedin_fetch_is_retried_and_then_falls_back_to_the_snippet():
     """A job whose fetch fails still has to be scored, and it is said that no answer came."""
-    client = FakeClient(*[FakeResponse("", 429) for _ in range(postings.LI_RETRIES)])
+    client = FakeClient(*[FakeResponse("", 429) for _ in range(postings.LINKEDIN_RETRIES)])
     stats: dict[str, int] = {}
     result = postings.fetch_job("https://www.linkedin.com/jobs/view/9", client=client,
                                 snippet="teaser", stats=stats)
 
     assert result.description == "teaser"
     assert result.get("throttled") is True
-    assert stats == {"li_http_429": postings.LI_RETRIES, "li_giveup": 1}
+    assert stats == {"li_http_429": postings.LINKEDIN_RETRIES, "li_giveup": 1}
 
 
 def test_a_two_hundred_with_an_empty_body_is_asked_once(monkeypatch):
     """The assumption this test used to encode was wrong, and the live log disproved it."""
-    client = FakeClient(*[FakeResponse("<div></div>") for _ in range(postings.LI_RETRIES)])
+    client = FakeClient(*[FakeResponse("<div></div>") for _ in range(postings.LINKEDIN_RETRIES)])
     stats: dict[str, int] = {}
     result = postings.fetch_job("https://www.linkedin.com/jobs/view/9", client=client,
                                 snippet="teaser", stats=stats)
@@ -393,7 +393,7 @@ def test_a_two_hundred_with_an_empty_body_is_asked_once(monkeypatch):
 
 def test_a_posting_that_is_gone_is_not_asked_six_times():
     """404 is an answer a fresh IP cannot change."""
-    client = FakeClient(*[FakeResponse("", 404) for _ in range(postings.LI_RETRIES)])
+    client = FakeClient(*[FakeResponse("", 404) for _ in range(postings.LINKEDIN_RETRIES)])
     stats: dict[str, int] = {}
     postings.fetch_job("https://www.linkedin.com/jobs/view/9", client=client,
                        snippet="teaser", stats=stats)
@@ -403,17 +403,17 @@ def test_a_posting_that_is_gone_is_not_asked_six_times():
 
 def test_throttling_and_server_errors_keep_every_attempt():
     """The other half of the rule: 429 and 5xx are exactly what the IP rotation exists for."""
-    client = FakeClient(*[FakeResponse("", 429) for _ in range(postings.LI_RETRIES)])
+    client = FakeClient(*[FakeResponse("", 429) for _ in range(postings.LINKEDIN_RETRIES)])
     stats: dict[str, int] = {}
     postings.fetch_job("https://www.linkedin.com/jobs/view/9", client=client,
                        snippet="teaser", stats=stats)
-    assert stats["li_http_429"] == postings.LI_RETRIES
+    assert stats["li_http_429"] == postings.LINKEDIN_RETRIES
 
-    client = FakeClient(*[FakeResponse("", 503) for _ in range(postings.LI_RETRIES)])
+    client = FakeClient(*[FakeResponse("", 503) for _ in range(postings.LINKEDIN_RETRIES)])
     stats = {}
     postings.fetch_job("https://www.linkedin.com/jobs/view/9", client=client,
                        snippet="teaser", stats=stats)
-    assert stats["li_http_503"] == postings.LI_RETRIES
+    assert stats["li_http_503"] == postings.LINKEDIN_RETRIES
 
 
 def test_a_transport_error_never_escapes():
@@ -551,7 +551,7 @@ def test_a_proxy_refusing_every_try_is_the_proxy_itself():
     with pytest.raises(postings.ProxyUnusable):
         postings.fetch_job("https://www.linkedin.com/jobs/view/1", client=OneAddressRefusing(1),
                            stats=stats)
-    assert stats == {"li_proxy_error": postings.LI_RETRIES}
+    assert stats == {"li_proxy_error": postings.LINKEDIN_RETRIES}
 
 
 def test_an_ordinary_transport_failure_is_still_retried():
@@ -563,4 +563,4 @@ def test_an_ordinary_transport_failure_is_still_retried():
     stats: dict[str, int] = {}
     postings.fetch_job("https://www.linkedin.com/jobs/view/1", client=Flaky(), snippet="teaser",
                        stats=stats)
-    assert stats["li_error"] == postings.LI_RETRIES
+    assert stats["li_error"] == postings.LINKEDIN_RETRIES

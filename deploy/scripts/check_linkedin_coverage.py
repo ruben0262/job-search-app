@@ -47,13 +47,13 @@ def _listed(client, place: str, seconds: int, word: str = "") -> list:
         return linkedin._sweep(client, place, seconds).jobs
     sweep, jobs, start = linkedin.Sweep(place), [], 0
     params = {"keywords": word, "location": place, "f_TPR": f"r{seconds}", "sortBy": "DD"}
-    while start < linkedin.SWEEP_DEPTH:
+    while start < linkedin.LINKEDIN_DEPTH:
         response = linkedin._page(client, {**params, "start": start}, sweep)
         cards = linkedin._cards(response.text) if response is not None and response.status_code == 200 else []
         jobs += cards
-        if len(cards) < linkedin.SWEEP_PAGE:
+        if len(cards) < linkedin.LINKEDIN_PAGE:
             break
-        start += linkedin.SWEEP_PAGE
+        start += linkedin.LINKEDIN_PAGE
     return jobs
 
 

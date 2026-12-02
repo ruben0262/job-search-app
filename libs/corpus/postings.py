@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, unquote, urljoin, urlparse
 import httpx
 
 from libs.corpus.repository import MIN_DESCRIPTION
+from libs.corpus.site_limits import LINKEDIN_BACKOFF, LINKEDIN_RETRIES
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ def _proxy_refused(exc: Exception, refused: int) -> None:
     Anything else is the one address this connection left from (2026-11-05: two of six answered 503 to
     every connection while four worked, and stopping at the first stopped every text for the run), and
     the next try leaves from another. Every try refused is the proxy itself."""
-    if str(exc).startswith("407") or refused >= LI_RETRIES:
+    if str(exc).startswith("407") or refused >= LINKEDIN_RETRIES:
         raise ProxyUnusable(str(exc)) from exc
 
 try:
@@ -44,9 +45,6 @@ PAGE_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
 }
 
-# LinkedIn rate-limits bulk guest fetches.
-LI_RETRIES = 6
-LI_BACKOFF = 2.0
 
 # Answers a fresh IP cannot change.
 TERMINAL_STATUSES = frozenset({400, 404, 410})
@@ -675,7 +673,7 @@ def _fetch_linkedin(job_id: str, *, client: httpx.Client, snippet: str, title: s
     """The guest endpoint, retried — each try on a new connection, so from the site proxy's next
     address (`services.harvester.fetch._mounts`)."""
     refused = 0
-    for _ in range(LI_RETRIES):
+    for _ in range(LINKEDIN_RETRIES):
         try:
             response = client.get(_guest_url(job_id))
         except httpx.ProxyError as exc:
@@ -685,7 +683,7 @@ def _fetch_linkedin(job_id: str, *, client: httpx.Client, snippet: str, title: s
             continue
         except Exception:
             tally("li_error")
-            time.sleep(LI_BACKOFF)
+            time.sleep(LINKEDIN_BACKOFF)
             continue
         if response.status_code == 200:
             # The guest page's values beat the scrape's on every field it carries.
@@ -713,7 +711,7 @@ def _fetch_linkedin(job_id: str, *, client: httpx.Client, snippet: str, title: s
             tally(f"li_http_{response.status_code}")
             break
         tally(f"li_http_{response.status_code}")
-        time.sleep(LI_BACKOFF)
+        time.sleep(LINKEDIN_BACKOFF)
     else:
         # Every try throttled or failed in transit: no answer about the posting at all.
         out["throttled"] = True
@@ -737,7 +735,7 @@ def fetch_meta(url: str, *, client: httpx.Client, stats: dict | None = None) -> 
         return out
 
     refused = 0
-    for _ in range(LI_RETRIES):
+    for _ in range(LINKEDIN_RETRIES):
         try:
             response = client.get(_guest_url(job_id))
         except httpx.ProxyError as exc:
@@ -747,7 +745,7 @@ def fetch_meta(url: str, *, client: httpx.Client, stats: dict | None = None) -> 
             continue
         except Exception:
             tally("li_error")
-            time.sleep(LI_BACKOFF)
+            time.sleep(LINKEDIN_BACKOFF)
             continue
         if response.status_code == 200 and len(response.text) > 200:
             out["applicants"] = parse_applicants(response.text)
@@ -768,7 +766,7 @@ def fetch_meta(url: str, *, client: httpx.Client, stats: dict | None = None) -> 
             tally(f"li_http_{response.status_code}")
             return out
         tally(f"li_http_{response.status_code}" if response.status_code != 200 else "li_empty")
-        time.sleep(LI_BACKOFF)
+        time.sleep(LINKEDIN_BACKOFF)
 
     tally("li_giveup")
     return out

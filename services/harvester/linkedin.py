@@ -21,8 +21,15 @@ from bs4 import BeautifulSoup
 
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
 from libs.corpus.geo import COUNTRIES, COUNTRY_LABELS
-from libs.corpus.postings import LI_BACKOFF, LI_RETRIES, posted_from
+from libs.corpus.postings import posted_from
 from libs.corpus.repository import CorpusRepository
+from libs.corpus.site_limits import (
+    LINKEDIN_BACKOFF,
+    LINKEDIN_DEPTH,
+    LINKEDIN_EMPTY_RETRIES,
+    LINKEDIN_PAGE,
+    LINKEDIN_RETRIES,
+)
 from libs.db import lease
 from libs.db.models import SweptPlace
 from libs.obs import audit
@@ -43,13 +50,8 @@ logger = logging.getLogger(__name__)
 # (`sweep_places`), inside the unit's timeout, which stopped a longer one with nothing stored.
 PASS_BUDGET_SECONDS = HARVEST_CYCLE_BUDGET_SECONDS
 
-# LinkedIn's guest job list: ten jobs a page, and nothing past the thousandth.
+# LinkedIn's guest job list.
 SWEEP_URL = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-SWEEP_PAGE, SWEEP_DEPTH = 10, 1000
-# LinkedIn answers a refusal with the same empty page as the end of its list: a sweep of Germany's last
-# hour stopped at 20 of ~300 jobs that way (2026-11-03). An empty page, the first too, is asked again,
-# each time from another of the proxy's addresses, before it counts as the end.
-EMPTY_RETRIES = 3
 
 
 @dataclass
@@ -151,7 +153,7 @@ def _sweep(client, place: str, seconds: int, deadline: float = float("inf")) -> 
     sweep = Sweep(place)
     params = {"keywords": "", "location": place, "f_TPR": f"r{seconds}", "sortBy": "DD"}
     start = empty = 0
-    while start < SWEEP_DEPTH:
+    while start < LINKEDIN_DEPTH:
         if monotonic() >= deadline:
             sweep.unsure_end = sweep.out_of_time = True
             return sweep
@@ -160,16 +162,16 @@ def _sweep(client, place: str, seconds: int, deadline: float = float("inf")) -> 
         if not cards:
             # The first page too: taken as a window with no job, a refused one marked the place read to its
             # end, and two such runs in a row lost the jobs listed between (2026-11-13).
-            if empty < EMPTY_RETRIES:
+            if empty < LINKEDIN_EMPTY_RETRIES:
                 empty += 1
                 continue
             sweep.unsure_end = True
             return sweep
         empty = 0
         sweep.jobs += cards
-        if len(cards) < SWEEP_PAGE:
+        if len(cards) < LINKEDIN_PAGE:
             return sweep
-        start += SWEEP_PAGE
+        start += LINKEDIN_PAGE
     sweep.truncated = True
     return sweep
 
@@ -178,7 +180,7 @@ def _page(client, params: dict, sweep: Sweep, deadline: float = float("inf")) ->
     """One page of the list, asked again after a 429 or a connection the proxy could not open, each time
     from the proxy's next address, while the pass has time."""
     response = None
-    for attempt in range(LI_RETRIES):
+    for attempt in range(LINKEDIN_RETRIES):
         if monotonic() >= deadline:
             break
         sweep.requests += 1
@@ -192,7 +194,7 @@ def _page(client, params: dict, sweep: Sweep, deadline: float = float("inf")) ->
             continue
         if response.status_code != 429:
             return response
-        time.sleep(LI_BACKOFF * (attempt + 1))
+        time.sleep(LINKEDIN_BACKOFF * (attempt + 1))
     return response
 
 

@@ -14,11 +14,10 @@ from typing import Any
 import httpx
 
 from libs.corpus.postings import PAGE_HEADERS
+from libs.corpus.site_limits import SITE_TIMEOUT
 
 # Residential bandwidth is metered per GB, so only hosts that refuse datacenter IPs go through it.
 PROXIED_HOSTS = ("linkedin.com",)
-
-DEFAULT_TIMEOUT = 25
 
 # The boards whose API takes a key of ours: Reed's as the user name of a basic-auth header, NAV's as a bearer
 # token, as each one's documentation asks. Added here, the one place a client is built, and sent to that API
@@ -71,7 +70,7 @@ def _options(kwargs: dict[str, Any]) -> dict[str, Any]:
     headers = {**PAGE_HEADERS, **kwargs.pop("headers", {})}
     keys = _board_keys()
     # `trust_env=False`: a stray HTTP_PROXY on the box must not route the boards through anything.
-    return {"timeout": DEFAULT_TIMEOUT, "follow_redirects": True, "trust_env": False,
+    return {"timeout": SITE_TIMEOUT, "follow_redirects": True, "trust_env": False,
             **({"auth": keys} if keys else {}), **kwargs, "headers": headers}
 
 

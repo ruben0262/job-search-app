@@ -1254,7 +1254,7 @@ def test_never_more_boards_are_read_at_once_than_the_client_has_connections():
     thirty; as many as there are turns do, and the rest wait."""
     import threading
 
-    from services.harvester.sources.ats import AT_ONCE, gather_ats
+    from services.harvester.sources.ats import ATS_AT_ONCE, gather_ats
 
     reading, most, lock = 0, 0, threading.Lock()
     full, over, go = threading.Event(), threading.Event(), threading.Event()
@@ -1264,7 +1264,7 @@ def test_never_more_boards_are_read_at_once_than_the_client_has_connections():
         with lock:
             reading += 1
             most = max(most, reading)
-            (over if reading > AT_ONCE else full if reading == AT_ONCE else threading.Event()).set()
+            (over if reading > ATS_AT_ONCE else full if reading == ATS_AT_ONCE else threading.Event()).set()
         go.wait(timeout=30)
         with lock:
             reading -= 1
@@ -1273,7 +1273,7 @@ def test_never_more_boards_are_read_at_once_than_the_client_has_connections():
     families = [threading.Thread(target=lambda n=n: _read(gather_ats(
                     {"concurrency": 30}, logging.getLogger("test"), ats=f"ats{n}", repo=_boards(30),
                     fetch_company=fetch)))
-                for n in range(-(-AT_ONCE * 3 // 2 // 30))]
+                for n in range(-(-ATS_AT_ONCE * 3 // 2 // 30))]
     for family in families:
         family.start()
     try:
@@ -1285,7 +1285,7 @@ def test_never_more_boards_are_read_at_once_than_the_client_has_connections():
         for family in families:
             family.join(timeout=30)
 
-    assert most == AT_ONCE
+    assert most == ATS_AT_ONCE
 
 
 def test_adzuna_is_asked_each_countrys_newest_with_no_word_two_countries_a_run(monkeypatch):

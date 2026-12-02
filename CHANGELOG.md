@@ -14,6 +14,24 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-02 — what each site will put up with, in one file
+
+The owner: "keep constants in one place, and if there are any future issues, we can easily access them in one place".
+
+The numbers measured against the sites the platform reads, each with its measurement, are now in
+`libs/corpus/site_limits.py`: pages at once, pace, timeouts, page sizes, how late a site lists a job, and LinkedIn's
+retries. When a site starts refusing or slowing, that is the file to open. They were in seven modules
+(`http_apis`, `ats`, `fetch`, `cycle`, `linkedin`, `describer`, `libs.corpus.postings`); in `libs`, not the
+harvester, because `libs.corpus.postings` reads LinkedIn's retries and `libs` may not import a service. Names that
+said nothing outside their module were given their site: `AT_ONCE` is `ATS_AT_ONCE`, `_TIMEOUT` `ATS_TIMEOUT`,
+`DEFAULT_TIMEOUT` `SITE_TIMEOUT`, `LOOKUP_CONCURRENCY` `ATS_LOOKUP_AT_ONCE`, `SWEEP_PAGE`/`SWEEP_DEPTH`
+`LINKEDIN_PAGE`/`LINKEDIN_DEPTH`, `EMPTY_RETRIES` `LINKEDIN_EMPTY_RETRIES`, `LI_RETRIES`/`LI_BACKOFF`
+`LINKEDIN_RETRIES`/`LINKEDIN_BACKOFF`, the describer's `ROUND`/`REST_SECONDS` `LINKEDIN_ROUND`/`LINKEDIN_REST_SECONDS`.
+No value changed. Constants, not settings: they are facts about a site, changed after measuring it again, not an
+operator's choice. Not a constants file for the whole platform: a value an operator decides is a setting
+(`libs.settings`), a plan's allowance is in `libs.limits`, and a site's address stays with its reader. The two
+`KNOWN_COLLISIONS` entries for the timeouts' old names went with them.
+
 ## 2026-12-01, evening — Reed in its own site's order, a safety net from its sitemaps, Workday and Arbeitnow whole, every board measured
 
 The owner: "read into reed as much as possible deeper first and then daily safety net as well ... look into workday

@@ -85,7 +85,7 @@ class LinkedIn:
         titles = self.listed.get(params["location"], [])
         # Ids apart for each place, as LinkedIn's are.
         offset = 1_000_000 * (1 + sorted(self.listed).index(params["location"])) if titles else 0
-        page = titles[start:start + linkedin.SWEEP_PAGE]
+        page = titles[start:start + linkedin.LINKEDIN_PAGE]
         where = self.where.get(params["location"], "Berlin, Germany")
         return SimpleNamespace(status_code=200, text="".join(
             _card(offset + start + n, title, where) for n, title in enumerate(page)))
@@ -344,7 +344,7 @@ def test_a_country_whose_sweep_ended_on_refusals_is_read_further_back_next_time(
     _user(db, _config("nurse", "carer", "midwife"))
     _pass(db)
     linkedin_site.refuse_once = {refused}
-    monkeypatch.setattr(linkedin, "EMPTY_RETRIES", 0)
+    monkeypatch.setattr(linkedin, "LINKEDIN_EMPTY_RETRIES", 0)
     _pass(db, now=NOW + timedelta(minutes=15))
     linkedin_site.asked.clear()
     _pass(db, now=NOW + timedelta(minutes=30))
@@ -406,7 +406,7 @@ def test_a_pass_out_of_time_stores_what_it_read_and_the_next_run_reads_the_rest(
 
     with caplog.at_level(logging.WARNING, logger=linkedin.logger.name):
         late = _pass(db)
-    read = 3 * linkedin.SWEEP_PAGE
+    read = 3 * linkedin.LINKEDIN_PAGE
     assert (late.swept, late.new_jobs) == (read, read), "a third of its time a page, until the time was spent"
     assert "ran out" in caplog.text
     assert db[SweptPlace.COLLECTION].count_documents({"_id": "Germany"}) == 0, "not read to its end"
@@ -419,14 +419,14 @@ def test_a_pass_out_of_time_stores_what_it_read_and_the_next_run_reads_the_rest(
 
 def test_a_country_listing_more_than_linkedin_shows_says_so(db, site, caplog, monkeypatch):
     """LinkedIn lists no further than its 1,000th job; thirty here, so the test reads three pages."""
-    monkeypatch.setattr(linkedin, "SWEEP_DEPTH", 30)
+    monkeypatch.setattr(linkedin, "LINKEDIN_DEPTH", 30)
     linkedin_site = site({"Germany": ["Engineer"] * 35})
     _user(db, _config("python developer", "golang", "sql"))
 
     with caplog.at_level(logging.WARNING, logger=linkedin.logger.name):
         _pass(db)
 
-    assert len(linkedin_site.asked) == linkedin.SWEEP_DEPTH // linkedin.SWEEP_PAGE
+    assert len(linkedin_site.asked) == linkedin.LINKEDIN_DEPTH // linkedin.LINKEDIN_PAGE
     assert "reached LinkedIn's 1,000th job" in caplog.text
 
 
@@ -498,7 +498,7 @@ def test_a_sweep_running_goes_first(db, site):
 
     with lease(db, "linkedin", 60):
         rests = _described(db)
-    assert (linkedin_site.opened, rests) == ([], [describer.REST_SECONDS])
+    assert (linkedin_site.opened, rests) == ([], [describer.LINKEDIN_REST_SECONDS])
 
     _described(db)
     assert len(linkedin_site.opened) == 25
@@ -509,12 +509,13 @@ def test_the_describer_goes_straight_on_while_there_is_text_to_read_and_rests_wh
     linkedin_site = site({"Germany": GERMANY})
     _user(db, _config("python", "golang", "sql"))
     _pass(db)
-    monkeypatch.setattr(describer, "ROUND", 10)
+    monkeypatch.setattr(describer, "LINKEDIN_ROUND", 10)
 
     rests = _described(db, rounds=4)
 
     assert len(linkedin_site.opened) == 25
-    assert rests == [describer.REST_SECONDS], "three rounds read 10, 10 and 5; the fourth found nothing"
+    assert rests == [describer.LINKEDIN_REST_SECONDS], (
+        "three rounds read 10, 10 and 5; the fourth found nothing")
 
 
 def test_a_round_that_fails_is_said_and_the_describer_goes_on(db, site, monkeypatch, caplog):
@@ -528,7 +529,7 @@ def test_a_round_that_fails_is_said_and_the_describer_goes_on(db, site, monkeypa
     with caplog.at_level(logging.ERROR):
         rests = _described(db, rounds=2)
 
-    assert rests == [describer.REST_SECONDS] * 2
+    assert rests == [describer.LINKEDIN_REST_SECONDS] * 2
     assert caplog.text.count("describer: a round failed") == 2
 
 

@@ -7,8 +7,8 @@ the first connection the proxy refused stopped it for the run: about four texts 
 
 - Between rounds it looks again: for newer jobs, which go first, and for a sweep running (the `linkedin`
   lease). A sweep goes first, so the two never spend LinkedIn's allowance at once.
-- After a round that read nothing it rests `REST_SECONDS`: nothing waiting, LinkedIn refusing every try,
-  or the proxy down. The last two are said.
+- After a round that read nothing it rests `LINKEDIN_REST_SECONDS`: nothing waiting, LinkedIn refusing every
+  try, or the proxy down. The last two are said.
 - One line every `PLATFORM_TICK_MIN`, what was read and what was refused, rather than one a round.
 
     python -m services.harvester.describer
@@ -23,6 +23,7 @@ from time import monotonic
 
 from libs.corpus.freshness import platform_windows
 from libs.corpus.repository import CorpusRepository
+from libs.corpus.site_limits import LINKEDIN_REST_SECONDS, LINKEDIN_ROUND
 from libs.db import database, held
 from libs.obs import configure
 from libs.proxy import ENV as PROXY_ENV
@@ -35,12 +36,6 @@ from services.harvester.governor import linkedin_enabled
 
 logger = logging.getLogger(__name__)
 
-# Jobs a round reads before looking again for newer ones and for a sweep: about half a minute at the pace
-# six addresses allow.
-ROUND = 120
-# The rest after a round that read nothing. LinkedIn answered again a minute after refusing everything
-# (2026-11-04), and a sweep takes one to three minutes: half a minute is late for neither by much.
-REST_SECONDS = 30
 
 
 @dataclass
@@ -61,12 +56,12 @@ class Tally:
 
 
 def run_round(db) -> DescribeReport | None:
-    """Up to `ROUND` of the newest LinkedIn jobs waiting for their text, or `None` when none can be read
-    now: LinkedIn switched off, no proxy, or a sweep running."""
+    """Up to `LINKEDIN_ROUND` of the newest LinkedIn jobs waiting for their text, or `None` when none can be
+    read now: LinkedIn switched off, no proxy, or a sweep running."""
     if not linkedin_enabled() or (proxy := site_proxy()) is None or held(db, "linkedin"):
         return None
     with redacting(proxy), make_site_client(proxy) as client:
-        report = describe_pending(CorpusRepository(db), client, linkedin=True, limit=ROUND,
+        report = describe_pending(CorpusRepository(db), client, linkedin=True, limit=LINKEDIN_ROUND,
                                   windows=platform_windows(db), workers=proxy_exits(db), quiet=True)
     if report.proxy_error:
         logger.error("describer: the site proxy refused every try, so the round stopped: %s",
@@ -86,7 +81,7 @@ def run(db, *, rounds: int | None = None, sleep=time.sleep) -> None:
         if report is not None:
             tally.add(report)
         if report is None or not report.described:
-            sleep(REST_SECONDS)
+            sleep(LINKEDIN_REST_SECONDS)
         if monotonic() - tally.since >= PLATFORM_TICK_MIN * 60:
             _say(db, tally)
             tally = Tally()

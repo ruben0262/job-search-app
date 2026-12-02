@@ -21,6 +21,7 @@ from libs.corpus.freshness import candidate_since, platform_windows, read_since
 from libs.corpus.geo import allows, posting_country, wanted_countries
 from libs.corpus.keys import content_key
 from libs.corpus.repository import TYPED, CorpusRepository
+from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE
 from libs.db import lease
 from libs.db.models import CorpusJob, SweptPlace
 from libs.obs import Timings, audit, report_timings, timed
@@ -358,12 +359,6 @@ def _discover_ats_tokens(db, ats: AtsRepository) -> int:
     return added
 
 
-# Companies looked for at once, each trying its ATS in turn: at most this many requests at a time, and on
-# one ATS. Measured 2026-11-06: eight at once, 4 of 1,820 requests failed to connect; seven ATS sixteen at
-# once each, 88 of 280 did, and the look-ups took 101 s of a 60 s budget.
-LOOKUP_CONCURRENCY = 8
-
-
 def _boards_by_name(db, ats: AtsRepository, read: Iterable[str], *, until: float) -> int:
     """Enrol the boards of the companies recent postings name, each looked for under its own name on every
     company board this run reads by name (`sources.ats.FETCHERS`). Returns how many are new.
@@ -429,7 +424,7 @@ def _boards_by_name(db, ats: AtsRepository, read: Iterable[str], *, until: float
     by_ats: Counter[str] = Counter()
     failed: Counter[str] = Counter()
     asked = added = 0
-    with ThreadPoolExecutor(LOOKUP_CONCURRENCY) as pool:
+    with ThreadPoolExecutor(ATS_LOOKUP_AT_ONCE) as pool:
         for company, answer in zip(waiting, pool.map(look, waiting), strict=True):
             if answer is None:
                 continue
