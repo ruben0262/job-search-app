@@ -180,23 +180,80 @@ def test_the_backup_is_started_with_the_databases_address_and_nothing_else_of_th
     assert given == {"PATH", "MONGODB_URI", "MONGODB_DB"}
 
 
-def test_old_copies_of_the_archive_go_with_the_backups_and_the_newest_never_does(tmp_path):
-    """A whole copy of the corpus archive was written beside each night's backup and none was ever removed.
-    Each copy holds everything the ones before it do, so the old ones go; the newest stays whatever its
-    age, as the only copy of a posting retention has deleted."""
+def test_the_nightly_backup_has_time_for_its_dump_and_the_archives_copy_after_it():
+    """The unit is stopped at its `TimeoutStartSec`, and the archive's copy runs after the dump in it when it
+    is due (`libs.ops.archive_copy.copy_if_due`): the dump's fifteen minutes and the copy's own limit, or
+    systemd stops a copy the copy itself would have let finish, and its row says running for an hour."""
+    from libs.ops.archive_copy import RUN_SECONDS
+
+    unit = (DEPLOY / "backup.service").read_text()
+    [minutes] = re.findall(r"^TimeoutStartSec=(\d+)min$", unit, flags=re.M)
+    assert int(minutes) >= 15 + RUN_SECONDS // 60
+
+
+def test_the_api_reads_the_archive_and_the_copys_keys_where_the_code_looks():
+    """Admin → Storage reads the archive's size and copies it from the API's container, which had neither."""
+    import yaml
+
+    from libs.ops.archive_copy import SSH_DIR
+
+    api = yaml.safe_load((DEPLOY / "compose.yml").read_text())["services"]["api"]
+    mounts = dict(volume.split(":", 1) for volume in api["volumes"])
+    assert mounts["../archive"] == f"{api['environment']['ARCHIVE_DIR']}:ro"
+    assert mounts["../certificates/archive-copy"] == f"/app/{SSH_DIR}:ro"
+    assert "certificates/archive-copy" in (DEPLOY / "deploy.sh").read_text(), "made by the deploying account"
+
+
+def test_only_the_newest_copy_of_the_archive_is_kept_beside_the_backups(tmp_path):
+    """A whole copy of the corpus archive is written beside each night's backup. Each holds everything the
+    ones before it do, so only the newest is kept, whatever its age: the old ones were kept for the backups'
+    thirty days, thirty whole copies on the server's own disk (owner, 2026-12-02: "keep only the newest")."""
     import os
     import time
 
-    month_ago, today = time.time() - 40 * 86400, time.time()
+    month_ago, yesterday, today = time.time() - 40 * 86400, time.time() - 86400, time.time()
     for name, written in (("mahoraga-old.jsonl.gz", month_ago), ("mahoraga-new.jsonl.gz", today),
-                          ("corpus-archive-1.tar.gz", month_ago), ("corpus-archive-2.tar.gz", month_ago)):
+                          ("corpus-archive-20261001T0320Z.tar.gz", month_ago),
+                          ("corpus-archive-20261201T0320Z.tar.gz", yesterday),
+                          ("corpus-archive-20261202T0320Z.tar.gz", today)):
         (tmp_path / name).write_bytes(b"x")
         os.utime(tmp_path / name, (written, written))
 
-    assert _backup().prune(tmp_path, 30) == 2
+    assert _backup().prune(tmp_path, 30, copies=True) == 3
 
     left = sorted(path.name for path in tmp_path.iterdir())
-    assert left == ["corpus-archive-2.tar.gz", "mahoraga-new.jsonl.gz"]
+    assert left == ["corpus-archive-20261202T0320Z.tar.gz", "mahoraga-new.jsonl.gz"]
+
+
+def test_no_copy_of_the_archive_goes_until_the_newest_is_checked_to_hold_all_of_it(tmp_path):
+    """The owner (2026-12-02): "we should not delete any archives on the server until they are confirmed to be
+    backed up". The newest copy is read back and every archive file in it compared, byte for byte, with the
+    archive's own; only then do the older copies go. The day still being written is not compared."""
+    import shutil
+    from datetime import UTC, datetime, timedelta
+
+    from libs.corpus.archive import ARCHIVE_FILE_NAME
+
+    backup = _backup()
+    archive, out = tmp_path / "archive", tmp_path / "backups"
+    archive.mkdir(), out.mkdir()
+    yesterday = ARCHIVE_FILE_NAME.format(day=f"{datetime.now(UTC) - timedelta(days=1):%Y-%m-%d}")
+    today = ARCHIVE_FILE_NAME.format(day=f"{datetime.now(UTC):%Y-%m-%d}")
+    (archive / yesterday).write_bytes(b"jobs of yesterday")
+    (archive / today).write_bytes(b"jobs so far")
+    (out / "corpus-archive-20261101T0320Z.tar.gz").write_bytes(b"an older copy")
+    bundle = Path(shutil.make_archive(str(out / "corpus-archive-20261202T0320Z"), "gztar", root_dir=archive))
+
+    (archive / today).write_bytes(b"jobs so far, and more since")
+    assert backup.holds(bundle, archive), "today's file grows while it is copied, and waits for tomorrow"
+    (archive / yesterday).write_bytes(b"jobs of yesterdaY")
+    assert not backup.holds(bundle, archive), "a file it holds differently is not held"
+    bundle.write_bytes(bundle.read_bytes()[:20])
+    assert not backup.holds(bundle, archive), "nor is one cut short"
+
+    assert backup.prune(out, 30) == 0, "and nothing of the archive goes unless the newest copy was checked"
+    assert len(list(out.glob("corpus-archive-*"))) == 2
+    assert sorted(path.name for path in archive.iterdir()) == sorted([yesterday, today])
 
 
 # ── what the images run as, and what they are built from (2026-11-20) ─────────────────────────

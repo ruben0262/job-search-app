@@ -139,6 +139,45 @@ def areas_of(db: Database, user_id: _uuid.UUID) -> list[str]:
     return list(PLANS[tier(db, user_id)])
 
 
+# A subscription that ran and is over, or never got its first payment: the account is on the free plan,
+# and Admin's Accounts leaves it out of its first list (owner, 2026-12-02: "we don't show who has ended
+# their sub").
+ENDED = ("canceled", "incomplete_expired")
+
+# Where an account's plan stands, one word each, in the order Admin's Subscriptions tab draws them: every
+# account counted once (`plan_of`).
+PLAN_KINDS = ("paying", "trial", "payment_failed", "paused", "free_access", "admin", "choosing", "free")
+# Stripe's word for a subscription that runs, as the tab groups it. Ended or never begun is the free plan.
+BY_STATUS = {"active": "paying", "trialing": "trial", "past_due": "payment_failed",
+             "unpaid": "payment_failed", "paused": "paused"}
+
+
+def plan_of(user: User) -> str:
+    """One account's place among `PLAN_KINDS`: an admin or free access first, whatever Stripe says, then
+    Stripe's word for their subscription, then the plan page not yet passed, then the free plan. Kept with a
+    deleted account as it was when it went (`libs.db.delete_account`)."""
+    if is_admin(user):
+        return "admin"
+    if user.free_access_at is not None:
+        return "free_access"
+    if user.subscription_status in BY_STATUS:
+        return BY_STATUS[user.subscription_status]
+    return "choosing" if choosing(user, False) else "free"
+
+
+def standing() -> dict[str, dict]:
+    """Admin's Accounts lists, as filters on `users` (owner, 2026-12-02): `current` is an address confirmed
+    and a plan that has not ended, or an admin or free access over one that has; `ended` is a membership over
+    and nothing over it; `unverified` an address never confirmed."""
+    held = {"$or": [{"free_access_at": {"$ne": None}}, {"is_admin": True},
+                    {"email": {"$in": sorted(admin_emails())}}]}
+    ended = {"subscription_status": {"$in": list(ENDED)}}
+    verified = {"email_verified_at": {"$ne": None}}
+    return {"current": {"$and": [verified, {"$or": [{"$nor": [ended]}, held]}]},
+            "ended": {"$and": [verified, ended, {"$nor": [held]}]},
+            "unverified": {"email_verified_at": None}}
+
+
 def choosing(user: User, member: bool) -> bool:
     """Whether this account is still to pick its plan, Free or a paid one, on the page between the email link
     and setting up (owner, 2026-11-12): not on a paid plan (an admin, free access or a subscription paying),

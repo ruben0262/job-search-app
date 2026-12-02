@@ -4,11 +4,13 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { api, type Schema } from "../api";
 import { keep, peek, readAhead, useKept } from "../kept";
 import { standingWord } from "../membership";
+import { AdminStorage } from "./AdminStorage";
 import { AdminSubscriptions } from "./AdminSubscriptions";
 import { BinIcon, Error, Field, Prompt, useAction } from "../ui";
 import { JobsByCountry } from "./AdminCountries";
 import { NETWORKS } from "../socials";
 import { go } from "../route";
+import { day } from "../time";
 
 // What Admin's handlers answer, as the server says it (`services/api/admin_routes.py`): no copy kept here.
 type Health = Schema<"Health">;
@@ -50,14 +52,15 @@ const TABS: [Tab, string][] = [
   ["corpus", "Corpus"],
   ["pipeline", "Pipeline"],
   ["latency", "Latency"],
+  ["storage", "Storage"],
   ["accounts", "Accounts"],
   ["subscriptions", "Subscriptions"],
   ["outcomes", "Outcomes"],
   ["messages", "Messages"],
 ];
 
-type Tab = "health" | "settings" | "corpus" | "pipeline" | "latency" | "accounts" | "subscriptions" | "outcomes"
-  | "messages";
+type Tab = "health" | "settings" | "corpus" | "pipeline" | "latency" | "storage" | "accounts" | "subscriptions"
+  | "outcomes" | "messages";
 
 
 /**
@@ -278,6 +281,9 @@ export function AdminPage({ tab: asked }: { tab: string }) {
           label={`disk used, ${Math.round((100 * health.disk_used_bytes) / Math.max(health.disk_total_bytes, 1))}%`}
         />
       </dl>
+
+      {/* Here, under the numbers, from Corpus (owner, 2026-12-02). */}
+      <div style={{ marginTop: "2.5rem" }}><JobsByCountry /></div>
 
       <h2 style={{ marginTop: "2.5rem" }}>Queue</h2>
       <div className="table-scroll"><table>
@@ -502,6 +508,46 @@ export function AdminPage({ tab: asked }: { tab: string }) {
               ))}
           </select>
 
+          <p className="label" style={{ marginTop: "1.5rem" }}>Jobs archived per harvest run</p>
+          <span className="hint">
+            How many jobs past their keep each harvest run writes to the archive and takes out of the database. More
+            catches up sooner after the keep is shortened, and makes each run longer: 5,000 took about 35 seconds.
+          </span>
+          <select
+            value={settings.archive_batch}
+            disabled={savePlatform.busy}
+            aria-label="Jobs archived per harvest run"
+            onChange={(event) => void savePlatform.run("archive_batch", Number(event.target.value))}
+            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
+          >
+            {[...new Set([1000, 2000, 5000, 10000, 20000, settings.archive_batch])]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option key={n} value={n}>{n.toLocaleString()}</option>
+              ))}
+          </select>
+
+          <p className="label" style={{ marginTop: "1.5rem" }}>Deleted accounts listed for</p>
+          <span className="hint">
+            How long Accounts still lists an account after it is deleted (its address, plan and when it went),
+            before the database erases that too. The Privacy Policy says this number. A change counts for accounts
+            deleted after it.
+          </span>
+          <select
+            value={settings.deleted_account_keep_days}
+            disabled={savePlatform.busy}
+            aria-label="Deleted accounts listed for"
+            onChange={(event) =>
+              void savePlatform.run("deleted_account_keep_days", Number(event.target.value))}
+            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
+          >
+            {[...new Set([7, 14, 30, 60, 90, settings.deleted_account_keep_days])]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option key={n} value={n}>{n} days</option>
+              ))}
+          </select>
+
           <p className="label" style={{ marginTop: "1.5rem" }}>Built documents kept for</p>
           <span className="hint">
             How long a CV or cover letter waits to be downloaded before it is deleted (D9). Longer
@@ -658,6 +704,7 @@ export function AdminPage({ tab: asked }: { tab: string }) {
       {tab === "corpus" ? <CorpusTab /> : null}
       {tab === "pipeline" ? <PipelineTab /> : null}
       {tab === "latency" ? <LatencyTab /> : null}
+      {tab === "storage" ? <AdminStorage /> : null}
       {tab === "subscriptions" ? <AdminSubscriptions /> : null}
       {tab === "outcomes" ? <OutcomesTab /> : null}
       {tab === "messages" ? <MessagesTab /> : null}
@@ -667,16 +714,23 @@ export function AdminPage({ tab: asked }: { tab: string }) {
   );
 }
 
-/** The Accounts tab as it opens: the first page, nothing searched for (`kept.ts`). */
-const USERS_FIRST = `/admin/users?${new URLSearchParams({ q: "", offset: "0" })}`;
+/** Admin's account lists (`libs.membership.standing`), and what each row of them says it is. */
+const SHOWN: [string, string][] = [["current", "Current"], ["ended", "Membership ended"],
+  ["unverified", "Email not confirmed"], ["deleted", "Deleted"], ["all", "All"]];
+const usersPath = (search: string, offset: number, show: string) =>
+  `/admin/users?${new URLSearchParams({ q: search.trim(), offset: String(offset), show })}`;
+/** The Accounts tab as it opens: the current accounts' first page, nothing searched for (`kept.ts`). */
+const USERS_FIRST = usersPath("", 0, "current");
 /** How long the pointer rests on an account's row before its page is read ahead. Read the moment the pointer
  * entered, every row it crossed on its way down the table asked for an account's whole list of jobs. */
 const REST_MS = 150;
 
-/** The accounts, a page at a time, the first to join first; an address typed finds its account. */
+/** The accounts of one list, a page at a time, the first to join first; an address typed finds its account.
+ * The current ones first: an address confirmed and a plan that has not ended (owner, 2026-12-02). */
 function AccountsTab() {
   const [page, setPage] = useState<UsersPage | null>(() => peek<UsersPage>(USERS_FIRST));
   const [q, setQ] = useState("");
+  const [show, setShow] = useState("current");
   const [failed, setFailed] = useState(false);
   // The account being deleted, held until the typed address matches. `null` closes the dialog.
   const [doomed, setDoomed] = useState<AdminUser | null>(null);
@@ -687,7 +741,7 @@ function AccountsTab() {
 
   const load = async (offset: number, search: string) => {
     const mine = ++asked.current;
-    const path = `/admin/users?${new URLSearchParams({ q: search.trim(), offset: String(offset) })}`;
+    const path = usersPath(search, offset, show);
     try {
       const body = await api.get<UsersPage>(path);
       if (mine !== asked.current) return;
@@ -702,7 +756,7 @@ function AccountsTab() {
   useEffect(() => {
     const timer = window.setTimeout(() => void load(0, q), q ? 300 : 0);
     return () => window.clearTimeout(timer);
-  }, [q]);
+  }, [q, show]);
   useEffect(() => () => window.clearTimeout(resting.current), []);
   const again = () => load(page?.offset ?? 0, q);
 
@@ -721,7 +775,14 @@ function AccountsTab() {
   return (
     <>
       <h2 style={{ marginTop: "2.5rem" }}>Accounts</h2>
-      <div className="row" style={{ margin: "1rem 0" }}>
+      <div className="row" style={{ margin: "1rem 0", flexWrap: "wrap" }}>
+        <select aria-label="Which accounts" value={show} onChange={(event) => setShow(event.target.value)}>
+          {SHOWN.map(([key, name]) => (
+            <option key={key} value={key}>
+              {name}{page?.counts[key] !== undefined ? ` (${page.counts[key]!.toLocaleString()})` : ""}
+            </option>
+          ))}
+        </select>
         <input type="search" value={q} placeholder="Email address" aria-label="Find an account by its email address"
                onChange={(event) => setQ(event.target.value)} style={{ maxWidth: "18rem" }} />
       </div>
@@ -729,8 +790,10 @@ function AccountsTab() {
       {!page ? (failed ? null : <p className="muted">Loading…</p>) : (
         <>
           <p className="facts">
-            {page.total.toLocaleString()} {page.total === 1 ? "account" : "accounts"}
+            {page.total.toLocaleString()} {SHOWN.find(([key]) => key === show)?.[1].toLowerCase()}{" "}
+            {page.total === 1 ? "account" : "accounts"}
             {q.trim() ? " with this in their address" : ""}.
+            {show === "deleted" || show === "all" ? " A deleted account is listed until its record is erased." : ""}
           </p>
           <div className="table-scroll"><table>
             <thead>
@@ -746,7 +809,22 @@ function AccountsTab() {
               </tr>
             </thead>
             <tbody>
-              {page.users.map((user) => (
+              {page.users.map((user) => user.standing === "deleted" ? (
+                // Nothing left to open: what was kept of it, in the row.
+                <tr key={user.id} className="muted">
+                  <td>{user.email}</td>
+                  <td className="job-sub">
+                    Deleted {user.deleted_at ? day(user.deleted_at) : ""}{user.deleted_by ? ` by ${user.deleted_by}` : ", by them"}
+                  </td>
+                  <td className="job-sub">—</td>
+                  <td className="job-sub">—</td>
+                  <td className="job-sub">{standingWord(user.membership, user.free_access, user.is_admin)[0]}</td>
+                  <td className="job-sub">{lastActive(user.last_active_at)}</td>
+                  <td className="job-sub" colSpan={2}>
+                    {user.erased_at ? `Erased ${day(user.erased_at)}` : ""}
+                  </td>
+                </tr>
+              ) : (
                 // The whole row opens the account, as its own page at its own address. Its page is read once
                 // the pointer has rested on the row, so it opens drawn.
                 <tr key={user.id} className="row-link"
@@ -758,7 +836,10 @@ function AccountsTab() {
                     }}
                     onPointerLeave={() => window.clearTimeout(resting.current)}>
                   <td>{user.email}</td>
-                  <td className="job-sub">{user.status}</td>
+                  <td className="job-sub">
+                    {user.standing === "ended" ? "membership ended"
+                      : user.standing === "unverified" ? "email not confirmed" : user.status}
+                  </td>
                   <td className="job-sub">{user.telegram}</td>
                   <td className="job-sub">{user.onboarded ? "yes" : "no"}</td>
                   <td className="job-sub">{standingWord(user.membership, user.free_access, user.is_admin)[0]}</td>
@@ -812,7 +893,7 @@ function AccountsTab() {
             <p className="facts">
               Everything belonging to <strong>{doomed.email}</strong> goes: their profile files,
               labels, documents, models and history. It happens immediately and cannot be undone.
-              The shared job corpus is not affected.
+              Their address, plan and when it went stay listed under Deleted until that record is erased.
             </p>
             <label className="label" htmlFor="confirm-email">Type the address to confirm</label>
             <input
@@ -913,74 +994,114 @@ function MessagesTab() {
   );
 }
 
-/** The corpus tab as it opens: no search, the last 30 days, the first page. */
-const CORPUS_FIRST = `/admin/corpus?${new URLSearchParams({ q: "", source: "", days: "30", offset: "0" })}`;
+/** What the corpus tab is asked (`/admin/corpus`): its words, then each filter, "" for any. */
+type CorpusAsk = { q: string; source: string; place: string; workplace: string; text: string; days: string };
+const CORPUS_ANY: CorpusAsk = { q: "", source: "", place: "", workplace: "", text: "", days: "30" };
+const corpusPath = (ask: CorpusAsk, offset: number) =>
+  `/admin/corpus?${new URLSearchParams({ ...ask, offset: String(offset) })}`;
+/** The corpus tab as it opens: nothing narrowed, the last 30 days, the first page. */
+const CORPUS_FIRST = corpusPath(CORPUS_ANY, 0);
+const FOUND_WITHIN: [string, string][] = [["1", "Found in 24 hours"], ["7", "Found in 7 days"],
+  ["21", "Found in 21 days"], ["30", "Found in 30 days"], ["0", "Found any time"]];
+const TEXT_WORDS: Record<string, [string, string]> = {
+  read: ["read", "var(--score)"], waiting: ["waiting", "var(--muted)"], given_up: ["given up", "var(--dim)"],
+  closed: ["closed", "var(--dim)"],
+};
 
+/** Every job collected, found by its words, number or link, and narrowed by source, country, way of working,
+ * text and when it was found (owner, 2026-12-02: "more of a filter that we can play with"). A pick reads at
+ * once; the words on Search, since a word few jobs have is looked for in every job of the time picked. */
 function CorpusTab() {
-  // The unsearched first page, and the terms, drawn from last time at once (`kept.ts`).
+  // The first page drawn from last time at once (`kept.ts`).
   const [page, setPage] = useState<CorpusPage | null>(() => peek<CorpusPage>(CORPUS_FIRST));
-  const [q, setQ] = useState("");
-  const [source, setSource] = useState("");
-  const [failed, setFailed] = useState<string | null>(null);
+  const [ask, setAsk] = useState<CorpusAsk>(CORPUS_ANY);
+  const [words, setWords] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   // The newest read is the one drawn: a slow answer to an earlier search landed over a later one's.
   const newest = useRef(0);
-  const load = async (offset = 0) => {
+  const load = async (wanted: CorpusAsk, offset = 0) => {
     const mine = ++newest.current;
-    const query = new URLSearchParams({ q, source, days: "30", offset: String(offset) });
-    const path = `/admin/corpus?${query}`;
-    const body = await api.get<CorpusPage>(path);
-    if (path === CORPUS_FIRST) keep(path, body);
-    if (mine === newest.current) setPage(body);
+    const path = corpusPath(wanted, offset);
+    setBusy(true);
+    try {
+      const body = await api.get<CorpusPage>(path);
+      if (path === CORPUS_FIRST) keep(path, body);
+      if (mine === newest.current) {
+        setPage(body);
+        setFailed(false);
+      }
+    } catch {
+      if (mine === newest.current) setFailed(true);
+    } finally {
+      if (mine === newest.current) setBusy(false);
+    }
   };
-  useEffect(() => {
-    void load().catch(() => setFailed("Could not read the corpus."));
-    // Deliberately once: searching is an explicit action.
-  }, []);
+  useEffect(() => void load(ask), [ask]);
+  const narrow = (field: keyof CorpusAsk, value: string) => setAsk((was) => ({ ...was, [field]: value }));
+  const narrowed = Object.entries(ask).some(([field, value]) => value !== CORPUS_ANY[field as keyof CorpusAsk]);
+  const within = FOUND_WITHIN.find(([days]) => days === ask.days)?.[1].replace("Found", "found") ?? "";
 
   return (
     <>
-      <JobsByCountry />
-
       <h2>Corpus</h2>
       <p className="hint">
-        Every posting the platform has collected, shared by all accounts.
+        Every job the platform has collected, shared by all accounts. Search the title, company or place, or paste
+        a job&apos;s number or link.
       </p>
 
-      <form
-        className="row"
-        style={{ margin: "1rem 0" }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void load().catch(() => setFailed("Could not read the corpus."));
-        }}
-      >
-        <input
-          type="search"
-          value={q}
-          placeholder="Title or company"
-          onChange={(event) => setQ(event.target.value)}
-          style={{ maxWidth: "18rem" }}
-        />
-        <select value={source} onChange={(event) => setSource(event.target.value)}
-                style={{ maxWidth: "12rem" }}>
-          <option value="">Every source</option>
-          {(page?.sources ?? []).map((row) => (
-            <option key={row.source} value={row.source}>
-              {row.source} ({row.count.toLocaleString()})
-            </option>
-          ))}
-        </select>
+      <form className="row" style={{ margin: "1rem 0 0.6rem" }}
+            onSubmit={(event) => { event.preventDefault(); narrow("q", words.trim()); }}>
+        <input type="search" value={words} placeholder="Words, a job's number or its link"
+               aria-label="Search the corpus" onChange={(event) => setWords(event.target.value)}
+               style={{ maxWidth: "22rem" }} />
         <button type="submit" className="secondary">Search</button>
       </form>
+      <div className="row" style={{ marginBottom: "1rem", flexWrap: "wrap" }}>
+        <select aria-label="When it was found" value={ask.days} onChange={(event) => narrow("days", event.target.value)}>
+          {FOUND_WITHIN.map(([days, name]) => <option key={days} value={days}>{name}</option>)}
+        </select>
+        <select aria-label="Source" value={ask.source} onChange={(event) => narrow("source", event.target.value)}>
+          <option value="">Every source</option>
+          {(page?.sources ?? []).map((row) => (
+            <option key={row.source} value={row.source}>{row.source} ({row.count.toLocaleString()})</option>
+          ))}
+        </select>
+        <select aria-label="Country" value={ask.place} onChange={(event) => narrow("place", event.target.value)}>
+          <option value="">Every country</option>
+          {(page?.places ?? []).map((place) => <option key={place.slug} value={place.slug}>{place.name}</option>)}
+          <option value="none">No country found</option>
+        </select>
+        <select aria-label="Way of working" value={ask.workplace}
+                onChange={(event) => narrow("workplace", event.target.value)}>
+          <option value="">Any way of working</option>
+          <option value="remote">Remote</option>
+          <option value="hybrid">Hybrid</option>
+          <option value="onsite">On site</option>
+        </select>
+        <select aria-label="Its text" value={ask.text} onChange={(event) => narrow("text", event.target.value)}>
+          <option value="">Any text</option>
+          <option value="read">Text read</option>
+          <option value="waiting">Waiting for its text</option>
+          <option value="given_up">Text given up on</option>
+          <option value="closed">Closed</option>
+        </select>
+        {narrowed ? (
+          <button type="button" className="secondary" onClick={() => { setWords(""); setAsk(CORPUS_ANY); }}>
+            Clear
+          </button>
+        ) : null}
+      </div>
 
-      {failed ? <p className="error">{failed}</p> : null}
+      {failed ? <p className="error">Could not read the corpus.</p> : null}
 
       {page ? (
-        <>
+        <div style={busy ? { opacity: 0.6 } : undefined}>
           <p className="facts">
-            {page.total.toLocaleString()} postings in the last 30 days
-            {q || source ? " matching this search" : ""}.
+            {page.slow
+              ? "This search read for a few seconds and stopped. Pick a source or a shorter time, and it is quick."
+              : `${page.total.toLocaleString()}${page.capped ? "+" : ""} jobs ${within}${narrowed ? ", as narrowed" : ""}.`}
           </p>
           <div className="table-scroll">
             <table className="history">
@@ -990,9 +1111,10 @@ function CorpusTab() {
                   <th>Company</th>
                   <th>Where</th>
                   <th>Source</th>
-                  <th>Seen</th>
-                  {/* A posting with no description has no words to match, so it reaches nobody. */}
-                  <th>Usable</th>
+                  <th>Found</th>
+                  <th>Posted</th>
+                  {/* A job without its text has no words to match, so it reaches nobody. */}
+                  <th>Text</th>
                 </tr>
               </thead>
               <tbody>
@@ -1000,42 +1122,37 @@ function CorpusTab() {
                   <tr key={job.id}>
                     <td><a href={job.url} target="_blank" rel="noopener noreferrer">{job.title}</a></td>
                     <td>{job.company ?? "—"}</td>
-                    <td>{job.is_remote ? "Remote" : (job.location ?? "—")}</td>
-                    <td>{job.source ?? "—"}</td>
                     <td>
-                      {job.first_seen_at
-                        ? new Date(job.first_seen_at).toLocaleDateString()
-                        : "—"}
+                      {[job.is_remote || job.workplace === "remote" ? "Remote" : job.location, job.country]
+                        .filter(Boolean).join(" · ") || "—"}
                     </td>
-                    <td style={{ color: job.described ? "var(--score)" : "var(--dim)" }}>
-                      {job.described ? "yes" : "thin"}
+                    <td>{job.source ?? "—"}</td>
+                    <td title={`Job ${job.id}`}>
+                      {job.first_seen_at ? new Date(job.first_seen_at).toLocaleString([], {
+                        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
                     </td>
+                    <td>{job.posted_at ? new Date(job.posted_at).toLocaleDateString() : "—"}</td>
+                    <td style={{ color: TEXT_WORDS[job.text]?.[1] }}>{TEXT_WORDS[job.text]?.[0] ?? job.text}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {page.total > page.page_size ? (
+          {page.offset > 0 || page.jobs.length === page.page_size ? (
             <div className="row" style={{ marginTop: "0.8rem" }}>
-              <button
-                className="secondary"
-                disabled={page.offset === 0}
-                onClick={() => void load(Math.max(page.offset - page.page_size, 0))}
-              >
+              <button className="secondary" disabled={page.offset === 0}
+                      onClick={() => void load(ask, Math.max(page.offset - page.page_size, 0))}>
                 Previous
               </button>
-              <button
-                className="secondary"
-                disabled={page.offset + page.page_size >= page.total}
-                onClick={() => void load(page.offset + page.page_size)}
-              >
+              <button className="secondary"
+                      disabled={page.jobs.length < page.page_size || (!page.capped && page.offset + page.page_size >= page.total)}
+                      onClick={() => void load(ask, page.offset + page.page_size)}>
                 Next
               </button>
             </div>
           ) : null}
-        </>
-      ) : null}
-
+        </div>
+      ) : failed ? null : <p className="muted">Loading…</p>}
     </>
   );
 }
@@ -1051,6 +1168,13 @@ function PipelineTab() {
   const previous = useRef<Record<string, number | null>>({});
   // Not in the live frame: it reads the day's jobs, and a board going quiet shows inside a minute.
   const [sources, setSources] = useState<SourceFound[] | null>(null);
+  // What the last of Text read's two buttons did, said under them.
+  const [unstuck, setUnstuck] = useState<string | null>(null);
+  const unstick = useAction(async (action: "read-next" | "give-up") => {
+    const body = await api.post<Schema<"Moved">>(`/admin/pipeline/text/${action}`, {});
+    setUnstuck(action === "read-next" ? `${body.moved.toLocaleString()} will be read next.`
+      : `${body.moved.toLocaleString()} given up on.`);
+  });
 
   useEffect(() => {
     const read = () =>
@@ -1163,6 +1287,25 @@ function PipelineTab() {
                   </span>
                 ) : null}
                 {stage.note ? <span className="small muted">{stage.note}</span> : null}
+                {/* Read newest first, a job that waited can wait its whole shelf life (owner, 2026-12-02). */}
+                {stage.stuck ? (
+                  <span className="small behind">
+                    {stage.stuck.toLocaleString()} waiting longer than {minutes(stage.too_long_after_min)}:{" "}
+                    <button type="button" className="secondary" disabled={unstick.busy}
+                            onClick={() => void unstick.run("read-next")}>
+                      Read them next
+                    </button>{" "}
+                    <button type="button" className="secondary" disabled={unstick.busy}
+                            onClick={() => {
+                              if (window.confirm(`Give up on ${stage.stuck} job(s)? They are never read, so never on `
+                                + "anybody's Jobs page.")) void unstick.run("give-up");
+                            }}>
+                      Give up on them
+                    </button>
+                  </span>
+                ) : null}
+                {stage.key === "describe" && unstuck ? <span className="small muted">{unstuck}</span> : null}
+                {stage.key === "describe" ? <Error>{unstick.error}</Error> : null}
               </div>
               <div className="pipeline-bar-wrap">
                 {/* Width is relative to the busiest stage. */}

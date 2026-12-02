@@ -15,19 +15,21 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, TypeAdapter, ValidationError, create_model
 from pymongo.database import Database
+from pymongo.errors import ExecutionTimeout
 
 from libs import templates
 from libs.contracts.config import WORKPLACE_NAMES, location_search_name, migrate_config
 from libs.corpus.boards import board_name
 from libs.corpus.freshness import platform_windows, shelf_life
 from libs.corpus.geo import COUNTRIES
-from libs.corpus.repository import CorpusRepository
+from libs.corpus.repository import DESCRIBE_MAX_FAILURES, CorpusRepository
 from libs.db import delete_account, find, get, now
 from libs.db.models import (
     Alert,
     AtsToken,
     BuiltDocument,
     CorpusJob,
+    DeletedAccount,
     PushSubscription,
     QueueJob,
     User,
@@ -43,20 +45,22 @@ from libs.membership import (
     FREE,
     MEMBER,
     ONGOING,
+    PLAN_KINDS,
     STARTER,
     WAITS,
-    choosing,
     is_admin,
     is_member,
     members,
+    plan_of,
+    standing,
     starters,
     tier,
 )
 from libs.obs import audit
-from libs.ops import evaluate, platform_health
+from libs.ops import archive_copy, evaluate, platform_health
 from libs.ops.countries import RANGES_HOURS, by_country
 from libs.ops.latency import stage_breakdown, stage_detail
-from libs.ops.pipeline import pipeline
+from libs.ops.pipeline import give_up, pipeline, read_next
 from libs.ops.pipeline import sources as found_by_source
 from libs.settings import (
     CLAUDE_EFFORTS,
@@ -159,28 +163,8 @@ def outcomes(db: Database = Depends(get_db), admin: User = Depends(require_admin
     return [OutcomeRow(**row) for row in applications.outcomes(db)]
 
 
-# Where an account's plan stands, one word each, in the order the Subscriptions tab draws them: every account
-# counted once (`_plan_of`).
-PLAN_KINDS = ("paying", "trial", "payment_failed", "paused", "free_access", "admin", "choosing", "free")
-
-
-# Stripe's word for a subscription that runs, as the tab groups it. Ended or never begun is the free plan.
-BY_STATUS = {"active": "paying", "trialing": "trial", "past_due": "payment_failed",
-             "unpaid": "payment_failed", "paused": "paused"}
 # The list's order: what needs looking at first.
 LISTED = ("payment_failed", "trial", "paying", "paused", "free_access", "admin", "free", "choosing")
-
-
-def _plan_of(user: User) -> str:
-    """One account's place among `PLAN_KINDS`: an admin or free access first, whatever Stripe says, then
-    Stripe's word for their subscription, then the plan page not yet passed, then the free plan."""
-    if is_admin(user):
-        return "admin"
-    if user.free_access_at is not None:
-        return "free_access"
-    if user.subscription_status in BY_STATUS:
-        return BY_STATUS[user.subscription_status]
-    return "choosing" if choosing(user, False) else "free"
 
 
 class SubscriptionRow(BaseModel):
@@ -206,7 +190,7 @@ class Subscriptions(BaseModel):
     members: int
     # Of them, the ones on Starter (`libs.membership.starters`).
     starters: int
-    # Every account once, by `PLAN_KINDS`.
+    # Every account once, by `libs.membership.PLAN_KINDS`.
     plans: dict[str, int]
     # Trials that end in the next seven days, and so are about to be charged unless cancelled.
     trials_ending: int
@@ -228,7 +212,7 @@ def subscriptions(db: Database = Depends(get_db), admin: User = Depends(require_
     """Who is on which plan, what is about to change, and what the membership brings in: Admin's Subscriptions
     tab (owner, 2026-11-12)."""
     users = find(db, User, {}, projection=LIGHT)
-    kinds = {user.id: _plan_of(user) for user in users}
+    kinds = {user.id: plan_of(user) for user in users}
     soon, month_ago = now() + timedelta(days=7), now() - timedelta(days=30)
     member_ids = set(db[User.COLLECTION].distinct("_id", members()))
     starter_ids = set(db[User.COLLECTION].distinct("_id", starters()))
@@ -264,9 +248,14 @@ def subscriptions(db: Database = Depends(get_db), admin: User = Depends(require_
 USERS_PAGE = 50
 
 
+Standing = Literal["current", "ended", "unverified", "deleted"]
+
+
 class AccountRow(BaseModel):
     id: str
     email: str
+    # Which of Admin's lists it is on (`libs.membership.standing`), or deleted.
+    standing: Standing
     status: str
     telegram: str
     # Effective access, not just the column.
@@ -278,35 +267,72 @@ class AccountRow(BaseModel):
     # The whole of account lifecycle now: an operator reads this and decides whether to delete. Nothing
     # acts on it automatically (ROADMAP 6c).
     last_active_at: datetime | None
+    # A deleted account's: when, by which admin (None: by them), and when what is kept of it is erased.
+    deleted_at: datetime | None = None
+    deleted_by: str | None = None
+    erased_at: datetime | None = None
 
 
 class AccountsPage(BaseModel):
     total: int
     offset: int
     page_size: int
+    # How many accounts each list holds, the search applied.
+    counts: dict[str, int]
     users: list[AccountRow]
+
+
+JOINED = [("created_at", 1), ("_id", 1)]
 
 
 @router.get("/users")
 def users(db: Database = Depends(get_db), admin: User = Depends(require_admin), *,
-          q: str = Query("", max_length=200), offset: int = Query(0, ge=0)) -> AccountsPage:
-    """A page of the account list, the first to join first, with no credential material of any kind; `q` finds
-    the accounts whose address has it. Every account was read whole on each open of Admin and all of them
-    drawn: 1.9 s and 196 MB at ten thousand, on a copy made of the dev accounts (2026-11-20)."""
-    audit(logger, "admin.users", user=admin.id)
-    accounts = db[User.COLLECTION]
+          q: str = Query("", max_length=200), offset: int = Query(0, ge=0),
+          show: Standing | Literal["all"] = "current") -> AccountsPage:
+    """A page of one of the account lists, the first to join first, with no credential material of any kind;
+    `q` finds the accounts whose address has it. `current` first: an address confirmed and a plan that has not
+    ended (owner, 2026-12-02: "we don't show who has ended their sub or has not verified their email"). A
+    deleted account is listed as it was until its record is erased (`DeletedAccount`). Every account was read
+    whole on each open of Admin and all of them drawn: 1.9 s and 196 MB at ten thousand (2026-11-20)."""
+    audit(logger, "admin.users", user=admin.id, show=show)
+    lists = standing()
     # An address is stored in lower case.
-    where = {"email": {"$regex": re.escape(q.strip().lower())}} if q.strip() else {}
-    return AccountsPage(
-        total=accounts.count_documents(where) if where else accounts.estimated_document_count(),
-        offset=offset, page_size=USERS_PAGE,
-        users=[AccountRow(id=str(row.id), email=row.email, status=row.status, telegram=row.telegram_status,
-                          is_admin=is_admin(row), membership=row.subscription_status,
-                          free_access=row.free_access_at is not None,
-                          onboarded=row.onboarding_completed_at is not None,
-                          last_active_at=row.last_active_at)
-               for row in find(db, User, where, projection=LIGHT, sort=[("created_at", 1), ("_id", 1)],
-                               skip=offset, limit=USERS_PAGE)])
+    search = {"email": {"$regex": re.escape(q.strip().lower())}} if q.strip() else {}
+    where = {name: {"$and": [search, rule]} for name, rule in lists.items()}
+    counts = {name: db[User.COLLECTION].count_documents(rule) for name, rule in where.items()}
+    counts["deleted"] = db[DeletedAccount.COLLECTION].count_documents(search)
+    counts["all"] = sum(counts.values())
+    if show == "deleted":
+        rows = list(db[DeletedAccount.COLLECTION].find(search, sort=JOINED, skip=offset, limit=USERS_PAGE))
+    elif show == "all":
+        rows = list(db[User.COLLECTION].aggregate([
+            {"$match": search}, {"$project": LIGHT},
+            {"$unionWith": {"coll": DeletedAccount.COLLECTION, "pipeline": [{"$match": search}]}},
+            {"$sort": dict(JOINED)}, {"$skip": offset}, {"$limit": USERS_PAGE}]))
+    else:
+        rows = list(db[User.COLLECTION].find(where[show], LIGHT, sort=JOINED, skip=offset, limit=USERS_PAGE))
+    # Each listed account's list, asked by the lists' own rules rather than worked out again here.
+    ids = [row["_id"] for row in rows if "deleted_at" not in row]
+    on = {each: name for name, rule in lists.items()
+          for each in db[User.COLLECTION].distinct("_id", {"$and": [{"_id": {"$in": ids}}, rule]})}
+    return AccountsPage(total=counts[show], offset=offset, page_size=USERS_PAGE, counts=counts,
+                        users=[_gone(DeletedAccount.from_doc(row)) if "deleted_at" in row
+                               else _row(User.from_doc(row), on.get(row["_id"], "current")) for row in rows])
+
+
+def _row(user: User, listed: Standing) -> AccountRow:
+    return AccountRow(id=str(user.id), email=user.email, standing=listed, status=user.status,
+                      telegram=user.telegram_status, is_admin=is_admin(user),
+                      membership=user.subscription_status, free_access=user.free_access_at is not None,
+                      onboarded=user.onboarding_completed_at is not None, last_active_at=user.last_active_at)
+
+
+def _gone(record: DeletedAccount) -> AccountRow:
+    return AccountRow(id=str(record.id), email=record.email, standing="deleted", status="deleted",
+                      telegram="unconfigured", is_admin=record.plan == "admin",
+                      membership=record.subscription_status, free_access=record.plan == "free_access",
+                      onboarded=False, last_active_at=record.last_active_at, deleted_at=record.deleted_at,
+                      deleted_by=record.deleted_by, erased_at=record.expires_at)
 
 
 class AdminAccount(BaseModel):
@@ -557,7 +583,7 @@ def write_setting(key: str, body: SettingPatch, db: Database = Depends(get_db),
                 f"The legal details are {', '.join(OPERATOR_FIELDS)}: a line of text each, 300 characters at "
                 "most."))
         body.value = {field: body.value.get(field, "").strip() for field in OPERATOR_FIELDS}
-    if key in ("document_models", "claude_effort"):
+    if key in ("document_models", "claude_effort", *STORAGE_SETTINGS):
         body.value = _writers(key, body.value)
     try:
         # What the setting holds, or nothing is stored: text kept for a number was read back by the harvester
@@ -573,10 +599,33 @@ def write_setting(key: str, body: SettingPatch, db: Database = Depends(get_db),
     return SettingsNow(settings=all_settings(db))
 
 
+# The numbers among them, and what each may be: days apart for the archive's copy (0 never), days a deleted
+# account is listed, and jobs moved by one archive pass.
+STORAGE_NUMBERS = {"archive_copy_every_days": (0, 3650), "deleted_account_keep_days": (1, 3650),
+                   "archive_batch": (100, 50_000)}
+STORAGE_SETTINGS = ("archive_copy", *STORAGE_NUMBERS)
+
+
+def _storage_setting(key: str, value: object) -> object:
+    """The archive's machine, each part a plain name or path, since it goes into `ssh` and `rsync` as it is;
+    or a number in its bounds (`STORAGE_NUMBERS`). A 400 otherwise."""
+    if key == "archive_copy":
+        if (why := archive_copy.problem(value)) is not None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=why)
+        return {"host": str(value.get("host") or "").strip(), "user": str(value.get("user") or "").strip(),
+                "port": value.get("port", 22), "folder": str(value.get("folder") or "").strip()}
+    least, most = STORAGE_NUMBERS[key]
+    if not isinstance(value, int) or not least <= value <= most:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"A number from {least:,} to {most:,}.")
+    return value
+
+
 def _writers(key: str, value: object) -> object:
     """A model's name for each provider and each thing written (`libs.settings.WRITES`), or Claude's effort
     for each document, or a 400. Whether a provider knows a name is not known here: a wrong one fails
     everything written on it, which Admin's hint says."""
+    if key in STORAGE_SETTINGS:
+        return _storage_setting(key, value)
     if key == "claude_effort":
         if not isinstance(value, dict) or set(value) - set(DEFAULT_CLAUDE_EFFORT) or any(
                 level not in CLAUDE_EFFORTS for level in value.values()):
@@ -662,7 +711,7 @@ def delete_user(user_id: _uuid.UUID, body: DeleteConfirmation, db: Database = De
     with _stripe_answers("end the membership of an account being deleted"):
         end_membership(target)
     # Credentials and the key that reads them included: both are this account's documents.
-    delete_account(db, user_id)
+    delete_account(db, user_id, by=admin.email)
     audit(logger, "admin.user_deleted", user=admin.id, subject=user_id)
     logger.warning("admin: %s deleted account %s (%s)", admin.id, user_id, email)
     return {"status": "deleted", "id": str(user_id)}
@@ -825,11 +874,15 @@ class CorpusRow(BaseModel):
     title: str
     company: str | None
     location: str | None
+    country: str | None
     source: str | None
     is_remote: bool | None
-    # Its whole text stored: what puts it on Jobs pages (`CorpusRepository.set_description`).
-    described: bool
+    workplace: str | None
+    # Its text: read (what puts it on Jobs pages, `CorpusRepository.set_description`), still waiting for it,
+    # given up on after its page failed every read, or the posting closed.
+    text: Literal["read", "waiting", "given_up", "closed"]
     url: str
+    posted_at: datetime | None
     first_seen_at: datetime | None
 
 
@@ -838,44 +891,103 @@ class SourceCount(BaseModel):
     count: int
 
 
+class PlaceName(BaseModel):
+    slug: str
+    name: str
+
+
 class CorpusPage(BaseModel):
+    # At least this many when `capped`; none counted when `slow`.
     total: int
+    capped: bool
+    # The search read for `SEARCH_MS` and stopped: nothing listed, narrow it.
+    slow: bool
     offset: int
     page_size: int
     sources: list[SourceCount]
+    places: list[PlaceName]
     jobs: list[CorpusRow]
+
+
+# How far the corpus tab counts before it says "at least": a search matching most of two million jobs was
+# counted whole, 7.7 s for "engineer" on production, and to ten thousand takes 0.2 s (2026-12-02).
+COUNT_CAP = 10_000
+# And for how long: a filter with thousands of jobs, few of them among the newest (Germany and remote), took
+# 3.7 s to count to them and 0.06 s to list its newest fifty (production, 2026-12-02). Past it, "at least"
+# what the page reached.
+COUNT_MS = 1000
+# How long a search may read for its page before it stops and says so: a word no job has is looked for in
+# every job of its window, 7.3 s on production (2026-12-02). Narrowed by a source or a shorter time, it is
+# quick.
+SEARCH_MS = 3000
+# Any time, as a window the counts by source can read from the index: with none, they read every job, 1.87 s
+# against 0.87 (production, 2026-12-02).
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+TEXT_STATES = {
+    "read": {"described_at": {"$ne": None}},
+    "waiting": {"$and": [{"closed_at": None}, {"described_at": None},
+                         {"describe_failures": {"$lt": DESCRIBE_MAX_FAILURES}}]},
+    "given_up": {"$and": [{"closed_at": None}, {"described_at": None},
+                          {"describe_failures": {"$gte": DESCRIBE_MAX_FAILURES}}]},
+    "closed": {"closed_at": {"$ne": None}},
+}
+
+
+def _text(job: CorpusJob) -> str:
+    return ("closed" if job.closed_at else "read" if job.described_at
+            else "given_up" if job.describe_failures >= DESCRIBE_MAX_FAILURES else "waiting")
 
 
 @router.get("/corpus")
 def corpus(db: Database = Depends(get_db), admin: User = Depends(require_admin), *,
-           q: str = "", source: str = "", days: int = 30,
-           offset: int = 0) -> CorpusPage:
-    """Search the shared corpus."""
-    window = datetime.now(UTC) - timedelta(days=max(days, 1))
-    where: dict = {"first_seen_at": {"$gte": window}}
-    if q.strip():
-        needle = {"$regex": re.escape(q.strip()), "$options": "i"}
-        where["$or"] = [{"title": needle}, {"company": needle}]
-    if source.strip():
-        where["source"] = source.strip()
-
-    total = db[CorpusJob.COLLECTION].count_documents(where)
-    # Newest first by the number each was stored under, the order they were found in, which the database
-    # keeps. By when each was found and then its number, no index gave the order: every posting of the
-    # thirty days was sorted to show fifty, 115 ms of 42,377 (2026-11-20). Not their text, nor features.
-    rows = find(db, CorpusJob, where, sort=[("_id", -1)],
-                skip=max(offset, 0), limit=CORPUS_PAGE)
-    by_source = [(row["_id"], row["count"]) for row in db[CorpusJob.COLLECTION].aggregate([
-        {"$match": {"first_seen_at": {"$gte": window}}},
-        {"$group": {"_id": "$source", "count": {"$sum": 1}}}, {"$sort": {"count": -1}}])]
-
+           q: str = Query("", max_length=500), source: str = "", place: str = "",
+           workplace: Literal["", "remote", "hybrid", "onsite"] = "",
+           text: Literal["", "read", "waiting", "given_up", "closed"] = "",
+           days: int = Query(30, ge=0), offset: int = Query(0, ge=0)) -> CorpusPage:
+    """Find any job in the shared corpus (owner, 2026-12-02: "more of a filter ... to find any job we might
+    be looking for easier"): words in its title, company or place, its number or its link; its source,
+    country, way of working and text; found in the last `days`, 0 for any time. Newest first."""
+    window = {"first_seen_at": {"$gte": now() - timedelta(days=days) if days else EPOCH}}
+    words = q.strip()
+    needle = {"$regex": re.escape(words), "$options": "i"}
+    found = ({"_id": int(words)} if words.isdigit()
+             else {"$or": [{"url": words}, {"canonical_url": words}, {"application_url": words}]}
+             if words.startswith(("http://", "https://"))
+             else {"$or": [{"title": needle}, {"company": needle}, {"location": needle}]} if words else {})
+    where_from = ({"country": {"$in": sorted(COUNTRIES[place].countries)}} if place in COUNTRIES
+                  else {"country": None} if place == "none" else {})
+    how = ({"$or": [{"workplace": "remote"}, {"is_remote": True}]} if workplace == "remote"
+           else {"workplace": workplace} if workplace else {})
+    match = {"$and": [rule for rule in (window, found, {"source": source} if source else {}, where_from, how,
+                                        TEXT_STATES.get(text, {})) if rule]}
+    jobs = db[CorpusJob.COLLECTION]
+    slow = capped = False
+    try:
+        # Newest first by the number each was stored under, the order they were found in, which the database
+        # keeps. By when each was found and then its number, no index gave the order: every posting of the
+        # thirty days was sorted to show fifty, 115 ms of 42,377 (2026-11-20). Not their text, nor features.
+        rows = find(db, CorpusJob, match, sort=[("_id", -1)], skip=offset, limit=CORPUS_PAGE,
+                    max_time_ms=SEARCH_MS)
+    except ExecutionTimeout:
+        logger.warning("admin: a corpus search read for %d ms and stopped (%s)", SEARCH_MS, q[:60])
+        rows, total, slow = [], 0, True
+    else:
+        try:
+            total = jobs.count_documents(match, limit=COUNT_CAP, maxTimeMS=COUNT_MS)
+            capped = total >= COUNT_CAP
+        except ExecutionTimeout:
+            total, capped = offset + len(rows), True
+    by_source = jobs.aggregate([{"$match": window}, {"$group": {"_id": "$source", "count": {"$sum": 1}}},
+                                {"$sort": {"count": -1}}])
     audit(logger, "admin.corpus", user=admin.id, q=q[:60], total=total)
     return CorpusPage(
-        total=total, offset=max(offset, 0), page_size=CORPUS_PAGE,
-        sources=[SourceCount(source=name or "unknown", count=count) for name, count in by_source],
+        total=total, capped=capped, slow=slow, offset=offset, page_size=CORPUS_PAGE,
+        sources=[SourceCount(source=row["_id"] or "unknown", count=row["count"]) for row in by_source],
+        places=[PlaceName(slug=slug, name=each.label) for slug, each in COUNTRIES.items()],
         jobs=[CorpusRow(id=row.id, title=row.title, company=row.company, location=row.location,
-                        source=row.source, is_remote=row.is_remote, described=row.described_at is not None,
-                        url=row.url, first_seen_at=row.first_seen_at)
+                        country=row.country, source=row.source, is_remote=row.is_remote,
+                        workplace=row.workplace, text=_text(row), url=row.url, posted_at=row.posted_at,
+                        first_seen_at=row.first_seen_at)
               for row in rows])
 
 
@@ -908,6 +1020,8 @@ class PipelineStage(BaseModel):
     slow_after_min: int | None
     too_long_after_min: int | None
     note: str | None
+    # Waiting past the step's too-long limit, not yet asked to be read next (`libs.ops.pipeline.stuck`).
+    stuck: int | None
     verdict: Literal["ok", "warn", "down"]
 
 
@@ -952,6 +1066,20 @@ class SourceFound(BaseModel):
 class SourcesFound(BaseModel):
     window_hours: int
     sources: list[SourceFound]
+
+
+class Moved(BaseModel):
+    moved: int
+
+
+@router.post("/pipeline/text/{action}")
+def unstick_texts(action: Literal["read-next", "give-up"], db: Database = Depends(get_db),
+                  admin: User = Depends(require_admin)) -> Moved:
+    """The jobs stuck at Text read (`libs.ops.pipeline.stuck`): read before the newest by the next text
+    passes, or taken out of the queue for good (owner, 2026-12-02: "flush jobs stuck in text read")."""
+    moved = (read_next if action == "read-next" else give_up)(db)
+    audit(logger, "admin.texts_unstuck", user=admin.id, action=action, moved=moved)
+    return Moved(moved=moved)
 
 
 @router.get("/pipeline/sources", response_model=SourcesFound)

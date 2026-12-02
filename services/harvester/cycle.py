@@ -14,7 +14,7 @@ from time import monotonic
 from pymongo.database import Database
 from pymongo.errors import PyMongoError
 
-from libs.corpus.archive import archive_expired
+from libs.corpus.archive import DEFAULT_ARCHIVE_DIR, archive_expired
 from libs.corpus.ats import AtsRepository
 from libs.corpus.ats_urls import tokens_from_urls
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
@@ -25,6 +25,7 @@ from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE
 from libs.db import lease
 from libs.db.models import CorpusJob, SweptPlace
 from libs.obs import Timings, audit, report_timings, timed
+from libs.ops import storage
 from libs.settings import (
     ATS_DISCOVERY_LOOKBACK_HOURS,
     ATS_DISCOVERY_MAX_ROWS,
@@ -188,6 +189,11 @@ def _archive_expired(db: Database, report: CycleReport) -> None:
     except (OSError, PyMongoError) as exc:
         logger.error("harvest: archiving aged-out postings failed, nothing was deleted "
                      "and the corpus keeps growing: %s", exc)
+    # The room taken, once the pass has moved what it moves: Admin → Storage's day (`libs.ops.storage`).
+    try:
+        storage.record(db, DEFAULT_ARCHIVE_DIR)
+    except (OSError, PyMongoError) as exc:
+        logger.warning("harvest: the room taken was not measured this run, Storage misses it: %s", exc)
 
 
 def _warn_if_near_budget(elapsed: float, report: CycleReport) -> None:

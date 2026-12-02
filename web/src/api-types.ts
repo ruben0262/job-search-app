@@ -78,7 +78,9 @@ export interface paths {
         };
         /**
          * Corpus
-         * @description Search the shared corpus.
+         * @description Find any job in the shared corpus (owner, 2026-12-02: "more of a filter ... to find any job we might
+         *     be looking for easier"): words in its title, company or place, its number or its link; its source,
+         *     country, way of working and text; found in the last `days`, 0 for any time. Newest first.
          */
         get: operations["corpus_admin_corpus_get"];
         put?: never;
@@ -273,6 +275,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/pipeline/text/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unstick Texts
+         * @description The jobs stuck at Text read (`libs.ops.pipeline.stuck`): read before the newest by the next text
+         *     passes, or taken out of the queue for good (owner, 2026-12-02: "flush jobs stuck in text read").
+         */
+        post: operations["unstick_texts_admin_pipeline_text__action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/pricing": {
         parameters: {
             query?: never;
@@ -403,6 +426,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Storage Report
+         * @description The room taken now and each day, where the archive is copied to, and every copy and check made.
+         */
+        get: operations["storage_report_admin_storage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/storage/machine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Machine
+         * @description Whether the machine is on and its folder there: asked apart from the report, since a machine that is
+         *     off takes SSH's ten seconds to say so.
+         */
+        get: operations["machine_admin_storage_machine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/storage/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Copy
+         * @description A copy (what the machine has not got the same of, then a check of every file) or a check alone,
+         *     begun now and run behind this answer; its row says how it goes.
+         */
+        post: operations["start_copy_admin_storage__kind__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/subscriptions": {
         parameters: {
             query?: never;
@@ -433,9 +518,11 @@ export interface paths {
         };
         /**
          * Users
-         * @description A page of the account list, the first to join first, with no credential material of any kind; `q` finds
-         *     the accounts whose address has it. Every account was read whole on each open of Admin and all of them
-         *     drawn: 1.9 s and 196 MB at ten thousand, on a copy made of the dev accounts (2026-11-20).
+         * @description A page of one of the account lists, the first to join first, with no credential material of any kind;
+         *     `q` finds the accounts whose address has it. `current` first: an address confirmed and a plan that has not
+         *     ended (owner, 2026-12-02: "we don't show who has ended their sub or has not verified their email"). A
+         *     deleted account is listed as it was until its record is erased (`DeletedAccount`). Every account was read
+         *     whole on each open of Admin and all of them drawn: 1.9 s and 196 MB at ten thousand (2026-11-20).
          */
         get: operations["users_admin_users_get"];
         put?: never;
@@ -2249,8 +2336,14 @@ export interface components {
         };
         /** AccountRow */
         AccountRow: {
+            /** Deleted At */
+            deleted_at?: string | null;
+            /** Deleted By */
+            deleted_by?: string | null;
             /** Email */
             email: string;
+            /** Erased At */
+            erased_at?: string | null;
             /** Free Access */
             free_access: boolean;
             /** Id */
@@ -2263,6 +2356,11 @@ export interface components {
             membership: string | null;
             /** Onboarded */
             onboarded: boolean;
+            /**
+             * Standing
+             * @enum {string}
+             */
+            standing: "current" | "ended" | "unverified" | "deleted";
             /** Status */
             status: string;
             /** Telegram */
@@ -2270,6 +2368,10 @@ export interface components {
         };
         /** AccountsPage */
         AccountsPage: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
             /** Offset */
             offset: number;
             /** Page Size */
@@ -2790,14 +2892,74 @@ export interface components {
             /** Subject */
             subject: string;
         };
+        /** CopyMachine */
+        CopyMachine: {
+            /** Every Days */
+            every_days: number;
+            /** Folder */
+            folder: string;
+            /** Host */
+            host: string;
+            /** Key */
+            key: boolean;
+            /** Port */
+            port: number;
+            /** User */
+            user: string;
+        };
+        /**
+         * CopyRow
+         * @description One copy or check of the archive (`ArchiveCopy`).
+         */
+        CopyRow: {
+            /** By */
+            by: string | null;
+            /** Differ */
+            differ: string[];
+            /** Error */
+            error: string | null;
+            /** Files */
+            files: number;
+            /** Finished At */
+            finished_at: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "copy" | "check";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "running" | "ok" | "differs" | "unreachable" | "failed" | "interrupted";
+            /** Sent Bytes */
+            sent_bytes: number;
+            /** Sent Files */
+            sent_files: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Target */
+            target: string;
+        };
         /** CorpusPage */
         CorpusPage: {
+            /** Capped */
+            capped: boolean;
             /** Jobs */
             jobs: components["schemas"]["CorpusRow"][];
             /** Offset */
             offset: number;
             /** Page Size */
             page_size: number;
+            /** Places */
+            places: components["schemas"]["PlaceName"][];
+            /** Slow */
+            slow: boolean;
             /** Sources */
             sources: components["schemas"]["SourceCount"][];
             /** Total */
@@ -2807,8 +2969,8 @@ export interface components {
         CorpusRow: {
             /** Company */
             company: string | null;
-            /** Described */
-            described: boolean;
+            /** Country */
+            country: string | null;
             /** First Seen At */
             first_seen_at: string | null;
             /** Id */
@@ -2817,12 +2979,21 @@ export interface components {
             is_remote: boolean | null;
             /** Location */
             location: string | null;
+            /** Posted At */
+            posted_at: string | null;
             /** Source */
             source: string | null;
+            /**
+             * Text
+             * @enum {string}
+             */
+            text: "read" | "waiting" | "given_up" | "closed";
             /** Title */
             title: string;
             /** Url */
             url: string;
+            /** Workplace */
+            workplace: string | null;
         };
         /** CountryChart */
         CountryChart: {
@@ -3503,6 +3674,11 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MachineAnswer */
+        MachineAnswer: {
+            /** Problem */
+            problem: string | null;
+        };
         /** MarkRead */
         MarkRead: {
             /**
@@ -3563,6 +3739,11 @@ export interface components {
             trial_days: number;
             /** Trial Ends At */
             trial_ends_at: string | null;
+        };
+        /** Moved */
+        Moved: {
+            /** Moved */
+            moved: number;
         };
         /** NameAndLinks */
         NameAndLinks: {
@@ -3718,6 +3899,8 @@ export interface components {
             oldest_min: number | null;
             /** Slow After Min */
             slow_after_min: number | null;
+            /** Stuck */
+            stuck: number | null;
             /** Too Long After Min */
             too_long_after_min: number | null;
             /**
@@ -3729,6 +3912,13 @@ export interface components {
             waiting: number | null;
             /** What */
             what: string;
+        };
+        /** PlaceName */
+        PlaceName: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
         };
         /**
          * Plan
@@ -3792,6 +3982,14 @@ export interface components {
         };
         /** PlatformSettings */
         PlatformSettings: {
+            /** Archive Batch */
+            archive_batch: number;
+            /** Archive Copy */
+            archive_copy: {
+                [key: string]: unknown;
+            };
+            /** Archive Copy Every Days */
+            archive_copy_every_days: number;
             /** Ats Companies Per Cycle */
             ats_companies_per_cycle: number;
             /** Claude Effort */
@@ -3800,6 +3998,8 @@ export interface components {
             };
             /** Corpus Retention Days */
             corpus_retention_days: number;
+            /** Deleted Account Keep Days */
+            deleted_account_keep_days: number;
             /** Describe Per Cycle */
             describe_per_cycle: number;
             /** Document Keep Hours */
@@ -4392,6 +4592,58 @@ export interface components {
              */
             stage: "interview" | "offer" | "hired" | "rejected";
         };
+        /**
+         * StorageNow
+         * @description `libs.ops.storage.Storage`, in bytes.
+         */
+        StorageNow: {
+            /** Archive Bytes */
+            archive_bytes: number;
+            /** Archive Files */
+            archive_files: number;
+            /** Corpus Bytes */
+            corpus_bytes: number;
+            /** Corpus Free Bytes */
+            corpus_free_bytes: number;
+            /** Database Bytes */
+            database_bytes: number;
+            /** Disk Free Bytes */
+            disk_free_bytes: number | null;
+            /** Disk Total Bytes */
+            disk_total_bytes: number | null;
+            /** Jobs */
+            jobs: number;
+            /** Keep Days */
+            keep_days: number;
+            /** Kept */
+            kept: number;
+            /** Past Keep */
+            past_keep: number;
+        };
+        /** StoragePoint */
+        StoragePoint: {
+            /** Archive Bytes */
+            archive_bytes: number;
+            /** Corpus Bytes */
+            corpus_bytes: number | null;
+            /** Corpus Jobs */
+            corpus_jobs: number | null;
+            /** Day */
+            day: string;
+        };
+        /** StorageReport */
+        StorageReport: {
+            /** Copies */
+            copies: components["schemas"]["CopyRow"][];
+            /** Days */
+            days: components["schemas"]["StoragePoint"][];
+            /** Last Good */
+            last_good: string | null;
+            machine: components["schemas"]["CopyMachine"];
+            now: components["schemas"]["StorageNow"];
+            /** Running */
+            running: boolean;
+        };
         /** StoredDocument */
         StoredDocument: {
             /** Chars */
@@ -4809,6 +5061,9 @@ export interface operations {
             query?: {
                 q?: string;
                 source?: string;
+                place?: string;
+                workplace?: "" | "remote" | "hybrid" | "onsite";
+                text?: "" | "read" | "waiting" | "given_up" | "closed";
                 days?: number;
                 offset?: number;
             };
@@ -5088,6 +5343,37 @@ export interface operations {
             };
         };
     };
+    unstick_texts_admin_pipeline_text__action__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                action: "read-next" | "give-up";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Moved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     pricing_words_admin_pricing_get: {
         parameters: {
             query?: never;
@@ -5282,6 +5568,77 @@ export interface operations {
             };
         };
     };
+    storage_report_admin_storage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageReport"];
+                };
+            };
+        };
+    };
+    machine_admin_storage_machine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineAnswer"];
+                };
+            };
+        };
+    };
+    start_copy_admin_storage__kind__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "copy" | "check";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     subscriptions_admin_subscriptions_get: {
         parameters: {
             query?: never;
@@ -5307,6 +5664,7 @@ export interface operations {
             query?: {
                 q?: string;
                 offset?: number;
+                show?: ("current" | "ended" | "unverified" | "deleted") | "all";
             };
             header?: never;
             path?: never;

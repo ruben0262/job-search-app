@@ -942,7 +942,7 @@ def test_the_account_list_says_where_each_membership_stands(db, http):
     person(db, email="trial@example.com", subscription_status="trialing")
     person(db, email="free@example.com", free_access_at=now())
     sign_in(http, person(db, email=ADMIN))
-    rows = {row["email"]: row for row in http.get("/admin/users").json()["users"]}
+    rows = {row["email"]: row for row in http.get("/admin/users?show=all").json()["users"]}
     assert rows["trial@example.com"]["membership"] == "trialing"
     assert rows["free@example.com"]["free_access"] is True
 

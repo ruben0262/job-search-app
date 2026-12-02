@@ -14,7 +14,9 @@ device keeps are in `libs.legal.disclosure`; the pages themselves in `libs.legal
 #   carries every visit. The proxy dropped: since 2026-11-04 it reads LinkedIn by country, with nothing of
 #   anybody's search. CVs and letters only on the person's own AI account (2026-11-09).
 # - 2026-11-19: a Discord account may be linked: Discord and RoleLogic named, and Stripe receives its ID.
-LEGAL_VERSION = "2026-11-19"
+# - 2026-12-02: a deleted account's short record, kept `deleted_account_keep_days` (owner: "that info should
+#   be retained, and then deleted after a certain period").
+LEGAL_VERSION = "2026-12-02"
 
 # Each page's address on the site (`/terms` …) and its title. Here, with nothing imported, so the docgen
 # worker can know the public pages (`libs.pages`) without the sign-in code `documents` needs (argon2).

@@ -272,10 +272,23 @@ def _create(db: Database, name: str, rules: dict) -> None:
 NAMESPACE_EXISTS = 48
 
 
-def delete_account(db: Database, user_id: Any) -> dict[str, int]:
-    """Everything stored about one account, then the account: what a cascade did in Postgres."""
-    from libs.db.models import MODELS, User  # noqa: PLC0415 - the models import this module
+def delete_account(db: Database, user_id: Any, *, by: str | None = None) -> dict[str, int]:
+    """Everything stored about one account, then the account: what a cascade did in Postgres. What Admin
+    lists of it afterwards is kept first, for `deleted_account_keep_days` (`DeletedAccount`); `by` is the
+    admin who deleted it, None when they did."""
+    from libs.db.models import MODELS, DeletedAccount, User  # noqa: PLC0415 - the models import this module
+    from libs.membership import plan_of  # noqa: PLC0415 - it imports this module
+    from libs.settings import get as setting  # noqa: PLC0415 - it imports this module
 
+    user = User.from_doc(db[User.COLLECTION].find_one({"_id": user_id}))
+    if user is not None:
+        gone = now()
+        keep = timedelta(days=int(setting(db, "deleted_account_keep_days")))
+        db[DeletedAccount.COLLECTION].replace_one({"_id": user_id}, DeletedAccount(
+            id=user.id, email=user.email, created_at=user.created_at,
+            email_verified_at=user.email_verified_at, last_active_at=user.last_active_at, plan=plan_of(user),
+            subscription_status=user.subscription_status, deleted_at=gone, deleted_by=by,
+            expires_at=gone + keep).to_doc(), upsert=True)
     removed = {model.COLLECTION: db[model.COLLECTION].delete_many({model.OWNER: user_id}).deleted_count
                for model in MODELS if model.OWNER}
     removed[User.COLLECTION] = db[User.COLLECTION].delete_one({"_id": user_id}).deleted_count

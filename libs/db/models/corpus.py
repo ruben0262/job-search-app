@@ -77,6 +77,10 @@ class CorpusJob(Document):
                           partialFilterExpression={"closed_at": None}, name="open_newest_first"),
                IndexModel("describe_failures", partialFilterExpression={"describe_failures": {"$gt": 0}},
                           name="describe_failures"),
+               # The few an admin asked to be read next (`libs.ops.pipeline.read_next`), found before the
+               # newest by every text pass.
+               IndexModel("read_next_at", partialFilterExpression={"read_next_at": {"$type": "date"}},
+                          name="read_next"),
                # The postings whose match features are behind (`libs.fit.catch_up`), asked for after every
                # harvest run and almost always none: without it, finding none read every posting, 128 ms of
                # 42,377 and as much again for each as many more. With it, one index key (2026-11-20).
@@ -123,6 +127,8 @@ class CorpusJob(Document):
     fit_version: int | None = None
     discovered_via: str | None = None
     describe_failures: int = 0
+    # When an admin asked for its text to be read before the newest jobs' (Admin → Pipeline, Text read).
+    read_next_at: datetime | None = None
     applicants: int | None = None
     applicants_caption: str | None = None
     easy_apply: bool | None = None

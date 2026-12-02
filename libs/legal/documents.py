@@ -65,6 +65,7 @@ def facts(db: Database) -> dict[str, str]:
         "copy_months": str(DATABASE_COPY_MONTHS),
         "contact_years": str(CONTACT_KEEP_YEARS),
         "document_keep": hours("document_keep_hours"),
+        "deleted_keep": str(settings.get(stored, "deleted_account_keep_days")),
         "shelf": hours("job_max_age_hours"),
         "free_wait": hours("free_delay_hours"),
         "starter_wait": hours("starter_delay_hours"),

@@ -143,6 +143,34 @@ class User(Document):
 
 
 @dataclass(kw_only=True)
+class DeletedAccount(Document):
+    """What Admin still shows of an account after it is deleted (owner, 2026-12-02: "accounts that have been
+    removed ... should stay in the accounts ... that info should be retained, and then deleted after a certain
+    period"): who it was, its plan when it went, and who deleted it. Written by `libs.db.delete_account`, the
+    one way an account goes, and erased by the database itself at `expires_at`: `deleted_account_keep_days`
+    after, as that setting stood that day. Nothing else of the account is kept. The Privacy Policy says so."""
+
+    COLLECTION = "deleted_accounts"
+    # Not the account's own: deleting an account must not take this with it.
+    OWNER = None
+    INDEXES = (IndexModel("expires_at", expireAfterSeconds=0, name="expires"),
+               IndexModel([("created_at", 1), ("_id", 1)], name="joined"))
+
+    id: uuid.UUID  # the account's
+    email: str
+    created_at: datetime | None = None
+    email_verified_at: datetime | None = None
+    last_active_at: datetime | None = None
+    # `libs.membership.plan_of`, as it was, and Stripe's word for their subscription.
+    plan: str
+    subscription_status: str | None = None
+    deleted_at: datetime = field(default_factory=now)
+    # The admin's address, or None: they deleted it themselves.
+    deleted_by: str | None = None
+    expires_at: datetime
+
+
+@dataclass(kw_only=True)
 class UserConfig(Document):
     """The config form's contents: sections of green and red words, places, languages, remote policy."""
 

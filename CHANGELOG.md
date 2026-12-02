@@ -69,6 +69,16 @@ link, source, country, way of working, its text, when it was found. The page fir
 10,000 in 1 s, else "at least": on production Germany and remote 5.6 → 1.9 s, a word nothing has 10.8 → 3.9 s (and
 it says to narrow), a job's number 2.2 → 0.8 s (any time's counts by source read through the index).
 
+**Then, the owner: "we should not delete any archives on the server until they are confirmed to be backed up,
+they should not be deleted even if the backups went through".** Nothing deletes an archive file, on the server
+or the machine (the API mounts it read only; rsync is never given a delete); a test now holds both after a copy
+and a check. The nightly full copy in `~/backups` replaces the one before only once it is read back and every
+archive file in it matches byte for byte (`backup.holds`; today's file, still being added to, is not compared);
+otherwise every older copy is kept and the night fails. The files are compressed already (xz), and every copy
+carries them as they are. And the archive pass's 5,000 a run is now the operator's (`archive_batch`, Admin →
+Settings; owner: "we can add to the admin page"). `compact` is not run (owner unsure what it does to the data):
+the 4.2 GB free inside `corpus` is reused for new jobs, and the database's disk had 88 GB free.
+
 Removed: `CorpusRepository._jobs`, whose one caller now takes the jobs asked for first.
 
 ---

@@ -9,16 +9,20 @@ too old for anybody's Jobs page is in no queue (`freshness.showable`). How long 
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 
 from pymongo.database import Database
 
 from libs.corpus.freshness import platform_windows, showable
-from libs.corpus.repository import awaiting_description_conditions
+from libs.corpus.repository import DESCRIBE_MAX_FAILURES, awaiting_description_conditions
+from libs.db import now as clock
 from libs.db.models import CorpusJob, PushSubscription, QueueJob, User, UserJobState
 from libs.ops.steps import THRESHOLDS, text_queue, waiting
 from libs.settings import HARVEST_SOURCES
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -41,6 +45,8 @@ class Stage:
     too_long_after_min: int | None = None
     # One sentence the numbers need beside them.
     note: str | None = None
+    # Waiting past the step's too-long limit, not yet asked to be read next: what Admin's two buttons move.
+    stuck: int | None = None
 
     @property
     def verdict(self) -> str:
@@ -65,6 +71,34 @@ def _count(db: Database, conditions: list[dict] | dict) -> int:
 def _limits(key: str) -> dict:
     slow, too_long = THRESHOLDS[key]
     return {"slow_after_min": slow, "too_long_after_min": too_long}
+
+
+def stuck(windows, at: datetime) -> list[dict]:
+    """The jobs in the text queue past its too-long limit (`steps.THRESHOLDS`), which turns its row red, and
+    not yet asked to be read next. Newest first, the queue reads them only when a pass has room to spare, so
+    while jobs keep coming one can wait out its whole shelf life (owner, 2026-12-02: "jobs that are older will
+    get stuck there without any text being read")."""
+    return [*text_queue(windows), {"first_seen_at": {"$lt": at - timedelta(minutes=THRESHOLDS[
+        "found_to_described"][1])}}, {"read_next_at": None}]
+
+
+def read_next(db: Database) -> int:
+    """Every stuck job read before the newest by each text pass (`CorpusRepository.awaiting_description`),
+    in the order they were asked. How many."""
+    moved = db[CorpusJob.COLLECTION].update_many({"$and": stuck(platform_windows(db), clock())},
+                                                 {"$set": {"read_next_at": clock()}}).modified_count
+    logger.warning("pipeline: %d stuck job(s) asked to be read next", moved)
+    return moved
+
+
+def give_up(db: Database) -> int:
+    """Every stuck job taken out of the text queue for good, as one whose page failed every read is: never
+    read, so never on anybody's Jobs page. How many."""
+    given = {"$set": {"describe_failures": DESCRIBE_MAX_FAILURES}}
+    moved = db[CorpusJob.COLLECTION].update_many({"$and": stuck(platform_windows(db), clock())},
+                                                 given).modified_count
+    logger.warning("pipeline: %d stuck job(s) given up on, never to be read", moved)
+    return moved
 
 
 def pipeline(db: Database, *, hours: int = 24) -> dict:
@@ -93,7 +127,8 @@ def pipeline(db: Database, *, hours: int = 24) -> dict:
               # own index. It counted every page fetched, one that gave too little among them, by reading
               # every posting (35 ms of 42,377, 2026-11-20).
               entered=_count(db, {"described_at": {"$gte": since}}),
-              **text, missed=_count(db, missed), **_limits("found_to_described")),
+              **text, missed=_count(db, missed), **_limits("found_to_described"),
+              stuck=_count(db, stuck(windows, now))),
         # Shown on Jobs pages is decided when a page is read (`libs.matching`), so it is no queue a job
         # can wait in; the step after it is an alert.
         Stage("deliver", "Alert sent",

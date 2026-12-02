@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import os
 import shutil
 import sys
+import tarfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -23,9 +25,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from bson import json_util
 from bson.binary import UuidRepresentation
 
-from libs.corpus.archive import MARKED
+from libs.corpus.archive import ARCHIVE_FILE_NAME, MARKED
 from libs.db import BACKUP_KEEP_DAYS, database
 from libs.db.models import MODELS, CorpusJob, User, UserJobState
+from libs.ops.archive_copy import copy_if_due
 
 # Account ids are UUIDs; without saying how to write one, the first account fails the whole backup.
 OPTIONS = json_util.CANONICAL_JSON_OPTIONS.with_options(uuid_representation=UuidRepresentation.STANDARD)
@@ -87,14 +90,47 @@ def verify(path: Path) -> bool:
     return True
 
 
-def prune(directory: Path, keep_days: int) -> int:
-    """Delete backups older than the retention window, and the copies of the corpus archive made beside
-    them; how many went. Each copy is the whole archive, so the newest holds everything the older ones do,
-    and it is never one of those that go. None of them ever went: a whole copy a night, for good."""
+def holds(bundle: Path, source: Path) -> bool:
+    """Whether a copy of the archive holds every file of it byte for byte, each read to its end. Today's file
+    is still being added to by the harvester (`archive.write_archive`), so it is in the copy as it was when
+    copied and is not compared; tomorrow's copy holds it whole."""
+    writing = ARCHIVE_FILE_NAME.format(day=f"{datetime.now(UTC):%Y-%m-%d}")
+    want = {path.name: _digest(path.open("rb")) for path in source.iterdir() if path.is_file() and
+            path.name != writing}
+    try:
+        with tarfile.open(bundle, "r:gz") as copy:
+            got = {Path(member.name).name: _digest(copy.extractfile(member)) for member in copy.getmembers()
+                   if member.isfile() and Path(member.name).name in want}
+    except (OSError, EOFError, tarfile.TarError) as exc:
+        print(f"  FAILED: {bundle.name} did not read back: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return False
+    missing = sorted(name for name, digest in want.items() if got.get(name) != digest)
+    if missing:
+        print(f"  FAILED: {bundle.name} lacks or differs on {len(missing)} archive file(s): {missing[:5]}",
+              file=sys.stderr)
+    return not missing
+
+
+def _digest(handle) -> str:
+    with handle:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+        return digest.hexdigest()
+
+
+def prune(directory: Path, keep_days: int, *, copies: bool = False) -> int:
+    """Delete backups older than the retention window, and, with `copies`, every copy of the corpus archive
+    made beside them but the newest; how many went. Each copy is the whole archive, so the newest holds
+    everything the older ones do: the older ones were kept for the backups' thirty days, thirty whole copies
+    on the server's own disk (owner, 2026-12-02: "keep only the newest"). `copies` is said only once the
+    newest is checked to hold every archive file (`holds`): until then nothing of the archive goes (owner,
+    2026-12-02: "we should not delete any archives ... until they are confirmed to be backed up"). The
+    archive itself is never deleted, here or anywhere."""
     cutoff = datetime.now(UTC).timestamp() - keep_days * 86400
     old = [path for path in directory.glob("mahoraga-*.jsonl.gz") if path.stat().st_mtime < cutoff]
-    old += [path for path in sorted(directory.glob("corpus-archive-*.tar.gz"))[:-1]
-            if path.stat().st_mtime < cutoff]
+    if copies:
+        old += sorted(directory.glob("corpus-archive-*.tar.gz"))[:-1]
     for path in old:
         path.unlink()
     return len(old)
@@ -130,25 +166,37 @@ def main(argv: list[str] | None = None) -> int:
 
     # **The archive is the only copy of a posting once retention has deleted it**
     # (`libs.corpus.archive`). Copied whole rather than in parts: it is append-only by design, so each
-    # copy holds all of it, and `prune` lets the old copies go but never the newest.
+    # copy holds all of it, and `prune` lets the old copies go but never the newest, and only once the
+    # newest is checked whole. Its files are compressed already (xz), and copied as they are.
+    copied = whole = False
     if args.archive:
         source = Path(args.archive)
         if source.is_dir() and any(source.iterdir()):
-            bundle = shutil.make_archive(str(out / f"corpus-archive-{stamp}"), "gztar", root_dir=source)
-            print(f"  corpus archive: {Path(bundle).name}")
+            copied = True
+            bundle = Path(shutil.make_archive(str(out / f"corpus-archive-{stamp}"), "gztar", root_dir=source))
+            whole = holds(bundle, source)
+            print(f"  corpus archive: {bundle.name}, "
+                  f"{'checked whole' if whole else 'NOT WHOLE: every older copy kept'}")
         else:
             # Not an error: nothing has aged out yet. Said so an empty archive is a fact somebody read.
             print(f"  corpus archive: nothing at {source} yet")
+        # Its copy on the machine on the network, when the operator's days have passed since the last good one
+        # (Admin → Storage). One that cannot be made is its row there, and the next night tries again.
+        made = copy_if_due(database(), source)
+        if made is not None:
+            print(f"  archive copy to {made.target}: {made.outcome}, {made.sent_files} file(s) sent, "
+                  f"{len(made.differ)} differ{f' ({made.error})' if made.error else ''}")
 
     # Not a flag: the Privacy Policy states this number (`libs.db.BACKUP_KEEP_DAYS`).
-    removed = prune(out, BACKUP_KEEP_DAYS)
+    removed = prune(out, BACKUP_KEEP_DAYS, copies=whole)
     if removed:
-        print(f"  pruned {removed} backup(s) older than {BACKUP_KEEP_DAYS} days")
+        print(f"  pruned {removed} backup(s) older than {BACKUP_KEEP_DAYS} days, and older archive copies")
 
     print("\nREMINDER: SECRETS_KEK is NOT in this backup, on purpose. Back it up separately, to a "
           "different place, under different credentials — a restore without it yields a database "
           "of credentials nobody can decrypt.")
-    return 0
+    # A copy of the archive that is not whole fails the night, so the unit says so.
+    return 1 if copied and not whole else 0
 
 
 if __name__ == "__main__":

@@ -290,19 +290,24 @@ class CorpusRepository:
 
     def awaiting_description(self, *, limit: int = 200, linkedin: bool | None = None,
                              windows: PlatformWindows | None = None) -> list[CorpusJob]:
-        """Jobs whose stored text is too thin to match words against, newest first. A `limit` of 0
-        is every one of them."""
-        return self._jobs(_awaiting(linkedin, windows), limit)
+        """Jobs whose stored text is too thin to match words against: the ones an admin asked to be read next
+        first (`libs.ops.pipeline.read_next`), the longest asked first, then the newest. A `limit` of 0 is
+        every one of them."""
+        where = _awaiting(linkedin, windows)
+        first = self._corpus.find({"$and": [where, {"read_next_at": {"$type": "date"}}]},
+                                  sort=[("read_next_at", 1)], limit=limit)
+        asked = [CorpusJob.from_doc(row) for row in first]
+        if limit and len(asked) >= limit:
+            return with_texts(self._db, asked)
+        rest = {"$and": [where, {"_id": {"$nin": [job.id for job in asked]}}]} if asked else where
+        return with_texts(self._db, [*asked, *(CorpusJob.from_doc(row) for row in self._corpus.find(
+            rest, sort=[("first_seen_at", -1)], limit=limit - len(asked) if limit else 0))])
 
     def count_awaiting_description(self, *, linkedin: bool | None = None,
                                    windows: PlatformWindows | None = None) -> int:
         """How many `awaiting_description` would return with no limit: a backlog that grows run after run
         is a pass that cannot keep up."""
         return self._corpus.count_documents(_awaiting(linkedin, windows))
-
-    def _jobs(self, where: dict, limit: int) -> list[CorpusJob]:
-        return with_texts(self._db, (CorpusJob.from_doc(row) for row in
-                                     self._corpus.find(where, sort=[("first_seen_at", -1)], limit=limit)))
 
     def record_describe_failure(self, job_id: int) -> int:
         """One more failed read. Returns the new count, so the caller can log the abandonment."""

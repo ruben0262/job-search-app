@@ -24,9 +24,10 @@ def api(db, monkeypatch, running):
     from tests.conftest import access_cookie
 
     operator = insert(db, User(email=ADMIN, password_hash="x", subscription_status="active", status="active",
-                               **agreed()))
+                               email_verified_at=now(), **agreed()))
     ordinary = insert(db, User(email=f"{uuid.uuid4()}@example.com", password_hash="x",
-                               subscription_status="active", status="active", **agreed()))
+                               subscription_status="active", status="active", email_verified_at=now(),
+                               **agreed()))
 
     def sign_in(http, user):
         http.cookies.set("access_token", access_cookie(db, user.id), path="/")
@@ -61,7 +62,8 @@ def test_the_account_list_comes_a_page_at_a_time_and_finds_an_account_by_its_add
     http, db, operator, ordinary, sign_in = api
     sign_in(http, operator)
     later = [insert(db, User(email=f"member{at:03}@example.org", password_hash="x", status="active",
-                             created_at=now() + timedelta(seconds=at + 1))).email for at in range(USERS_PAGE)]
+                             email_verified_at=now(), created_at=now() + timedelta(seconds=at + 1))).email
+             for at in range(USERS_PAGE)]
 
     first = http.get("/admin/users").json()
     rest = http.get(f"/admin/users?offset={USERS_PAGE}").json()
@@ -622,7 +624,7 @@ def test_the_corpus_browser_lists_the_newest_first_and_says_which_have_their_tex
 
     listed = http.get("/admin/corpus").json()["jobs"]
 
-    assert [(job["title"], job["described"]) for job in listed] == [("Read", True), ("Waiting", False)]
+    assert [(job["title"], job["text"]) for job in listed] == [("Read", "read"), ("Waiting", "waiting")]
 
 
 def test_the_site_goes_on_answering_while_the_live_pipeline_is_counted(api, monkeypatch):
@@ -1092,3 +1094,117 @@ def test_admin_sets_a_model_for_each_thing_written_and_claudes_effort_for_each_d
     thinks = http.put("/admin/settings/claude_effort", json={"value": {"cv": "medium", "cover": "xhigh"}})
     assert thinks.json()["settings"]["claude_effort"] == {"cv": "medium", "cover": "xhigh"}
     assert (settings.claude_effort(db, "cv"), settings.claude_effort(db, "cover")) == ("medium", "xhigh")
+
+
+# ── 2026-12-02: the account lists, stuck texts, and finding any job ──────────────────────────────────────
+
+def test_accounts_open_on_the_current_ones_and_a_deleted_one_stays_listed_until_its_record_is_erased(api):
+    """Every account was listed alike, and one deleted was simply gone: its page said only "Could not read
+    that account" (owner, 2026-12-02). The current ones first, an address confirmed and a plan not ended; the
+    others a list each, and a deleted one listed with who deleted it until its record is erased."""
+    from libs.db import delete_account
+    from libs.db.models import DeletedAccount
+
+    http, db, operator, ordinary, sign_in = api
+
+    def account(email, **fields):
+        return insert(db, User(email=email, password_hash="x", status="active", **agreed(), **fields))
+
+    ended = account("ended@example.com", email_verified_at=now(), subscription_status="canceled")
+    given = account("given@example.com", email_verified_at=now(), subscription_status="canceled",
+                    free_access_at=now())
+    unconfirmed = account("unconfirmed@example.com")
+    gone = account("gone@example.com", email_verified_at=now(), subscription_status="trialing")
+    left = account("left@example.com", email_verified_at=now())
+    sign_in(http, operator)
+    assert http.request("DELETE", f"/admin/users/{gone.id}", json={"email": gone.email}).status_code == 200
+    delete_account(db, left.id)  # as their own Settings does
+
+    def listed(show: str) -> tuple[dict, dict]:
+        body = http.get(f"/admin/users?show={show}").json()
+        return {row["email"]: row for row in body["users"]}, body["counts"]
+
+    current, counts = listed("current")
+    assert set(current) == {operator.email, ordinary.email, given.email}
+    assert counts == {"current": 3, "ended": 1, "unverified": 1, "deleted": 2, "all": 7}
+    assert set(listed("ended")[0]) == {ended.email}
+    assert set(listed("unverified")[0]) == {unconfirmed.email}
+    deleted = listed("deleted")[0]
+    assert [(deleted[email]["standing"], deleted[email]["deleted_by"], deleted[email]["membership"])
+            for email in (gone.email, left.email)] == [("deleted", ADMIN, "trialing"),
+                                                       ("deleted", None, None)]
+    record = db[DeletedAccount.COLLECTION].find_one({"_id": gone.id})
+    assert record["expires_at"] - record["deleted_at"] == timedelta(days=30), "erased by the database then"
+    everyone = listed("all")[0]
+    assert len(everyone) == 7 and everyone[ended.email]["standing"] == "ended"
+    assert everyone[gone.email]["standing"] == "deleted"
+
+
+def test_jobs_stuck_waiting_for_their_text_are_read_next_or_given_up(api):
+    """The text passes read the newest first, so a job that waited could wait out its whole shelf life while
+    newer ones kept coming (owner, 2026-12-02: "a way to flush jobs stuck in text read"). Past the step's
+    too-long limit it is stuck: read before the newest, or taken out of the queue for good."""
+    from libs.corpus.repository import CorpusRepository
+    from libs.db.models import CorpusJob
+
+    http, db, operator, _ordinary, sign_in = api
+    sign_in(http, operator)
+
+    def job(name: str, minutes: int) -> CorpusJob:
+        return insert(db, CorpusJob(url=f"https://example.com/{name}", source="test", title=name,
+                                    first_seen_at=now() - timedelta(minutes=minutes)))
+
+    def stuck() -> int:
+        return next(stage for stage in http.get("/admin/pipeline").json()["stages"]
+                    if stage["key"] == "describe")["stuck"]
+
+    def queue(limit: int) -> list[int]:
+        return [each.id for each in CorpusRepository(db).awaiting_description(limit=limit)]
+
+    waited, also, fresh = job("waited", 120), job("also", 90), job("fresh", 5)
+    assert stuck() == 2
+    assert queue(1) == [fresh.id], "the newest first"
+
+    assert http.post("/admin/pipeline/text/read-next").json() == {"moved": 2}
+    assert set(queue(2)) == {waited.id, also.id} and queue(3)[2] == fresh.id
+    assert stuck() == 0
+
+    late = job("late", 100)
+    assert http.post("/admin/pipeline/text/give-up").json() == {"moved": 1}
+    assert set(queue(0)) == {waited.id, also.id, fresh.id}, "given up on, and so never read"
+    assert http.post("/admin/pipeline/text/give-up").json() == {"moved": 0}
+    assert db[CorpusJob.COLLECTION].find_one({"_id": late.id})["described_at"] is None
+
+
+def test_the_corpus_browser_finds_any_job_by_its_words_number_link_or_filters(api):
+    """It searched a title or a company in the last thirty days, and nothing else (owner, 2026-12-02: "more of
+    a filter that we can play with to find any job we might be looking for easier")."""
+    from libs.db.models import CorpusJob
+
+    http, db, operator, _ordinary, sign_in = api
+    sign_in(http, operator)
+
+    def job(name: str, **fields) -> CorpusJob:
+        return insert(db, CorpusJob(url=f"https://example.com/{name.replace(' ', '-')}", title=name,
+                                    **{"source": "greenhouse", "first_seen_at": now(), **fields}))
+
+    berlin = job("Welder", source="workday", country="DE", location="Berlin", workplace="onsite",
+                 described_at=now())
+    remote = job("Tester", country="GB", is_remote=True)
+    job("Nurse", country="FR", workplace="hybrid", describe_failures=2)
+    job("Baker", closed_at=now())
+    job("Clerk", first_seen_at=now() - timedelta(days=40))
+
+    def titles(**ask) -> set[str]:
+        return {row["title"] for row in http.get("/admin/corpus", params=ask).json()["jobs"]}
+
+    assert titles() == {"Welder", "Tester", "Nurse", "Baker"}
+    assert titles(days=0) == {"Welder", "Tester", "Nurse", "Baker", "Clerk"}
+    assert titles(q=str(berlin.id)) == titles(q="berlin") == titles(source="workday") == {"Welder"}
+    assert titles(q=remote.url) == {"Tester"}
+    assert titles(place="germany") == {"Welder"}
+    assert titles(place="europe") == {"Welder", "Nurse"}
+    assert titles(workplace="remote") == {"Tester"}
+    assert titles(workplace="hybrid") == {"Nurse"}
+    assert [titles(text=state) for state in ("read", "waiting", "given_up", "closed")] == [
+        {"Welder"}, {"Tester"}, {"Nurse"}, {"Baker"}]

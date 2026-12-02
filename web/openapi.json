@@ -45,9 +45,44 @@
       },
       "AccountRow": {
         "properties": {
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted By"
+          },
           "email": {
             "title": "Email",
             "type": "string"
+          },
+          "erased_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erased At"
           },
           "free_access": {
             "title": "Free Access",
@@ -88,6 +123,16 @@
             "title": "Onboarded",
             "type": "boolean"
           },
+          "standing": {
+            "enum": [
+              "current",
+              "ended",
+              "unverified",
+              "deleted"
+            ],
+            "title": "Standing",
+            "type": "string"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -100,6 +145,7 @@
         "required": [
           "id",
           "email",
+          "standing",
           "status",
           "telegram",
           "is_admin",
@@ -113,6 +159,13 @@
       },
       "AccountsPage": {
         "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
           "offset": {
             "title": "Offset",
             "type": "integer"
@@ -137,6 +190,7 @@
           "total",
           "offset",
           "page_size",
+          "counts",
           "users"
         ],
         "title": "AccountsPage",
@@ -1779,8 +1833,157 @@
         "title": "ContactRow",
         "type": "object"
       },
+      "CopyMachine": {
+        "properties": {
+          "every_days": {
+            "title": "Every Days",
+            "type": "integer"
+          },
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "boolean"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "user": {
+            "title": "User",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "user",
+          "port",
+          "folder",
+          "every_days",
+          "key"
+        ],
+        "title": "CopyMachine",
+        "type": "object"
+      },
+      "CopyRow": {
+        "description": "One copy or check of the archive (`ArchiveCopy`).",
+        "properties": {
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "differ": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Differ",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "copy",
+              "check"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "running",
+              "ok",
+              "differs",
+              "unreachable",
+              "failed",
+              "interrupted"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "sent_bytes": {
+            "title": "Sent Bytes",
+            "type": "integer"
+          },
+          "sent_files": {
+            "title": "Sent Files",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "by",
+          "target",
+          "started_at",
+          "finished_at",
+          "outcome",
+          "files",
+          "sent_files",
+          "sent_bytes",
+          "differ",
+          "error"
+        ],
+        "title": "CopyRow",
+        "type": "object"
+      },
       "CorpusPage": {
         "properties": {
+          "capped": {
+            "title": "Capped",
+            "type": "boolean"
+          },
           "jobs": {
             "items": {
               "$ref": "#/components/schemas/CorpusRow"
@@ -1796,6 +1999,17 @@
             "title": "Page Size",
             "type": "integer"
           },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceName"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "slow": {
+            "title": "Slow",
+            "type": "boolean"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceCount"
@@ -1810,9 +2024,12 @@
         },
         "required": [
           "total",
+          "capped",
+          "slow",
           "offset",
           "page_size",
           "sources",
+          "places",
           "jobs"
         ],
         "title": "CorpusPage",
@@ -1831,9 +2048,16 @@
             ],
             "title": "Company"
           },
-          "described": {
-            "title": "Described",
-            "type": "boolean"
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           },
           "first_seen_at": {
             "anyOf": [
@@ -1873,6 +2097,18 @@
             ],
             "title": "Location"
           },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          },
           "source": {
             "anyOf": [
               {
@@ -1884,6 +2120,16 @@
             ],
             "title": "Source"
           },
+          "text": {
+            "enum": [
+              "read",
+              "waiting",
+              "given_up",
+              "closed"
+            ],
+            "title": "Text",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -1891,6 +2137,17 @@
           "url": {
             "title": "Url",
             "type": "string"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
           }
         },
         "required": [
@@ -1898,10 +2155,13 @@
           "title",
           "company",
           "location",
+          "country",
           "source",
           "is_remote",
-          "described",
+          "workplace",
+          "text",
           "url",
+          "posted_at",
           "first_seen_at"
         ],
         "title": "CorpusRow",
@@ -3844,6 +4104,26 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MachineAnswer": {
+        "properties": {
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "problem"
+        ],
+        "title": "MachineAnswer",
+        "type": "object"
+      },
       "MarkRead": {
         "properties": {
           "all": {
@@ -4065,6 +4345,19 @@
           "publishable_key"
         ],
         "title": "Membership",
+        "type": "object"
+      },
+      "Moved": {
+        "properties": {
+          "moved": {
+            "title": "Moved",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moved"
+        ],
+        "title": "Moved",
         "type": "object"
       },
       "NameAndLinks": {
@@ -4525,6 +4818,17 @@
             ],
             "title": "Slow After Min"
           },
+          "stuck": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stuck"
+          },
           "too_long_after_min": {
             "anyOf": [
               {
@@ -4572,9 +4876,28 @@
           "slow_after_min",
           "too_long_after_min",
           "note",
+          "stuck",
           "verdict"
         ],
         "title": "PipelineStage",
+        "type": "object"
+      },
+      "PlaceName": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "PlaceName",
         "type": "object"
       },
       "Plan": {
@@ -4724,6 +5047,19 @@
       },
       "PlatformSettings": {
         "properties": {
+          "archive_batch": {
+            "title": "Archive Batch",
+            "type": "integer"
+          },
+          "archive_copy": {
+            "additionalProperties": true,
+            "title": "Archive Copy",
+            "type": "object"
+          },
+          "archive_copy_every_days": {
+            "title": "Archive Copy Every Days",
+            "type": "integer"
+          },
           "ats_companies_per_cycle": {
             "title": "Ats Companies Per Cycle",
             "type": "integer"
@@ -4737,6 +5073,10 @@
           },
           "corpus_retention_days": {
             "title": "Corpus Retention Days",
+            "type": "integer"
+          },
+          "deleted_account_keep_days": {
+            "title": "Deleted Account Keep Days",
             "type": "integer"
           },
           "describe_per_cycle": {
@@ -4867,6 +5207,10 @@
           "document_keep_hours",
           "support_chat_enabled",
           "corpus_retention_days",
+          "archive_batch",
+          "archive_copy",
+          "archive_copy_every_days",
+          "deleted_account_keep_days",
           "support_email",
           "operator",
           "email_digest_hour",
@@ -6377,6 +6721,176 @@
         "title": "StepRequest",
         "type": "object"
       },
+      "StorageNow": {
+        "description": "`libs.ops.storage.Storage`, in bytes.",
+        "properties": {
+          "archive_bytes": {
+            "title": "Archive Bytes",
+            "type": "integer"
+          },
+          "archive_files": {
+            "title": "Archive Files",
+            "type": "integer"
+          },
+          "corpus_bytes": {
+            "title": "Corpus Bytes",
+            "type": "integer"
+          },
+          "corpus_free_bytes": {
+            "title": "Corpus Free Bytes",
+            "type": "integer"
+          },
+          "database_bytes": {
+            "title": "Database Bytes",
+            "type": "integer"
+          },
+          "disk_free_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Free Bytes"
+          },
+          "disk_total_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Total Bytes"
+          },
+          "jobs": {
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "keep_days": {
+            "title": "Keep Days",
+            "type": "integer"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "integer"
+          },
+          "past_keep": {
+            "title": "Past Keep",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "corpus_bytes",
+          "corpus_free_bytes",
+          "jobs",
+          "keep_days",
+          "past_keep",
+          "kept",
+          "database_bytes",
+          "archive_bytes",
+          "archive_files",
+          "disk_total_bytes",
+          "disk_free_bytes"
+        ],
+        "title": "StorageNow",
+        "type": "object"
+      },
+      "StoragePoint": {
+        "properties": {
+          "archive_bytes": {
+            "title": "Archive Bytes",
+            "type": "integer"
+          },
+          "corpus_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corpus Bytes"
+          },
+          "corpus_jobs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corpus Jobs"
+          },
+          "day": {
+            "title": "Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "corpus_bytes",
+          "corpus_jobs",
+          "archive_bytes"
+        ],
+        "title": "StoragePoint",
+        "type": "object"
+      },
+      "StorageReport": {
+        "properties": {
+          "copies": {
+            "items": {
+              "$ref": "#/components/schemas/CopyRow"
+            },
+            "title": "Copies",
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/StoragePoint"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "last_good": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Good"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/CopyMachine"
+          },
+          "now": {
+            "$ref": "#/components/schemas/StorageNow"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "now",
+          "days",
+          "machine",
+          "running",
+          "last_good",
+          "copies"
+        ],
+        "title": "StorageReport",
+        "type": "object"
+      },
       "StoredDocument": {
         "properties": {
           "chars": {
@@ -7473,7 +7987,7 @@
     },
     "/admin/corpus": {
       "get": {
-        "description": "Search the shared corpus.",
+        "description": "Find any job in the shared corpus (owner, 2026-12-02: \"more of a filter ... to find any job we might\nbe looking for easier\"): words in its title, company or place, its number or its link; its source,\ncountry, way of working and text; found in the last `days`, 0 for any time. Newest first.",
         "operationId": "corpus_admin_corpus_get",
         "parameters": [
           {
@@ -7482,6 +7996,7 @@
             "required": false,
             "schema": {
               "default": "",
+              "maxLength": 500,
               "title": "Q",
               "type": "string"
             }
@@ -7498,10 +8013,54 @@
           },
           {
             "in": "query",
+            "name": "place",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Place",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workplace",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "remote",
+                "hybrid",
+                "onsite"
+              ],
+              "title": "Workplace",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "read",
+                "waiting",
+                "given_up",
+                "closed"
+              ],
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "days",
             "required": false,
             "schema": {
               "default": 30,
+              "minimum": 0,
               "title": "Days",
               "type": "integer"
             }
@@ -7512,6 +8071,7 @@
             "required": false,
             "schema": {
               "default": 0,
+              "minimum": 0,
               "title": "Offset",
               "type": "integer"
             }
@@ -7922,6 +8482,53 @@
         ]
       }
     },
+    "/admin/pipeline/text/{action}": {
+      "post": {
+        "description": "The jobs stuck at Text read (`libs.ops.pipeline.stuck`): read before the newest by the next text\npasses, or taken out of the queue for good (owner, 2026-12-02: \"flush jobs stuck in text read\").",
+        "operationId": "unstick_texts_admin_pipeline_text__action__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "read-next",
+                "give-up"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Moved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unstick Texts",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/pricing": {
       "get": {
         "description": "Every word on the cards as it stands, saved or the defaults, for Admin to show and change: nothing\nthere is ever blank to be typed in.",
@@ -8175,6 +8782,97 @@
         ]
       }
     },
+    "/admin/storage": {
+      "get": {
+        "description": "The room taken now and each day, where the archive is copied to, and every copy and check made.",
+        "operationId": "storage_report_admin_storage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Storage Report",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/storage/machine": {
+      "get": {
+        "description": "Whether the machine is on and its folder there: asked apart from the report, since a machine that is\noff takes SSH's ten seconds to say so.",
+        "operationId": "machine_admin_storage_machine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Machine",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/storage/{kind}": {
+      "post": {
+        "description": "A copy (what the machine has not got the same of, then a check of every file) or a check alone,\nbegun now and run behind this answer; its row says how it goes.",
+        "operationId": "start_copy_admin_storage__kind__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "copy",
+                "check"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Copy",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/subscriptions": {
       "get": {
         "description": "Who is on which plan, what is about to change, and what the membership brings in: Admin's Subscriptions\ntab (owner, 2026-11-12).",
@@ -8199,7 +8897,7 @@
     },
     "/admin/users": {
       "get": {
-        "description": "A page of the account list, the first to join first, with no credential material of any kind; `q` finds\nthe accounts whose address has it. Every account was read whole on each open of Admin and all of them\ndrawn: 1.9 s and 196 MB at ten thousand, on a copy made of the dev accounts (2026-11-20).",
+        "description": "A page of one of the account lists, the first to join first, with no credential material of any kind;\n`q` finds the accounts whose address has it. `current` first: an address confirmed and a plan that has not\nended (owner, 2026-12-02: \"we don't show who has ended their sub or has not verified their email\"). A\ndeleted account is listed as it was until its record is erased (`DeletedAccount`). Every account was read\nwhole on each open of Admin and all of them drawn: 1.9 s and 196 MB at ten thousand (2026-11-20).",
         "operationId": "users_admin_users_get",
         "parameters": [
           {
@@ -8222,6 +8920,30 @@
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "current",
+                    "ended",
+                    "unverified",
+                    "deleted"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "all",
+                  "type": "string"
+                }
+              ],
+              "default": "current",
+              "title": "Show"
             }
           }
         ],

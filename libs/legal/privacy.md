@@ -7,7 +7,7 @@ Last updated {updated} · Version {version}
 > - We collect only what Mahoraga needs to find your jobs, write your documents and run your account.
 > - We never sell your data, never show you adverts, and never use your data to train AI.
 > - Your CV is sent to an AI only when you ask for a document, and only to the AI account you linked.
-> - You can see, change and delete your data at any time. Deleting your account in Settings erases it at once.
+> - You can see, change and delete your data at any time. Deleting your account in Settings erases it at once, apart from a short record that it existed, kept for {deleted_keep} days.
 > - Questions and requests: [{email}](mailto:{email}). You can also complain to a data protection authority.
 
 ## 1. Who is responsible for your data
@@ -29,6 +29,8 @@ This policy covers Mahoraga at {site}, the app you can install from it, and the 
 ## 3. What we collect, why, and on what legal basis
 
 **Your account.** Your email address; your password, stored only as a one-way hash (argon2id) that can't be turned back into your password; your sign-in sessions; your time zone; when you last used Mahoraga; and which version of our terms you agreed to, and when. *Why:* to run your account and keep it secure. *Legal basis:* our contract with you (GDPR Article 6(1)(b)).
+
+**When your account is deleted.** A short record that it existed: your email address, when you joined, confirmed your address and last used Mahoraga, your plan, and when and by whom the account was deleted. Nothing else of your account is kept. *Why:* to answer questions about the account after it is gone, such as one about a payment or the deletion itself. *Legal basis:* our legitimate interest in being able to answer for what happened to an account (Article 6(1)(f)).
 
 **What you're looking for.** The words, places, languages and ways of working you choose; your alerts; your Jobs page filters; the jobs you skip, bookmark, add by their link or mark as applied; and the progress of your applications, if you record it (interview, offer, hired, rejected). *Why:* to show you the jobs that match and send your alerts. *Legal basis:* contract.
 
@@ -82,7 +84,8 @@ Some of the companies above are outside the European Economic Area, mostly in th
 
 | What | How long |
 | --- | --- |
-| Your account, search, documents, linked accounts and everything else about your use of Mahoraga | Until you delete it, or delete your account. Deleting your account erases it at once. |
+| Your account, search, documents, linked accounts and everything else about your use of Mahoraga | Until you delete it, or delete your account. Deleting your account erases it at once, apart from the record below. |
+| The record that a deleted account existed | {deleted_keep} days after the account is deleted, then erased |
 | Documents we made that didn't fit in your storage | {document_keep}, for you to download, then deleted |
 | Sign-in sessions | {session_span} at most |
 | A link to confirm your email address | {verify_span} |

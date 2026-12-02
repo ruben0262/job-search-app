@@ -697,6 +697,22 @@ def test_i_applied_counts_takes_the_job_off_the_jobs_page_and_can_be_taken_back(
         "one row per person per job, however many times it is marked")
 
 
+def test_applying_to_a_job_an_alert_sent_leaves_the_jobs_page_working(api):
+    """An alert writes a person's row for a job with only what it caught (`libs.alerts._pass`), so a job
+    applied to from an alert has no skip field at all. Their Jobs page and Admin's page of them both broke on
+    it (KeyError: 'dismissed_at'), from the first job they applied to that way (production, 2026-11-27)."""
+    http, db, user, jobs = api
+    job = jobs[0]
+    db[UserJobState.COLLECTION].update_one(
+        {"user_id": user.id, "job_id": job.id},
+        [{"$set": {"alerted_at": now(), "alerts": [1], "created_at": now()}}], upsert=True)
+
+    assert http.put(f"/jobs/{job.id}/applied").json()["applied"] is True
+    page = http.get("/feed")
+    assert page.status_code == 200
+    assert jobs[1].id in _ids(page.json()) and job.id not in _ids(page.json())
+
+
 def test_a_skipped_job_leaves_the_jobs_page_until_it_is_shown_again(api):
     http, _db, _user, jobs = api
     job = jobs[0]

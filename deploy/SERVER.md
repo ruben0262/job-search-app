@@ -321,3 +321,46 @@ no payment while it is on (each invoice voided, and one already owed voided too)
 charge, and when it is turned off the payments start again from the next one. It can go on and off as often
 as needed (`tests/test_billing_stripe.py` runs it on Stripe). Deleting an account deletes its Stripe customer first, which ends its
 subscription at once; its payments and invoices stay at Stripe, where a finalised invoice cannot be deleted.
+
+## 10. Archive copy: the archive on another machine
+
+Jobs older than the keep (Admin → Settings) leave the database for `archive/`, one file a day, kept for good.
+Admin → Storage copies those files to a Linux machine on your network over SSH, by its button or by itself
+every so many days from the nightly backup, and checks every file there against the server's. The files are
+compressed (xz) and copied as they are. Nothing of the archive is ever deleted, on the server or there, whether
+a copy went through or not; the nightly backup's own full copy in `~/backups` replaces the one before it only
+once it is read back and every file in it matches the archive. Once, to set it up:
+
+**Which machine.** Anything that is not this VM's disk: a NAS or a spare PC with Linux, or a container on the
+Proxmox host whose storage is a *different physical disk* from this VM's (a second disk or a USB disk added as
+storage in Proxmox). A container on the same disk as this VM is lost with it.
+
+**On the machine that keeps the copy** (any Linux box with SSH, `rsync` installed):
+
+```bash
+sudo apt install -y rsync openssh-server
+sudo adduser --disabled-password --gecos "" mahoraga-copy
+sudo mkdir -p /srv/mahoraga-archive && sudo chown mahoraga-copy: /srv/mahoraga-archive
+```
+
+**On the server**, the tools the nightly backup copies with (Ubuntu usually has both), then, in the checkout,
+a key that signs in to that machine, and the machine's own key, so the copy never talks to anything
+pretending to be it. Both stay in `certificates/archive-copy/`, which the API
+reads (read only) and the nightly backup reads from the checkout.
+
+```bash
+sudo apt install -y rsync openssh-client
+mkdir -p certificates/archive-copy
+ssh-keygen -t ed25519 -N "" -C mahoraga-archive-copy -f certificates/archive-copy/id_ed25519
+ssh-keyscan -p 22 192.168.50.40 > certificates/archive-copy/known_hosts     # the machine's address
+chmod 600 certificates/archive-copy/id_ed25519
+# Then put the public key in the machine's account, from wherever you can sign in to it:
+ssh-copy-id -i certificates/archive-copy/id_ed25519.pub mahoraga-copy@192.168.50.40
+```
+
+Then in **Admin → Storage**, set the host (`192.168.50.40`), the user (`mahoraga-copy`), the port (22) and
+the folder (`/srv/mahoraga-archive`). The page says whether the machine answers. **Copy now** sends the files
+and checks them; **Check the copy** compares every file without sending. Every copy and check is listed with
+what it sent and what differed. "Every week" (the default) has the nightly backup copy when seven days have
+passed since the last good copy; a night the machine is off is listed as not reached, and the next night tries
+again. The day still being written goes with the next copy.

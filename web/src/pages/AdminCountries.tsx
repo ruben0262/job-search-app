@@ -17,7 +17,7 @@ import { keep, peek } from "../kept";
 type CountryChart = Schema<"CountryChart">;
 type Country = CountryChart["countries"][number];
 type Source = CountryChart["sources"][number];
-type Series = { key: string; name: string; color: string; values: number[]; area?: boolean };
+export type Series = { key: string; name: string; color: string; values: number[]; area?: boolean };
 
 /** The ranges offered, in hours (`libs.ops.countries.RANGES_HOURS`), and everything counted. */
 const RANGES = [[1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [8, "8 hours"], [12, "12 hours"],
@@ -337,14 +337,17 @@ function Dropdown({ label, value, children }: { label: string; value: string; ch
  * or the arrow keys. Which point that is, is the chart's own: kept by the page for a second chart that is
  * gone, it drew the whole section again, its tables and every row of its numbers, on each move of the pointer.
  * On a log scale (`log`) each step up the axis is ten times the one below, so a country of tens moves as
- * visibly as one of thousands. */
-function LineChart({ label, series, starts, step, log = false, endLabels = false }: {
+ * visibly as one of thousands. `format` writes a value, on the axis and under the pointer, and `what` says what
+ * one point counts: new jobs, unless told otherwise (Admin → Storage draws room in gigabytes). */
+export function LineChart({ label, series, starts, step, log = false, endLabels = false, format, what }: {
   label: string;
   series: Series[];
   starts: string[];
   step: number;
   log?: boolean;
   endLabels?: boolean;
+  format?: (value: number) => string;
+  what?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -371,8 +374,10 @@ function LineChart({ label, series, starts, step, log = false, endLabels = false
     : (value: number) => value / ceiling;
   const x = (index: number) => (n <= 1 ? left + plotWidth / 2 : left + (index / (n - 1)) * plotWidth);
   const y = (value: number) => top + plotHeight - share(value) * plotHeight;
-  const tickName = (tick: number) =>
-    ((log ? tick >= 1000 : ceiling >= 10_000) ? `${tick / 1000}K` : tick.toLocaleString());
+  const tickName = (tick: number) => format ? format(tick)
+    : (log ? tick >= 1000 : ceiling >= 10_000) ? `${tick / 1000}K` : tick.toLocaleString();
+  const valueName = format ?? ((value: number) => value.toLocaleString());
+  const counted = what ?? `new jobs per ${unitName(step)}`;
   const at = hover !== null && hover < n ? hover : null;
   // The last hour or day is still being counted, so the lines end at the one before it, and it is a faint
   // open dot: drawn on, its drop read as one.
@@ -411,11 +416,11 @@ function LineChart({ label, series, starts, step, log = false, endLabels = false
 
   return (
     <div ref={box} className="trend-chart" tabIndex={0}
-         aria-label={`${label}, new jobs per ${unitName(step)}: arrow keys read each in turn`}
+         aria-label={`${label}, ${counted}: arrow keys read each in turn`}
          onPointerMove={(event) => point(event.clientX)} onPointerLeave={() => setHover(null)}
          onFocus={() => setHover(at ?? n - 1)} onBlur={() => setHover(null)} onKeyDown={keys}>
       <svg width={width} height={height} role="img"
-           aria-label={`${label}: new jobs per ${unitName(step)}${log ? ", on a log scale" : ""}`}>
+           aria-label={`${label}: ${counted}${log ? ", on a log scale" : ""}`}>
         {ticks.map((tick) => (
           <g key={tick}>
             <line x1={left} x2={left + plotWidth} y1={y(tick)} y2={y(tick)}
@@ -451,7 +456,7 @@ function LineChart({ label, series, starts, step, log = false, endLabels = false
         ))}
         {washed && peak >= 0 && washed.values[peak] ? (
           <text x={clamp(x(peak))} y={y(washed.values[peak]!) - 8} textAnchor="middle" className="trend-peak">
-            {washed.values[peak]!.toLocaleString()}
+            {valueName(washed.values[peak]!)}
           </text>
         ) : null}
         {at !== null ? (
@@ -471,7 +476,7 @@ function LineChart({ label, series, starts, step, log = false, endLabels = false
           {[...series].sort((a, b) => (b.values[at] ?? 0) - (a.values[at] ?? 0)).map((each) => (
             <div key={each.key} className="row">
               <i className="line-key" style={{ background: each.color }} />
-              <strong>{(each.values[at] ?? 0).toLocaleString()}</strong>
+              <strong>{valueName(each.values[at] ?? 0)}</strong>
               <span className="name">{each.name}</span>
             </div>
           ))}

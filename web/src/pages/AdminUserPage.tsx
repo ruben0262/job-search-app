@@ -90,7 +90,14 @@ export function AdminUserPage({ userId }: { userId: string }) {
     }
   };
 
-  if (failed) return <p className="error">Could not read that account.</p>;
+  if (failed) {
+    return (
+      <p className="error">
+        Could not read that account. If it was deleted, Accounts lists it under Deleted until its record is
+        erased: <a href="/admin/accounts">Accounts</a>.
+      </p>
+    );
+  }
   if (!detail) return <p className="muted">Loading…</p>;
 
   const { user, usage } = detail;

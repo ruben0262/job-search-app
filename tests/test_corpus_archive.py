@@ -416,6 +416,19 @@ def test_the_keep_is_the_operators_setting_and_the_pass_reads_it(ctx, tmp_path):
         "the 90-day constant is back, and it is the one the code would enforce")
 
 
+def test_how_many_a_pass_moves_is_the_operators_setting(ctx, tmp_path):
+    """Five thousand a run was a constant (owner, 2026-12-02: "we can add to the admin page"), so a keep
+    shortened by a week took most of a day to catch up with nothing to turn."""
+    from libs import settings
+
+    r, s = ctx
+    oldest, _newer = _aged(r, s, days=300), _aged(r, s, days=40)
+    settings.put(s, "archive_batch", 1)
+
+    assert archive_expired(s, directory=tmp_path).jobs == 1
+    assert get(s, CorpusJob, oldest) is None
+
+
 def test_a_posting_and_its_row_count_agree_after_a_pass(ctx, tmp_path):
     """The count reported is the count deleted — an honest number or the sink looks closed."""
     r, s = ctx

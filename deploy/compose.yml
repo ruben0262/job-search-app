@@ -263,8 +263,15 @@ services:
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
       DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
       LOG_DIR: /var/log/jobsearch
+      # Admin → Storage reads the archive's size and copies it to the machine on the network
+      # (`libs.ops.archive_copy`): read only, since the harvester alone writes it.
+      ARCHIVE_DIR: /var/lib/jobsearch/archive
     volumes:
       - ../logs:/var/log/jobsearch
+      - ../archive:/var/lib/jobsearch/archive:ro
+      # The key that signs in to that machine and the machine's own key (deploy/SERVER.md, "Archive copy"),
+      # where `archive_copy.SSH_DIR` looks from the image's /app.
+      - ../certificates/archive-copy:/app/certificates/archive-copy:ro
     restart: always
     mem_limit: 1g
     cpus: 2

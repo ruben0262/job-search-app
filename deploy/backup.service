@@ -20,5 +20,7 @@ User=@USER@
 WorkingDirectory=@REPO@
 EnvironmentFile=@REPO@/certificates/server.env
 ExecStart=/usr/bin/env -i PATH=/usr/bin:/bin MONGODB_URI=${MONGODB_URI} MONGODB_DB=${MONGODB_DB} @REPO@/.venv/bin/python deploy/scripts/backup.py --out @HOME@/backups --archive @REPO@/archive
-# A backup that cannot finish in fifteen minutes at this size is a symptom, not a slow link.
-TimeoutStartSec=15min
+# A backup that cannot finish in fifteen minutes at this size is a symptom, not a slow link. And after it the
+# archive's copy to the machine on the network, when it is due, which may take its own hour
+# (`libs.ops.archive_copy.RUN_SECONDS`; tests/test_deploy_config.py holds the two together).
+TimeoutStartSec=75min

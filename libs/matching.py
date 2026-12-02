@@ -375,12 +375,13 @@ def page(db: Database, user: User, *, since: datetime | None, scan: int, wanted:
 
 
 def marks(db: Database, user_id) -> tuple[set[int], dict[int, datetime]]:
-    """The jobs this person skipped, and when they applied to which."""
+    """The jobs this person skipped, and when they applied to which. A row an alert made has neither field
+    until one is marked (`libs.alerts._pass`), so each is read as the database reads it: missing is none."""
     rows = list(db[UserJobState.COLLECTION].find(
         {"user_id": user_id, "$or": [{"dismissed_at": {"$ne": None}}, {"applied_at": {"$ne": None}}]},
         {"job_id": 1, "dismissed_at": 1, "applied_at": 1}))
-    return ({row["job_id"] for row in rows if row["dismissed_at"]},
-            {row["job_id"]: row["applied_at"] for row in rows if row["applied_at"]})
+    return ({row["job_id"] for row in rows if row.get("dismissed_at")},
+            {row["job_id"]: row["applied_at"] for row in rows if row.get("applied_at")})
 
 
 def their_jobs(db: Database, user: User, *, described_since: datetime | None = None,

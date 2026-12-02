@@ -34,6 +34,7 @@ from services.api.page_routes import web
 from services.api.pricing_routes import router as pricing_router
 from services.api.push_routes import router as push_router
 from services.api.saved_routes import router as saved_router
+from services.api.storage_routes import router as storage_router
 from services.api.suggestion_routes import router as suggestion_router
 from services.api.support_routes import router as support_router
 from services.api.telegram_routes import router as telegram_router
@@ -65,6 +66,7 @@ app.include_router(billing_router)
 app.include_router(contact_router)
 app.include_router(account_router)
 app.include_router(admin_router)
+app.include_router(storage_router)
 app.include_router(alert_router)
 app.include_router(ai_account_router)
 app.include_router(document_router)

@@ -35,21 +35,13 @@ from libs import fit
 from libs.corpus.texts import forget, texts
 from libs.db import now
 from libs.db.models import CorpusJob, UserJobState
-from libs.settings import corpus_retention_days
+from libs.settings import archive_batch, corpus_retention_days
 
 logger = logging.getLogger(__name__)
 
 # Where the archive is written. An env var for the same reason `LOG_DIR` is one: the path differs
 # between the box and a laptop, and nothing else about the behaviour does.
 DEFAULT_ARCHIVE_DIR = Path(os.environ.get("ARCHIVE_DIR") or "archive")
-
-# How many rows one pass moves. The pass runs on the harvest tick, so this is a ceiling on the work
-# added to a cycle that already has an 11-minute budget, not a limit on how much can ever be
-# archived — the next tick continues where this one stopped. Measured 2026-11-05 at 400,000 postings:
-# 5,000 a pass took 8.3 s written with gzip and 35.6 s with xz (`ARCHIVE_PRESET`), 480,000 a day at a
-# pass a tick; the EU's and the UK's ~70,000 a day leave within hours of their day (~500 a tick, ~4 s),
-# and a keep shortened from 30 days to 15 is caught up in about 10 hours.
-ARCHIVE_BATCH = 5000
 
 @dataclass(frozen=True)
 class ArchiveResult:
@@ -81,9 +73,9 @@ def _plain(value: object) -> object:
 
 def archive_expired(db: Database, *, retention_days: int | None = None,
                     directory: Path | None = None,
-                    limit: int = ARCHIVE_BATCH) -> ArchiveResult:
+                    limit: int | None = None) -> ArchiveResult:
     """Move postings older than `retention_days` — the operator's setting unless given — out of the
-    corpus and into the archive file.
+    corpus and into the archive file, `limit` of them at most: the operator's `archive_batch` unless given.
 
     The order is deliberate: **write, then delete.** If the write raises, nothing is deleted and the
     next pass tries the same rows again. The archive is append-only and a crash between the write
@@ -92,6 +84,8 @@ def archive_expired(db: Database, *, retention_days: int | None = None,
     """
     if retention_days is None:
         retention_days = corpus_retention_days(db)
+    if limit is None:
+        limit = archive_batch(db)
     cutoff = now() - timedelta(days=retention_days)
     kept = db[UserJobState.COLLECTION].distinct("job_id", ACTED_ON)
     rows = list(db[CorpusJob.COLLECTION].find(_due(cutoff, kept), sort=[("first_seen_at", 1)], limit=limit))
@@ -129,14 +123,14 @@ def _due(cutoff: datetime, kept: list[int]) -> dict:
 
 def overdue(db: Database) -> int:
     """Postings still here a day after the pass should have moved them: it is behind, or failing. A
-    pass a tick moves up to `ARCHIVE_BATCH`, so a working one leaves none this old."""
+    pass a tick moves up to `archive_batch`, so a working one leaves none this old."""
     cutoff = now() - timedelta(days=corpus_retention_days(db) + 1)
     return db[CorpusJob.COLLECTION].count_documents(
         _due(cutoff, db[UserJobState.COLLECTION].distinct("job_id", ACTED_ON)))
 
 
 def forget_stale_state(db: Database, *, cutoff: datetime, kept: list[int] | None = None,
-                       limit: int = ARCHIVE_BATCH) -> int:
+                       limit: int | None = None) -> int:
     """Drop the rows other accounts hold against old postings kept for somebody else's action.
 
     A posting one account applied to stays in the corpus, correctly. Every *other* account's row for
@@ -144,6 +138,7 @@ def forget_stale_state(db: Database, *, cutoff: datetime, kept: list[int] | None
     of the pass, so it cannot be the stage that overruns the harvest tick.
     """
     kept = db[UserJobState.COLLECTION].distinct("job_id", ACTED_ON) if kept is None else kept
+    limit = archive_batch(db) if limit is None else limit
     old = db[CorpusJob.COLLECTION].distinct("_id", {"_id": {"$in": kept}, "first_seen_at": {"$lt": cutoff}})
     stale = [row["_id"] for row in db[UserJobState.COLLECTION].find(
         {"job_id": {"$in": old}, "$nor": [MARKED]}, {"_id": 1}, limit=limit)] if old else []
@@ -157,13 +152,15 @@ def forget_stale_state(db: Database, *, cutoff: datetime, kept: list[int] | None
 # gzip at its best, 1.45 MB in 0.6 s; xz at 6, 0.95 MB in 5 s, once a tick; xz at its best, 0.94 MB in
 # 6 s. The archive is kept forever (owner), and is ~70,000 postings a day once every country is read.
 ARCHIVE_PRESET = 6
+# A day's file: every pass of that day adds to it. Copied once the day ends (`libs.ops.archive_copy`).
+ARCHIVE_FILE_NAME = "corpus-{day}.jsonl.xz"
 
 
 def write_archive(rows: list, directory: Path | None = None) -> Path:
     """Append rows to today's archive file, one JSON object per line, xz-compressed."""
     target = Path(directory) if directory is not None else DEFAULT_ARCHIVE_DIR
     target.mkdir(parents=True, exist_ok=True)
-    path = target / f"corpus-{datetime.now(UTC):%Y-%m-%d}.jsonl.xz"
+    path = target / ARCHIVE_FILE_NAME.format(day=f"{datetime.now(UTC):%Y-%m-%d}")
 
     # Append rather than replace: a second pass on the same day adds a stream to the same file, and
     # readers see the streams as one.

@@ -43,8 +43,9 @@ BEFORE=$(git rev-parse HEAD)
 git pull --ff-only
 COMMIT=$(git rev-parse --short HEAD)
 echo "at $COMMIT"
-# Made by the account deploying, so the services can write them; left to Docker, they are root's.
-mkdir -p logs archive
+# Made by the account deploying, so the services can write them; left to Docker, they are root's. The archive
+# copy's keys too, which the API reads and the owner puts there (deploy/SERVER.md, "Archive copy").
+mkdir -p logs archive certificates/archive-copy
 
 say "Building"
 # `api` always, whatever is being deployed: the schema step below runs in it, and it must be this

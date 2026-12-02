@@ -138,6 +138,28 @@ DEFAULT_PROXY_EXITS = 6
 # repository against the 30 the owner had stated twice, and the code wins that argument silently.
 DEFAULT_CORPUS_RETENTION_DAYS = 30
 
+# How many jobs one archive pass moves out of the database (`libs.corpus.archive`), the operator's in
+# Admin → Settings (owner, 2026-12-02: "we can add to the admin page"). The pass runs on the harvest tick,
+# so this is a ceiling on the work added to a cycle that already has an 11-minute budget, not a limit on how
+# much can ever be archived: the next tick continues where this one stopped. Measured 2026-11-05 at 400,000
+# postings: 5,000 a pass took 35.6 s written with xz (`archive.ARCHIVE_PRESET`), 480,000 a day at a pass a
+# tick. A keep shortened from 30 days to 21 left 403,427 jobs past it (2026-12-02): about 20 hours at 5,000.
+DEFAULT_ARCHIVE_BATCH = 5000
+
+# Where the archive is copied, over SSH to a Linux machine on the network (`libs.ops.archive_copy`; owner,
+# 2026-12-02: "the ability to send the archive files to backup on some other device on the network"): its
+# address, the account there, the SSH port and the folder. No address is no copy. The operator's, in Admin →
+# Storage. The key that signs in is a file on the server (`archive_copy.SSH_DIR`), never a setting.
+DEFAULT_ARCHIVE_COPY: dict[str, object] = {"host": "", "user": "", "port": 22, "folder": ""}
+
+# How many days apart the copy runs by itself, from the nightly backup (`deploy/scripts/backup.py`); 0 is
+# never. Weekly (owner, 2026-12-02: "say on a weekly basis").
+DEFAULT_ARCHIVE_COPY_EVERY_DAYS = 7
+
+# How many days a deleted account is still listed in Admin before the database erases what was kept of it
+# (`DeletedAccount`; owner, 2026-12-02: 30). The Privacy Policy states it (`libs.legal.documents`).
+DEFAULT_DELETED_ACCOUNT_KEEP_DAYS = 30
+
 # Where the Help page's contact form is emailed, with the person's own address to reply to. The
 # FlowSolutions inbox the owner's marketplace app already sends its support mail to.
 DEFAULT_SUPPORT_EMAIL = "hello@flow-solutions.xyz"
@@ -481,6 +503,10 @@ DEFAULTS: dict[str, object] = {
     "document_keep_hours": DEFAULT_DOCUMENT_KEEP_HOURS,
     "support_chat_enabled": DEFAULT_SUPPORT_CHAT_ENABLED,
     "corpus_retention_days": DEFAULT_CORPUS_RETENTION_DAYS,
+    "archive_batch": DEFAULT_ARCHIVE_BATCH,
+    "archive_copy": DEFAULT_ARCHIVE_COPY,
+    "archive_copy_every_days": DEFAULT_ARCHIVE_COPY_EVERY_DAYS,
+    "deleted_account_keep_days": DEFAULT_DELETED_ACCOUNT_KEEP_DAYS,
     "support_email": DEFAULT_SUPPORT_EMAIL,
     "operator": DEFAULT_OPERATOR,
     "email_digest_hour": DEFAULT_EMAIL_DIGEST_HOUR,
@@ -600,6 +626,11 @@ def document_keep_hours(db: Database) -> int:
 def corpus_retention_days(db: Database) -> int:
     """How many days a posting stays in the corpus before it is archived."""
     return int(get(db, "corpus_retention_days"))
+
+
+def archive_batch(db: Database) -> int:
+    """How many jobs one archive pass moves out of the database."""
+    return int(get(db, "archive_batch"))
 
 
 def freshness_hours(db: Database | Snapshot, source: str) -> int:
