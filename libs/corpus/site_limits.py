@@ -34,6 +34,14 @@ ATS_AT_ONCE = 120
 # each, 88 of 280 did, and the look-ups took 101 s of a 60 s budget.
 ATS_LOOKUP_AT_ONCE = 8
 
+# The most one board's answer is read to. The largest a board needed was 17.9 MB (Ashby's), and Recruitee's
+# TransPerfect 11.4 MB; one Recruitee board answered 89.5 MB on each first read, its parse alone most of the
+# harvester's 1 GB (2026-11-23). Past it the board is one that did not answer.
+ATS_LARGEST_ANSWER = 32_000_000
+# A Teamtailor feed's pages: 100 jobs each, `offset` for the next (Teamtailor's help, "RSS feed how-to
+# guide").
+TEAMTAILOR_PAGE, TEAMTAILOR_PAGES = 100, 5
+
 # ── LinkedIn ─────────────────────────────────────────────────────────
 
 # Its guest job list: ten jobs a page, and nothing past the thousandth.
@@ -45,6 +53,9 @@ LINKEDIN_EMPTY_RETRIES = 3
 # LinkedIn rate-limits bulk guest fetches: a refused page is asked this many times, this many seconds apart.
 LINKEDIN_RETRIES = 6
 LINKEDIN_BACKOFF = 2.0
+# A person waits on a job added by its link, so a LinkedIn page refused is asked again at once, each time from
+# the proxy's next address, rather than after the harvest's backoff.
+LINKEDIN_LINK_TRIES = 3
 # Jobs a describer round reads before looking again for newer ones and for a sweep: about half a minute at the
 # pace six addresses allow.
 LINKEDIN_ROUND = 120
@@ -78,6 +89,11 @@ PROFESSION_AT_ONCE = 8
 # page; a page every three, twice, it did not (2026-12-01). Its pages come through a cache, which counts for
 # nothing: one is up to half an hour old.
 ARBEITNOW_PACE = 3.0
+
+# ── Platsbanken (Sweden) ─────────────────────────────────────────────
+
+# Its JobSearch API's page, and the furthest its search reads: no further than its 2,000th ad.
+PLATSBANKEN_PAGE, PLATSBANKEN_LAST = 100, 2000
 
 # ── Reed (the UK) ────────────────────────────────────────────────────
 

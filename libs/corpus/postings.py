@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, unquote, urljoin, urlparse
 import httpx
 
 from libs.corpus.repository import MIN_DESCRIPTION
-from libs.corpus.site_limits import LINKEDIN_BACKOFF, LINKEDIN_RETRIES
+from libs.corpus.site_limits import LINKEDIN_BACKOFF, LINKEDIN_LINK_TRIES, LINKEDIN_RETRIES
 
 logger = logging.getLogger(__name__)
 
@@ -373,9 +373,6 @@ class Posting(dict):
 # `/jobs/view/<title>-at-<company>-<number>`, or `?currentJobId=<number>` from a search or the feed.
 _LINKEDIN_PASTED = re.compile(r"/jobs/view/(?:[^/?#]*-)?(\d+)|[?&]currentJobId=(\d+)")
 
-# A person waits on these, so a LinkedIn page refused is asked again at once, each time from the
-# proxy's next address, rather than after the harvest's backoff.
-LINK_TRIES = 3
 
 
 def job_link(url: str) -> str | None:
@@ -405,7 +402,7 @@ def read_link(url: str, client: httpx.Client) -> dict[str, Any]:
     nofluff = _NOFLUFF_SLUG.search(url)
     host = urlparse(url).hostname
     response = None
-    for _ in range(LINK_TRIES if job_id else 1):
+    for _ in range(LINKEDIN_LINK_TRIES if job_id else 1):
         try:
             response = client.get(_guest_url(job_id) if job_id
                                   else f"https://nofluffjobs.com/api/posting/{nofluff.group(1)}" if nofluff

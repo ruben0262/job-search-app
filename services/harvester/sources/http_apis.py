@@ -13,6 +13,7 @@ Field maps and quirks below were confirmed against the live APIs (2026-06/07):
   Remote OK        GET  api (the whole board, its terms first)   date (ISO)                     job["url"]              (all remote)
   Platsbanken      GET  search?published-after=&sort=pubdate-desc  publication_date (Stockholm)  webpage_url             (Sweden, CC0)
   Reed             GET  jobs?pageno= (its site's list), sitemaps  displayDate (London)           url                     (UK, key)
+  Úřad práce ČR    GET  volna-mista-prirustek-<day>.json (a day's changes)  datumZmeny (Prague)   portalId   (Czechia)
 
 Every adapter is a generator (`base`): it yields what it reads a page at a time, keeps what went up inside its
 window (`max_age_hours`) by the source's own date, reads a list kept newest first back to the last full read
@@ -44,6 +45,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import math
 import os
 import re
 import time
@@ -58,11 +60,14 @@ import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party f
 
 from libs.corpus.filters import epoch_to_iso, is_within_hours, parse_date
 from libs.corpus.postings import jsonld_posting, strip_html
+from libs.corpus.repository import MIN_DESCRIPTION
 from libs.corpus.site_limits import (
     ARBEITNOW_PACE,
     HIMALAYAS_LATE,
     HIMALAYAS_PAGE,
     JOBICY_MOST,
+    PLATSBANKEN_LAST,
+    PLATSBANKEN_PAGE,
     PROFESSION_AT_ONCE,
     REED_AT_ONCE,
     REED_PAGE,
@@ -540,9 +545,8 @@ def gather_remoteok(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
 # ── Platsbanken (Sweden's public employment service) ─────────────────
 
 # Its times are Stockholm's, written without an offset: an ad read at 19:51 UTC said it went up at 20:36
-# (2026-11-22). The search reads no further than its 2,000th ad.
+# (2026-11-22).
 _STOCKHOLM = ZoneInfo("Europe/Stockholm")
-PLATSBANKEN_PAGE, PLATSBANKEN_LAST = 100, 2000
 
 
 def gather_platsbanken(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
@@ -774,3 +778,85 @@ def gather_feinaactiva(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                            company=(ad.findtext("company") or "").strip(), location=f"{town}, Spain".lstrip(", "),
                            source="feinaactiva", date_posted=posted, snippet="\n\n".join(p for p in parts if p)))
     yield out
+
+
+# ── Úřad práce ČR (Czechia's labour office) ───────────────────────────
+
+UP_CZ = "https://data.mpsv.cz/od/soubory"
+# Its times are Prague's, written as if they were UTC: the 30 November file, written at 22:05 UTC, held changes
+# "at" 22:57 (2026-11-30).
+_PRAGUE = ZoneInfo("Europe/Prague")
+
+
+def gather_uradprace(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Every vacancy Czechia's labour office publishes, from MPSV's open data: one file a day of the day's changes,
+    each new, changed or withdrawn ad whole (Monday 2026-11-30: 421 new, 569 changed, 978 withdrawn, 9.9 MB). No
+    key, and no rights kept: "neobsahuje autorská díla … není autorskoprávně chráněnou databází" (data.mpsv.cz,
+    podmínky užití). Each day's file in the window is asked for every run as changed since the last full read
+    (If-Modified-Since): one already read answers 304, one not made yet 404. They come late: the 30 November file
+    was written at 22:05 UTC that day, the 1 December one was still missing at 09:40 UTC the next morning.
+
+    A withdrawn ad is passed on closed, and one its employer asked not to publish is passed over. Each ad's page
+    is drawn by a script, so its text is the record's own: what the employer wrote, the skills and benefits it
+    lists, then its pay and hours as the record states them. One shorter than a job is shown with
+    (`MIN_DESCRIPTION`) is passed over, as its page would give the describer the site's menus instead: 129 of 421
+    new ads, 2026-11-30. Its contact people's names, mail addresses and telephones are never read."""
+    since, max_age, until = since_of(cfg), float(cfg.get("max_age_hours", 96)), cfg.get("until")
+    asked = {"If-Modified-Since": format_datetime(since.astimezone(UTC), usegmt=True)}
+    today, towns, short = datetime.now(_PRAGUE).date(), None, 0
+    with make_shared_client(headers=_JSON) as client:
+        for back in range(math.ceil(max_age / 24), -1, -1):
+            if until is not None and monotonic() >= until:
+                raise Unfinished(f"the run's time ran out with {back + 1} day files to ask for")
+            day = today - timedelta(days=back)
+            response = client.get(f"{UP_CZ}/volna-mista-prirustek/volna-mista-prirustek-{day}.json", headers=asked)
+            if response.status_code in (304, 404):
+                continue
+            ads = response.raise_for_status().json().get("polozky") or []
+            towns = towns or {town["id"]: town["nazev"]["cs"] for town in
+                              client.get(f"{UP_CZ}/ciselniky/obce.json").raise_for_status().json()["polozky"]}
+            out = []
+            for ad in ads:
+                url = f"https://up.gov.cz/volna-mista-v-cr#/volna-mista-detail/{ad['portalId']}"
+                if _cz_code(ad, "typZmenyOpenData") == "zruseny":
+                    out.append(JobLink(url=url, source="uradprace", closed=True))
+                    continue
+                posted = _went_up(_local(ad["datumZmeny"].removesuffix("Z"), _PRAGUE), ad["datumVlozeni"][:10])
+                if _cz_code(ad, "zverejnovat") == "ne" or not is_within_hours(posted, max_age):
+                    continue
+                text = _cz_text(ad)
+                if len(text) < MIN_DESCRIPTION:
+                    short += 1
+                    continue
+                place = ad.get("mistoVykonuPrace") or {}
+                where = [(place.get("obec") or {}).get("id")] + [
+                    ((spot.get("adresa") or {}).get("obec") or {}).get("id") for spot in place.get("pracoviste") or []]
+                town = next((towns[code] for code in where if code in towns), "")
+                apply = ad.get("urlAdresa") or ""
+                out.append(JobLink(url=url, title=(ad.get("pozadovanaProfese") or {}).get("cs") or "",
+                                   company=(ad.get("zamestnavatel") or {}).get("nazev") or "",
+                                   location=f"{town}, Czechia".lstrip(", "), source="uradprace", date_posted=posted,
+                                   snippet=text, application_url=apply if apply.startswith("http") else None))
+            yield out
+    if short:
+        logger.info("uradprace: %d ads in the window passed over, under %d characters of their own text",
+                    short, MIN_DESCRIPTION)
+
+
+def _cz_code(ad: dict, field: str) -> str:
+    """The last part of one of its codes: "novy" of "TypyZmenOpenData/novy"."""
+    return ((ad.get(field) or {}).get("id") or "").rsplit("/", 1)[-1]
+
+
+def _cz_text(ad: dict) -> str:
+    """What the employer wrote, the skills it asks for and the benefits it gives, then its pay and hours."""
+    parts = [(ad.get("upresnujiciInformace") or {}).get("cs") or ""]
+    parts += [item.get("popis") or "" for field in ("pozadovanaDovednost", "vyhodyVolnehoMista")
+              for item in ad.get(field) or []]
+    facts, pay = [], [f"{n:,}".replace(",", " ") for n in dict.fromkeys(
+        n for n in (ad.get("mesicniMzdaOd"), ad.get("mesicniMzdaDo")) if n)]
+    if pay:
+        facts.append(f"Mzda: {' – '.join(pay)} CZK {'za hodinu' if _cz_code(ad, 'typMzdy') == 'hod' else 'měsíčně'}.")
+    if ad.get("pocetHodinTydne"):
+        facts.append(f"Úvazek: {ad['pocetHodinTydne']} hodin týdně.")
+    return "\n\n".join(part.strip() for part in (*parts, " ".join(facts)) if part.strip())

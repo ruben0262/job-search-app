@@ -30,6 +30,7 @@ an SVG could carry script. The logos are their owners' trademarks, shown to say 
 | `smartrecruiters` | https://www.smartrecruiters.com/wp-content/uploads/cropped-web-app-manifest-192x192-1-180x180.png |
 | `teachingvacancies` | https://www.google.com/s2/favicons?domain=teaching-vacancies.service.gov.uk&sz=256 |
 | `teamtailor` | https://www.teamtailor.com/apple-touch-icon.png |
+| `uradprace` | its site's own square mark, https://up.gov.cz/assets/placeholder/theme-up.svg (2026-12-02) |
 | `workable` | https://www.workable.com/static/android-chrome-512x512.png |
 | `workday` | https://unavatar.io/workday.com?fallback=false |
 | `workingnomads` | https://d262ri5vl0r1ym.cloudfront.net/jobs/assets/apple-touch-icon.png |

@@ -12,7 +12,10 @@ BOARD_NAMES = {"linkedin": "LinkedIn", "justjoinit": "Just Join IT", "nofluffjob
                "remoteok": "Remote OK", "platsbanken": "Platsbanken",
                "teachingvacancies": "Teaching Vacancies", "nav": "NAV Arbeidsplassen",
                # Catalonia's public employment service, which its licence asks to be credited.
-               "feinaactiva": "Feina Activa (SOC)"}
+               "feinaactiva": "Feina Activa (SOC)",
+               # Úřad práce ČR, where each of its ads is shown: in English, as the site is, and since its own
+               # name's letters on the landing page's strip had the browser fetch one more font (2026-12-02).
+               "uradprace": "Czech Labour Office"}
 
 
 def board_name(source: str) -> str:

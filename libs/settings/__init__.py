@@ -48,6 +48,10 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     "feinaactiva": 48,
     # NAV's feed is asked for what changed since then, every fifteen minutes: two hours of overlap.
     "nav": 2,
+    # Czechia's labour office writes a file of each day's changes, dated without a time, and late: the 1
+    # December file was still missing at 09:40 UTC on the 2nd (2026-12-02). Four days take in one a day and a
+    # half late.
+    "uradprace": 96,
     # Company boards, reached when our token list gets there.
     "greenhouse": 72, "ashby": 72, "lever": 72, "smartrecruiters": 72,
     "recruitee": 72, "breezy": 72, "personio": 72, "workable": 72, "teamtailor": 72,
@@ -68,7 +72,7 @@ HARVEST_SOURCES: tuple[str, ...] = (
     "breezy", "workday", "personio", "workable", "teamtailor",
     # European boards, Sweden's public employment service among them.
     "nofluffjobs", "profession", "justjoinit", "arbeitnow", "platsbanken", "reed", "teachingvacancies", "nav",
-    "feinaactiva",
+    "feinaactiva", "uradprace",
     # Key-gated, enabled only with a credential.
     "findwork", "adzuna",
     # The per-user tier, on the user's own proxy.

@@ -638,6 +638,7 @@ def test_feina_activa_reads_catalonias_offers_inside_the_window_with_their_whole
     assert (links[0].company, links[0].location, links[1].location) == (
         "Empresa de restauració", "Calella, Spain", "L'Albi, Spain")
     assert posting_country(links[0].location) == "ES"
+
     assert links[0].date_posted == f"{datetime.now(UTC):%Y-%m-%d}", "the day it went up, in ISO"
 
 def test_platsbanken_reads_what_went_up_inside_the_window_in_stockholm_time(monkeypatch):
@@ -681,6 +682,80 @@ def test_platsbanken_reads_what_went_up_inside_the_window_in_stockholm_time(monk
     assert posting_country(one.location) == "SE", "kept for the people who picked Sweden"
     assert one.application_url == "https://jobs.example.se/apply/1" and links[0].application_url is None
     assert one.snippet == "Vi söker en undersköterska.\nHeltid, dagtid."
+
+
+def test_czechias_labour_office_is_read_from_each_days_file_changed_since_the_last_full_read(monkeypatch):
+    """MPSV writes a file of each day's changes to the labour office's ads, late and at no set time, and
+    answers one not changed since a moment with 304 and one not made yet with 404. Every run asks for each day
+    of its window as changed since its last full read. A new ad in the window is passed on with its own text,
+    its pay and hours, its town and the moment it went up in Prague; a withdrawn one closed; one its employer
+    asked not to publish, one too short to be shown and one from before the window are not; and its contact
+    people never are (2026-12-02)."""
+    from datetime import UTC, datetime, timedelta
+
+    from libs.corpus.filters import parse_date
+    from libs.corpus.geo import posting_country
+    from libs.corpus.repository import MIN_DESCRIPTION
+    from services.harvester.sources import http_apis
+
+    prague = http_apis._PRAGUE
+    now = datetime.now(prague)
+    since = datetime.now(UTC) - timedelta(hours=3)
+    went_up = (now - timedelta(hours=2)).replace(tzinfo=None, microsecond=0)
+    text = "Jsme rodinná firma s tradicí. Hledáme svářeče do výroby ohýbaných trubek a profilů. " * 2
+
+    def ad(number: int, kind: str = "novy", words: str = text, published: str = "ano",
+           inserted: datetime = went_up) -> dict:
+        workplace = {"nazev": "RONELT s.r.o. - Výpusta 656", "email": "petra@ronelt.cz",
+                     "telefon": "608744722", "adresa": {"obec": {"id": "Obec/500011"}}}
+        return {"portalId": number, "datumVlozeni": f"{inserted:%Y-%m-%d}T00:00:00.000Z",
+                "datumZmeny": f"{went_up:%Y-%m-%dT%H:%M:%S}.000Z",
+                "typZmenyOpenData": {"id": f"TypyZmenOpenData/{kind}"},
+                "zverejnovat": {"id": f"ZverejnovatVpm/{published}"},
+                "pozadovanaProfese": {"cs": "SVÁŘEČ MIG/MAG"},
+                "zamestnavatel": {"nazev": "RONELT s.r.o.", "ico": "14011298"},
+                "upresnujiciInformace": {"cs": words}, "mesicniMzdaOd": 35000, "mesicniMzdaDo": 45000,
+                "typMzdy": {"id": "TypMzdy/mesic"}, "pocetHodinTydne": 40,
+                "urlAdresa": "https://ronelt.cz/kariera/",
+                "vyhodyVolnehoMista": [{"popis": "Náborový příspěvek 50 000 Kč"}],
+                "mistoVykonuPrace": {"pracoviste": [workplace]},
+                "prvniKontaktSeZamestnavatelem": {"komuSeHlasit": {"jmeno": "Petra", "prijmeni": "Bastlová",
+                                                                   "email": "petra@ronelt.cz"}}}
+
+    today = f"{now:%Y-%m-%d}"
+    files = {today: [ad(1), ad(2, kind="zruseny"), ad(3, published="ne"), ad(4, words="Pomocné práce."),
+                     ad(5, inserted=went_up - timedelta(days=30))]}
+    asked: list[tuple[str, str | None]] = []
+
+    def site(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/ciselniky/obce.json"):
+            town = {"id": "Obec/500011", "nazev": {"cs": "Želechovice nad Dřevnicí"}}
+            return httpx.Response(200, json={"polozky": [town]})
+        day = path.rsplit("-prirustek-", 1)[1].removesuffix(".json")
+        asked.append((day, request.headers.get("if-modified-since")))
+        if day in files:
+            return httpx.Response(200, json={"polozky": files[day]})
+        return httpx.Response(304 if day < today else 404)
+
+    monkeypatch.setattr(http_apis, "make_shared_client",
+                        lambda **_: httpx.Client(transport=httpx.MockTransport(site)))
+    cfg = {"since": since, "max_age_hours": 96}
+    links = _read(http_apis.gather_uradprace(cfg, logging.getLogger("test")))
+
+    assert len(asked) == 5 and asked[-1][0] == today, "today and each of the four days before it"
+    assert {header for _, header in asked} == {since.strftime("%a, %d %b %Y %H:%M:%S GMT")}
+    page = "https://up.gov.cz/volna-mista-v-cr#/volna-mista-detail/"
+    assert [(link.url, link.closed) for link in links] == [(f"{page}1", False), (f"{page}2", True)]
+    job = links[0]
+    assert (job.title, job.company, job.location, job.application_url) == (
+        "SVÁŘEČ MIG/MAG", "RONELT s.r.o.", "Želechovice nad Dřevnicí, Czechia", "https://ronelt.cz/kariera/")
+    assert posting_country(job.location) == "CZ"
+    assert job.snippet.startswith(text.strip()) and len(job.snippet) >= MIN_DESCRIPTION
+    assert "Mzda: 35 000 \u2013 45 000 CZK měsíčně. Úvazek: 40 hodin týdně." in job.snippet
+    assert "Náborový příspěvek" in job.snippet
+    assert not any(contact in job.snippet for contact in ("petra@", "608744722", "Bastlová"))
+    assert parse_date(job.date_posted) == went_up.replace(tzinfo=prague)
 
 
 def test_a_job_carries_its_companys_own_name_where_the_board_does_not_say_it(monkeypatch):
@@ -1519,7 +1594,7 @@ def test_an_answer_past_the_ceiling_is_not_read_and_a_board_under_it_is(monkeypa
 
     from services.harvester.sources import ats
 
-    monkeypatch.setattr(ats, "_LARGEST_ANSWER", 2_000)
+    monkeypatch.setattr(ats, "ATS_LARGEST_ANSWER", 2_000)
 
     def board(request: httpx.Request) -> httpx.Response:
         token = request.url.path.split("/")[3]

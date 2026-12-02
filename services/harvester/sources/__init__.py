@@ -47,6 +47,7 @@ REGISTRY: dict[str, Source] = {
         Source("teachingvacancies", http_apis.gather_teachingvacancies),
         Source("nav", http_apis.gather_nav),
         Source("feinaactiva", http_apis.gather_feinaactiva),
+        Source("uradprace", http_apis.gather_uradprace),
     )
 }
 

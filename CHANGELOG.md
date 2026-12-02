@@ -14,6 +14,46 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-02, afternoon — every EU country's day counted, and Czechia's labour office read
+
+The owner: "go through all the EU countries and analyse how many jobs we are getting in, in the last 24h and first
+see if we have adequette numbers per country ... make note of those countries, find new sources ... and implement
+them in the app".
+
+**The count.** New jobs per country on production (server_db, read only) in the 24 hours to 10:00 UTC, against
+each country's vacancies (Eurostat `jvs_q_nace2`, B-S, the mean of 2025's quarters; Denmark, Estonia and Italy
+from their rates), a vacancy taken as open about a month, so the ratio between countries is the point, not its
+level: Slovenia 9% (51 jobs), Latvia 10%, Czechia 12% (334), Slovakia 12%, Croatia 15%, Lithuania 15%, Estonia 16%,
+Austria 17%, Romania 19%, Cyprus 22%, Portugal 26%, Germany 29% (10,761), Finland 30%, Italy 32%, Belgium and
+Bulgaria 36%, Denmark 41%, the Netherlands and Greece 45%, Malta 51%, France 53%, Poland and Hungary 61%, Spain 74%,
+Sweden 96%, Luxembourg and Ireland over 100%. LinkedIn is 90% or more of every country but the four where a national
+board is read: Sweden (Platsbanken half), Hungary (Profession three quarters), Poland, Spain. Every EU country is
+picked by somebody. Each country's official sources were checked again; what each would need is in ROADMAP item 56.
+
+**Czechia's labour office, read** (`http_apis.gather_uradprace`, `uradprace`, "Czech Labour Office": its own
+name, Úřad práce ČR, on the landing page's strip had the browser fetch one more font). MPSV's open data,
+no key and no rights kept, writes a file of each day's changes, each ad whole: 421 new, 569 changed and 978
+withdrawn on Monday 30 November, 9.9 MB. Every run asks for each day of a four-day window as changed since the
+board's last full read (If-Modified-Since): a file read already answers 304, one not made yet 404, so a run with
+nothing new asks five times and reads nothing (1.1 s). They come late: the 30 November file was written at 22:05
+UTC that day; the 1 December one was still missing at 09:40 UTC the next morning. Its times are Prague's written as
+UTC (the file written at 22:05 UTC held changes "at" 22:57). A withdrawn ad is passed on closed, one its employer
+asked not to publish passed over. Its ads were parked on 2026-11-23 for want of a page to link: each is shown at
+`up.gov.cz/volna-mista-v-cr#/volna-mista-detail/<portalId>`, one address with the number after the "#", which a
+canonical address drops, so two ads would have been one job (`keys._BY_NUMBER` reads the "#" for it). Its page is
+drawn by a script, and read without one it is the site's menus (687 characters, which the describer would have
+kept as the text), so an ad's text is the record's own: what the employer wrote, the skills and benefits it lists,
+then its pay and hours as the record states them ("Mzda: 35 000 – 45 000 CZK měsíčně", which the pay filter reads).
+One under 200 characters is passed over and counted (145 of 423 in the window). Its contact people's names, mail
+addresses and telephones are never read. On the dev copy: 1,439 listed (1,161 withdrawals), 229 new and 49 held
+from other boards, all 229 with their text, pay read for 214; the next run, nothing, in 1.1 s. That is about as
+many again as Czechia's day now, nearly all of it LinkedIn's. Its logo is its site's own square mark.
+
+**Four more of the sites' numbers in `libs/corpus/site_limits.py`**, missed this morning because each was written two
+to a line or in `libs`: Platsbanken's page and furthest read, Teamtailor's page and pages, the largest answer a
+company board is read to (`ATS_LARGEST_ANSWER`), and LinkedIn's tries for a job added by its link
+(`LINKEDIN_LINK_TRIES`). No value changed.
+
 ## 2026-12-02 — what each site will put up with, in one file
 
 The owner: "keep constants in one place, and if there are any future issues, we can easily access them in one place".

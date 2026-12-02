@@ -43,7 +43,7 @@ KEY_GATED = {
 # Boards that list one country's jobs alone, each read only while somebody has picked that country, the only
 # one whose jobs would be kept (owner, 2026-11-04; `cycle._ingest`). The others list many countries at once.
 ONE_COUNTRY = {"reed": "GB", "teachingvacancies": "GB", "platsbanken": "SE", "nav": "NO", "feinaactiva": "ES",
-               "profession": "HU", "nofluffjobs": "PL", "justjoinit": "PL"}
+               "profession": "HU", "nofluffjobs": "PL", "justjoinit": "PL", "uradprace": "CZ"}
 
 # Endpoints and rate limits: genuinely platform-level, lifted from the reference's config.yaml.
 PLATFORM_DEFAULTS: dict[str, dict] = {

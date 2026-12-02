@@ -3998,6 +3998,39 @@ work, or opening and closing sessions faster, would help):
       copy (2023), Galicia (404), Sicily (2022); no feed of jobs: Estonia, Portugal's IEFP, Romania, Slovenia,
       Slovakia, Hungary's NFSZ, Greece, Italy, Spain's SEPE; Latvia's has no text.
 
+    **2026-12-02** (owner: "go through all the EU countries and analyse how many jobs we are getting in, in the last
+    24h ... find new sources ... from those countries and implement them"). New jobs per country on production in a
+    day, against Eurostat's vacancies (`jvs_q_nace2`, 2025, a vacancy taken as open about a month): under a third
+    of the expected flow in Slovenia (9%), Latvia, Czechia, Slovakia, Croatia, Lithuania, Estonia, Austria, Romania,
+    Cyprus, Portugal, Germany (29%), Finland and Italy (32%), LinkedIn 90% or more of each; Sweden (96%, Platsbanken),
+    Spain, Hungary and Poland are where a national board is read. Each official source checked again:
+
+    - **Built: Czechia, the labour office** (`uradprace`): the open data above, with the page found, each ad at
+      `up.gov.cz/volna-mista-v-cr#/volna-mista-detail/<portalId>`. A file of each day's changes, a day or more late.
+    - **Germany, the Bundesagentur's job search** (990,139 jobs, 44,691 published in a day): its API answers again
+      (v6; v4 is gone, the 403 of 2026-11-22), but its key is its own web app's, and its terms forbid reading it
+      without its leave (Nutzungsbedingungen §2a(3)). Ask for the HR-BA-XML cooperation job boards have
+      (service-haus.vam-accountmgmt@arbeitsagentur.de: an agreement, an employer account, a client certificate),
+      naming the ads to download, or for written leave to read the job search.
+    - **Finland, Työmarkkinatori (KEHA):** an official search API for any organisation that shows its ads, by a
+      form (an EU VAT number, a contact, the fixed addresses that will call it), test keys first. It needs a fixed
+      outbound address; each ad shown names its source, and a withdrawn one leaves at once. No ad address in its
+      spec: confirm in test that `externalId` is the page's uuid.
+    - **Slovakia, the ministry's portal** (sluzbyzamestnanosti.gov.sk, 22,992 ads): its search answers JSON newest
+      first, and each ad has a page drawn by the server, but it publishes no terms or licence: ask MPSVR.
+    - **Slovenia, ZRSZ:** a daily JSON of every vacancy behind a key, and terms forbid copying without written
+      leave: ask kontaktni.center@ess.gov.si for both.
+    - **Croatia, HZZ:** county RSS (no title, text cut at 742 characters, a whole page per ad), terms forbid
+      commercial use without written leave: ask, or ask for the national open licence on its data.gov.hr sets.
+    - **Belgium, Le Forem** (odwb.be, CC BY-SA, 24,563 ads, about 1,100 new a weekday, most in Wallonia): open, but
+      with no text, so none would be shown under the 200-character rule: the owner's decision. VDAB: an agreement.
+    - **Romania, ANOFM** (mediere.anofm.ro, about 7,900 ads, texts empty) and **Austria, AMS** (terms forbid
+      automated use): ask. **Portugal:** Net-Empregos (it feeds Trovit and Careerjet; terms forbid commercial use)
+      or IEFP (no employer, no dates): ask.
+    - Nothing to ask for: Bulgaria (a captcha; data.egov.bg refused us, worth trying from the server), Cyprus (a
+      sign-in), Italy (SPID), Lithuania (a week behind, no ad page), Latvia (public sector only, no text), Estonia
+      (no feed), Linz's 25 city jobs (CC BY, too few for a board).
+
     Once, after deploying (a run reads only its window), the week's jobs: Admin → Settings, for one run, Teaching
     Vacancies fresh 168 h and 20 pages, Feina Activa fresh 168 h; then back to 48 h and 10. For NAV once its token is
     in, 48 h and 8 pages for one run, then back to 2 h and 5: its ads' text is read 200 a run, newest first, so a

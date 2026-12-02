@@ -23,7 +23,14 @@ import httpx
 from libs.corpus.filters import epoch_to_iso, is_within_hours
 from libs.corpus.ats import AtsRepository
 from libs.corpus.postings import strip_html
-from libs.corpus.site_limits import ATS_AT_ONCE, ATS_TIMEOUT, LEVER_TIMEOUT
+from libs.corpus.site_limits import (
+    ATS_AT_ONCE,
+    ATS_LARGEST_ANSWER,
+    ATS_TIMEOUT,
+    LEVER_TIMEOUT,
+    TEAMTAILOR_PAGE,
+    TEAMTAILOR_PAGES,
+)
 from services.harvester.fetch import make_shared_client
 from services.harvester.sources.base import JobLink
 
@@ -172,10 +179,6 @@ class _Tally:
 # ── per-ATS fetch: (token, prev_etag) -> (jobs|None, new_etag) ────────────
 # None means 304 Not Modified (board unchanged, skip); `GONE` a board that is not there; [] one with nothing
 # open; and an answer that is none of those is raised, for the caller to count.
-# The most one board's answer is read to. The largest a board needed was 17.9 MB (Ashby's), and Recruitee's
-# TransPerfect 11.4 MB; one Recruitee board answered 89.5 MB on each first read, its parse alone most of the
-# harvester's 1 GB (2026-11-23). Past it the board is one that did not answer.
-_LARGEST_ANSWER = 32_000_000
 
 
 def _conditional_body(url: str, etag: str | None,
@@ -192,8 +195,8 @@ def _conditional_body(url: str, etag: str | None,
         body = bytearray()
         for chunk in r.iter_bytes():
             body += chunk
-            if len(body) > _LARGEST_ANSWER:
-                raise RuntimeError(f"an answer over {_LARGEST_ANSWER // 1_000_000} MB")
+            if len(body) > ATS_LARGEST_ANSWER:
+                raise RuntimeError(f"an answer over {ATS_LARGEST_ANSWER // 1_000_000} MB")
         return body, r.headers.get("etag"), "ok"
 
 
@@ -488,10 +491,8 @@ def fetch_workable(token: str, etag: str | None = None,
     return out, new_etag
 
 
-# A Teamtailor feed's own fields, and its pages: 100 jobs each, `offset` for the next (Teamtailor's help, "RSS
-# feed how-to guide").
+# A Teamtailor feed's own fields.
 _TT = "{https://teamtailor.com/locations}"
-_TT_PAGE, _TT_PAGES = 100, 5
 
 
 def fetch_teamtailor(token: str, etag: str | None = None,
@@ -504,9 +505,9 @@ def fetch_teamtailor(token: str, etag: str | None = None,
     if status != "ok":
         return (None if status == "304" else GONE), new_etag
     out: list[JobLink] = []
-    for page in range(_TT_PAGES):
+    for page in range(TEAMTAILOR_PAGES):
         if page:
-            r = _http().get(f"https://{token}.teamtailor.com/jobs.rss", params={"offset": page * _TT_PAGE},
+            r = _http().get(f"https://{token}.teamtailor.com/jobs.rss", params={"offset": page * TEAMTAILOR_PAGE},
                             timeout=ATS_TIMEOUT)
             if r.status_code != 200:
                 break
@@ -527,7 +528,7 @@ def fetch_teamtailor(token: str, etag: str | None = None,
                                location="; ".join(each for each in places if each), source="teamtailor",
                                date_posted=date, snippet=strip_html(item.findtext("description") or ""),
                                is_remote=True if (item.findtext("remoteStatus") or "").strip() == "fully" else None))
-        if len(items) < _TT_PAGE:
+        if len(items) < TEAMTAILOR_PAGE:
             break
     return out, new_etag
 
