@@ -4603,10 +4603,6 @@ export interface components {
             archive_files: number;
             /** Corpus Bytes */
             corpus_bytes: number;
-            /** Corpus Free Bytes */
-            corpus_free_bytes: number;
-            /** Database Bytes */
-            database_bytes: number;
             /** Disk Free Bytes */
             disk_free_bytes: number | null;
             /** Disk Total Bytes */
@@ -4617,8 +4613,23 @@ export interface components {
             keep_days: number;
             /** Kept */
             kept: number;
+            /** Parts */
+            parts: components["schemas"]["StoragePart"][];
             /** Past Keep */
             past_keep: number;
+        };
+        /**
+         * StoragePart
+         * @description One part of the database's files (`libs.ops.storage.parts`).
+         */
+        StoragePart: {
+            /** Bytes */
+            bytes: number;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "texts" | "features" | "rows" | "indexes" | "free" | "other";
         };
         /** StoragePoint */
         StoragePoint: {

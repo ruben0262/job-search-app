@@ -775,16 +775,21 @@ function AccountsTab() {
   return (
     <>
       <h2 style={{ marginTop: "2.5rem" }}>Accounts</h2>
-      <div className="row" style={{ margin: "1rem 0", flexWrap: "wrap" }}>
-        <select aria-label="Which accounts" value={show} onChange={(event) => setShow(event.target.value)}>
+      <div className="admin-filters">
+        <div className="search">
+          <input type="search" value={q} placeholder="Email address" aria-label="Find an account by its email address"
+                 onChange={(event) => setQ(event.target.value)} />
+        </div>
+        <div className="chips" role="group" aria-label="Which accounts">
           {SHOWN.map(([key, name]) => (
-            <option key={key} value={key}>
-              {name}{page?.counts[key] !== undefined ? ` (${page.counts[key]!.toLocaleString()})` : ""}
-            </option>
+            <button key={key} type="button" className={show === key ? "chip on" : "chip"} aria-pressed={show === key}
+                    onClick={() => setShow(key)}>
+              {name}
+              {page?.counts[key] !== undefined ? <span className="count">{page.counts[key]!.toLocaleString()}</span>
+                : null}
+            </button>
           ))}
-        </select>
-        <input type="search" value={q} placeholder="Email address" aria-label="Find an account by its email address"
-               onChange={(event) => setQ(event.target.value)} style={{ maxWidth: "18rem" }} />
+        </div>
       </div>
       {failed ? <p className="error">Could not read the accounts.</p> : null}
       {!page ? (failed ? null : <p className="muted">Loading…</p>) : (
@@ -1001,8 +1006,11 @@ const corpusPath = (ask: CorpusAsk, offset: number) =>
   `/admin/corpus?${new URLSearchParams({ ...ask, offset: String(offset) })}`;
 /** The corpus tab as it opens: nothing narrowed, the last 30 days, the first page. */
 const CORPUS_FIRST = corpusPath(CORPUS_ANY, 0);
-const FOUND_WITHIN: [string, string][] = [["1", "Found in 24 hours"], ["7", "Found in 7 days"],
-  ["21", "Found in 21 days"], ["30", "Found in 30 days"], ["0", "Found any time"]];
+const FOUND_WITHIN: [string, string][] = [["1", "In 24 hours"], ["7", "In 7 days"], ["21", "In 21 days"],
+  ["30", "In 30 days"], ["0", "Any time"]];
+const WORKPLACES: [string, string][] = [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On site"]];
+const TEXT_STATES: [string, string][] = [["read", "Text read"], ["waiting", "Waiting for its text"],
+  ["given_up", "Text given up on"], ["closed", "Closed"]];
 const TEXT_WORDS: Record<string, [string, string]> = {
   read: ["read", "var(--score)"], waiting: ["waiting", "var(--muted)"], given_up: ["given up", "var(--dim)"],
   closed: ["closed", "var(--dim)"],
@@ -1041,7 +1049,23 @@ function CorpusTab() {
   useEffect(() => void load(ask), [ask]);
   const narrow = (field: keyof CorpusAsk, value: string) => setAsk((was) => ({ ...was, [field]: value }));
   const narrowed = Object.entries(ask).some(([field, value]) => value !== CORPUS_ANY[field as keyof CorpusAsk]);
-  const within = FOUND_WITHIN.find(([days]) => days === ask.days)?.[1].replace("Found", "found") ?? "";
+  const within = FOUND_WITHIN.find(([days]) => days === ask.days)?.[1].toLowerCase() ?? "";
+  const placeName = (slug: string) => slug === "none" ? "No country found"
+    : page?.places.find((place) => place.slug === slug)?.name ?? slug;
+  // Each filter that is on, as the chip that takes it off.
+  const on: [keyof CorpusAsk, string][] = ([
+    ["q", ask.q && `“${ask.q}”`],
+    ["days", ask.days !== CORPUS_ANY.days && `Found ${within}`],
+    ["source", ask.source],
+    ["place", ask.place && placeName(ask.place)],
+    ["workplace", WORKPLACES.find(([key]) => key === ask.workplace)?.[1]],
+    ["text", TEXT_STATES.find(([key]) => key === ask.text)?.[1]],
+  ] as [keyof CorpusAsk, string | false | undefined][]).filter((pair): pair is [keyof CorpusAsk, string] =>
+    Boolean(pair[1]));
+  const drop = (field: keyof CorpusAsk) => {
+    if (field === "q") setWords("");
+    narrow(field, CORPUS_ANY[field]);
+  };
 
   return (
     <>
@@ -1051,46 +1075,63 @@ function CorpusTab() {
         a job&apos;s number or link.
       </p>
 
-      <form className="row" style={{ margin: "1rem 0 0.6rem" }}
-            onSubmit={(event) => { event.preventDefault(); narrow("q", words.trim()); }}>
-        <input type="search" value={words} placeholder="Words, a job's number or its link"
-               aria-label="Search the corpus" onChange={(event) => setWords(event.target.value)}
-               style={{ maxWidth: "22rem" }} />
-        <button type="submit" className="secondary">Search</button>
-      </form>
-      <div className="row" style={{ marginBottom: "1rem", flexWrap: "wrap" }}>
-        <select aria-label="When it was found" value={ask.days} onChange={(event) => narrow("days", event.target.value)}>
-          {FOUND_WITHIN.map(([days, name]) => <option key={days} value={days}>{name}</option>)}
-        </select>
-        <select aria-label="Source" value={ask.source} onChange={(event) => narrow("source", event.target.value)}>
-          <option value="">Every source</option>
-          {(page?.sources ?? []).map((row) => (
-            <option key={row.source} value={row.source}>{row.source} ({row.count.toLocaleString()})</option>
-          ))}
-        </select>
-        <select aria-label="Country" value={ask.place} onChange={(event) => narrow("place", event.target.value)}>
-          <option value="">Every country</option>
-          {(page?.places ?? []).map((place) => <option key={place.slug} value={place.slug}>{place.name}</option>)}
-          <option value="none">No country found</option>
-        </select>
-        <select aria-label="Way of working" value={ask.workplace}
-                onChange={(event) => narrow("workplace", event.target.value)}>
-          <option value="">Any way of working</option>
-          <option value="remote">Remote</option>
-          <option value="hybrid">Hybrid</option>
-          <option value="onsite">On site</option>
-        </select>
-        <select aria-label="Its text" value={ask.text} onChange={(event) => narrow("text", event.target.value)}>
-          <option value="">Any text</option>
-          <option value="read">Text read</option>
-          <option value="waiting">Waiting for its text</option>
-          <option value="given_up">Text given up on</option>
-          <option value="closed">Closed</option>
-        </select>
-        {narrowed ? (
-          <button type="button" className="secondary" onClick={() => { setWords(""); setAsk(CORPUS_ANY); }}>
-            Clear
-          </button>
+      <div className="admin-filters">
+        <form className="search" onSubmit={(event) => { event.preventDefault(); narrow("q", words.trim()); }}>
+          <input type="search" value={words} placeholder="Words, a job's number or its link"
+                 aria-label="Search the corpus" onChange={(event) => setWords(event.target.value)} />
+          <button type="submit">Search</button>
+        </form>
+        <div className="filter-grid">
+          <label className={ask.days !== CORPUS_ANY.days ? "on" : undefined}>
+            Found
+            <select value={ask.days} onChange={(event) => narrow("days", event.target.value)}>
+              {FOUND_WITHIN.map(([days, name]) => <option key={days} value={days}>{name}</option>)}
+            </select>
+          </label>
+          <label className={ask.source ? "on" : undefined}>
+            Source
+            <select value={ask.source} onChange={(event) => narrow("source", event.target.value)}>
+              <option value="">Any</option>
+              {(page?.sources ?? []).map((row) => (
+                <option key={row.source} value={row.source}>{row.source} ({row.count.toLocaleString()})</option>
+              ))}
+            </select>
+          </label>
+          <label className={ask.place ? "on" : undefined}>
+            Country
+            <select value={ask.place} onChange={(event) => narrow("place", event.target.value)}>
+              <option value="">Any</option>
+              {(page?.places ?? []).map((place) => <option key={place.slug} value={place.slug}>{place.name}</option>)}
+              <option value="none">No country found</option>
+            </select>
+          </label>
+          <label className={ask.workplace ? "on" : undefined}>
+            Way of working
+            <select value={ask.workplace} onChange={(event) => narrow("workplace", event.target.value)}>
+              <option value="">Any</option>
+              {WORKPLACES.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </select>
+          </label>
+          <label className={ask.text ? "on" : undefined}>
+            Text
+            <select value={ask.text} onChange={(event) => narrow("text", event.target.value)}>
+              <option value="">Any</option>
+              {TEXT_STATES.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </select>
+          </label>
+        </div>
+        {on.length ? (
+          <div className="filters-on">
+            {on.map(([field, name]) => (
+              <button key={field} type="button" className="chip on" aria-label={`Take off: ${name}`}
+                      onClick={() => drop(field)}>
+                {name} <span className="chip-x" aria-hidden="true">×</span>
+              </button>
+            ))}
+            <button type="button" className="chip clear" onClick={() => { setWords(""); setAsk(CORPUS_ANY); }}>
+              Clear all
+            </button>
+          </div>
         ) : null}
       </div>
 

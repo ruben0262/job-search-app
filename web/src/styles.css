@@ -6661,3 +6661,81 @@ button.toggle[aria-pressed="true"]::before {
   flex-wrap: wrap;
   gap: 0.4rem 1rem;
 }
+
+/* ── the admin's filters ─────────────────────────────────────────────────────────────────────
+
+   One panel above a list: the search across its top, each filter under its name in a grid that wraps to the
+   width, and the filters that are on as chips that take them off. */
+.admin-filters {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1rem 0 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius);
+  background: rgba(var(--ink-rgb), 0.02);
+}
+
+.admin-filters .search {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.admin-filters .search input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-filters .chips,
+.admin-filters .filters-on {
+  margin: 0;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+  gap: 0.7rem 0.8rem;
+}
+
+.filter-grid label {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 500;
+}
+
+/* A filter that narrows the list wears the purple's edge, so what is on is seen without reading. */
+.filter-grid label.on select {
+  border-color: var(--accent);
+  background-color: rgba(var(--accent-rgb), 0.08);
+}
+
+/* What the database's files hold: one bar, a part a segment, a gap of the surface between them. */
+.room-bar {
+  display: flex;
+  gap: 2px;
+  height: 1.1rem;
+  margin: 0.8rem 0 0.6rem;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.room-bar span {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.room-parts td {
+  vertical-align: top;
+}
+
+.room-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.5rem;
+  border-radius: 3px;
+  vertical-align: baseline;
+}

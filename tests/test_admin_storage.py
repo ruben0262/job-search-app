@@ -11,7 +11,7 @@ import pytest
 
 from libs.corpus.archive import ARCHIVE_FILE_NAME, archive_expired
 from libs.db import insert, now
-from libs.db.models import ArchiveCopy, CorpusJob, User
+from libs.db.models import ArchiveCopy, CorpusJob, CorpusText, User
 from libs.ops import archive_copy, storage
 from tests.conftest import agreed
 
@@ -89,6 +89,21 @@ def test_the_room_the_jobs_and_the_archive_take_is_kept_a_day_at_a_time(api):
     assert days[today]["corpus_bytes"] > 0 and days[today]["corpus_jobs"] == 1
     assert days[today]["archive_bytes"] == sum(files.values())
     assert (days[before]["archive_bytes"], days[before]["corpus_bytes"]) == (1000, None)
+
+
+def test_the_database_files_are_said_part_by_part_and_the_parts_are_the_whole(api):
+    """Admin → Storage says what the database's files hold (owner, 2026-12-02: "show the real amount and how
+    much space is need for the mongodb"): every byte of them is in one part, and the jobs' texts are one."""
+    http, db, _server, _machine = api
+    insert(db, CorpusJob(url="https://example.com/job", source="test", title="Job", first_seen_at=now()))
+    db[CorpusText.COLLECTION].insert_one({"_id": db[CorpusJob.COLLECTION].find_one()["_id"],
+                                          "description": "words " * 2000})
+
+    parts = {row["part"]: row["bytes"] for row in http.get("/admin/storage").json()["now"]["parts"]}
+
+    files = db.command("dbStats")
+    assert sum(parts.values()) == files["storageSize"] + files["indexSize"]
+    assert parts["texts"] > 0 and parts["rows"] > 0 and parts["indexes"] > 0
 
 
 def test_the_archive_is_copied_to_the_machine_and_every_file_there_is_checked(api):

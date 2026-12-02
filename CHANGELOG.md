@@ -79,6 +79,16 @@ carries them as they are. And the archive pass's 5,000 a run is now the operator
 Settings; owner: "we can add to the admin page"). `compact` is not run (owner unsure what it does to the data):
 the 4.2 GB free inside `corpus` is reused for new jobs, and the database's disk had 88 GB free.
 
+Then (owner: "filters ... all look bad"; "storage says that we occupy 6.4gb ... show the real amount and how much
+space is need for the mongodb"): the 6.4 GB was the jobs' data and indexes, true, but said as one number beside
+jobs most of which were past the keep. Storage now says the jobs from the keep and those waiting for the archive
+apart, each with its share of the room, and the database's files part by part (`storage.parts`: texts, match
+features, rows, indexes, everything else, free room; they add up to the files on the disk, a test holds it).
+Production on 2026-12-02: 10.7 GB of files, 4.4 GB of it free room, 3.2 GB texts, 1.7 GB features, 0.9 GB
+rows, 0.7 GB indexes, 2.2 M jobs. `StorageNow.corpus_free_bytes` and `database_bytes` went with it. Corpus,
+Accounts and the archive copy's machine have one filter panel (`.admin-filters`): each filter under its name in
+a grid, two a row on a phone, the ones on as chips that take them off; the account lists are chips with counts.
+
 Removed: `CorpusRepository._jobs`, whose one caller now takes the jobs asked for first.
 
 ---

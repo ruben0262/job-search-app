@@ -6736,14 +6736,6 @@
             "title": "Corpus Bytes",
             "type": "integer"
           },
-          "corpus_free_bytes": {
-            "title": "Corpus Free Bytes",
-            "type": "integer"
-          },
-          "database_bytes": {
-            "title": "Database Bytes",
-            "type": "integer"
-          },
           "disk_free_bytes": {
             "anyOf": [
               {
@@ -6778,6 +6770,13 @@
             "title": "Kept",
             "type": "integer"
           },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/StoragePart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
           "past_keep": {
             "title": "Past Keep",
             "type": "integer"
@@ -6785,18 +6784,44 @@
         },
         "required": [
           "corpus_bytes",
-          "corpus_free_bytes",
           "jobs",
           "keep_days",
           "past_keep",
           "kept",
-          "database_bytes",
+          "parts",
           "archive_bytes",
           "archive_files",
           "disk_total_bytes",
           "disk_free_bytes"
         ],
         "title": "StorageNow",
+        "type": "object"
+      },
+      "StoragePart": {
+        "description": "One part of the database's files (`libs.ops.storage.parts`).",
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "part": {
+            "enum": [
+              "texts",
+              "features",
+              "rows",
+              "indexes",
+              "free",
+              "other"
+            ],
+            "title": "Part",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "bytes"
+        ],
+        "title": "StoragePart",
         "type": "object"
       },
       "StoragePoint": {

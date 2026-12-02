@@ -24,15 +24,20 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/storage", tags=["admin"])
 
 
+class StoragePart(BaseModel):
+    """One part of the database's files (`libs.ops.storage.parts`)."""
+    part: Literal["texts", "features", "rows", "indexes", "free", "other"]
+    bytes: int
+
+
 class StorageNow(BaseModel):
     """`libs.ops.storage.Storage`, in bytes."""
     corpus_bytes: int
-    corpus_free_bytes: int
     jobs: int
     keep_days: int
     past_keep: int
     kept: int
-    database_bytes: int
+    parts: list[StoragePart]
     archive_bytes: int
     archive_files: int
     disk_total_bytes: int | None
@@ -83,6 +88,11 @@ class StorageReport(BaseModel):
     copies: list[CopyRow]
 
 
+def _now(measured: storage.Storage) -> StorageNow:
+    return StorageNow(**{**vars(measured), "parts": [StoragePart(part=part, bytes=size)
+                                                     for part, size in measured.parts]})
+
+
 def _copy(row: ArchiveCopy) -> CopyRow:
     return CopyRow(**{**vars(row), "id": str(row.id)})
 
@@ -93,7 +103,7 @@ def storage_report(db: Database = Depends(get_db), admin: User = Depends(require
     aim = archive_copy.target(db)
     good = archive_copy.last_good(db)
     return StorageReport(
-        now=StorageNow(**vars(storage.measure(db, DEFAULT_ARCHIVE_DIR))),
+        now=_now(storage.measure(db, DEFAULT_ARCHIVE_DIR)),
         days=[StoragePoint(day=row.id, corpus_bytes=row.corpus_bytes, corpus_jobs=row.corpus_jobs,
                            archive_bytes=row.archive_bytes) for row in storage.history(db)],
         machine=CopyMachine(host=aim.host, user=aim.user, port=aim.port, folder=aim.folder,

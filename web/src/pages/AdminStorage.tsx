@@ -14,10 +14,11 @@ type Report = Schema<"StorageReport">;
 type Copy = Schema<"CopyRow">;
 type Machine = Schema<"CopyMachine">;
 
-/** Bytes as an operator reads them: "6.1 GB", "412 MB". */
+/** Bytes as an operator reads them: "6.1 GB", "412 MB", "96 kB". */
 function size(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined) return "—";
-  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
+  return bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : `${Math.round(bytes / 1e3)} kB`;
 }
 
 /** A chart's value, kept in megabytes so its steps are round: "2 GB" on the axis, "6.1 GB" under the pointer. */
@@ -29,6 +30,16 @@ const OUTCOMES: Record<Copy["outcome"], [string, string]> = {
   running: ["Running", "var(--muted)"], ok: ["Every file matches", "var(--score)"],
   differs: ["Files differ", "var(--danger)"], unreachable: ["Machine not reached", "var(--danger)"],
   failed: ["Failed", "var(--danger)"], interrupted: ["Stopped part way", "var(--danger)"],
+};
+/** Each part of the database's files: its name, what it is for, and its colour; the free room is grey, being
+ * room and not data. */
+const PARTS: Record<Report["now"]["parts"][number]["part"], [string, string, string]> = {
+  texts: ["Job texts", "the postings' words, read to show a job and to match it", "var(--series-1)"],
+  features: ["Match features", "what each job's match score is worked out from", "var(--series-2)"],
+  rows: ["Job rows", "title, company, place and links: what every list and filter reads", "var(--series-3)"],
+  indexes: ["Indexes", "how lists and searches find rows fast; best held in memory", "var(--series-4)"],
+  other: ["Everything else", "accounts, alerts, documents and logs", "var(--series-5)"],
+  free: ["Free room", "left by jobs moved to the archive; new jobs are written into it", "var(--faint)"],
 };
 const EVERY: [number, string][] = [[0, "Never by itself"], [1, "Every night"], [7, "Every week"],
   [14, "Every two weeks"], [30, "Every 30 days"]];
@@ -50,6 +61,13 @@ export function AdminStorage() {
   }
   const now = data.now;
   const corpusDays = data.days.filter((row) => row.corpus_bytes !== null);
+  const recent = now.jobs - now.past_keep;
+  const waiting = now.past_keep - now.kept;
+  // The jobs' room split by how many there are of each: their rows weigh much the same, so "about".
+  const perJob = now.jobs ? now.corpus_bytes / now.jobs : 0;
+  const parts = now.parts;
+  const files = parts.reduce((sum, row) => sum + row.bytes, 0);
+  const free = parts.find((row) => row.part === "free")?.bytes ?? 0;
 
   return (
     <>
@@ -59,22 +77,48 @@ export function AdminStorage() {
         good.
       </p>
       <dl className="stats">
-        <Tile value={size(now.corpus_bytes)} label={`jobs in the database, ${now.jobs.toLocaleString()} of them`} />
-        <Tile value={(now.jobs - now.past_keep).toLocaleString()} label={`found in the last ${now.keep_days} days`} />
+        <Tile value={recent.toLocaleString()}
+              label={`jobs from the last ${now.keep_days} days, about ${size(perJob * recent)}`} />
+        <Tile value={waiting.toLocaleString()}
+              label={`older jobs waiting for the archive, about ${size(perJob * waiting)}`} />
         <Tile value={size(now.archive_bytes)} label={`archive on the server, ${now.archive_files} daily files`} />
         <Tile value={now.disk_free_bytes === null ? "—" : `${size(now.disk_free_bytes)} free`}
               label={`server disk${now.disk_total_bytes ? ` of ${size(now.disk_total_bytes)}` : ""}`} />
       </dl>
-      <p className="small muted" style={{ marginTop: "0.8rem" }}>
-        {now.past_keep - now.kept > 0
-          ? `${(now.past_keep - now.kept).toLocaleString()} jobs are older than ${now.keep_days} days and wait for the `
-            + "archive pass, which moves a batch of them every harvest run. "
-          : ""}
-        {now.kept ? `${now.kept.toLocaleString()} older ones stay because somebody applied or wrote a letter. ` : ""}
-        {size(now.corpus_free_bytes)} inside the database&apos;s files is free, left by jobs gone: it is used again
-        for new ones, and handed back to the disk only when the collections are compacted. The whole database
-        takes {size(now.database_bytes)}.
+      <p className="small muted">
+        {waiting ? "The archive pass moves a batch of the older jobs every harvest run. " : ""}
+        {now.kept ? `${now.kept.toLocaleString()} older ones stay because somebody applied or wrote a letter.` : ""}
       </p>
+
+      <h3 style={{ marginTop: "2rem" }}>What the database&apos;s files hold</h3>
+      <p className="facts">
+        {size(files)} on the disk: {size(files - free)} of data and indexes, and {size(free)} of free room the
+        database writes new jobs into before it grows its files again.
+      </p>
+      <div className="room-bar" role="img"
+           aria-label={parts.map((row) => `${PARTS[row.part][0]} ${size(row.bytes)}`).join(", ")}>
+        {parts.filter((row) => row.bytes / files > 0.004).map((row) => (
+          <span key={row.part} title={`${PARTS[row.part][0]}: ${size(row.bytes)}`}
+                style={{ flexGrow: row.bytes, background: PARTS[row.part][2] }} />
+        ))}
+      </div>
+      <div className="table-scroll">
+        <table className="room-parts">
+          <tbody>
+            {parts.map((row) => (
+              <tr key={row.part}>
+                <td>
+                  <span className="room-swatch" style={{ background: PARTS[row.part][2] }} />
+                  {PARTS[row.part][0]}
+                  <div className="small muted">{PARTS[row.part][1]}</div>
+                </td>
+                <td className="num">{size(row.bytes)}</td>
+                <td className="num muted">{files ? `${Math.round((row.bytes / files) * 100)}%` : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <h3 style={{ marginTop: "2rem" }}>Jobs in the database, each day</h3>
       {corpusDays.length ? (
@@ -145,22 +189,38 @@ function CopySection({ data, running, reload }: { data: Report; running: boolean
         Today&apos;s file is still being written, so it goes with the next copy.
       </p>
 
-      <div className="row" style={{ flexWrap: "wrap", gap: "0.6rem", margin: "1rem 0" }}>
-        <input aria-label="Host" placeholder="Host, like 192.168.50.40" defaultValue={machine.host}
-               onBlur={(event) => void save.run({ host: event.target.value.trim() })} style={{ maxWidth: "14rem" }} />
-        <input aria-label="User" placeholder="User there" defaultValue={machine.user}
-               onBlur={(event) => void save.run({ user: event.target.value.trim() })} style={{ maxWidth: "10rem" }} />
-        <input aria-label="SSH port" type="number" min={1} max={65535} defaultValue={machine.port}
-               onBlur={(event) => void save.run({ port: Number(event.target.value) || 22 })}
-               style={{ maxWidth: "6rem" }} />
-        <input aria-label="Folder there" placeholder="Folder, like /srv/mahoraga-archive" defaultValue={machine.folder}
-               onBlur={(event) => void save.run({ folder: event.target.value.trim() })} style={{ maxWidth: "18rem" }} />
-        <select aria-label="Copied by itself" value={machine.every_days} disabled={saveEvery.busy}
-                onChange={(event) => void saveEvery.run(Number(event.target.value))}>
-          {[...new Map([...EVERY, [machine.every_days, `Every ${machine.every_days} days`] as [number, string]])]
-            .sort(([a], [b]) => a - b)
-            .map(([days, name]) => <option key={days} value={days}>{name}</option>)}
-        </select>
+      <div className="admin-filters">
+        <div className="filter-grid">
+          <label>
+            Host
+            <input placeholder="192.168.50.40" defaultValue={machine.host}
+                   onBlur={(event) => void save.run({ host: event.target.value.trim() })} />
+          </label>
+          <label>
+            User there
+            <input placeholder="mahoraga-copy" defaultValue={machine.user}
+                   onBlur={(event) => void save.run({ user: event.target.value.trim() })} />
+          </label>
+          <label>
+            SSH port
+            <input type="number" min={1} max={65535} defaultValue={machine.port}
+                   onBlur={(event) => void save.run({ port: Number(event.target.value) || 22 })} />
+          </label>
+          <label>
+            Folder there
+            <input placeholder="/srv/mahoraga-archive" defaultValue={machine.folder}
+                   onBlur={(event) => void save.run({ folder: event.target.value.trim() })} />
+          </label>
+          <label>
+            Copied by itself
+            <select value={machine.every_days} disabled={saveEvery.busy}
+                    onChange={(event) => void saveEvery.run(Number(event.target.value))}>
+              {[...new Map([...EVERY, [machine.every_days, `Every ${machine.every_days} days`] as [number, string]])]
+                .sort(([a], [b]) => a - b)
+                .map(([days, name]) => <option key={days} value={days}>{name}</option>)}
+            </select>
+          </label>
+        </div>
       </div>
       <Error>{save.error ?? saveEvery.error}</Error>
 
