@@ -206,8 +206,11 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   const [words, setWords] = useState<Feed["words"]>(cached?.words ?? []);
   const [feed, setFeed] = useState<Feed | null>(cached);
   const [failed, setFailed] = useState(false);
-  // A read under way: a week of jobs takes longer than a day's, so the list says it is coming.
-  const [busy, setBusy] = useState(false);
+  // A read under way: a week of jobs takes longer than a day's, so the list says it is coming. From the first
+  // drawing, as a read starts when the page opens (`reload`, after the list kept from the last visit is drawn):
+  // said only once it began, a job marked in between was undone by its answer, the "Moved to Applied" line with
+  // it (the My search walk, under another suite's load, 2026-12-02).
+  const [busy, setBusy] = useState(true);
   // Skipped or applied here, by what: still counted in `feed.total`, so the heading subtracts them.
   // A skip, asked about first, is gone at once; "Mark as applied" keeps an Undo for a moment.
   const [marked, setMarked] = useState<Map<number, Mark>>(new Map());
