@@ -4098,6 +4098,31 @@ work, or opening and closing sessions faster, would help):
       copies drawn for crawlers repeat whatever those pages say, within 15 minutes of a change.
     - **Whether crawlers may train on the site**: `robots.txt` says nothing either way (`Content-Signal`).
 
+59. **The CV's introduction and the order of its page** (owner, 2026-12-02: "a more powerful introduction
+    written for each user"; "experience and projects should come first"; "great titles, ats title check should
+    pass, repetition should not occure ... we need to remain on one page"; 2026-12-03: "no there's no need to
+    write an applying for line ... we can reinforce, but not repeat ... v37 is good, but if we can improve it
+    then its even better"). Three rounds, in CHANGELOG 2026-12-02 (evening, night) and 2026-12-03. Settled by
+    the owner: Experience first; a title line; no job named that is not theirs and no reference line; a point
+    made once and backed where there is more to say; one page.
+    **Done 2026-12-03** (owner: "yes make v45 live, count the seven checks"): v45 is `libs/prompts/write_cv.md`
+    (`7a987d8e5d3b`), v12 kept in history; a CV is one page in code (`build.MAX_PAGES`); the landing page's ATS
+    figure counts the seven checks that do not depend on the person and says 96% (261 of 272; the posting's
+    title, counted beside it, is on 17 of 34 CVs). Committed, not pushed: it reaches the site with the owner's
+    push. From here only Haiku is tuned (owner, the same day: "for now we only need haiku optimization").
+    For the owner:
+    - **The bench's dates check, a yes or no.** It reads a licence's "Valid until 07.02.2029" as a job's dates,
+      which fails one driver's CV in all eight looks. Reading jobs and courses only, as the check describes
+      itself, the figure is 269 of 272 and the page says 99%. Recommended, and left alone because it moves a
+      public figure.
+    - **Affinda's credits have expired**, so no outside parser has read a v45 CV. With credits, the driver's CV
+      is the first to send.
+    - **Still to mend, if wanted** (Haiku): a school leaver's page (thinner than v12's, the one set v12 won); the
+      years in the bold line when the posting asks for more ("4.5 years" against "five"); a broken second
+      sentence now and then; first drafts sent back for "my"; German CVs headed in English two times in eight
+      (said back by the check, a second call) and their dates left as "04/2021".
+    - **Left as found in the code**: the number check's "classes 2 to 6" for their 2 to 6.2.
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

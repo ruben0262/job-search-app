@@ -130,14 +130,14 @@ def test_a_prompt_that_asks_what_a_page_holds_is_told_the_picked_looks_own_numbe
     assert "about 310 words" in _request(template=asks, look=templates.find("cv", "halcyon")).prompt
 
 
-def test_the_cv_prompt_everyone_is_written_with_is_told_their_looks_page_and_names_the_job():
-    """The wording made live on 2026-11-15 (owner; CHANGELOG): it is told the picked look's own page,
-    where the one before said 400 to everybody, and it has the profile name the job in the posting's
-    title, which is what took the ATS checks from 87 to 99 of 100."""
+def test_the_cv_prompt_everyone_is_written_with_is_told_their_looks_page():
+    """The live wording is told the picked look's own page, where the one before 2026-11-15 said 400 to
+    everybody (owner; CHANGELOG). Until 2026-12-03 this also held the prompt to naming the job in the
+    posting's title; the page now names no job that is not theirs (owner, 2026-12-02: "no there's no need to
+    write an applying for line"), and the title's match is counted beside the ATS figure, not in it."""
     prompt = _request(look=templates.find("cv", "halcyon")).prompt
 
     assert "about 310 words" in prompt and "about 400 words" not in prompt and "{{" not in prompt
-    assert "in the posting's own title" in _request(look=MERIDIAN).prompt
 
 
 def test_an_ampersand_is_never_shown_as_its_code():
@@ -469,17 +469,18 @@ def test_a_name_from_nowhere_is_not_said_back_while_the_check_is_out_of_play(mon
 def test_the_checks_count_pages_over_and_numbers_not_theirs():
     request = _request()
 
-    assert build.problems(request, build.answer(ANSWER, "cv"), 2).ok
+    assert build.problems(request, build.answer(ANSWER, "cv"), 1).ok
+    assert build.problems(request, build.answer(ANSWER, "cv"), 2).pages_over == 1, "a CV is one page"
     over = build.problems(request, '<li>Grew revenue 35%</li>', 3)
-    assert over.pages_over == 1 and over.invented == ("35",)
+    assert over.pages_over == 2 and over.invented == ("35",)
     assert build.problems(_request("cover"), build.answer(LETTER_ANSWER, "cover"), 2).pages_over == 1
 
 
 def test_what_is_said_back_is_only_what_was_found_and_says_cut_never_shrink():
     """A model told a document is too long will otherwise reduce the font."""
-    said = build.feedback(_request(), build.Check(pages_over=1, invented=("35",)), 3)
+    said = build.feedback(_request(), build.Check(pages_over=2, invented=("35",)), 3)
 
-    assert "3 pages" in said and "fit on 2" in said and "Do not shrink" in said
+    assert "3 pages" in said and "fit on 1" in said and "Do not shrink" in said
     assert "These are in neither their documents nor the posting: 35." in said
     assert said.rstrip().endswith("between <cv> and </cv>.")
     assert "numbers" not in build.feedback(_request(), build.Check(pages_over=1, invented=()), 3)
@@ -571,13 +572,15 @@ def test_a_number_they_never_gave_is_said_back_once_and_the_answer_without_it_ke
     assert result.pdf == b"%PDF-1.4 fake 2"
 
 
-def test_a_three_page_cv_is_said_back_once_and_the_one_that_fits_kept(monkeypatch, fake_chrome):
+def test_a_two_page_cv_is_said_back_once_and_the_one_that_fits_kept(monkeypatch, fake_chrome):
+    """A CV is one page (owner, 2026-12-02: "we need to remain on one page"). Until 2026-12-03 a second page
+    passed."""
     session, user = _session(monkeypatch)
-    fake_chrome["pages"] = [3, 2]
+    fake_chrome["pages"] = [2, 1]
 
     result = _ai(session, user)
 
-    assert result.calls == 2 and result.pages == 2 and fake_chrome["calls"] == 2
+    assert result.calls == 2 and result.pages == 1 and fake_chrome["calls"] == 2
 
 
 def test_a_second_answer_that_is_worse_is_not_kept(monkeypatch, fake_chrome):
@@ -648,7 +651,6 @@ def test_a_document_says_how_long_it_took_and_the_tokens_it_used(monkeypatch, fa
 
 def test_a_cv_that_passes_is_never_asked_for_twice(monkeypatch, fake_chrome):
     session, user = _session(monkeypatch)
-    fake_chrome["pages"] = [2]
 
     assert _ai(session, user).calls == 1
 
@@ -851,6 +853,24 @@ def test_a_cv_names_nobody_and_states_no_length_of_experience_their_documents_do
     years = CV_BODY.replace("Backend engineer who", "Backend engineer with over two years of work who")
 
     assert any('"He"' in fault for fault in checks.cv(he))
+    # A pronoun inside a bullet is somebody else's: a plumber's apprentice was taken for the plumber and the
+    # CV sent back, in every wording that kept the bullet (2026-12-02). One that opens a sentence is theirs.
+    taught = "Took on an apprentice and saw him through Level 3. Built the billing"
+    apprentice = CV_BODY.replace("Built the billing", taught)
+    assert not any("pronouns" in fault for fault in checks.cv(apprentice))
+    opens = CV_BODY.replace("Built the billing service", "Built the billing service. She runs it")
+    assert any('"She"' in fault for fault in checks.cv(opens))
+    # A length written out is theirs as a figure: "fourteen years in pharmacy" was said back as "14 years".
+    fourteen = CV_BODY.replace("Backend engineer who", "Backend engineer with 14 years in billing who")
+    theirs = CV_TEXT + "\nFourteen years in billing."
+    assert not any("years" in fault for fault in checks.cv(fourteen, theirs))
+    # And "4.5 years" is their "four and a half years", not a "5 years" nobody said.
+    half = CV_BODY.replace("Backend engineer who", "Backend engineer with 4.5 years in billing who")
+    said = CV_TEXT + "\nFour and a half years in billing."
+    assert not any("years" in fault for fault in checks.cv(half, said))
+    assert any('"4.5 years"' in fault for fault in checks.cv(half, CV_TEXT + "\nFive years in billing."))
+    one = CV_BODY.replace("Backend engineer who", "Backend engineer with 1 year on a graduate scheme who")
+    assert not any("years" in fault for fault in checks.cv(one, CV_TEXT + "\nA year on a graduate scheme."))
     assert any("two years" in fault for fault in checks.cv(years, CV_TEXT))
     assert checks.cv(years, CV_TEXT + "\nTwo years of payments work at Northwind") == []
 
@@ -1018,6 +1038,20 @@ def test_a_letter_that_ends_without_asking_to_meet_is_sent_back_and_a_thank_you_
     assert checks.letter(GOOD_LETTER, company="Northwind") == []
 
 
+def test_a_cv_in_ai_language_is_sent_back_naming_it_and_their_own_documents_words_are_not():
+    """Owner, 2026-12-02, of the CV: "the cv still has a human language and ai work is not detected". A CV is
+    held to the list a letter is held to. An introduction asked to be stronger is where a model reaches for
+    it; a turn their own documents use is theirs."""
+    written = CV_BODY.replace("who cut checkout latency to 40ms.",
+                              "whose 40ms checkout is a testament to careful work.")
+
+    assert not any("written by AI" in fault for fault in checks.cv(CV_BODY, CV_TEXT))
+    said = " ".join(checks.cv(written, CV_TEXT))
+    assert "'testament to'" in said and "reads as written by AI" in said
+    theirs = CV_TEXT + "\nThe uptime is a testament to the on-call team."
+    assert not any("written by AI" in fault for fault in checks.cv(written, theirs))
+
+
 def test_a_letter_in_ai_language_is_sent_back_naming_it_and_a_persons_own_words_are_not():
     """Owner, 2026-11-19: "make sure it passes without using any AI language". What current models write many
     times as often as people do (CHANGELOG 2026-11-19, night): Gemini's vocabulary, GPT's and Claude's frames,
@@ -1074,6 +1108,34 @@ def test_a_letter_names_its_employer_as_people_write_it():
         assert not checks.names_employer(text, company) and sent_back(text, company), company
     assert checks.employer("VNOM | We get the job done") == "VNOM"
     assert checks.employer("J. RETTENMAIER & SÖHNE GmbH + Co KG") == "J. RETTENMAIER & SÖHNE"
+
+
+def test_a_number_they_wrote_as_a_word_is_theirs_as_a_figure():
+    """A title line is written in figures ("2 Days a Week") from documents that often write the number out
+    ("two days a week"), and a Polish CV wrote "4,5" for a person's "four and a half years": each was said
+    back as invented, a second call for a number that was theirs (2026-12-02). A figure their documents
+    give in neither form is still named."""
+    theirs = "I run the pass two days a week. Four and a half years of commercial Python."
+
+    assert build.numbers_not_in("Pass cover 2 days a week, 4.5 years, 4,5 roku", theirs) == ()
+    assert build.numbers_not_in("Runs 3 kitchens, 5.5 years", theirs) == ("3", "5.5")
+
+
+def test_a_range_of_years_is_written_in_the_form_a_parser_takes():
+    """Owner, 2026-12-02: the CV has to pass its ATS checks. A project's "2023–24" was copied as the person
+    wrote it and failed the dates check in 2 of 11 CVs; 182 of the 2,493 dates the bench had kept were in no
+    form a parser takes. A range of years is set right by code, for every writer; the years stay theirs, and
+    any other date stays as written."""
+    def dated(as_written: str) -> str:
+        reply = ANSWER.replace("2021 - Present", as_written)
+        return re.search(r'class="entry-date">([^<]*)<', build.answer(reply, "cv")).group(1)
+
+    assert dated("2023\N{EN DASH}24") == "2023 \N{EN DASH} 2024"
+    assert dated("2019-2021") == "2019 \N{EN DASH} 2021"
+    assert dated("2022 to 2023") == "2022 \N{EN DASH} 2023"
+    assert dated("1999\N{EN DASH}00") == "1999 \N{EN DASH} 2000"
+    for kept in ("Mar 2021 \N{EN DASH} Present", "Valid until 07.02.2029", "2015", "2021 - Present"):
+        assert dated(kept) == kept
 
 
 def test_a_number_written_the_way_another_language_writes_it_is_still_theirs():
@@ -1165,16 +1227,20 @@ def test_a_closing_paragraph_marked_as_the_sign_off_is_still_read_and_counted():
         r"<p>(.*?)</p>", GOOD_LETTER)[1:])
 
 
-def test_a_second_page_with_a_few_lines_on_it_is_sent_back_and_a_full_one_is_not():
-    """The fourth failure the owner's review caught every time: an orphan line or two on page two. Said
-    back only when no smaller drawing of the look took the lines up (`pdf.fitted`)."""
+def test_a_second_page_is_sent_back_and_a_few_lines_on_it_are_said_as_a_few_lines():
+    """A CV is one page (owner, 2026-12-02: "we can spill 1-2 lines over, but we need to remain on one
+    page"). The lines a smaller drawing of the look takes up are taken up there (`pdf.fitted`); what is left
+    is said back, a few lines as a few lines, so that a few lines are what is cut."""
     request, body = _request(), build.answer(ANSWER, "cv")
     few, full = (pdf.PdfReport(pages=2, chars=3_000, last_page_chars=last) for last in (120, 2_400))
 
     assert few.spilled and not full.spilled
     assert not pdf.PdfReport(pages=1, chars=3_000, last_page_chars=120).spilled
-    assert any("page 2" in fault for fault in build.problems(request, body, 2, few.spilled).faults)
-    assert build.problems(request, body, 2, full.spilled).ok
+    check = build.problems(request, body, 2)
+    assert check.pages_over == 1 and not check.ok
+    assert "Only a few lines reach page 2" in build.feedback(request, check, 2, few.spilled)
+    assert "must fit on 1" in build.feedback(request, check, 2, full.spilled)
+    assert "must fit on 1" in build.feedback(request, build.problems(request, body, 3), 3, spilled=True)
 
 
 def test_a_line_that_says_only_what_they_did_is_not_sent_back(monkeypatch, fake_chrome):

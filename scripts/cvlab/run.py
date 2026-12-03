@@ -301,7 +301,7 @@ def measured(candidate: Candidate, posting: Posting, page: str, document: bytes 
     CV, then the whole ATS checklist (`ats_read`)."""
     body = body_of(page)
     request = request_for(candidate, posting, None, kind)
-    check = build.problems(request, body, report.pages, report.spilled)
+    check = build.problems(request, body, report.pages)
     row = {"pages": report.pages, "scale": report.scale, "fitted": int(report.scale < 1),
            "ats_issues": len(report.issues), "invented": len(check.invented),
            "invented_numbers": list(check.invented), "faults": len(check.faults),
@@ -545,11 +545,18 @@ def every_look(candidate: Candidate, posting: Posting, page: str, kind: str = "c
     return {"ats_every_look": round(statistics.mean(scores), 1), "looks_failed": failed}
 
 
+# The one ATS check that depends on what the person has done: the posting's title is on a CV only where it is
+# honestly theirs, since a CV names no job that is not (`write_cv.md` from 2026-12-03). The site's figure
+# counts the other seven and this one is said beside them (owner, 2026-12-03: "count the seven checks";
+# `look.py ats`).
+ATS_BESIDE = "title"
+
+
 def ats_checks(document: bytes, page: str, title: str, report: pdf.PdfReport,
                issues: list[str]) -> dict[str, bool]:
     """What an applicant tracking system has to be able to do with a CV, each a yes or a no (owner,
-    2026-11-15: a CV passes its ATS checks "perfectly at least", so that a person sees it). None of them
-    depends on what the person has done: they are the writer's and the look's to get right.
+    2026-11-15: a CV passes its ATS checks "perfectly at least", so that a person sees it). All but `title`
+    (`ATS_BESIDE`) are the writer's and the look's to get right, whatever the person has done.
 
     - `text`: every word comes out whole for both readers, with no ligature, and the worker's own read of
       the PDF finds nothing wrong with it (text there at all, lines of a sentence's length);
@@ -559,7 +566,7 @@ def ats_checks(document: bytes, page: str, title: str, report: pdf.PdfReport,
     - `contact`: the email address and the phone number come out as written;
     - `dates`: every job's and course's dates are in the one form a parser takes;
     - `title`: the posting's job title is in the CV, as recruiters search by it and scanners look for it;
-    - `pages`: one or two pages, and nothing stranded on a last one.
+    - `pages`: no more pages than a CV may be (`build.MAX_PAGES`: one).
     `issues` is what `ats_read` found."""
     read = " ".join("\n".join(each.extract_text() or "" for each in PdfReader(io.BytesIO(document)).pages)
                     .split()).casefold()
@@ -583,7 +590,7 @@ def ats_checks(document: bytes, page: str, title: str, report: pdf.PdfReport,
         "contact": email.casefold() in read and digits(phone) in digits(read),
         "dates": all(_ATS_DATE.fullmatch(dates) for _, _, dates in entries_of(page) if dates),
         "title": bool(wanted) and f" {wanted} " in f" {words(read)} ",
-        "pages": report.pages in (1, 2) and not report.spilled,
+        "pages": 1 <= (report.pages or 0) <= build.MAX_PAGES,
     }
 
 

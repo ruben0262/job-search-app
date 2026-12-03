@@ -331,12 +331,17 @@ class AtsMeasured(BaseModel):
     prompt: str
 
 
-# Measured 2026-11-16 (CHANGELOG): 36 CVs, nine made-up people and two postings each, 18 written by Claude
-# Haiku 5.5 and 18 by GPT, each drawn in all eight looks (288) and read back by two PDF readers, against the
-# eight checks in `scripts/cvlab/run.py::ats_checks`. **A figure about one wording**: `stats` serves it only
+# Measured 2026-12-03 (CHANGELOG): 34 CVs, seventeen made-up people and a posting each
+# (`scripts/cvlab/looks/cv-ats.json`), 17 written by Claude Haiku 5.5 and 17 by GPT, each drawn in all eight
+# looks (272) and read back by two PDF readers, against the seven checks of
+# `scripts/cvlab/run.py::ats_checks` that do not depend on what the person has done (owner, 2026-12-03:
+# "count the seven checks"). The eighth, the posting's title on the page, is true only where that title is
+# theirs, since a CV now names no job that is not: 17 of the 34, counted beside the figure and not in it
+# (`look.py ats`). By writer: Haiku's 125 of 136, GPT's 136 of 136. The wording before it (`6fcbbabfca70`)
+# was 285 of 288 on all eight checks (2026-11-16). **A figure about one wording**: `stats` serves it only
 # while that wording is the live one, so a changed prompt takes it off the page until it is measured again and
 # this line is rewritten (`tests/test_dashboard.py` holds the two together).
-ATS_MEASURED = AtsMeasured(passed=285, of=288, prompt="6fcbbabfca70")
+ATS_MEASURED = AtsMeasured(passed=261, of=272, prompt="7a987d8e5d3b")
 
 
 class Board(BaseModel):

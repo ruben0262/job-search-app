@@ -47,8 +47,10 @@ TAGS = {"cv": "cv", "cover": "letter"}
 # What a whole document has, in the markup: a CV a section, a letter its body. A line of one quoted
 # between the tags is not the document.
 WHOLE = {"cv": 'class="section', "cover": 'class="letter"'}
-# The most pages of A4 each may be. More is said back once, for a CV (`ONE_CALL`).
-MAX_PAGES = {"cv": 2, "cover": 1}
+# The most pages of A4 a CV or a letter may be: one, the CV too since 2026-12-03 (owner, 2026-12-02: "we need
+# to remain on one page"; `write_cv.md` says so, and the two say the same thing or a CV is sent back for doing
+# as it was told). More is said back once, for a CV (`ONE_CALL`).
+MAX_PAGES = 1
 
 # Room for a document after its thinking, which is spent inside this on an API key (a sign-in's tool sets its
 # own). 16,000 was too little for a CV (to 22,275, 2026-11-15; the same ceiling once ended builds with nothing
@@ -210,7 +212,7 @@ def answer(reply: str | None, kind: str) -> str | None:
         body = body[body.index(_LETTER_OPENS):] if _LETTER_OPENS in body else body
         body = _BOLD.sub(lambda title: f"<strong>{in_a_sentence(title.group(1))}</strong>", body)
         return _undated(checks.paragraphs_split(_colon_as_comma(_EMDASH.sub(", ", body))))
-    return _one_profile(strip_prose_emdashes(body))
+    return _years_in_form(_one_profile(strip_prose_emdashes(body)))
 
 
 # A colon in a sentence of a letter, which `checks.letter` sends back, and what follows it when that is a
@@ -275,17 +277,10 @@ class Check:
         return weight(self) > weight(other)
 
 
-def problems(request: Request, body: str, pages: int | None, spilled: bool = False) -> Check:
-    """`spilled`: only a few lines reach the last page and no smaller drawing of the look took them up
-    (`pdf.PdfReport.spilled`)."""
-    over = max(0, (pages or 0) - MAX_PAGES[request.kind])
-    if request.kind == "cv":
-        found = checks.cv(body, request.sources)
-        if not over and spilled:
-            found.insert(0, f"Only a few lines reach page {pages}. Cut the least relevant lines so it "
-                            f"ends on page {pages - 1}.")
-    else:
-        found = checks.letter(body, company=request.company, posting=request.posting)
+def problems(request: Request, body: str, pages: int | None) -> Check:
+    over = max(0, (pages or 0) - MAX_PAGES)
+    found = (checks.cv(body, request.sources) if request.kind == "cv"
+             else checks.letter(body, company=request.company, posting=request.posting))
     written = text_of(body)
     invented = numbers_not_in(written, request.sources)
     # A name is checked in a CV written in the language of their documents: in another, a faithful
@@ -296,12 +291,17 @@ def problems(request: Request, body: str, pages: int | None, spilled: bool = Fal
     return Check(pages_over=over, invented=invented, faults=tuple(found))
 
 
-def feedback(request: Request, check: Check, pages: int | None) -> str:
-    """What the second call is told: only what the checks found."""
+def feedback(request: Request, check: Check, pages: int | None, spilled: bool = False) -> str:
+    """What the second call is told: only what the checks found. `spilled`: only a few lines reach the last
+    page and no smaller drawing of the look took them up (`pdf.PdfReport.spilled`), so a few lines are what
+    it is asked to cut, and not a part."""
     noun = "CV" if request.kind == "cv" else "letter"
     found = []
-    if check.pages_over:
-        found.append(f"It came to {pages} pages of A4, and it must fit on {MAX_PAGES[request.kind]}. Cut the "
+    if check.pages_over == 1 and spilled:
+        found.append(f"Only a few lines reach page {pages}. Cut the least relevant lines so it ends on page "
+                     f"{pages - 1}.")
+    elif check.pages_over:
+        found.append(f"It came to {pages} pages of A4, and it must fit on {MAX_PAGES}. Cut the "
                      "least relevant parts. Do not shrink anything, and do not drop what matters most.")
     if check.invented:
         found.append(f"These are in neither their documents nor the posting: {', '.join(check.invented)}. "
@@ -471,6 +471,9 @@ _NUMBER = re.compile(r"(\d+(?:[.,]\d+)*)(?:\s?([kKmM])(?![a-zA-Z]))?")
 _SPACED = re.compile(r"(?<!\d)(\d{1,3})((?:[ \u00a0\u202f]\d{3})+)(?!\d)")
 
 
+_SPELLED = re.compile(rf"(?i)\b({'|'.join(checks.NUMBER_WORDS)})\b(\s+and\s+a\s+half\b)?")
+
+
 def numbers_not_in(text: str, sources: str) -> tuple[str, ...]:
     """The numbers in `text` that appear nowhere in `sources`, each once: the fabrication a reader cannot
     see and an interviewer will ask about. A number is theirs however its language writes it: "1 100",
@@ -498,6 +501,12 @@ def numbers_not_in(text: str, sources: str) -> tuple[str, ...]:
     # A date written with dots is read as one number ("07.02.2029", "2028.05.16."): its year is theirs too.
     known |= {part for digits, _ in _NUMBER.findall(sources) if digits.count(".") >= 2
               for part in digits.split(".") if len(part) == 4}
+    # A number they wrote as a word is theirs as a figure too: "two days a week" is "2 days", and "four and a
+    # half years" is "4.5", which a Polish CV writes "4,5" and was said back for (2026-12-02). English words,
+    # one to twelve: a title line is written in figures, and each of these was a second call for nothing.
+    for word, half in _SPELLED.findall(sources):
+        figure = checks.NUMBER_WORDS.index(word.lower()) + 1
+        known |= {str(figure)} | ({f"{figure}.5"} if half else set())
     return tuple(dict.fromkeys(match.group(0) for match in _NUMBER.finditer(joined(text))
                                if not forms(match.group(1), match.group(2) or "") & known))
 
@@ -542,6 +551,27 @@ def _abbreviation(name: str) -> bool:
 
 
 _EMDASH = re.compile(r"\s*(?:—|&mdash;|&#8212;)\s*")
+
+# A range of years as people write it in a job's or a course's dates: "2023–24", "2019-2021", "2022 to
+# 2023". A parser takes "2023 – 2024" (`write_cv.md`; the bench's ATS check): of the 2,493 dates in the CVs
+# the bench had kept on 2026-12-02, 182 were in no such form, the commonest of them these, copied from the
+# person's own CV by every writer now and then.
+_YEAR_RANGE = re.compile(r'(?i)(<span class="entry-date">)\s*(\d{4})\s*(?:[-\u2013\u2014]|to)\s*'
+                         r'(\d{4}|\d{2})\s*(</span>)')
+
+
+def _years_in_form(body: str) -> str:
+    """A CV's dates that are a range of years, in the one form: "2023 – 2024". The years stay theirs: a
+    short end takes its century from the start, and the next one where it would run backwards ("1999–00").
+    Any other date is left as written."""
+    def form(found: re.Match[str]) -> str:
+        start, end = found.group(2), found.group(3)
+        if len(end) == 2:
+            full = int(start[:2] + end)
+            end = str(full if full >= int(start) else full + 100)
+        return f"{found.group(1)}{start} \u2013 {end}{found.group(4)}"
+
+    return _YEAR_RANGE.sub(form, body)
 
 
 def strip_prose_emdashes(html: str) -> str:

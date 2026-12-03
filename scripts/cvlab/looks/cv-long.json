@@ -1,0 +1,60 @@
+{
+  "kind": "cv",
+  "why": "The four people of the CV look with the most to say, to be written in the look that holds the fewest words (`--look halcyon`, 310 a page): whether a wording still ends on one page where the page is smallest. A CV written for another look and redrawn there does not say.",
+  "pairs": [
+    [
+      "chef",
+      "prezzo-italian-sous-chef"
+    ],
+    [
+      "office-senior",
+      "grace-gaming-office-manager-ftc-12-months"
+    ],
+    [
+      "nurse",
+      "nuffield-health-taunton-hospital-bank-staff-nurse-odp"
+    ],
+    [
+      "marketing",
+      "dex-performance-marketing-manager"
+    ]
+  ],
+  "counts": [
+    {
+      "name": "ends on the job wanted",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:looking for|seeking|in search of)\\b[^.]*\\b(?:role|position|post|job|opportunity)\\b\\.?\\s*$"
+    },
+    {
+      "name": "a number in the profile",
+      "in": "first",
+      "good": "some",
+      "pattern": "\\d"
+    },
+    {
+      "name": "a trait sentence alone",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)(?:^|[.!?] )(?:reliable|punctual|calm|friendly|organised|organized|flexible|discreet|dependable|hard-?working)\\b[^.!?]{0,60}[.!?]"
+    },
+    {
+      "name": "rates itself",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:strong|excellent|exceptional|outstanding|highly skilled|skilled|seasoned|accomplished|talented|expert|dedicated|experienced)\\b"
+    },
+    {
+      "name": "opens on years",
+      "in": "first",
+      "good": "any",
+      "pattern": "(?i)^[^.]{0,80}\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b[^.]{0,12}\\byears\\b"
+    },
+    {
+      "name": "names itself as the job's",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:applicant|applying|candidate|ideal fit|perfect fit|well[- ]suited|right fit)\\b"
+    }
+  ]
+}

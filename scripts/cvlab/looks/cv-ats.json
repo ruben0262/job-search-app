@@ -1,0 +1,112 @@
+{
+  "kind": "cv",
+  "why": "The CVs the site's ATS figure is measured on (services/api/dashboard_routes.py, ATS_MEASURED): every English pair of cv and cv-held, seventeen people, seven of them people no wording was tuned on. English only: the bench's sections check looks for Experience and Education under those words. Written by both writers, then read in every look with no call: look.sh cv-ats live haiku --dry-run --every-look, the same for sol, then look.py ats on the two results files.",
+  "pairs": [
+    [
+      "chef",
+      "prezzo-italian-sous-chef"
+    ],
+    [
+      "sales",
+      "screwfix-retail-supervisor"
+    ],
+    [
+      "teacher",
+      "bruntwood-learning-development-partner"
+    ],
+    [
+      "school-leaver",
+      "las-iguanas-waiting-team-member"
+    ],
+    [
+      "mech-graduate",
+      "hays-graduate-mechanical-design-engineer"
+    ],
+    [
+      "backend-dev",
+      "alpaca-senior-software-engineer-agent-developer-platform"
+    ],
+    [
+      "office-senior",
+      "grace-gaming-office-manager-ftc-12-months"
+    ],
+    [
+      "nurse",
+      "nuffield-health-taunton-hospital-bank-staff-nurse-odp"
+    ],
+    [
+      "warehouse",
+      "cosentino-warehouse-operator"
+    ],
+    [
+      "marketing",
+      "dex-performance-marketing-manager"
+    ],
+    [
+      "driver",
+      "greenstar-hgv-class-1-adr-driver"
+    ],
+    [
+      "plumber",
+      "sureserve-heating-engineer"
+    ],
+    [
+      "care-worker",
+      "rushcliffe-care-limited-support-worker-beaumanor-beaumanor-c"
+    ],
+    [
+      "hr-advisor",
+      "mediq-uk-hr-resourcing-advisor"
+    ],
+    [
+      "site-manager",
+      "dara-people-ltd-construction-manager"
+    ],
+    [
+      "polyglot-dev",
+      "alpaca-senior-software-engineer-polyglot-dev"
+    ],
+    [
+      "pharmacy-technician",
+      "montu-uk-accuracy-checking-pharmacy-technician-full-time"
+    ]
+  ],
+  "counts": [
+    {
+      "name": "ends on the job wanted",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:looking for|seeking|in search of)\\b[^.]*\\b(?:role|position|post|job|opportunity)\\b\\.?\\s*$"
+    },
+    {
+      "name": "a number in the profile",
+      "in": "first",
+      "good": "some",
+      "pattern": "\\d"
+    },
+    {
+      "name": "a trait sentence alone",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)(?:^|[.!?] )(?:reliable|punctual|calm|friendly|organised|organized|flexible|discreet|dependable|hard-?working)\\b[^.!?]{0,60}[.!?]"
+    },
+    {
+      "name": "rates itself",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:strong|excellent|exceptional|outstanding|highly skilled|skilled|seasoned|accomplished|talented|expert|dedicated|experienced)\\b"
+    },
+    {
+      "name": "opens on years",
+      "in": "first",
+      "good": "any",
+      "pattern": "(?i)^[^.]{0,80}\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b[^.]{0,12}\\byears\\b"
+    },
+    {
+      "name": "names itself as the job's",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:applicant|applying|candidate|ideal fit|perfect fit|well[- ]suited|right fit)\\b"
+    }
+  ]
+}

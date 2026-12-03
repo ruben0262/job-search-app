@@ -106,9 +106,19 @@ _TELLING_TAIL = re.compile(r"(?i),\s*(?:demonstrating|showcasing|highlighting|un
 _ABOUT_APPLYING = re.compile(r"(?i)\b(?:applicant|applying|candidate)\b")
 # A CV names nobody: one called its owner "he" from their first name (2026-11-11).
 _THIRD_PERSON = re.compile(r"\b(?:he|she|him|his|her|hers)\b", re.IGNORECASE)
+# Outside the profile the person is "he" or "she" only where a sentence starts on it. A pronoun inside a
+# bullet is somebody else's ("took on an apprentice and saw him through Level 3"): all four that the check
+# found in the 662 English CVs the bench had kept were, each a second call for nothing (2026-12-02).
+_THIRD_PERSON_OPENS = re.compile(r"(?:^|[.!?]\s+)(He|She)\b")
 # A length of experience the model worked out itself ("over two years"), which their documents never said.
-_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
-_YEARS_SAID = re.compile(rf"(?i)\b(\d+|{'|'.join(_WORDS)})\+?\s+years?\b")
+# The numbers people write as words: `build.numbers_not_in` knows them as figures too.
+NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+                "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+                "twenty")
+# "4.5 years" is one length and "four and a half years" is the same one: read as "5 years", a title line's
+# "4.5 years commercial Python" was said back as worked out (2026-12-03).
+_YEARS_SAID = re.compile(rf"(?i)(?<![\d.,])\b(\d+(?:[.,]\d)?|an?|{'|'.join(NUMBER_WORDS)})\+?"
+                         r"(\s+and\s+a\s+half)?\s+years?\b")
 # A role still held, by how its dates end: "Mar 2021 – Present", "2019 – heute", "2020 – jelenleg".
 STILL_HELD = re.compile(r"(?i)\b(?:present|current|now|today|since|heute|aktuell|seit|pr[ée]sent|aujourd|"
                         r"depuis|actualidad|presente|desde|attuale|dal|jelenleg|napjainkig|obecnie|heden|nu)\b")
@@ -205,12 +215,18 @@ def bullets(body: str) -> list[str]:
 
 def cv(body: str, sources: str = "") -> list[str]:
     """What is wrong with a CV, each as the instruction that fixes it. `sources` are their documents and
-    the posting, where a stated length of experience must come from."""
+    the posting, where a stated length of experience must come from, and whose own turns of phrase are
+    theirs to use. A CV is held to the AI-language list as a letter is (owner, 2026-12-02: "the cv still has
+    a human language and ai work is not detected"): none of the 456 English CVs the bench had kept had a hit,
+    so it costs nobody a second call until a wording or a model starts writing that way."""
     items = bullets(body)
     found = [*_order(body), *_long(items)]
     if is_english(body):
-        found += [*_words_of(text(_SKILLS.sub("", body))), *_profile(text(" ".join(_PROFILE.findall(body))),
-                                                                     sources), *_bullets(items)]
+        prose = text(_SKILLS.sub("", body))
+        summary = text(" ".join(_PROFILE.findall(body)))
+        found += [*_words_of(prose, summary), *_profile(summary, sources), *_bullets(items)]
+        if said := ai_language(prose, but=sources):
+            found.append(_reads_as_ai(said))
     else:
         found += _headings(body)
     return found
@@ -243,19 +259,20 @@ def _long(items: list[str]) -> list[str]:
     return []
 
 
-def _words_of(prose: str) -> list[str]:
+def _words_of(prose: str, summary: str) -> list[str]:
     found = [_said(words)] if (words := cliches(prose)) else []
     if first_person(prose):
         found.append('It says "I", "my" or "me". A CV never does.')
-    if match := _THIRD_PERSON.search(prose):
-        found.append(f'It calls them "{match.group(0)}". A CV uses no pronouns for the person.')
+    if match := _THIRD_PERSON.search(summary) or _THIRD_PERSON_OPENS.search(prose):
+        found.append(f'It calls them "{match.group(match.lastindex or 0)}". A CV uses no pronouns for the '
+                     "person.")
     return found
 
 
 def _profile(summary: str, sources: str) -> list[str]:
     found = []
-    stated = {_number(each) for each in _YEARS_SAID.findall(sources)}
-    if worked_out := [each for each in _YEARS_SAID.findall(summary) if _number(each) not in stated]:
+    stated = _lengths(sources)
+    if worked_out := [written for length, written in _lengths(summary).items() if length not in stated]:
         found.append(f'The profile says "{worked_out[0]} years", which their documents do not. Leave the '
                      "length of their experience to the dates.")
     if match := _ABOUT_APPLYING.search(summary):
@@ -304,8 +321,7 @@ def letter(body: str, *, company: str, posting: str = "") -> list[str]:
         found.append(f"It says {', '.join(repr(p) for p in phrases)}, which could end anybody's letter. Say "
                      "something only they could.")
     if said := ai_language(flat, but=posting):
-        found.append(f"It says {', '.join(repr(each) for each in said)}, which reads as written by AI. "
-                     "Say it the plain way this person would.")
+        found.append(_reads_as_ai(said))
     if prose and not any(_ASKS_TO_MEET.search(part) for part in prose[-2:]):
         found.append("The letter has no closing paragraph that asks to meet. End it with one, before the "
                      "sign-off.")
@@ -417,12 +433,28 @@ def letter_words(body: str) -> int:
 
 
 def _number(word: str) -> str:
-    return str(_WORDS.index(word.lower()) + 1) if word.lower() in _WORDS else word
+    return str(NUMBER_WORDS.index(word.lower()) + 1) if word.lower() in NUMBER_WORDS else word
+
+
+def _lengths(prose: str) -> dict[str, str]:
+    """Each length of time `prose` states in years, as a figure ("4.5" for "four and a half"), with how it
+    is written there."""
+    found: dict[str, str] = {}
+    for number, half in _YEARS_SAID.findall(prose):
+        # "a year on a graduate scheme" is their "1 year".
+        figure = "1" if number.lower() in ("a", "an") else _number(number).replace(",", ".")
+        found.setdefault(f"{figure}.5" if half else figure, f"{number}{half}")
+    return found
 
 
 def _said(words: list[str]) -> str:
     return (f"It uses {', '.join(repr(w) for w in words)}, which describe nothing. Say the specific thing "
             "instead.")
+
+
+def _reads_as_ai(said: list[str]) -> str:
+    return (f"It says {', '.join(repr(each) for each in said)}, which reads as written by AI. Say it the "
+            "plain way this person would.")
 
 
 def _quote(part: str) -> str:

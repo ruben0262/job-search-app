@@ -14,6 +14,439 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-03, afternoon — The CV wording v45 is live: one page in code too, and the landing page's ATS figure counts seven checks
+
+The owner, on the round-three report below: "yes make v45 live, count the seven checks". Then, while it was
+being done: "commit when done, for now we only need haiku optimization".
+
+**The wording.** `libs/prompts/write_cv.md` is v45, byte for byte (version `7a987d8e5d3b`). The wording it
+replaces, v12, live since 2026-11-15 (`6fcbbabfca70`), is kept as
+`libs/scaffolds/history/write_cv.2026-12-03.pre-v45.md`; v24, the draft v45 was read against, is in history
+with the others, and `scripts/cvlab/variants/` is empty again. What v45 writes and how it was read is the entry
+below: a bold title line of what a recruiter screens for, two or three plain sentences with a result said whole,
+a point backed under its job where their documents say more and made once where they do not, no job named that
+is not theirs, Experience straight after the introduction, one page.
+
+**One page, in code as in the wording.** `build.MAX_PAGES` was 2 for a CV, so the worker would have passed a
+second page the wording now forbids. It is one number, 1, for a CV and a letter. A few lines that reach a second
+page are still taken up by drawing the look slightly smaller (`pdf.fitted`); what no smaller drawing takes up is
+said back once, a few lines as "only a few lines reach page 2" and a fuller page as "it must fit on 1"
+(`build.feedback`, which now takes whether the page spilled; `build.problems` no longer does). The bench's ATS
+`pages` check reads the same constant, so it cannot pass what production sends back. Of the 34 CVs measured
+below none needed it: every one is a page as designed, in the look it was written for.
+
+**The ATS figure: 261 of 272, on the seven checks.** A CV now names no job that is not the person's, so the
+posting's title is on the page only where it is theirs. That check alone depends on what the person has done;
+the owner's decision is that the figure counts the other seven (text read whole, name first, headings in order,
+Experience and Education, contact, dates in one form, pages) and the title is counted beside it.
+
+| every CV drawn in each of the eight looks | passed all seven | the posting's title on the page |
+|---|---|---|
+| Claude Haiku 5.5, 17 CVs | 125 of 136 | 8 of 17 |
+| ChatGPT's Sol, 17 CVs | 136 of 136 | 9 of 17 |
+| both | **261 of 272 (96.0%)** | 17 of 34 |
+| the wording before, all eight checks, 2026-11-16 | 285 of 288 | every CV |
+
+- The landing page therefore says "96% passed all official ATS checks." where it said 99%
+  (`dashboard_routes.ATS_MEASURED`, served only while the live wording is the one measured; above the owner's
+  95.3%). Its words are unchanged.
+- **The eleven that failed are two CVs, both Haiku's.** Eight are one driver's CV in every look: his licences
+  keep their section with their validity as he gives it ("Valid until 07.02.2029"), and the bench's dates check
+  reads every dated entry, where its own description says jobs and courses. Three are the longest CV (twenty-six
+  years in an office), written for Meridian's page and redrawn in the three looks whose page holds fewest words,
+  where it runs a few lines over; written for Halcyon, the tightest, it was a page (entry below). The site writes
+  a CV for the look it is drawn in, so the second does not happen to a person, and the first is the check and
+  not the CV. **Both were left counted as failures**: the figure is what the bench reads today. With the dates
+  check reading jobs and courses only it is 269 of 272, and Haiku's 133 of 136; that change moves a public
+  figure, so it is the owner's to ask for.
+- **How it is counted, so that it can be counted again**: the look `scripts/cvlab/looks/cv-ats.json` (the
+  seventeen English pairs of `cv` and `cv-held`, seven of them people no wording was tuned on; English because
+  the sections check looks for Experience and Education under those words), `look.sh cv-ats live haiku
+  --dry-run --every-look`, the same for `sol`, then `look.py ats` on the two results files. `run.ATS_BESIDE`
+  names the check left out.
+- Sol's thirteen missing CVs were written for this before the owner's second message (first document 22,776
+  tokens in against 21,332 kept; 838 tokens out and 22.5 s a CV, as live's). Nothing more is run on Sol.
+
+**A test that held the old wording.** One test in `tests/test_docgen.py` asserted that the live prompt contains
+"in the posting's own title": a pin on a prompt's words (§2), and on the very thing the owner decided against.
+It keeps what it tests of the site, that the prompt is told the picked look's own page, under a name that says
+so.
+
+**What the first drafts cost.** Sent back by production's checks: Haiku 2 of 17 ("my" once, a verb opening two
+bullets once), Sol 2 of 17 (a verb twice); v12 was 1 of 17 on Haiku. Nothing invented, no hit on the AI-language
+list, on either. Haiku 12,679 tokens out and 51 s a CV (v12: 10,520 and 43 s).
+
+**In German, the headings.** Written eight times for the German electrician on Haiku, v45's wording headed two
+CVs "Experience, Skills, Education" over German text; eleven CVs by the other drafts and v12 had none.
+Production's check (`checks._headings`, 2026-11-14) says exactly that back, so it costs those people a second
+call and reaches nobody as written. Seven of the eight also kept his own "04/2021 – heute" where v12 wrote
+"Apr 2021 – heute". The Hungarian and Polish CVs were headed in their language by both writers.
+
+**Raised, for the owner.**
+- *The dates check* (above): mend it to jobs and courses, and the figure is 99%. Recommended; not done.
+- *`MAX_PAGES` stays a constant*, not a setting in Admin: the wording says "one page, always", and a setting
+  beside it would be a second place for the same fact to be changed in.
+- *Affinda's credits have expired* ("no_parsing_credits"): the one outside parser the bench has could not read
+  the driver's CV, which would have settled whether a real parser minds a licence's validity.
+
+**Not run.** The reviewers of §3b gates 2 and 9. The outside checkers (Affinda refused, as above; ResyMatch not
+asked). A blind read of v45 itself (v44's stands for it, two words apart) and of the CVs not in English. More
+than one sample a pair in English. What a writer does when told a CV "must fit on 1": no CV here ran over.
+
+**Gates.** `scripts/gates.sh`: import boundaries, ruff, the schema, the API's contract (unchanged) and the site's build
+passed; `affected: 91 of 93 test files`, 2,044 passed, 5 skipped (the five that need a Stripe test key). No
+test reaches the skill's two documents, `CHANGELOG.md` or `ROADMAP.md`. In a scratch worktree the four page
+tests were shown failing with a CV still allowed two pages, and the ATS count's test against the bench as it
+was committed.
+
+## 2026-12-03 — The CV, round three: reinforce, not repeat. v45 reads level with the best and says two fifths fewer things twice
+
+The owner, on the night's report: "no there's no need to write an applying for line in the intro. repetiion
+means that we don't need to repeat ourselves with the same point, we can reinforce, but not repeat thats it. v37
+is good, but if we can improve it then its even better". So: no reference line, by code or by the writer; a
+point may be made at the top and backed lower down with more, never said again the same way; and v37 (the
+person's own title on top, results kept under their jobs) is the one to build on.
+**`libs/prompts/write_cv.md` is still untouched**: `scripts/cvlab/variants/v45.md` waits for a yes or no, and
+v24 stays beside it as the wording it was read against. Nine more drafts are in `libs/scaffolds/history/`.
+
+**What "reinforce, not repeat" turned out to need.** Four ways were tried before one held (Haiku at medium, seven
+CVs each, then the full read):
+
+| | what the wording said | what it wrote |
+|---|---|---|
+| v38 | the bullet "tells it whole ... in other words" | no less repetition |
+| v39 | the profile "names a result by its figure and a piece of work in three or four words" | runs of five words shared by top and bullets 0.6 a CV, evidence kept; a blind reader: "'Carriers added in five days' means nothing until the first bullet", "'Food cost fell from 34% to 29%' has nobody doing it" (below v24 in 14 of 17) |
+| v40 | full sentences; "the bullet is never the profile's sentence again" | the bullets lost what the profile had said |
+| v41 | the bullet keeps the whole fact "in other words than the profile's" | synonyms: "Unlock and lock up the store on Sundays", "Count up the tills" |
+| **v42 to v45** | "A point the profile makes is backed under its job where their documents say more about it: that bullet keeps the fact with its figures and adds how it was done, at what scale, with whom. Where they say no more, the point is made once, in the profile, and is not a bullet too. Nothing is said a second time, in the same words or in others." | a chef's "cut food cost from 34% to 29%" at the top, and under the job the re-costing, the supplier and the waste sheets with the figures; a sales assistant's three strongest facts at the top once, the rest as bullets |
+
+A fact their documents say more about can be reinforced. A fact they say no more about can only be said once.
+That is the whole of it, and no wording that ignored the difference worked.
+
+**What else v45 is** (from v37): the title line is what a recruiter files them under and screens for, in two or
+three parts: what they are (the posting's own title when it is honestly theirs, else their own), how long, and
+what they hold that the posting screens for; "a result is never put here: it needs a sentence to mean anything".
+The profile is two or three full sentences in their own voice, under 50 words, a result said whole; for a change
+of field the work that carries over comes first and a clause says the move plainly. A registration or licence
+the posting requires keeps its section under the profile, with its dates (v44's "with its number and dates"
+printed a driver's licence number on his CV; v45 is v44 without those two words). Experience, then Projects,
+Skills as names, Education; one page always.
+
+**Read blind** (a fresh reader, 23 sets of three under their posting; v44, which is v45 but for those two words):
+
+| | live | v24 | v44 |
+|---|---|---|---|
+| Haiku, 17 sets: ranked first | 0 | 9 | **8** |
+| mean place; the first six seconds of 10; the order of the page of 10 | 2.94; 4.9; 5.1 | 1.47; 7.5; 8.5 | 1.59; 7.2; 8.7 |
+| facts the reader counted said twice, a CV | 3.9 | 4.0 | **2.4** |
+| above live | | 17 of 17 | 16 of 17 |
+| first, among the seven people no wording was changed for | 0 | 3 | 4 |
+| Sol, 6 sets: ranked first | 0 | 4 | 2 (above live in 6 of 6) |
+
+Thirteen of the seventeen firsts on Haiku were called close. The reader of v44: "says each fact once and leads
+on supervising"; "the bold line answers the posting's licence list faster than prose"; "shows the four required
+tickets in the bold first line". Against it: "4.5 years" in the bold line "against a posting that asks for
+five"; a broken second sentence twice; a result left only in the summary; a thin page for a school leaver, the
+one set where live came above it. Three title-line wordings before it had each been ranked below v24 in 13 or 14
+of 17 (v34, v36, v39): this one is level.
+
+**The filters** (Haiku, the 17 English pairs; v44 and v45 are each a full writing, 34 CVs between them):
+
+| | live | v24 | v44 | v45 |
+|---|---|---|---|---|
+| first drafts production's checks would send back | 1 | 1 | 2 | 2 |
+| numbers in no document of theirs; hits on the AI-language list | 0; 0 | 0; 0 | 0; 0 | 0; 0 |
+| one page in the look written for | 17 | 17 | 17 | 17 |
+| the four longest written in Halcyon: one page, not drawn smaller | 1 of 4 (three drawn smaller) | 3 of 4 on one page | 4 | 4 |
+| the seven ATS checks that do not ask for the posting's title | 17 | 15 | 16 | 16 |
+| the posting's title on the page | 17 | 7 | 9 | **8** |
+| bullets under the jobs that only name a duty, a CV | 0.35 | 0.41 | 0.12 | 0.06 |
+| bullets that only say the top of the page again, a CV | 0.24 | 0.59 | 0.18 | 0.29 |
+| runs of five words shared by the top and the job's bullets | 3.5 | 8.4 | 3.5 | 3.3 |
+| tokens out; seconds | 10,520; 42.6 | 10,829; 43.3 | 12,890; 52.3 | 12,679 (+2,159 ± 744); 51.3 |
+
+On Sol (six English pairs) v45 has nothing sent back, nothing invented, one page, the seven checks in every look,
+no bullet that only says the top again, and live's cost (21,626 tokens in, 820 out, 22 s).
+
+**What it costs, said plainly.** *The title check.* With no job named that is not theirs, the posting's title
+is on the page in 8 of 17 CVs: wherever the job is the person's own (a nurse, a plumber, a graduate, an office
+manager), and not for a step up or a change of field. All eight ATS checks therefore pass in 8 of 17, where live
+passes 17: this is the owner's choice of 2026-12-02 and 03 as measured, and the landing page's "99% passed all
+ATS checks" cannot be said of this wording as that figure is counted. The other seven pass in 16 of 17 (the miss
+is the bench taking a driving licence's "valid until" for a job's dates). *Time.* About 9 seconds and 2,200
+tokens more a CV on Haiku. *First drafts sent back*: 4 of 34 against live's 1 of 17 ("my" twice, a verb opening
+two bullets twice), each a second call. *A school leaver's page* is thinner than live's and read worse.
+
+**Changed in the code.** `services/docgen/checks.py`: the years check reads "4.5 years" as their "four and a half
+years" and "1 year" as their "a year" (each had been said back as a length nobody stated). Tests for both, shown
+failing on the commit before. Gates: `affected: 91 of 93 test files`, 2,043 passed, 5 skipped; no test reaches
+the skill's two documents, `CHANGELOG.md` or `ROADMAP.md`.
+
+**Not run.** A blind read of v45 itself (v44's stands for it: two words apart, and those in a section the reader
+is not shown differently). The reviewers of §3b gates 2 and 9; outside checkers. More than one sample a pair,
+though v44 and v45 are in effect two samples of one wording and agree. The CVs not in English were read by the
+session only (no lack named, no Go claimed; one German CV came out with English headings, which production's
+check says back). Every top block of v44 and v45 was read against the person's record; three times in this work
+a claim I took for invented was in the record after all, each time a search that had cut the line.
+
+**On the way.** The laptop slept through a run overnight (the first-document guard stopped it; later runs held a
+sleep inhibitor). `build.MAX_PAGES` still lets a CV be two pages: with a wording that says one page always, it
+should say 1. The bench's dates check looks at every dated entry, a licence's too, where its own description
+says jobs and courses.
+
+---
+
+## 2026-12-02, night — The CV again: a title line, one page in every look, nothing said twice; and what a reader made of each
+
+The owner, on the evening's report: "lets find out where we should be, and where we are now, and lets try to
+bridge that gap ... how the recruiter is looking and viewing it, maybe some reverse engineering"; "ideally we
+should get great titles, ats title check should pass, repetition should not occure we have a limited amount
+space on the page so we need to make every word count starting with a strong intro, we can spill 1-2 lines
+over, but we need to remain on one page". So the title check stays in the ATS checks (the evening's proposal to
+count seven was not taken). **`libs/prompts/write_cv.md` is still untouched.** Three wordings are in
+`scripts/cvlab/variants/` (v24, v36, v37) and eleven more drafts went to `libs/scaffolds/history/`.
+
+**How a recruiter reads the page, from what was read.** Top down, in seconds: the name, what to file the person
+under, the latest title with its employer and dates, the one before, education, then a scan for the posting's
+words (TheLadders 2012; a recruiter's own account: "name, latest title, company, dates"). The line under the
+name is where a job title belongs: a headline "states what you bring", an objective "states what you want", and
+55% of recruiters search by job title (Jobscan's survey, a vendor's figure). A summary earns its lines only where
+a cold reader would have to guess the person's direction, and one "that repeats what the top Experience entry
+already says only delays" the read. In the 2018 eye-tracking study long sentences and missing headers sank CVs;
+bold titles and bulleted accomplishments carried them (as reported; the study itself could not be fetched).
+
+**Where the evening's wording stood against that** (v24): no title line, the title check passed in 6 of 17;
+an introduction of 50 to 60 words made of the first job's bullets, so the best fact is said twice (8.4 runs of
+five words shared by the introduction and the job's bullets, a CV); Skills listing duties the bullets had told;
+four headings for five lines at the foot; the longest CVs a line over in the smallest look.
+
+**What was built toward it, one step at a time** (Haiku at medium; each screened on seven CVs first):
+
+| | the step | what the read found |
+|---|---|---|
+| v26 | a title line: the profile's first line in bold, what they are, what they bring, one proof; the posting's title when it is honestly theirs, else their own "moving up to" or "moving into" it | title check 6 of 6, repetition down by two thirds; the profile under it a recap of the job list; an example taken from a panel person copied into his CV |
+| v27, v28 | the profile as "the case that the page below proves"; Skills as names, a bare duty joined or cut, one page always | better profiles; half as long again to think (15.5k tokens); a rule on small sections put a football captaincy under Experience |
+| v29, v30 | the title line without a word count, then "three parts, each two to six words" | the cost back to v24's with tight titles |
+| v31 to v34 | guards: the voice example, only work their documents show, no lack and no need named, Education always a section | v34: every ATS check in all eight looks 17 of 17, said twice 4.4 |
+| v35 | the profile back to one or two sentences of plain fact | strong tops, and the repetition back |
+| **v36** | a fact the profile has told in full is not a bullet as well: its bullet keeps only what the profile left out | below |
+| **v37** | v35 with the title line never naming a job that is not theirs, the posting's title left to a line code would write | below; screened on seven only |
+
+A title line needs no change to any look: it is `<strong>` and `<br>` inside the profile paragraph, drawn and
+read back in all eight (`pdf`, both PDF readers, the name still first).
+
+**The filters** (Haiku, the 17 English pairs of the `cv` and `cv-held` looks, one CV a pair):
+
+| | live | v24 | v34 | v36 |
+|---|---|---|---|---|
+| all eight ATS checks, in the look written for | 17 | 6 | 17 | **17** |
+| every check with the CV drawn in all eight looks | 17 | 3 | 17 | **17** |
+| the four longest written in Halcyon: one page | 4, three drawn smaller | 3 | 4, none smaller | **4, none smaller** |
+| first drafts production's checks would send back | 1 | 1 | 1 | 2 |
+| numbers in no document of theirs | 0 | 0 | 1 | 0 |
+| hits on the AI-language list | 0 | 0 | 0 | 0 |
+| bullets under the jobs that only name a duty, a CV | 0.35 | 0.41 | 0.00 | 0.18 |
+| runs of five words shared by the top and the job's bullets | 3.5 | 8.4 | 0.9 | **0.6** |
+| said twice in the same words, runs a CV | 12.1 | 17.4 | 4.4 | 4.5 |
+| words below the header | 298 | 309 | 281 | 278 |
+| tokens out; seconds | 10,520; 42.6 | 10,829; 43.3 | 13,527 (+3,007 ± 961); 55.1 | 14,642 (+4,122 ± 1,257); 59.5 |
+
+On Sol (six English pairs) v36 passes every ATS check in every look, has nothing sent back or invented, and
+costs what live costs (21,459 tokens in, 861 out, 23 s).
+
+**Read blind, three times more** (each a fresh reader, sets of three under their posting):
+
+| | live | v24 | the candidate |
+|---|---|---|---|
+| v34, Haiku, 17 sets: ranked first | 0 | 14 | 3 |
+| v36, Haiku, 17 sets: ranked first | 0 | 13 | 4 |
+| v36, mean place; the first six seconds of 10; facts the reader counted twice | 2.88; 5.2; 1.8 | 1.24; 7.8; 2.6 | 1.88; 6.9; 1.2 |
+| v36 above live | | | 15 of 17 on Haiku, 6 of 6 on Sol |
+| v36 on Sol, 6 sets: ranked first | 0 | 6 | 0 (second in all six) |
+
+And six sets of v24, v36 and v37 with its reference line shown: v24 first in 4, v37 in 2, v36 in none; v37
+above v36 in 5 of 6, most of them called close.
+
+**What the readers said, which is the finding.** A title line wins where the title is the person's own (v36 is
+first for the care worker, the driver, the nurse and the warehouse operator: "answers the licence-and-vehicle
+screen in one line"). Naming a job that is not theirs in it loses: "flags moving up to Senior with 4.5 years
+against a 5+ posting", "oversells a Saturday job". A fact moved out of its job into the introduction loses:
+"A keeps each result under the job where it was earned", "the job itself reads as reception and contracts". A
+profile that argues loses to one that states (v34: "a list of duties", "could be anyone's"; summing up across
+jobs also made two errors of fact). The reference line "Applying for: ..." makes no real difference to a reader
+("kinder than 'moving up to' written into the headline"), and harms a little where the title line under it
+says the same title. Every reader named the introduction repeating a bullet as the commonest fault of the CVs
+it ranked first, and ranked them first all the same.
+
+**So two of the owner's asks cost reading, as measured**: the posting's title in the first line where it is a
+step up, and no fact said twice. v36 does all that was asked and is above live on both writers; v24 is still
+read as the better CV. v37 is the way between (the person's own title on top, results kept under their jobs,
+the posting's title in a line code writes only where the page does not already say it), and it needs a decision
+before it is built: a new line in the CV's header, and whether "no repetition" means no fact twice or no
+sentence twice. ROADMAP item 59.
+
+**What got worse, and what did not move.** v36 takes about 17 s and 4,000 tokens longer on Haiku than live (no
+more on Sol). Its jobs are thinner where the introduction took their best fact. One result was tied to the
+wrong cause in a v36 profile (a rise in bookings set beside offline conversions; theirs gives it to lead
+scoring), and "Nurse in charge on nights" stands in a title line for about twice a month. Third person slips
+into a profile now and then under a title line (v34 4 of 17, v37 1 of 6; v36 none).
+
+**Changed in the code.**
+
+- `services/docgen/build.py`: a number they wrote as a word is theirs as a figure (`numbers_not_in`: "two days
+  a week" is "2 days", "four and a half" is "4.5" or a Polish "4,5"); a range of years in a job's dates is set in
+  the form a parser takes (`_years_in_form`: "2023–24", "2019-2021", "2022 to 2023").
+- `services/docgen/checks.py`: `NUMBER_WORDS` to twenty ("fourteen years in pharmacy" was said back as "14
+  years"); the pronoun check looks in the profile and at the start of a sentence, since all four it found in
+  662 kept English CVs were somebody else ("took on an apprentice and saw him through").
+- `scripts/cvlab/look.py`: a title line shown on its own line, its words and the profile's counted apart, bare
+  duty bullets counted under the jobs alone; `looks/cv-long.json`.
+
+Tests, each shown failing on the commit before: a number written as a word; a range of years; a pronoun in a
+bullet and one that opens a sentence; "14 years" for their "fourteen"; the look's title line and its count of
+bare bullets. Gates: `affected: 91 of 93 test files`, 2,043 passed, 5 skipped; no test reaches the two skill
+documents, `CHANGELOG.md` or `ROADMAP.md`.
+
+**Not run.** The reviewers of §3b gates 2 and 9, and outside checkers. v37 on more than seven CVs, on Sol, in
+every look, on people it was not written for. The reference line itself (not built: shown to the reader as a
+note). A blind read of the CVs not in English. More than one sample a pair: a wording's own two runs differed
+by as much as two neighbouring wordings did (bare bullets 0.06 and 0.18 a CV for v32 and v33). Every top block
+of v36 was read against the person's record; its bullets were not all traced.
+
+**Found on the way, not changed** (`CLAUDE.md` §5). `build.MAX_PAGES` lets a CV be two pages: a wording that says
+one page always needs it to say 1, or the prompt and the check disagree. The years check takes "Nine years"
+for their "nine in community pharmacy" as worked out. The number check takes "classes 2 to 6" for their 2 to
+6.2 as invented.
+
+---
+
+## 2026-12-02, evening — The CV's introduction and the order of its page: two wordings measured against the live one, neither made live
+
+The owner: "further optimize the CV prompt ... in terms of accuracy, quality and how strong we sell the users";
+"a more powerful introduction written for each user ... we don't need to include the job title of the job";
+"experience and projects should come first", then skills, education and languages, on one page, by research;
+the CV to pass what the letter passes, ATS and AI language; "you're the one analysing", with "quick tests to
+filter through bad prompt versions" before fuller ones. Worked as `CLAUDE.md` §3c and the `prompt-lab` skill
+say. **`libs/prompts/write_cv.md` is untouched** (v12, `6fcbbabfca70`): two wordings wait for the owner's yes
+or no in `scripts/cvlab/variants/`, and nine drafts not offered are in `libs/scaffolds/history/` with their rows.
+
+**What a CV is for, researched first.** Recruiters give a CV about six seconds, and an eye-tracking study of
+thirty of them (TheLadders, 2012, read in the original) found almost 80% of that on six things: the name, the
+current title and employer, the previous title and employer, the dates of both, and education; after those
+they "did little more than scan for keywords". A Skills block between the introduction and the first job
+stands in front of four of the six. UK, German and Europass convention put work before skills, as do the
+templates most used in tech. On Skills before or after Education there is advice and no experiment. Projects:
+a section of their own only for what was made outside any job and is evidence for this one. A summary is
+skipped when it could open anyone's CV, and objective lines ("Looking for ...") are called out of date.
+
+**What the live wording does** (the 121 English CVs it has written for the bench, both writers, 26 of them
+today): 107 introductions end "Looking for a <the posting's title> role."; the first sentence is who they are, their years and their duties,
+with the fact that sells second or in the last bullet; a trait stands as a sentence ("Reliable and punctual.");
+Skills comes before the first job.
+
+**The wordings, one change at a time** (Claude Haiku 5.5 at medium, as production writes a CV):
+
+| | what it is | what the read found |
+|---|---|---|
+| v15 | the order: Profile, Experience, Projects, Skills, Education; Projects is what they made outside a job | followed in every CV; a blind reader put it above live in 10 of 10 sets on the order alone |
+| v16 | v15 and rules for the introduction (claim first, proof, what sets them apart) | openings still began "with four years in"; one closed on a wish the job cannot meet |
+| v17 | v15 and a step of the plan that chooses the opening: the one thing that would make this employer read on | "who runs the pass two days a week when the sous chef is off"; first in 6 of 10 blind sets |
+| v18 | v17, called by the posting's title when it is honestly theirs, the job named as the step in a step up | first in 4 of 10; the reader's weakest sentence was the one naming the job |
+| v19, v20, v25 | the naming sentence reworded; "the bullet never says the profile's sentence again" | worse closings; a fact changed so as not to be said twice ("Run the pass on Saturdays"); thinner profiles |
+| **v23** | v18's line: for a step up the last sentence names the job, under ten words | below |
+| **v24** | the job never named unless it is their own title; for a step up the last sentence may say what work they are moving to | below |
+
+Both finalists also carry: a project's dates in the one form, no bullet for a project whose title says all
+there is, no lack named ("a course under way is given with the date they expect to finish, and no more"), and
+in the final check "what they shared is still shared, what rose is not what they raised, and what they do now
+and then is not said as always". v12's sentence that ended every profile on the job wanted is gone from both.
+
+**Read by a fresh reader who did not know which was which** (`look.py blind --kind cv`; each set under its
+posting; 17 English sets of three: the ten of the `cv` look and seven people no wording was changed for):
+
+| Haiku, 17 sets | live | v23 | v24 |
+|---|---|---|---|
+| ranked first | 0 | 5 | **12** |
+| above live | | 16 of 17 | **17 of 17** |
+| mean place of three | 2.94 | 1.76 | 1.29 |
+| the first six seconds, of 10 | 5.1 | 6.7 | 7.3 |
+| the order of the page, of 10 | 5.3 | 8.0 | 7.8 |
+| sentences of the introduction it would change | 1.8 | 1.1 | 0.7 |
+| first, among the seven held out | 0 | 0 | 7 |
+
+Of v23's closing sentence the reader said "tells a reader hiring a senior that this is not one yet", "says
+nothing", "spends its last sentence asking for the step up". On ChatGPT's Sol (six English sets of two, a third
+reader): v24 first in 6 of 6, each called clear, six seconds 7.2 against 5.2. v23 was not written on Sol.
+
+**The filters** (17 English pairs on Haiku; one CV a pair):
+
+| | live | v23 | v24 |
+|---|---|---|---|
+| first drafts production's checks would send back | 1 | 1 | 1 |
+| numbers in no document of theirs | 0 | 0 | 0 |
+| hits on the AI-language list | 0 | 0 | 0 |
+| hard hits of the `/no-ai-language` checker | 1 | 1 (a licence's date range) | 0 |
+| one page | 17 | 17 | 17 |
+| all eight ATS checks, in the look written for | 17 | 17 | **6** (the title 10, dates 2) |
+| the seven that do not ask for the posting's title | 17 | 17 | 15 |
+| drawn again in all eight looks, every check | 17 | 14 (a line spilled in three looks) | 3 |
+| written in Halcyon, the four with most to say, one page | 4 of 4 | 3 of 4 | 3 of 4 |
+| said twice in the same words, runs a CV | 12.1 | 16.8 | 17.4 |
+| tokens out, seconds | 10,520, 42.6 | 12,557 (+2,037 ± 775), 50.1 | 10,829 (+309 ± 923), 43.3 |
+
+Every fact of the 40 finalist CVs was looked up in the person's record: none is not theirs; one drops a
+"sometimes". The trap (a developer with Python and no Go, for an English and a Polish posting that want Go) is
+never called a Go developer by any wording or either writer. On Sol, six pairs: nothing sent back, nothing
+invented, one page, tokens 20,632 in and 799 out against 20,989 and 838; the title check fails 4 of 6 for v24.
+
+**What got worse, and what did not move.** The title check, for v24: it fails wherever the job is a step up or
+a change of field, because nothing now names a job that is not theirs. The introduction's best fact comes back
+in its bullet in nearly the same words (the reader's commonest fault in the CVs it ranked first, 14 of 17), more
+than under live. In the look that holds fewest words, a chef with five jobs ran a few lines onto a second page
+under both finalists, which production says back once. v23 thinks about 2,000 tokens longer. Bullets that are a
+bare duty ("Keep the warehouse clean and tidy.") did not move.
+
+**For the owner to decide** (ROADMAP item 59). v24 is the wording they asked for and the one both readers put
+first; its cost is the bench's ATS title check, and with it the landing page's figure as that is counted now.
+That check is the one of the eight that depends on what the person has done, against its own description
+("none of them depends on what the person has done"): the proposal is to count the seven a parser needs and to
+report the title beside them. v23 keeps all eight and reads second. Either way the landing page's "99% passed
+all ATS checks" is about v12 alone and comes off the page with any new wording until 36 CVs by both writers
+are measured in every look again (`ATS_MEASURED`).
+
+**Changed in the code.**
+
+- `services/docgen/checks.py`: a CV is held to the AI-language list as a letter is; a turn their own documents
+  or the posting use is theirs. None of the 456 English CVs the bench had kept, nor any written today, has a
+  hit, so it sends nothing back until a wording or a model starts writing that way.
+- `scripts/cvlab/look.py`: a look reads CVs (`cv_parts`: the profile first, then each section in its own
+  order; its line says the order, the ATS checks failed, what is said twice, the AI list), blinds them under
+  the posting they were written for (`--kind cv`, `--without`), gives back whatever a reader marked, shows the
+  `/no-ai-language` checker a CV's prose and not its dates, takes a phrase their own record has word for word
+  as theirs, and clears postings a look no longer names from its folder (a seventh CV was written in a round
+  of six).
+- `scripts/cvlab/looks/`: `cv-quick` (7), `cv` (12), `cv-held` (8), `cv-long` (4, for `--look halcyon`).
+- `.claude/skills/prompt-lab/references/cv.md`: what a CV is for, the targets, the mistakes, the reader's brief.
+
+Tests, each shown failing on the commit before in a scratch worktree: a CV in AI language is said back and
+their own documents' words are not; a CV look reads the introduction first and says the page's order; CVs are
+set side by side under their posting and a reader's marks come back by wording; a look's folder holds its own
+postings only. Gates: import boundaries, ruff, schema, contract and build passed; `affected: 91 of 93 test
+files`, 2,041 passed, 5 skipped; no test reaches the skill's two documents, which need none.
+
+**Not run.** The reviewers of §3b gates 2 and 9 (the owner: the session judges). Outside checkers (Affinda,
+ResyMatch). v23 on Sol. A blind read of the three CVs not in English (Polish, Hungarian, German: read by the
+session; no lack named, no Go claimed). More than one sample a pair. The landing page's figure for either
+wording. One run was lost to the laptop sleeping forty seconds in; the bench's first-document guard stopped it,
+and later runs held an idle inhibitor.
+
+**Found on the way, not changed** (`CLAUDE.md` §5): the pronoun check takes "saw him through Level 2" (a
+plumber's apprentice) for the person and would send that CV back; the number check takes a Polish "4,5" for
+their "four and a half" as invented; 182 of 2,493 dates in the CVs the bench has kept are in no form a parser
+takes ("2023–24", "2022 to 2023"), which code could set right for every writer.
+
+---
+
 ## 2026-12-02 — Admin: Storage and the archive's copy, stuck texts, account lists, a corpus to search; a Jobs page an alert broke
 
 The owner: storage is the limit now; show what the 21 days of jobs and the archive take, each day; copy the

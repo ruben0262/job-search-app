@@ -15,8 +15,9 @@ wordings tuned and measured carefully against the wrong idea of what a cover let
 wording (v41) that passed every target when its letters were read one by one, went live, and read worse than
 the one it replaced when the owner set their own two letters side by side. Read `references/cover-letter.md`
 for that case in full, including the targets and the mistakes list a letter is still read against, and
-`references/blind-read.md` before any decision between two wordings. For the CV or any other prompt the
-steps are the same and the lists are written anew.
+`references/blind-read.md` before any decision between two wordings. For the CV, `references/cv.md` holds
+what it is for, its targets, its mistakes and its reader's brief (2026-12-02). For any other prompt the steps
+are the same and the lists are written anew.
 
 ## The order, and why it is this order
 
@@ -169,10 +170,15 @@ The filters every candidate passes before it is offered to the owner:
 
 ## For a prompt that is not the cover letter
 
-The same eight steps. What has to be made first, and has not been yet:
+The same eight steps. The CV has its own since 2026-12-02 (`references/cv.md`): the looks `cv-quick` (seven
+CVs, to screen a wording before it is read on more), `cv` (twelve), `cv-held` (eight people no wording was
+changed for) and `cv-long` (the four with most to say, written with `--look halcyon` to see the page hold
+where it is smallest), a line a CV that says the order of its sections and what the ATS checks made of it, and
+`look.py blind --kind cv`, which shows the reader the posting above each set. For another prompt, what has to
+be made first:
 
 - **Its look**: `scripts/cvlab/looks/<name>.json` with `kind`, the pairs, and counts written from *its*
-  targets. For the CV: people whose uploads are thin, long, in two columns, in another language; the trap.
+  targets.
 - **Its targets and mistakes**, researched for that document (a CV is read by a parser and then by a person
   in six seconds, a help-chat answer by somebody stuck on a screen).
 - **Its filters**: for a CV `checks.cv`, invented numbers, and ATS in every look carry more weight than

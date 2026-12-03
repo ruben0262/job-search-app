@@ -277,7 +277,7 @@ def fitted(html: str, *, kind: str = "cv", headings: tuple[str, ...] = ()) -> tu
     """The page as a PDF, and what an ATS reads of it. A few lines alone on a last page are taken up here,
     by drawing the whole look slightly smaller (`FIT_SCALES`), and not by asking the model to cut them: 8 of
     36 first drafts were sent back for one spilled line each, a second call of about 45 seconds
-    (2026-11-14). A spill no scale takes up comes back as it was, for `build.problems` to say."""
+    (2026-11-14). A spill no scale takes up comes back as it was, for `build.feedback` to say."""
     document = render(html)
     report = inspect_pdf(document, kind=kind, headings=headings)
     for scale in FIT_SCALES if report.spilled else ():

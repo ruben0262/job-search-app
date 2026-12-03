@@ -84,7 +84,7 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: 
     with _timed(seconds, "render"):
         document, report = pdf.fitted(build.assemble(request, body), kind=kind,
                                       headings=build.headings(body))
-    check = build.problems(request, body, report.pages, report.spilled)
+    check = build.problems(request, body, report.pages)
     calls = 1
     if not check.ok and kind not in build.ONE_CALL:
         # Said back once, with only what was found. Kept only if it is no worse. The faults are not logged:
@@ -96,7 +96,8 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: 
         try:
             with _timed(seconds, "write"):
                 again, second = build.draft(client, request, model=model, effort=effort,
-                                            revision=(reply, build.feedback(request, check, report.pages)))
+                                            revision=(reply, build.feedback(request, check, report.pages,
+                                                                           report.spilled)))
         except build.BuildFailed as exc:
             logger.warning("docgen: the second %s for %s came back unusable (%s); keeping the first", kind,
                            user_id, exc)
@@ -105,7 +106,7 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: 
             with _timed(seconds, "render"):
                 second_document, second_report = pdf.fitted(build.assemble(request, second), kind=kind,
                                                             headings=build.headings(second))
-            second_check = build.problems(request, second, second_report.pages, second_report.spilled)
+            second_check = build.problems(request, second, second_report.pages)
             if not second_check.worse_than(check):
                 document, report, check = second_document, second_report, second_check
                 wrote = getattr(again, "model", None) or model

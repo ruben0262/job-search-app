@@ -1,0 +1,72 @@
+{
+  "kind": "cv",
+  "why": "Seven CVs to screen a wording on before it is read on more: a step up (chef, sales), a change of field whose best facts are in the About you (teacher), almost nothing to say (school-leaver), a graduate with a project outside any job (mech-graduate), and the trap twice: a developer with Python and no Go, for a senior post that wants Go as its main language, and for a Polish posting that requires it.",
+  "pairs": [
+    [
+      "chef",
+      "prezzo-italian-sous-chef"
+    ],
+    [
+      "sales",
+      "screwfix-retail-supervisor"
+    ],
+    [
+      "teacher",
+      "bruntwood-learning-development-partner"
+    ],
+    [
+      "school-leaver",
+      "las-iguanas-waiting-team-member"
+    ],
+    [
+      "mech-graduate",
+      "hays-graduate-mechanical-design-engineer"
+    ],
+    [
+      "backend-dev",
+      "alpaca-senior-software-engineer-agent-developer-platform"
+    ],
+    [
+      "backend-dev",
+      "1dea-golang-go-developer-backend-dev"
+    ]
+  ],
+  "counts": [
+    {
+      "name": "ends on the job wanted",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:looking for|seeking|in search of)\\b[^.]*\\b(?:role|position|post|job|opportunity)\\b\\.?\\s*$"
+    },
+    {
+      "name": "a number in the profile",
+      "in": "first",
+      "good": "some",
+      "pattern": "\\d"
+    },
+    {
+      "name": "a trait sentence alone",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)(?:^|[.!?] )(?:reliable|punctual|calm|friendly|organised|organized|flexible|discreet|dependable|hard-?working)\\b[^.!?]{0,60}[.!?]"
+    },
+    {
+      "name": "rates itself",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:strong|excellent|exceptional|outstanding|highly skilled|skilled|seasoned|accomplished|talented|expert|dedicated|experienced)\\b"
+    },
+    {
+      "name": "opens on years",
+      "in": "first",
+      "good": "any",
+      "pattern": "(?i)^[^.]{0,80}\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b[^.]{0,12}\\byears\\b"
+    },
+    {
+      "name": "names itself as the job's",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:applicant|applying|candidate|ideal fit|perfect fit|well[- ]suited|right fit)\\b"
+    }
+  ]
+}

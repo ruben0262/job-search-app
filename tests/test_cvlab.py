@@ -1270,6 +1270,136 @@ def test_a_look_prints_each_document_whole_and_marks_what_a_reader_should_see_fi
     assert "**Heating Engineer**" in printed, "the bold title is shown as bold"
 
 
+def _cv_page(profile: str, *sections: str) -> str:
+    """A written CV as the bench keeps it: the header code writes, then what the model wrote."""
+    return ('<html><body><div class="cv-header"><div class="cv-name">Sam Doe</div></div>'
+            f'<hr class="header-rule"><p class="profile">{profile}</p>{"".join(sections)}</body></html>')
+
+
+_CV_JOB = ('<div class="section"><div class="section-title">Experience</div><div class="entry">'
+           '<div class="entry-head"><span class="entry-title">Sales Assistant · Larkspur Home · Leeds</span>'
+           '<span class="entry-date">Sep 2022 \N{EN DASH} Present</span></div>'
+           "<ul><li>Open and close the store on Sundays.</li></ul></div></div>")
+_CV_SKILLS = ('<div class="section competencies"><div class="section-title">Skills</div>'
+              "<ul><li><strong>Tills:</strong> cashing up</li></ul></div>")
+
+
+def test_a_cv_look_reads_the_introduction_first_and_says_what_order_the_page_is_in(tmp_path, capsys):
+    """Owner, 2026-12-02: "we need a more powerful introduction", and "experience and projects should come
+    first". A CV's look reads the profile as its first part, so a count looks at the introduction alone, and
+    its line says the order of the sections: an introduction that ends by naming the job wanted is marked,
+    one that does not is not, and a CV with Skills above Experience shows it."""
+    from scripts.cvlab import look
+
+    stock = _cv_page("Sales assistant with four years in retail. Looking for a Retail Supervisor role.",
+                     _CV_SKILLS, _CV_JOB)
+    strong = _cv_page("Sales assistant who opens and closes the store on Sundays and hit 112% of target.",
+                      _CV_JOB, _CV_SKILLS)
+    assert look.cv_parts(strong) == [
+        "Sales assistant who opens and closes the store on Sundays and hit 112% of target.",
+        "EXPERIENCE\nSales Assistant · Larkspur Home · Leeds  [Sep 2022 \N{EN DASH} Present]\n"
+        "- Open and close the store on Sundays.",
+        "SKILLS\n- Tills: cashing up"]
+    # The dates' dash is a parser's form and no habit of the writer's: it is not shown to the checker.
+    assert "\N{EN DASH}" not in look.cv_prose(look.cv_parts(strong))
+    assert "Open and close the store" in look.cv_prose(look.cv_parts(strong))
+    # A title line, the profile's first line in bold, is shown on a line of its own.
+    titled = _cv_page("<strong>Sales Assistant | 4 Years | 112% of Target</strong><br>Open Sundays.", _CV_JOB)
+    assert look.cv_parts(titled)[0] == "**Sales Assistant | 4 Years | 112% of Target**\nOpen Sundays."
+    # Its line counts the bullets under the jobs that only name a duty, not a line of a list of certificates.
+    listed = _cv_page("x", _CV_JOB.replace("Open and close the store on Sundays.", "Lock up."),
+                      _CV_JOB.replace("Experience", "Certifications").replace("Open and close", "Passed"))
+    assert look.cv_line({}, look.cv_parts(listed), "")["bare bullets"] == "1"
+
+    slug = look.look("cv-quick")["pairs"][0][1]
+    rows = []
+    for person, page in (("chef", stock), ("sales", strong)):
+        rows.append({"variant": "v9", "candidate": person, "job": slug, "sample": 1, "model": "some-model",
+                     "prompt_version": "abc", "fault_list": [], "pages": 1, "bullets": 1, "said_twice": 0,
+                     "ats_score": 87.5, "ats_failed": ["title"], "invented_numbers": []})
+        kept = tmp_path / "some-model@medium" / "abc" / f"{person}__v9__{slug}__1.html"
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(page, encoding="utf-8")
+    (tmp_path / "results.json").write_text(json.dumps(rows), encoding="utf-8")
+
+    assert look.read("cv-quick", tmp_path / "results.json", "v9", tmp_path) == 2
+    printed = capsys.readouterr().out
+    head, stock_line, strong_line = ([cell.strip() for cell in line.split("|")]
+                                     for line in printed.splitlines()[:3])
+    marks = dict(zip(head, zip(stock_line, strong_line, strict=True), strict=True))
+    assert "!" in marks["ends on the job wanted"][0] and "!" not in marks["ends on the job wanted"][1]
+    assert marks["order"] == ("Skills > Experience", "Experience > Skills")
+    assert marks["ATS"] == ("87.5 title", "87.5 title")
+    assert "Looking for a Retail Supervisor role." in printed, "each CV is printed whole"
+
+
+def test_cvs_are_set_side_by_side_under_the_posting_they_were_written_for(tmp_path, capsys):
+    """A CV does not name the job it is for, so its blind reader is shown the posting above each set; a
+    cover letter kept beside the CVs is not one of them; and what that reader marked each CV for comes back
+    by wording, whatever it was asked to mark."""
+    from scripts.cvlab import look
+
+    person, slug = look.look("cv-quick")["pairs"][0]
+    versions = {"live": "aaa111", "next": "bbb222"}
+    for name, version in versions.items():
+        folder = tmp_path / "some-model@medium" / version
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{person}__{name}__{slug}__1.html").write_text(
+            _cv_page(f"The {name} wording wrote this.", _CV_JOB), encoding="utf-8")
+        (folder / f"{person}__{name}__{slug}__1.cover.html").write_text("a letter", encoding="utf-8")
+
+    assert look.blind(tmp_path, versions, tmp_path / "sets.md", tmp_path / "key.json", kind="cv") == 1
+    sets, key = (tmp_path / "sets.md").read_text(), json.loads((tmp_path / "key.json").read_text())["1"]
+    assert look.fixture(slug)["title"] in sets and "a letter" not in sets
+    assert "aaa111" not in sets and "bbb222" not in sets
+    for label in "AB":
+        assert f"The {key[label]} wording wrote this." in sets.split(f"### CV 1{label}\n")[1].split("###")[0]
+
+    answer = {"set": 1, "ranking": sorted("AB", key=lambda label: key[label] != "next"), "clear": True,
+              "six_seconds": {label: 9 if key[label] == "next" else 4 for label in "AB"}}
+    (tmp_path / "answers.json").write_text(json.dumps([answer]), encoding="utf-8")
+    found = look.unblind(tmp_path / "answers.json", tmp_path / "key.json")["some-model@medium"]
+    assert found["next"] == {"first": 1, "of": 1, "place": 1.0, "six_seconds": 9.0}
+    assert found["live"] == {"first": 0, "of": 1, "place": 2.0, "six_seconds": 4.0}
+    assert "next > live" in capsys.readouterr().out
+
+
+def test_a_looks_folder_of_postings_holds_that_looks_postings_only(tmp_path):
+    """A posting a look named once and names no longer was still read for it: the folder is the bench's
+    `--jobs-dir`, and the bench writes for every fixture in it (a seventh CV in a round of six,
+    2026-12-02)."""
+    from scripts.cvlab import look
+
+    (tmp_path / "left-over.json").write_text("{}", encoding="utf-8")
+    written = look.jobs("cv-quick", tmp_path)
+    assert sorted(tmp_path.glob("*.json")) == sorted(written)
+
+
+def test_the_sites_ats_figure_counts_every_check_but_the_title_which_is_said_beside_it(tmp_path):
+    """Owner, 2026-12-03: "count the seven checks". A CV names no job that is not the person's, so the
+    posting's title is on the page only where it is theirs: that check alone depends on what they have done,
+    and it no longer decides the share the landing page says. Every other check still does, in every look."""
+    from libs import templates
+    from scripts.cvlab import look
+
+    looks = [each.id for each in templates.of_kind("cv")]
+    rows = [{"candidate": "theirs", "ats_title": 1, "looks_failed": {}},
+            {"candidate": "a step up", "ats_title": 0, "looks_failed": {each: ["title"] for each in looks}},
+            {"candidate": "two faults", "ats_title": 0,
+             "looks_failed": {looks[0]: ["dates", "title"], looks[1]: ["pages"]}}]
+    (tmp_path / "haiku.json").write_text(json.dumps(rows[:2]), encoding="utf-8")
+    (tmp_path / "sol.json").write_text(json.dumps(rows[2:]), encoding="utf-8")
+
+    found = look.ats([tmp_path / "haiku.json", tmp_path / "sol.json"])
+
+    assert (found["passed"], found["of"], found["cvs"]) == (3 * len(looks) - 2, 3 * len(looks), 3)
+    assert found["failed"] == {"dates": 1, "pages": 1} and found["titled"] == 1
+    (tmp_path / "one-look.json").write_text(json.dumps([{"candidate": "unread", "ats_title": 1}]),
+                                            encoding="utf-8")
+    with pytest.raises(SystemExit, match="unread"):
+        look.ats([tmp_path / "one-look.json"])
+
+
 def test_two_wordings_are_set_side_by_side_unnamed_and_a_readers_ranking_is_given_back_by_wording(
         tmp_path, capsys):
     """Owner, 2026-11-28, of the wording made live the night before: "the v37 read much better". It had been

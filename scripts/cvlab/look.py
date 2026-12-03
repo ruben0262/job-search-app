@@ -4,10 +4,12 @@ profile examples"): the session reads every document against the targets written
 say which to read first. `CLAUDE.md` §3c; the method is the `prompt-lab` skill.
 
     scripts/cvlab/look.sh cover live haiku                    # write the look with one writer, then read it
+    scripts/cvlab/look.sh cv-quick live,v15 haiku             # a CV look: six people, to screen a wording
     python scripts/cvlab/look.py jobs cover <folder>          # the look's postings, as the bench's --jobs-dir
     python scripts/cvlab/look.py read cover <results.json> <variant> --out <the bench's --out> [--quiet]
     python scripts/cvlab/look.py blind <sets.md> <key.json> live=<version> v42=<version> --out <bench --out>
     python scripts/cvlab/look.py unblind <answers.json> <key.json>
+    python scripts/cvlab/look.py ats <results.json> [<results.json> ...]   # the site's ATS figure
 
 `blind` sets two or more wordings' documents for the same person and posting side by side, in an order
 shuffled set by set and with nothing that says which wording wrote which, for a fresh reader to rank (the
@@ -18,11 +20,14 @@ worse than v37 beside it (the owner, 2026-11-28).
 A look is `looks/<name>.json`: its pairs of a panel person and a posting fixture (`jobs/`, or
 `looks/postings/` for one that is in no other set), and its counts: a pattern, where it is looked for (the
 first paragraph, the last two, all of it) and whether a good document has some, none or any. A count is a
-reading aid, never a mark.
+reading aid, never a mark. A CV's first part is its profile and each part after it a section (`cv_parts`), so
+"first" is the introduction a recruiter reads in their six seconds; its line also says the order of its
+sections and what the ATS checks made of it.
 """
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import pathlib
 import random
@@ -69,6 +74,10 @@ def jobs(name: str, folder: pathlib.Path) -> list[pathlib.Path]:
         path = folder / f"{posting['slug']}.json"
         path.write_text(json.dumps(posting, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         written.append(path)
+    # A posting the look named before and names no longer is not read for it: left in the folder, it was
+    # (the CV look's Polish posting stayed in a round of six, 2026-12-02).
+    for stale in set(folder.glob("*.json")) - set(written):
+        stale.unlink()
     return written
 
 
@@ -76,6 +85,67 @@ def paragraphs(page: str) -> list[str]:
     """A written letter's paragraphs between the greeting and the sign-off, a bold run as `**…**`."""
     marked = re.sub(r"(?s)<strong>(.*?)</strong>", r"**\1**", page)
     return run.letter_text(marked).split("\n\n")[1:-1]
+
+
+_CV_PROFILE = re.compile(r'(?is)<p class="profile">(.*?)</p>')
+_CV_SECTION = re.compile(r'(?is)<div class="section-title">(.*?)</div>(.*?)(?=<div class="section-title">|$)')
+_CV_LINE = re.compile(r'(?is)<span class="entry-title">(.*?)</span>|<span class="entry-date">(.*?)</span>'
+                      r'|<li\b[^>]*>(.*?)</li>|<p class="entry-desc">(.*?)</p>')
+
+
+# A title line: the profile's first line in bold, then a line break (the CV wordings from v26, 2026-12-02).
+_CV_TITLE = re.compile(r"(?is)^\s*<strong>(.*?)</strong>\s*(?:<br\s*/?>\s*)+(.*)$")
+
+
+def cv_parts(page: str) -> list[str]:
+    """A written CV as its reader meets it, below the header: the profile, then each section under its
+    heading, with a job's title and dates on a line and a bullet a line. The order is the CV's own. A
+    profile that opens on a title line shows it in `**…**` on a line of its own."""
+    body, plain = run.body_of(page), run.build.checks.text
+    profile = _CV_PROFILE.search(body)
+    titled = _CV_TITLE.match(profile.group(1)) if profile else None
+    parts = [f"**{plain(titled.group(1))}**\n{plain(titled.group(2))}" if titled
+             else plain(profile.group(1)) if profile else ""]
+    for heading, inside in _CV_SECTION.findall(body):
+        lines = [plain(heading).upper()]
+        for title, dates, bullet, note in _CV_LINE.findall(inside):
+            if title:
+                lines.append(plain(title))
+            elif dates:
+                lines[-1] += f"  [{plain(dates)}]"
+            else:
+                lines.append(f"- {plain(bullet)}" if bullet else plain(note))
+        parts.append("\n".join(lines))
+    return parts
+
+
+# A bullet this short names a duty and says nothing of it ("Keep the warehouse clean and tidy."), a blind
+# reader's second commonest fault in the CVs it ranked first (10 of 17, 2026-12-02). Counted, not judged.
+BARE_BULLET_WORDS = 7
+_WORK_HEADING = re.compile(r"(?i)experience|employment|work|career|projects")
+
+
+def cv_line(row: dict, parts: list[str], posting: str) -> dict[str, str]:
+    """What a CV's line says beside the look's counts: the order of its sections, the words of its title
+    line and of the profile under it, its bullets and how many of them are a bare duty, what is said twice
+    in the same words, what the ATS checks failed (in the look it was
+    written for, and in every look where the run drew them), the numbers found in no document of theirs, and
+    its hits on the AI-language list, which production holds a letter to and the bench a CV too."""
+    said = run.build.checks.ai_language(" ".join(parts).replace("**", ""), but=posting)
+    failed = json.dumps(row["looks_failed"]) if row.get("looks_failed") else ""
+    title, _, summary = parts[0].rpartition("**\n")
+    # Under the jobs and projects alone: a line of a list of certificates is not a bullet of work.
+    bullets = [line for part in parts[1:] if _WORK_HEADING.search(part.split("\n", 1)[0])
+               for line in part.split("\n")[1:] if line.startswith("- ")]
+    bare = sum(1 for line in bullets if len(line.split()) <= BARE_BULLET_WORDS)
+    return {"order": " > ".join(part.split("\n", 1)[0].title() for part in parts[1:]),
+            "title words": str(len(title.split())), "profile words": str(len(summary.split())),
+            "bullets": str(row.get("bullets")), "bare bullets": str(bare),
+            "said twice": str(row.get("said_twice")),
+            "ATS": f"{row.get('ats_score')} {' '.join(row.get('ats_failed') or [])}".strip(),
+            "ATS every look": f"{row.get('ats_every_look', 'not run')} {failed}".strip(),
+            "invented": " ".join(row.get("invented_numbers") or []) or "0",
+            "AI list": f"{len(said)} {'; '.join(said)}".strip()}
 
 
 def counted(parts: list[str], counts: list[dict]) -> dict[str, tuple[int, bool]]:
@@ -89,8 +159,9 @@ def counted(parts: list[str], counts: list[dict]) -> dict[str, tuple[int, bool]]
 
 
 def reads_as_ai(text: str, own_words: str) -> str:
-    """The skill's checker on one document: "pass", its hard hits, or "not run". Single words of the posting
-    and of the person's own record are theirs to use ("unmatched items" is a payments developer's work)."""
+    """The skill's checker on one document: "pass", its hard hits, or "not run". The words of the posting and
+    of the person's own record are theirs to use ("unmatched items" is a payments developer's work), and so
+    is a phrase their record has word for word (a teacher's "deep dive" is Ofsted's name for it)."""
     if not CHECKER.exists():
         return "not run"
     allow = ",".join(sorted(set(re.findall(r"[A-Za-z][\w'-]{3,}", own_words))))
@@ -101,8 +172,20 @@ def reads_as_ai(text: str, own_words: str) -> str:
         found = next(iter(json.loads(done.stdout).values()))
     except (ValueError, StopIteration):
         return "not run"
-    hard = [hit["text"] for hit in found["hits"] if hit["severity"] == "HARD"]
-    return "pass" if found["passes"] else f"FAIL {hard}"
+    theirs = " ".join(own_words.casefold().split())
+    hard = [hit["text"] for hit in found["hits"]
+            if hit["severity"] == "HARD" and hit["text"].casefold() not in theirs]
+    if hard:
+        return f"FAIL {hard}"
+    return "pass" if found["watch"] <= found["watch_allowance"] else f"WATCH {found['watch']}"
+
+
+def cv_prose(parts: list[str]) -> str:
+    """What of a CV is prose, for the checker: its profile, its bullets and its notes. A title line and its
+    dates are not: "Mar 2021 \N{EN DASH} Present" is the form a parser takes, and its dash is not a habit."""
+    lines = [line.removeprefix("- ") for part in parts[1:] for line in part.split("\n")[1:]
+             if "  [" not in line and " \N{MIDDLE DOT} " not in line]
+    return "\n".join([parts[0].replace("**", ""), *lines])
 
 
 def read(name: str, results: pathlib.Path, variant: str, out: pathlib.Path, *, quiet: bool = False) -> int:
@@ -117,59 +200,92 @@ def read(name: str, results: pathlib.Path, variant: str, out: pathlib.Path, *, q
         if len(pages) != 1:
             raise SystemExit(f"{len(pages)} kept documents named {kept} by {row['model']} under {out}")
         page = pages[0].read_text(encoding="utf-8")
-        parts = paragraphs(page) if spec["kind"] == "cover" else run.build.checks.text(page).split("\n")
+        letter = spec["kind"] == "cover"
+        parts = paragraphs(page) if letter else cv_parts(page)
         slug = row["job"].removesuffix(f"--{row['candidate']}")
-        own = " ".join([json.dumps(fixture(slug)), *(path.read_text(encoding="utf-8")
-                                                     for path in (PANEL / row["candidate"]).glob("*.txt"))])
-        documents.append((row, parts, counted(parts, spec["counts"]), reads_as_ai("\n\n".join(parts), own)))
+        posting = fixture(slug)
+        own = " ".join([json.dumps(posting), *(path.read_text(encoding="utf-8")
+                                               for path in (PANEL / row["candidate"]).glob("*.txt"))])
+        more = ({"AI list": str(row.get("ai_language"))} if letter
+                else cv_line(row, parts, posting.get("description") or ""))
+        prose = "\n\n".join(parts) if letter else cv_prose(parts)
+        documents.append((row, parts, counted(parts, spec["counts"]), reads_as_ai(prose, own), more))
     names = [count["name"] for count in spec["counts"]]
-    print(" | ".join(["person", "posting", "words", *names, "sent back", "AI list", "pages", "reads as AI",
+    extra = list(documents[0][4]) if documents else []
+    print(" | ".join(["person", "posting", "words", *names, "sent back", *extra, "pages", "reads as AI",
                       "tokens out", "seconds"]))
-    for row, parts, found, checker in documents:
+    for row, parts, found, checker, more in documents:
         faults = row.get("fault_list") or []
         print(" | ".join([row["candidate"], row["job"][:28], str(len(" ".join(parts).split())),
                           *(f"{hits}{'' if good else ' !'}" for hits, good in (found[n] for n in names)),
                           f"{len(faults)} {'; '.join(fault[:60] for fault in faults)}".strip(),
-                          str(row.get("ai_language")), str(row.get("pages")), checker,
+                          *more.values(), str(row.get("pages")), checker,
                           str(row.get("tokens_out")), str(row.get("seconds"))]))
-    for row, parts, _, _ in () if quiet else documents:
+    for row, parts, *_ in () if quiet else documents:
         print(f"\n===== {row['candidate']} | {row['job']}")
         for part in parts:
-            print("  ¶", part)
+            print("  ¶", part.replace("\n", "\n    "))
     return len(documents)
 
 
+# How much of a posting a CV's blind reader is shown: its median here is 3,678 characters (`build`).
+POSTING_SHOWN = 4_000
+
+
+def posting_of(job: str, person: str) -> str:
+    """The posting a set of CVs was written for, as its reader is shown it: the title, the employer, the
+    place, and its text cut to `POSTING_SHOWN`."""
+    posting = fixture(job.removesuffix(f"--{person}"))
+    text = " ".join((posting.get("description") or "").split())
+    cut = text if len(text) <= POSTING_SHOWN else f"{text[:POSTING_SHOWN]} [cut]"
+    return (f"**The job:** {posting.get('title', '')}, {posting.get('company', '')}, "
+            f"{posting.get('location', '')}\n\n> {cut}")
+
+
 def blind(out: pathlib.Path, versions: dict[str, str], sets: pathlib.Path, key: pathlib.Path, *,
-          seed: int = 0, people: tuple[str, ...] = ()) -> int:
-    """Write the sets and their key: every document kept under `out` for the same writer, person, posting and
-    sample by each of `versions` (a name to the prompt version its documents are kept under), as plain text
-    under letters A, B, … in an order of its own; `people` keeps it to those. Returns how many sets."""
+          seed: int = 0, people: tuple[str, ...] = (), kind: str = "cover",
+          without: tuple[str, ...] = ()) -> int:
+    """Write the sets and their key: every document of `kind` kept under `out` for the same writer, person,
+    posting and sample by each of `versions` (a name to the prompt version its documents are kept under), as
+    plain text under letters A, B, … in an order of its own; `people` keeps it to those, and a posting whose
+    slug begins with one of `without` is left out (one in a language the reader is not asked to judge). A CV
+    is set out below its header, as `cv_parts` reads it. Returns how many sets."""
+    suffix, noun = _SUFFIX[kind], {"cover": "Letter", "cv": "CV"}[kind]
     shuffled, lines, coded = random.Random(seed), [], {}  # noqa: S311 - an order, not a secret
     for writer in sorted(folder for folder in out.iterdir() if folder.is_dir()):
         kept: dict[tuple[str, ...], dict[str, str]] = {}
         for name, version in versions.items():
-            for page in sorted((writer / version).glob("*.cover.html")):
-                person, _, job, sample = page.name.removesuffix(".cover.html").split("__")
-                text = run.letter_text(page.read_text(encoding="utf-8"))
+            for page in sorted((writer / version).glob(f"*{suffix}")):
+                # A CV's ".html" is the end of a letter's ".cover.html" too.
+                if kind == "cv" and page.name.endswith(_SUFFIX["cover"]):
+                    continue
+                person, _, job, sample = page.name.removesuffix(suffix).split("__")
+                written = page.read_text(encoding="utf-8")
+                text = run.letter_text(written) if kind == "cover" else "\n\n".join(cv_parts(written))
                 kept.setdefault((person, job, sample), {})[name] = text
         for (person, job, sample), written in sorted(kept.items()):
-            if len(written) < len(versions) or (people and person not in people):
+            if (len(written) < len(versions) or (people and person not in people)
+                    or job.startswith(without or "\0")):
                 continue
             order = shuffled.sample(sorted(written), len(written))
             number = len(coded) + 1
             coded[str(number)] = {"writer": writer.name, "person": person, "job": job, "sample": sample,
                                   **dict(zip("ABCDEF", order, strict=False))}
-            lines.append(f"\n\n## Set {number} ({len(order)} letters)\n")
+            lines.append(f"\n\n## Set {number} ({len(order)} {noun.lower() if kind == 'cover' else noun}s)\n")
+            if kind == "cv":
+                # A letter names the job it is for. A CV does not, and cannot be read for a job unseen.
+                lines.append(f"\n{posting_of(job, person)}\n")
             for label, name in zip("ABCDEF", order, strict=False):
                 # The signature is the person's name, which says nothing of the wording and is theirs to keep.
-                lines.append(f"\n### Letter {number}{label}\n\n{written[name]}\n")
+                lines.append(f"\n### {noun} {number}{label}\n\n{written[name]}\n")
     sets.write_text("".join(lines), encoding="utf-8")
     key.write_text(json.dumps(coded, indent=1), encoding="utf-8")
     return len(coded)
 
 
 # What a reader marks each letter for: flow, the first and last paragraphs, and the sentences it would
-# rewrite.
+# rewrite. A CV's reader is asked for other marks (the skill's `references/cv.md`); whatever a reader marked
+# every document of a set for is averaged, these first.
 PARTS = ("flow", "opening", "close", "rewrite")
 
 
@@ -187,17 +303,19 @@ def unblind(answers: pathlib.Path, key: pathlib.Path) -> dict[str, dict[str, dic
         ranked = [case[label] for label in answer["ranking"]]
         for place, name in enumerate(ranked, start=1):
             places.setdefault(case["writer"], {}).setdefault(name, []).append(place)
-        for part in PARTS:
-            for label, mark in (answer.get(part) or {}).items():
-                marked.setdefault((case["writer"], case[label], part), []).append(mark)
+        for part, marks in answer.items():
+            if isinstance(marks, dict) and marks and all(label in case for label in marks):
+                for label, mark in marks.items():
+                    marked.setdefault((case["writer"], case[label], part), []).append(mark)
         gap = "clear" if answer.get("clear") else "close"
         print(f"{answer['set']:>3} | {case['writer']} | {case['person']} | {case['job'][:28]} | "
               f"{' > '.join(ranked)} | {gap} | {answer.get('why', '')}")
     found: dict[str, dict[str, dict[str, float]]] = {}
     for writer, by_name in sorted(places.items()):
         for name, got in sorted(by_name.items()):
-            means = {part: round(statistics.mean(marked.get((writer, name, part)) or [0]), 2)
-                     for part in PARTS if part == "flow" or (writer, name, part) in marked}
+            parts = sorted({part for at, who, part in marked if (at, who) == (writer, name)},
+                           key=lambda part: (PARTS.index(part) if part in PARTS else len(PARTS), part))
+            means = {part: round(statistics.mean(marked[writer, name, part]), 2) for part in parts}
             found.setdefault(writer, {})[name] = {"first": got.count(1), "of": len(got),
                                                   "place": round(statistics.mean(got), 2), **means}
             print(f"{writer} | {name} | first in {got.count(1)} of {len(got)} | mean place "
@@ -206,24 +324,49 @@ def unblind(answers: pathlib.Path, key: pathlib.Path) -> dict[str, dict[str, dic
     return found
 
 
+def ats(results: list[pathlib.Path]) -> dict:
+    """The site's ATS figure (`services/api/dashboard_routes.py`, `ATS_MEASURED`), off runs made with
+    `--every-look`: of every CV drawn in every look, how many passed every check but the one that depends on
+    the person (`run.ATS_BESIDE`), which checks failed and how often, and on how many of the CVs the
+    posting's title is, which is said beside the figure and not in it."""
+    rows = [row for path in results for row in json.loads(path.read_text(encoding="utf-8"))]
+    if unread := [row["candidate"] for row in rows if "looks_failed" not in row]:
+        raise SystemExit(f"not read in every look (run it with --every-look): {', '.join(unread)}")
+    looks = [each.id for each in run.templates.of_kind("cv")]
+    failed = [[name for name in row["looks_failed"].get(each, ()) if name != run.ATS_BESIDE]
+              for row in rows for each in looks]
+    return {"passed": sum(not names for names in failed), "of": len(failed), "cvs": len(rows),
+            "failed": dict(collections.Counter(name for names in failed for name in names)),
+            "titled": sum(bool(row["ats_title"]) for row in rows)}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", choices=("jobs", "people", "read", "blind", "unblind"))
-    parser.add_argument("look", help="the look's name; for blind and unblind, the first of their two files")
+    parser.add_argument("action", choices=("jobs", "people", "read", "blind", "unblind", "ats"))
+    parser.add_argument("look", help="the look's name; for blind, unblind and ats, the first of their files")
     parser.add_argument("rest", nargs="*", help="jobs: <folder>; read: <results.json> <variant>; "
                                                 "blind: <key.json> name=version ...; unblind: <key.json>")
     parser.add_argument("--out", default=str(ROOT / "out" / "look"), help="the bench's --out")
     parser.add_argument("--quiet", action="store_true", help="the lines only, no documents")
     parser.add_argument("--people", default="", help="blind: only these people, comma-separated")
+    parser.add_argument("--kind", default="cover", choices=sorted(_SUFFIX), help="blind: letters or CVs")
+    parser.add_argument("--without", default="", help="blind: leave out postings whose slug begins so")
     args = parser.parse_args()
     if args.action == "blind":
         versions = dict(each.split("=", 1) for each in args.rest[1:])
         made = blind(pathlib.Path(args.out), versions, pathlib.Path(args.look), pathlib.Path(args.rest[0]),
-                     people=tuple(filter(None, args.people.split(","))))
+                     people=tuple(filter(None, args.people.split(","))), kind=args.kind,
+                     without=tuple(filter(None, args.without.split(","))))
         print(f"{made} set(s) of {len(versions)} in {args.look}")
         return
     if args.action == "unblind":
         unblind(pathlib.Path(args.look), pathlib.Path(args.rest[0]))
+        return
+    if args.action == "ats":
+        found = ats([pathlib.Path(each) for each in (args.look, *args.rest)])
+        print(f"{found['passed']} of {found['of']} passed every ATS check but the {run.ATS_BESIDE}'s "
+              f"({found['cvs']} CVs, each drawn in every look); failed: {found['failed'] or 'nothing'}; "
+              f"the posting's title on the page: {found['titled']} of {found['cvs']} CVs")
         return
     if args.action == "people":
         print(",".join(dict.fromkeys(person for person, _ in look(args.look)["pairs"])))

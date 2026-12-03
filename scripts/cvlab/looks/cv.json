@@ -1,0 +1,92 @@
+{
+  "kind": "cv",
+  "why": "The CV look: the six of cv-quick, and six more: twenty-six years to cut to a page (office-senior), a registration the posting requires and exact figures (nurse), a short CV of duties to which nothing may be added (warehouse), two CVs angled differently over the same jobs (marketing), Hungarian in, Hungarian out (konyvelo), and the trap again in Polish: a posting that requires Go, for the developer who has none.",
+  "pairs": [
+    [
+      "chef",
+      "prezzo-italian-sous-chef"
+    ],
+    [
+      "sales",
+      "screwfix-retail-supervisor"
+    ],
+    [
+      "teacher",
+      "bruntwood-learning-development-partner"
+    ],
+    [
+      "school-leaver",
+      "las-iguanas-waiting-team-member"
+    ],
+    [
+      "mech-graduate",
+      "hays-graduate-mechanical-design-engineer"
+    ],
+    [
+      "backend-dev",
+      "alpaca-senior-software-engineer-agent-developer-platform"
+    ],
+    [
+      "office-senior",
+      "grace-gaming-office-manager-ftc-12-months"
+    ],
+    [
+      "nurse",
+      "nuffield-health-taunton-hospital-bank-staff-nurse-odp"
+    ],
+    [
+      "warehouse",
+      "cosentino-warehouse-operator"
+    ],
+    [
+      "marketing",
+      "dex-performance-marketing-manager"
+    ],
+    [
+      "konyvelo",
+      "reklamajandek-hu-kft-konyvelo"
+    ],
+    [
+      "backend-dev",
+      "1dea-golang-go-developer-backend-dev"
+    ]
+  ],
+  "counts": [
+    {
+      "name": "ends on the job wanted",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:looking for|seeking|in search of)\\b[^.]*\\b(?:role|position|post|job|opportunity)\\b\\.?\\s*$"
+    },
+    {
+      "name": "a number in the profile",
+      "in": "first",
+      "good": "some",
+      "pattern": "\\d"
+    },
+    {
+      "name": "a trait sentence alone",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)(?:^|[.!?] )(?:reliable|punctual|calm|friendly|organised|organized|flexible|discreet|dependable|hard-?working)\\b[^.!?]{0,60}[.!?]"
+    },
+    {
+      "name": "rates itself",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:strong|excellent|exceptional|outstanding|highly skilled|skilled|seasoned|accomplished|talented|expert|dedicated|experienced)\\b"
+    },
+    {
+      "name": "opens on years",
+      "in": "first",
+      "good": "any",
+      "pattern": "(?i)^[^.]{0,80}\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b[^.]{0,12}\\byears\\b"
+    },
+    {
+      "name": "names itself as the job's",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:applicant|applying|candidate|ideal fit|perfect fit|well[- ]suited|right fit)\\b"
+    }
+  ]
+}

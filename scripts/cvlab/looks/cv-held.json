@@ -1,0 +1,76 @@
+{
+  "kind": "cv",
+  "why": "People no CV wording was changed for, read once before a wording is offered: licences in a second document (driver), forty years with the first jobs undated (plumber), an About you that says what she is not (care-worker), a step up (hr-advisor), a recruiter's posting for a client (site-manager), five languages of which a posting asks for two (polyglot-dev), a regulated trade and a letter that names a gap (pharmacy-technician), and a German table CV (elektriker).",
+  "pairs": [
+    [
+      "driver",
+      "greenstar-hgv-class-1-adr-driver"
+    ],
+    [
+      "plumber",
+      "sureserve-heating-engineer"
+    ],
+    [
+      "care-worker",
+      "rushcliffe-care-limited-support-worker-beaumanor-beaumanor-c"
+    ],
+    [
+      "hr-advisor",
+      "mediq-uk-hr-resourcing-advisor"
+    ],
+    [
+      "site-manager",
+      "dara-people-ltd-construction-manager"
+    ],
+    [
+      "polyglot-dev",
+      "alpaca-senior-software-engineer-polyglot-dev"
+    ],
+    [
+      "pharmacy-technician",
+      "montu-uk-accuracy-checking-pharmacy-technician-full-time"
+    ],
+    [
+      "elektriker",
+      "j-rettenmaier-sohne-gmbh-co-kg-elektriker-elektroniker-m-w-d"
+    ]
+  ],
+  "counts": [
+    {
+      "name": "ends on the job wanted",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:looking for|seeking|in search of)\\b[^.]*\\b(?:role|position|post|job|opportunity)\\b\\.?\\s*$"
+    },
+    {
+      "name": "a number in the profile",
+      "in": "first",
+      "good": "some",
+      "pattern": "\\d"
+    },
+    {
+      "name": "a trait sentence alone",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)(?:^|[.!?] )(?:reliable|punctual|calm|friendly|organised|organized|flexible|discreet|dependable|hard-?working)\\b[^.!?]{0,60}[.!?]"
+    },
+    {
+      "name": "rates itself",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:strong|excellent|exceptional|outstanding|highly skilled|skilled|seasoned|accomplished|talented|expert|dedicated|experienced)\\b"
+    },
+    {
+      "name": "opens on years",
+      "in": "first",
+      "good": "any",
+      "pattern": "(?i)^[^.]{0,80}\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b[^.]{0,12}\\byears\\b"
+    },
+    {
+      "name": "names itself as the job's",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:applicant|applying|candidate|ideal fit|perfect fit|well[- ]suited|right fit)\\b"
+    }
+  ]
+}
