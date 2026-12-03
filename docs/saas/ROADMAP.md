@@ -4155,6 +4155,34 @@ work, or opening and closing sessions faster, would help):
       languages would be the held-out read.
     - A CV is now written in the posting's language even where the person does not say they speak it. It never
       adds that language to the ones they speak.
+61. **The CV's introduction without a title line** (owner, 2026-12-03: "a stronger introduction for both claude
+    haiku and gpt sol ... a nicely flowing intro ... remove ... any title we have in the intro section"; then, of
+    examples: three connected sentences, no "I", one page, "decade of exerience or half a decade").
+    **Done 2026-12-03, round five** (CHANGELOG): `libs/prompts/write_cv.md` (`621cd4e9984b`) and
+    `libs/prompts/write_cv_gpt.md` (`b5b873b1778a`), each read blind against the wording it replaced (first in 13
+    of 18 on Haiku, 11 of 18 on Sol, the owner's own pair on both); the profile check knows "a decade" as ten
+    years; the ATS figure counted again, 264 of 272. Committed, not pushed.
+    For the owner:
+    - **A check sends a CV back for an "I" that is a Roman numeral**: "studia I stopnia" (a Polish first-cycle
+      degree) is read as the first person, a second call on that person's plan (`checks._BARE_I`; the excuse
+      for "Design Engineer I" needs a capitalised word before it). A small fix with a test: not done, it is a
+      production check.
+    - **A driver's licence validity dates fail the bench's dates check** in all eight looks, under this wording
+      and the last: the 8 of 272 the ATS figure is short by. Narrow the check to jobs and courses, or have code
+      set a licence's dates in the form it reads. It moves a public figure, so it is the owner's.
+    - **Sol sets the posting's title beside the employer's name** where the employer words the post otherwise
+      (9 of 26 CVs; in one it reads as a qualification she does not hold yet: "Early Years Educator at ..."
+      for a Nursery Practitioner). One sentence in the GPT wording would say their own title there; it needs
+      its own read.
+    - **Haiku writes Hungarian and Dutch CVs in the third person** since this round (2 of 2 each). The rule on
+      voice for other languages could move into the prompt's part for another language and be tuned there
+      without touching an English CV, but a Hungarian CV for a Hungarian posting never gets that part.
+    - **The introduction's fact is still said again under its job** (about 15 of 18 CVs a reader ranked first):
+      the next thing to work on, and three wordings have failed at it (`references/cv.md`).
+    - **`Request.sources` is their documents and the posting**, so a length the posting asks for would pass the
+      profile check as theirs. Measured: 0 of 449 kept English CVs did it. Left alone.
+    - Not run this round: the two reviewers (§3b gates 2 and 9), a native-level read, more than one sample a
+      pair.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

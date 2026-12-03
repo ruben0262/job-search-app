@@ -566,13 +566,23 @@ def test_a_cv_is_written_in_the_language_of_its_posting_whatever_theirs_is():
     left to the model ("when they can work in it") wrote English for a Polish posting on the cheaper GPT
     model. A posting too short to read is as the corpus stored it, and one nobody could read is left to the
     model."""
+    from libs import prompts
+
     german, english = FakeJob(GERMAN_POSTING), FakeJob(ENGLISH_POSTING)
 
     assert build.posting_language(german) == "German" and build.posting_language(english) == "English"
     for provider in ("anthropic", "codex"):
         asked = _request(job=german, documents=HUNGARIAN_CV, provider=provider).prompt
-        assert "in German" in asked and "{{" not in asked
-        assert "in German" not in _request(job=english, documents=HUNGARIAN_CV, provider=provider).prompt
+        other = _request(job=english, documents=HUNGARIAN_CV, provider=provider).prompt
+        # Wherever the wording names the posting's language, read off the wording and not a phrase of it:
+        # "in German" is also in a rule every CV prompt carries ("as in German or Dutch", 2026-12-03), and
+        # as a probe it failed this for an English posting whose prompt named English.
+        wording = prompts.load(build.prompt_for("cv", provider))
+        named = re.findall(r"[^.\n{}]*\{\{posting_language\}\}", wording)
+        assert named and "{{" not in asked
+        for clause in named:
+            said = clause.replace("{{posting_language}}", "German")
+            assert said in asked and said not in other
     stored, unread = FakeJob("Rövid."), FakeJob("")
     stored.language, unread.language = "hu", None
     assert build.posting_language(stored) == "Hungarian"
@@ -952,6 +962,17 @@ def test_a_cv_names_nobody_and_states_no_length_of_experience_their_documents_do
     assert not any("years" in fault for fault in checks.cv(one, CV_TEXT + "\nA year on a graduate scheme."))
     assert any("two years" in fault for fault in checks.cv(years, CV_TEXT))
     assert checks.cv(years, CV_TEXT + "\nTwo years of payments work at Northwind") == []
+    # Ten years read better as "a decade", and five as "half a decade" (owner, 2026-12-03). It is theirs when
+    # their documents give that long or longer, in years or in decades; one nobody gave is said back.
+    decade = CV_BODY.replace("Backend engineer who", "Backend engineer with over a decade in billing who")
+    assert not any("decade" in fault for fault in checks.cv(decade, CV_TEXT + "\nTwelve years in billing."))
+    assert not any("decade" in fault for fault in checks.cv(decade, CV_TEXT + "\nOver a decade in billing."))
+    assert any('"a decade"' in fault for fault in checks.cv(decade, CV_TEXT + "\nNine years in billing."))
+    half_a = CV_BODY.replace("Backend engineer who", "Backend engineer with half a decade in billing who")
+    assert not any("decade" in fault for fault in checks.cv(half_a, CV_TEXT + "\nFive years in billing."))
+    assert any('"half a decade"' in fault for fault in checks.cv(half_a, CV_TEXT + "\n4 years in billing."))
+    ten = CV_BODY.replace("Backend engineer who", "Backend engineer with ten years in billing who")
+    assert not any("years" in fault for fault in checks.cv(ten, CV_TEXT + "\nA decade in billing."))
 
 
 def test_end_to_end_testing_is_work_and_owning_something_end_to_end_is_filler():

@@ -116,9 +116,11 @@ NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", 
                 "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
                 "twenty")
 # "4.5 years" is one length and "four and a half years" is the same one: read as "5 years", a title line's
-# "4.5 years commercial Python" was said back as worked out (2026-12-03).
-_YEARS_SAID = re.compile(rf"(?i)(?<![\d.,])\b(\d+(?:[.,]\d)?|an?|{'|'.join(NUMBER_WORDS)})\+?"
-                         r"(\s+and\s+a\s+half)?\s+years?\b")
+# "4.5 years commercial Python" was said back as worked out (2026-12-03). "A decade" and "half a decade" are
+# lengths too: how a profile says ten years and five (owner, 2026-12-03: "its also more impressive to say
+# decade of exerience or half a decade").
+_YEARS_SAID = re.compile(rf"(?i)(?<![\d.,])\b(half\s+a|\d+(?:[.,]\d)?|an?|{'|'.join(NUMBER_WORDS)})\+?"
+                         r"(\s+and\s+a\s+half)?\s+(year|decade)s?\b")
 # A role still held, by how its dates end: "Mar 2021 – Present", "2019 – heute", "2020 – jelenleg".
 STILL_HELD = re.compile(r"(?i)\b(?:present|current|now|today|since|heute|aktuell|seit|pr[ée]sent|aujourd|"
                         r"depuis|actualidad|presente|desde|attuale|dal|jelenleg|napjainkig|obecnie|heden|nu)\b")
@@ -279,9 +281,13 @@ def _words_of(prose: str, summary: str) -> list[str]:
 def _profile(summary: str, sources: str, translated: bool = False) -> list[str]:
     found = []
     stated = _lengths(sources)
+    longest = max(map(float, stated), default=0.0)
+    # A count of years is theirs only as they gave it. A decade is a round word, theirs when they gave that
+    # long or longer: "more than two decades" is true of an office manager's "26 years".
     if worked_out := [written for length, written in _lengths(summary).items()
-                      if length not in stated and not translated]:
-        found.append(f'The profile says "{worked_out[0]} years", which their documents do not. Leave the '
+                      if length not in stated and not translated
+                      and not ("decade" in written.lower() and float(length) <= longest)]:
+        found.append(f'The profile says "{worked_out[0]}", which their documents do not. Leave the '
                      "length of their experience to the dates.")
     if match := _ABOUT_APPLYING.search(summary):
         found.append(f'The profile says "{match.group(0)}". It describes the person, not the application.')
@@ -445,13 +451,15 @@ def _number(word: str) -> str:
 
 
 def _lengths(prose: str) -> dict[str, str]:
-    """Each length of time `prose` states in years, as a figure ("4.5" for "four and a half"), with how it
-    is written there."""
+    """Each length of time `prose` states, as a figure in years ("4.5" for "four and a half years", "10" for
+    "a decade"), with how it is written there."""
     found: dict[str, str] = {}
-    for number, half in _YEARS_SAID.findall(prose):
+    for said in _YEARS_SAID.finditer(prose):
+        number, half, unit = (part.lower() if part else "" for part in said.groups())
         # "a year on a graduate scheme" is their "1 year".
-        figure = "1" if number.lower() in ("a", "an") else _number(number).replace(",", ".")
-        found.setdefault(f"{figure}.5" if half else figure, f"{number}{half}")
+        count = (0.5 if number.startswith("half") else 1.0 if number in ("a", "an")
+                 else float(_number(number).replace(",", "."))) + (0.5 if half else 0)
+        found.setdefault(f"{count * (10 if unit == 'decade' else 1):g}", said.group(0))
     return found
 
 

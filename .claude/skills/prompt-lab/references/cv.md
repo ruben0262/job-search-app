@@ -23,7 +23,9 @@ shoes sounding advice".
 
 ## Targets, each checkable by reading
 
-The introduction (the `profile`), two or three sentences, under 60 words:
+The introduction (the `profile`). Since round five (below) it is three connected sentences of no more than 75
+words with no title line over it; targets 1 to 6 still hold, and until then it was two or three sentences
+under 60 words:
 
 1. **The first sentence is a claim only this person could make.** Who they are at the level they work at,
    and their strongest true fact for this job, with its scale. The test: could it open the CV of anyone in
@@ -33,8 +35,8 @@ The introduction (the `profile`), two or three sentences, under 60 words:
 3. **Proof.** One or two results with the numbers their documents give.
 4. **What sets them apart**: work of the level above that they already do, a result few could show, an
    uncommon pairing.
-5. **Called by the posting's title when it is honestly theirs, and no wish** (in the title line, since
-   round two). For the same work at their
+5. **Called by the posting's title when it is honestly theirs, and no wish** (in the title line from round
+   two to four, in the first sentence since round five). For the same work at their
    level the posting's own title is what they are called. For a step up or a change of field the last
    sentence may say what work they are moving to; it does not ask for the job. A sentence that names the job
    as a step ("Ready for a step up to Senior Software Engineer") "tells a reader hiring a senior that this is
@@ -158,7 +160,7 @@ The owner, on the first report: "great titles, ats title check should pass, repe
 make every word count starting with a strong intro, we can spill 1-2 lines over, but we need to remain on one
 page". So the title check stays, and the targets gained three:
 
-10. **A title line**: the profile's first line in bold (`<strong>`, then `<br>`; no look needs changing), in
+10. **A title line** (rounds two to four; taken out in round five): the profile's first line in bold (`<strong>`, then `<br>`; no look needs changing), in
     three parts with bars: what they are, what they bring, one proof. Each part two to six words; a figure with
     what it counts.
 11. **Every fact has one home on the page.** Skills is names (tools, tickets, languages), never a duty a
@@ -207,18 +209,69 @@ below with more, never said again the same way.
 - **How to count it**: bullets under the jobs of which four fifths of the words are in the top of the page
   ("only say the top again"); shared runs of five words cannot tell backing a point from repeating it.
 
-## Where it stands (2026-12-03, night)
+## Round five (2026-12-03): no title line, an introduction of three connected sentences
+
+The owner, of the CVs both writers made: "they both seem weak, we need something more powerful ... not just bullet
+points after one another but a nicely flowing intro that really sets who the user is, with of course relevence to
+the job ... I would also remove 'Software Engineer | Python & Infrastructure Automation' and any title we have in
+the intro section, its not needed it takes up space". They were sent hand-written examples in two styles and chose
+the plain one for everyone: who they are, the proof that matters for this job, what else carries over; no "I"
+"for now"; "make sure its not running over a page really because of the first intro paragraph"; the side of
+their record the posting is about leads ("if its finance then say that"), with "some, and I mean some sparringly
+words from the job desdcription"; "its never needed to say why we are effective"; and "its also more impressive
+to say decade of exerience or half a decade". **Agreeing the shape on examples before any wording is what made
+this round short**: the first draft already had it.
+
+The introduction is now read against:
+
+- **No title line.** One paragraph: three sentences that read on from each other, no more than 75 words (one or
+  two and no more than 45 for a short record), every clause a fact.
+- **The first sentence is what a recruiter screens on**, in 25 words or fewer: what they are called, how long
+  where their documents state it, where they work and at what scale, and the registration, licence or degree the
+  posting requires. No duties in it.
+- **The second is the proof**: the piece of their work nearest this job's own, from a job held before a project
+  of their own, with its scale or result. For a step up, work of the level above that they already do.
+- **The third is one more fact** with its figure: never a run of duties or tools, never a qualification alone.
+- **They act in every sentence**, written about them without naming them in English ("Runs the night shift
+  alone"); another language as its own CVs write a profile.
+- **A round length in decades** ("a decade", "half a decade"), always a length their documents state
+  (`checks._lengths` knows a decade as ten years).
+
+What the readers taught, each by ranking a draft below the live wording:
+
+- **When a title line goes, the first sentence has to carry what it carried.** The first candidates (i6, gi7)
+  passed every filter and lost blind, 8 and 7 of 18: the live first line "gives everything the posting screens
+  on", and the drafts opened on "a 29-word first sentence of duties before any result".
+- **A range of words is a floor.** "60 to 80 words" was padded to ("and has done so since March 2024", "as part
+  of the day's work"). A ceiling and "every clause carries a fact" took the padding out.
+- **The rule's own words come back, again.** "What they would bring" returned as "Brings ... experience", "the
+  responsibility they hold" as "Takes responsibility for", an example ending on a purpose as invented purposes
+  ("helps keep lorries going out on time"). The example now ends on a counted fact.
+- **"A phrase that needs no verb for the person" makes the work act** ("the pass runs when the sous chef is
+  off", "food cost came down"). Say who acts.
+- **Sol fills a first sentence with experience they are said to have** ("experience building", "hands-on
+  knowledge of") until a clause must be "the work itself, with its place, its length or its figure".
+- **Seed the blind set** so the candidate is the first CV in half the sets (`look.blind(..., seed=)`): unseeded
+  it was A in 13 of 18.
+
+## Where it stands (2026-12-03, after round five)
 
 Two wordings write CVs (owner, 2026-12-03: "use this v45 version for claude from now on, and copy the prompt and
 name it gpt"), picked by the account that pays (`build.prompt_for`):
 
-- `libs/prompts/write_cv.md` (`ad44e4913478`), for Claude and anything that is not GPT: v45, with a second rule
-  on language between `{{#another_language}}` and its end. **For a posting in the person's own language the
-  prompt sent is v45 byte for byte** (`build.another_language` decides), so an English draft is read against
-  v45's kept CVs. Change the common text and that stops being true: read the English pairs blind again.
-- `libs/prompts/write_cv_gpt.md` (`74f6520da601`), for a ChatGPT sign-in or an OpenAI key: v45 with "use the
-  page", bullets that keep their particulars, a profile in words of its own, projects under their own name,
-  and the rule on language said to everyone. Bench: `look.sh <look> live sol` reads this file by itself.
+- `libs/prompts/write_cv.md` (`621cd4e9984b`), for Claude and anything that is not GPT: the bench's i7, which is
+  v45 with round five's introduction and no title line, and the second rule on language between
+  `{{#another_language}}` and its end (`build.another_language` decides which a person is sent). Read blind
+  against the wording before it over 18 English pairs: first in 13, the seven held-out people 7 to 0.
+- `libs/prompts/write_cv_gpt.md` (`b5b873b1778a`), for a ChatGPT sign-in or an OpenAI key: the bench's gi9, the
+  GPT wording ("use the page", bullets that keep their particulars, a profile in words of its own, projects
+  under their own name, the rule on language said to everyone) with the same introduction and three sentences
+  of its own for Sol. Read blind: first in 11 of 18, held-out 4 to 3. Bench: `look.sh <look> live sol` reads
+  this file by itself.
+
+The two files share every sentence of the introduction's rule but those; a change to one is read on its own
+writer, and kept CVs are named by variant, so after a go-live the chosen draft's files are copied to `__live__`
+in its version folder (or a `live` run writes them all again).
 
 Every CV is written in its posting's language, which code names to the prompt (`{{posting_language}}`). The look
 for it is `cv-lang`, ten pairs across languages, read by a native-level reader holding each person's record
@@ -232,10 +285,14 @@ on). Two things that round taught:
   more native also shifted four to six small facts in ten CVs where the plain rule shifted none. Count
   "a fact shifted" in every native read, and fix the rule for choosing before unblinding.
 
-Open, in ROADMAP item 60: Haiku's translated job titles, Sol's small liberties in translation, a held-out set
-across languages, an OpenAI key's default model (Luna, weak for CVs). v12 is
-`libs/scaffolds/history/write_cv.2026-12-03.pre-v45.md` and v45 `write_cv.2026-12-03.pre-language.md`; every
-draft is beside them. The numbers are in `CHANGELOG.md` of 2026-12-02 (two entries) and 2026-12-03 (three).
+Open, in ROADMAP items 60 and 61: the introduction's fact said again under its job (still the reader's
+commonest fault, about 15 of 18 CVs ranked first); Haiku's Hungarian and Dutch CVs in the third person since
+round five; Sol setting the posting's title beside the employer's name where the employer calls the post
+something else; a result left out of the introduction on Sol (chef, nurse); Haiku's translated job titles, Sol's
+small liberties in translation, a held-out set across languages, an OpenAI key's default model (Luna, weak for
+CVs). In `libs/scaffolds/history/`: v12 is `write_cv.2026-12-03.pre-v45.md`, v45 `write_cv.2026-12-03.pre-language.md`,
+the wordings with a title line `write_cv.2026-12-03.pre-i7.md` and `write_cv_gpt.2026-12-03.pre-gi9.md`; every
+draft is beside them. The numbers are in `CHANGELOG.md` of 2026-12-02 (two entries) and 2026-12-03 (four).
 
 **The landing page's ATS figure** is served only while both live wordings are the ones it was measured on
 (`services/api/dashboard_routes.py`, `ATS_MEASURED`, stamped with `prompts.cv_version()`), so a change to either

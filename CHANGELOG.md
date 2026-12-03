@@ -14,6 +14,154 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-03, round five — The CV opens on an introduction, not a title line: three connected sentences, in both wordings
+
+The owner, of the CVs both writers made after the last round: "we can still work on a stronger introduction for both
+claude haiku and gpt sol, becuase to me they both seem weak, we need something more powerful ... not just bullet
+points after one another but a nicely flowing intro that really sets who the user is, with of course relevence to the
+job ... I would also remove 'Software Engineer | Python & Infrastructure Automation' and any title we have in the
+intro section, its not needed it takes up space that we can actually use ... You could give me a couple of examples".
+They were sent hand-written introductions for three people in two styles, and answered: the plain one for everyone
+("The A's are all good"), "no need for Is for now", "the length is good ... make sure its not running over a page
+really because of the first intro paragraph", the side of their record the posting is about first ("if its finance
+then say that"), "some, and I mean some sparringly words from the job desdcription", "its never needed to say why we
+are effective", and "its also more impressive to say decade of exerience or half a decade". To the two named
+versions and their numbers: "yes and commit please" (§3a).
+
+**What is live now.**
+
+| written by | file | version | was |
+|---|---|---|---|
+| Claude, and any model that is not GPT | `libs/prompts/write_cv.md` | `621cd4e9984b` (bench draft i7) | `ad44e4913478`, kept as `libs/scaffolds/history/write_cv.2026-12-03.pre-i7.md` |
+| a GPT model (a ChatGPT sign-in or an OpenAI key) | `libs/prompts/write_cv_gpt.md` | `b5b873b1778a` (bench draft gi9) | `74f6520da601`, kept as `write_cv_gpt.2026-12-03.pre-gi9.md` |
+
+Fourteen drafts are beside them (i1 to i6, gi1 to gi8), each with a row in that folder's README;
+`scripts/cvlab/variants/` is empty again.
+
+**What the wording changes.** The bold title line is gone, with its markup and its lines of the final check. The
+profile is one paragraph:
+
+- three sentences that read on from each other, **no more than 75 words** (one or two and no more than 45 for a
+  short record), every clause a fact;
+- the first is what a recruiter screens on, in 25 words or fewer: what they are called, how long where their
+  documents state it, where they work and at what scale, and the registration, licence or degree the posting
+  requires. None of their duties;
+- the second is the proof: the piece of their work nearest this job's own, from a job held before a project of
+  their own, with its scale or its result; for a step up, work of the level above that they already do;
+- the third is one more fact with its figure, never a run of duties or tools;
+- they are the one acting in every sentence, written about them without naming them in English, and as that
+  language's own CVs write a profile in any other;
+- a round length is said in decades ("a decade", "half a decade"), and is always a length their documents state;
+- the plan's fifth step chooses those three things, each with the line it comes from, from the side of their record
+  this posting is about.
+
+The GPT file has the same rule and three sentences of its own, for what Sol did with it: a clause is "the work
+itself, with its place, its length or its figure, and never experience or knowledge they are only said to have or to
+bring"; the first sentence says "where they work now"; and "what they run or lead" where Claude's says "the
+responsibility they hold", which Sol gave back as "Takes responsibility for".
+
+A made-up site manager, by Haiku, before and after:
+
+> **Site Manager | 6 years as site manager | SMSTS, CSCS, First Aid at Work**
+> Run residential and light commercial schemes up to £9m, coordinating subcontractors to programme. Hand over with a
+> clean snagging list.
+
+> Site Manager with 14 years in construction, six as a site manager, holding SMSTS and CSCS Black Card. Runs the
+> build of 64 houses and 24 apartments at Lagan Homes in Belfast, managing up to 12 subcontractors and 70 operatives
+> across two phases worth £9m. Hands over with a clean snagging list and has no RIDDOR reportable incidents in five
+> years on site.
+
+**The numbers, each wording against the one it replaces, on the writer it is for.** The look's twelve, the eight
+held-out people and the owner's own record (21 CVs a wording); ATS on the seventeen English pairs in all eight looks.
+
+| | Claude before | Claude now | GPT before | GPT now |
+|---|---|---|---|---|
+| read blind side by side, 18 English pairs, a fresh reader: ranked first | 5 | **13** | 7 | **11** |
+| of those, clearly | 0 | 4 | 1 | 6 |
+| the seven held-out people | 0 | 7 | 3 | 4 |
+| the look's ten | 5 | 5 | 4 | 6 |
+| the owner's own pair | | first | | first |
+| the introduction and first job read alone, of 10 | 7.22 | 7.83 | 6.83 | 7.22 |
+| sentences of the introduction the reader would rewrite | 1.00 | 0.50 | 1.28 | 0.56 |
+| first drafts sent back by production's checks | 2 of 20 | 1 of 21 | 0 of 21 | 0 of 21 |
+| a figure not in their documents | none | none | none | none |
+| pages | 1 | 1, all | 1 | 1, all |
+| hits on the AI-language list | 0 | 0 | 0 | 0 |
+| the `/no-ai-language` checker, on the profile and the bullets | not run again | pass, all | not run again | pass, all |
+| ATS, every look (the seven checks), of 136 | 125 | 128 | 136 | 136 |
+| the posting's title on the page, of 17 | 8 | 7 | 10 | 9 |
+| tokens out and seconds a CV | 12.9k, 52 s | 14.7k, 59 s | 895, 23.5 s | 874, 23.3 s |
+| ten CVs for a posting in another language: sent back; in the posting's language | 0; 10 | 0; 10 | 0; 10 | 0; 10 |
+
+`ATS_MEASURED` is **264 of 272** (97%), stamped `621cd4e9984b+b5b873b1778a`; it was 261. Haiku's eight are one CV
+in the eight looks: a driver's licence validity dates read as a job's, which the wording before failed too.
+
+**How it got there: three candidates, and two blind reads that said no.** A draft that passed every filter was not
+a draft that read better.
+
+- The first candidates (i6, gi7) were clean on every filter and **lost blind**: first in 8 of 18 and 7 of 18. The
+  readers: the live first line "gives everything the posting screens on"; the drafts had "a 29-word first sentence
+  of duties before any result", padding ("and has done so since March 2024"), "Brings ... experience", a third
+  sentence spent on a degree. The causes were in the wording: "60 to 80 words" is a floor a model fills, and
+  nothing said the first sentence now carries what the title line carried.
+- The second (i7, gi8) said both. Claude's i7 was first in 13 of 18. GPT's gi8 was first in 11 of 18 and second on
+  the owner's own pair, for a first sentence spent on "experience building" and "hands-on knowledge of".
+- gi9 changed three sentences for that, and was read again: first in 11 of 18 and on the owner's pair.
+
+Each read was one fresh agent with the brief of `references/cv.md`, unchanged, on coded sets with the candidate
+first in half of them. Five reads in all.
+
+**What got worse, and what did not move.**
+
+- **Claude's costs more**: about 13% more tokens out and 7 s a CV.
+- **Haiku's Hungarian and Dutch CVs come out in the third person** (2 of 2 each); the wording before wrote
+  Hungarian in the first. The wording asks for the first person there and Haiku did not follow.
+- **Two of Claude's introductions leave who shared the work to the bullet**: a chef's food cost without "with the
+  head chef", a paralegal's caseload without "under supervision" (2 of 26).
+- **GPT's margin is small** (11 of 18, the held-out seven 4 to 3); its six clear wins to one are the stronger sign.
+  Two of its introductions carry no result where the wording before had one (a chef, a nurse), and a teacher's
+  reads as a formula ("Leads staff learning through", "Develops new teachers through").
+- **Sol now sets the posting's title beside the employer's name** where the employer words the post otherwise
+  (9 of 26 CVs). In eight it is the same work under another word ("Warehouse Operator" for an Operative); in
+  one it reads as a qualification she is still working towards ("Early Years Educator at ..." for a Nursery
+  Practitioner with Level 2, for a posting that asks Level 2 or above). Haiku keeps their own title in each.
+- **Two phrases of 26 GPT CVs are not the person's**: "before they escalate" and "cleanliness and presentation
+  standards"; and "securing a lease" for their "the new lease saves", as the wording before wrote it too. The
+  wording before had its own in the same pairs (a nurse "in charge of the ward on nights" for about twice a
+  month, a school leaver titled with the posted job). "Takes responsibility for" is still Sol's (2 of 26).
+- **"Half a decade" was called a stock phrase** by two of the readers. Kept: the owner asked for it.
+- **Did not move: the introduction's fact said again under its job**, the readers' commonest fault in the CVs
+  they ranked first (about 15 of 18, both writers), and the posting's title on the page (16 of 34, from 18).
+
+**Read on people no CV wording was changed for** (a housekeeper, a nursery practitioner, a paralegal, a payroll
+specialist, a vehicle technician, each for a posting of their own): one page, nothing invented, facts theirs
+apart from the housekeeper line above; one of five sent back on each writer, Claude's by the check's own mistake
+(below).
+
+**Code.**
+
+- `services/docgen/checks.py`: `_lengths` reads "a decade" as ten years and "half a decade" as five. A count of
+  years is theirs only as they gave it; a decade is a round word, theirs when they gave that long or longer ("more
+  than two decades" of an office manager's "26 years"). Before, a true decade passed unseen and an invented one
+  was not caught. Test in `tests/test_docgen.py`, seen failing first.
+- `services/api/dashboard_routes.py`: the ATS figure and what it was measured on.
+- `tests/test_docgen.py`: the test that code names the posting's language to the prompt looked for the phrase
+  "in German", which the new wording also has in a rule for everyone ("as in German or Dutch"), so it failed
+  for an English posting whose prompt named English. It now reads the clauses of the wording that name the
+  language. What it holds did not change.
+- `.claude/skills/prompt-lab/references/cv.md`: round five's targets and what the readers taught.
+
+**Not run.** The two reviewers of §3b gates 2 and 9; a native-level read of the CVs in other languages; more than
+one sample a pair; an outside parser (Affinda's credits ran out on 2026-12-03).
+
+**For the owner** (ROADMAP item 61): the check that reads a Roman "I" as first person; the driver's licence dates;
+the posting's title beside the employer's name on Sol; Haiku's voice in Hungarian and Dutch.
+
+**Gates** (`scripts/gates.sh`, a local MongoDB): import contracts 2 kept, ruff clean, the schema, the API's
+contract current, the site builds; affected 91 of 93 test files, 2,050 passed, 5 skipped (the five Stripe tests
+that need a test key). No test reaches the three documents changed (this file, the roadmap, the skill's
+reference).
+
 ## 2026-12-03, night — A CV wording of their own for the GPT models, and every CV in its posting's language
 
 The owner, with two CVs the site had made for them, one by Claude and one by ChatGPT's Sol: "I love the claude

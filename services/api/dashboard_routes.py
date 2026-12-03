@@ -332,19 +332,19 @@ class AtsMeasured(BaseModel):
     prompt: str
 
 
-# Measured 2026-12-03 (CHANGELOG, evening): 34 CVs, seventeen made-up people and a posting each
+# Measured 2026-12-03 (CHANGELOG, round five): 34 CVs, seventeen made-up people and a posting each
 # (`scripts/cvlab/looks/cv-ats.json`), 17 written by Claude Haiku 5.5 and 17 by ChatGPT's Sol with the GPT
 # models' own wording, each drawn in all eight looks (272) and read back by two PDF readers, against the seven
 # checks of `scripts/cvlab/run.py::ats_checks` that do not depend on what the person has done (owner,
 # 2026-12-03: "count the seven checks"). The eighth, the posting's title on the page, is true only where that
-# title is theirs, since a CV now names no job that is not: 18 of the 34, counted beside the figure and not in
-# it (`look.py ats`). By writer: Haiku's 125 of 136, Sol's 136 of 136. Haiku's seventeen are the ones v45
-# (`7a987d8e5d3b`) wrote: all seventeen postings are in the person's own language, and for those Claude's
-# wording is v45's byte for byte (`build.another_language`). The wording before v45 (`6fcbbabfca70`) was 285
+# title is theirs, since a CV names no job that is not: 16 of the 34, counted beside the figure and not in
+# it (`look.py ats`). By writer: Haiku's 128 of 136 (a driver's licence validity read as a job's dates, in
+# each of the eight looks), Sol's 136 of 136. The wordings before these (`ad44e4913478` and `74f6520da601`,
+# with a bold title line over the introduction) were 261 of 272, and the one before v45 (`6fcbbabfca70`) 285
 # of 288 on all eight checks (2026-11-16). **A figure about these wordings**: `stats` serves it only while
 # they are the live ones, so a changed prompt takes it off the page until it is measured again and this line
 # is rewritten (`tests/test_dashboard.py` holds the two together).
-ATS_MEASURED = AtsMeasured(passed=261, of=272, prompt="ad44e4913478+74f6520da601")
+ATS_MEASURED = AtsMeasured(passed=264, of=272, prompt="621cd4e9984b+b5b873b1778a")
 
 
 class Board(BaseModel):
