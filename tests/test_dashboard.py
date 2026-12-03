@@ -907,15 +907,18 @@ def test_every_stored_posting_is_given_its_town_once_by_the_reader_of_every_town
 
 def test_the_ats_figure_is_said_only_for_the_cv_wording_it_was_measured_on(api, monkeypatch):
     """A figure of our own on the landing page (owner, 2026-11-15: on the site if "above 95.3%"), with what
-    was tested and when. It is about one wording of `write_cv.md`: change the prompt and the page says no
-    figure until the bench has measured the new one and `ATS_MEASURED` says so. **If this fails after a prompt
-    change, measure again; do not edit the version alone.**"""
+    was tested and when. It is about the wordings that wrote the CVs measured, Claude's and the GPT models'
+    own: change either prompt and the page says no figure until the bench has measured the new one and
+    `ATS_MEASURED` says so. **If this fails after a prompt change, measure again; do not edit the version
+    alone.**"""
     from libs import prompts
     from services.api.dashboard_routes import ATS_MEASURED
 
     http, *_ = api
-    assert ATS_MEASURED.prompt == prompts.version("write_cv.md"), (
-        "write_cv.md changed since the ATS figure was measured: the landing page now says none")
+    assert ATS_MEASURED.prompt == prompts.cv_version(), (
+        "a CV wording changed since the ATS figure was measured: the landing page now says none")
+    for name in (prompts.CV, prompts.CV_GPT):
+        assert prompts.version(name) in ATS_MEASURED.prompt, f"the figure counts no CV written by {name}"
     assert ATS_MEASURED.passed / ATS_MEASURED.of > 0.953
     assert http.get("/stats").json()["ats"] == ATS_MEASURED.model_dump()
 

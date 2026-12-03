@@ -17,7 +17,7 @@ from libs.prompts import load
 from libs.templates import SCAFFOLD_CV
 from services.docgen import build
 
-WRITING = tuple(build.PROMPTS.values())
+WRITING = (*build.PROMPTS.values(), *build.GPT_PROMPTS.values())
 
 # The reference instance's owner, by each word they went by in its files: their names, their site's and their
 # accounts'. Kept as digests, so this file names them no more than the rest of the project does (owner,
@@ -64,7 +64,8 @@ def test_every_class_a_prompt_asks_for_is_one_the_cleaner_keeps(name):
 def test_each_prompt_asks_for_its_answer_in_the_tags_it_is_read_from(kind):
     tag = build.TAGS[kind]
 
-    assert f"between <{tag}> and </{tag}>" in load(build.PROMPTS[kind])
+    for provider in (None, *build.GPT):
+        assert f"between <{tag}> and </{tag}>" in load(build.prompt_for(kind, provider))
 
 
 def test_the_cv_prompt_shows_the_section_names_an_ats_looks_for():
@@ -72,10 +73,11 @@ def test_the_cv_prompt_shows_the_section_names_an_ats_looks_for():
     (`libs/templates/README.md`). One account's writer once renamed it "Employment" on every build. The
     ATS check now reads whatever headings a CV has, in any language, so the English names are the
     prompt's to show."""
-    headings = {heading.strip().lower() for heading in
-                re.findall(r'section-title">([^<]{1,40})<', load(build.PROMPTS["cv"]))}
+    for name in (build.PROMPTS["cv"], build.GPT_PROMPTS["cv"]):
+        headings = {heading.strip().lower() for heading in
+                    re.findall(r'section-title">([^<]{1,40})<', load(name))}
 
-    assert {"skills", "experience", "education"} <= headings, f"the CV prompt shows {sorted(headings)}"
+        assert {"skills", "experience", "education"} <= headings, f"{name} shows {sorted(headings)}"
 
 
 # ── Meridian's look ───────────────────────────────────────────────────────────────────────────

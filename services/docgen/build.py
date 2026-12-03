@@ -29,6 +29,7 @@ from html import escape, unescape
 from html.parser import HTMLParser
 
 from libs import prompts
+from libs.corpus.langfilter import detect_language
 from libs.documents.read import LANGUAGE_NAMES, read, texts
 from libs.llm import cli
 from libs.templates import Template
@@ -36,7 +37,13 @@ from services.docgen import checks
 
 logger = logging.getLogger(__name__)
 
-PROMPTS = {"cv": "write_cv.md", "cover": "write_cover.md"}
+PROMPTS = {"cv": prompts.CV, "cover": "write_cover.md"}
+# A GPT model writes a CV from a wording of its own (owner, 2026-12-03: "copy the prompt and name it gpt and
+# slightly optimize it so it works for gpt"): under Claude's it left a full record's page a quarter empty and
+# said a sentence of the profile again as a bullet (CHANGELOG 2026-12-03). The accounts whose model is one, as
+# `libs.settings.DEFAULT_DOCUMENT_MODELS` names them: an OpenAI key, and a ChatGPT sign-in through Codex.
+GPT = frozenset({"openai", "codex"})
+GPT_PROMPTS = {"cv": prompts.CV_GPT}
 # The call that reads an employer's own website where nothing is known of it (`look_up`).
 LOOK_UP = "find_company.md"
 LOOK_UP_SYSTEM = "You find out what an employer says about itself on its own website, and report only that."
@@ -84,6 +91,9 @@ OTHER_KINDS = {"linkedin": "LinkedIn profile", "reference": "Reference", "achiev
                "diploma": "Diploma or certificate", "other": "Other document"}
 # A prompt's places to fill: `{{job}}`.
 _SLOT = re.compile(r"\{\{(\w+)\}\}")
+# A part of a prompt for one case only, its markers on lines of their own: between `{{#case}}` and `{{/case}}`
+# it is kept where the case holds, between `{{^case}}` and `{{/case}}` where it does not (`prepare`).
+_ONLY = re.compile(r"\{\{([#^])(\w+)\}\}\n(.*?)\{\{/\2\}\}\n", re.S)
 
 
 # What the writer is told of a company the platform knows no more about than its posting says.
@@ -111,15 +121,48 @@ class Request:
     # The employer, which a letter's opening names, and the posting, whose own words a letter may quote.
     company: str = ""
     posting: str = ""
+    # The prompt file it was filled from (`prompt_for`), whose version is kept with the document.
+    wording: str = ""
+
+
+# What a CV's prompt is told where the posting's language could not be read: the model reads it itself.
+ITS_OWN = "the language the posting is written in"
+
+
+def posting_language(job) -> str:
+    """The language a CV for this posting is written in, as its prompt names it: the posting's own, whatever
+    their documents are in (owner, 2026-12-03: "whatever language the job is in, can mainly tell from the job
+    description ... that's the language the recruiters will read in"). Read off the description, as a written
+    CV's is (`checks.language`); a posting too short to tell is as the corpus stored it."""
+    return LANGUAGE_NAMES.get(_language(job) or "", (ITS_OWN,))[0]
+
+
+def _language(job) -> str | None:
+    return detect_language(job.description or "") or getattr(job, "language", None)
+
+
+def another_language(job, theirs: str) -> bool:
+    """Whether a CV for this posting is in another language than their documents, so that the prompt says
+    how to translate them (its `{{#another_language}}` part). A posting in their own language gets the
+    prompt without a word of it: the wording a blind reader ranked first for those (CHANGELOG 2026-12-03).
+    A posting whose language could not be read counts as another: the model reads it and follows it."""
+    return _language(job) != checks.language(theirs)
+
+
+def prompt_for(kind: str, provider: str | None = None) -> str:
+    """The file a document of `kind` is written with on an account of `provider` (`libs.settings`): the GPT
+    models' own where they have one, else the one every other model is written with."""
+    return GPT_PROMPTS.get(kind, PROMPTS[kind]) if provider in GPT else PROMPTS[kind]
 
 
 def prepare(kind: str, *, user, job, documents: dict[str, list[str]], look: Template,
             languages: tuple[str, ...] = (), template: str | None = None,
-            today: datetime | None = None, company: str = "") -> Request:
+            today: datetime | None = None, company: str = "", provider: str | None = None) -> Request:
     """The request for `kind` ("cv" or "cover"): `documents` are their switched-on texts by kind
     (`libs.suggestions.documents_of`), `languages` the job languages their search accepts, and `template`
     a prompt to try in place of the live one (the CV bench's variants). `company` is what the employer says
-    of itself beyond this posting (`libs.corpus.companies.about`), for a letter's reason for wanting it."""
+    of itself beyond this posting (`libs.corpus.companies.about`), for a letter's reason for wanting it, and
+    `provider` the kind of account that will write it, which decides the wording (`prompt_for`)."""
     facts = read(documents)
     name, header = _header(facts, {"full_name": user.full_name, "links": user.links or []})
     spoken = [f"From their CV: {', '.join(_names(facts.languages))}."] if facts.languages else []
@@ -134,17 +177,22 @@ def prepare(kind: str, *, user, job, documents: dict[str, list[str]], look: Temp
         "other": "\n\n".join(_each(texts(documents, kind_), label, alone=False)
                              for kind_, label in OTHER_KINDS.items() if documents.get(kind_)) or "(none)",
         "languages": " ".join(spoken) or "Not stated.",
+        "posting_language": posting_language(job),
         "name": name or "(not given)",
         "today": (today or datetime.now(UTC)).strftime("%d %B %Y"),
         # What a page of the look they picked holds (`templates.PAGE_WORDS`).
         "page_words": str(look.page_words or ""),
     }
-    text = _SLOT.sub(lambda slot: values[slot.group(1)], template or prompts.load(PROMPTS[kind]))
-    company, place = unescape(job.company or "").strip(), unescape(job.location or "").strip()
+    wording = prompt_for(kind, provider)
     theirs = "\n".join(text_ for kind_ in documents for text_ in texts(documents, kind_))
+    cases = {"another_language": another_language(job, theirs)}
+    parts = _ONLY.sub(lambda part: part.group(3) if (part.group(1) == "#") == cases[part.group(2)] else "",
+                      template or prompts.load(wording))
+    text = _SLOT.sub(lambda slot: values[slot.group(1)], parts)
+    company, place = unescape(job.company or "").strip(), unescape(job.location or "").strip()
     sources = "\n".join([theirs, job.title or "", company, place, job.description or ""])
     return Request(kind=kind, prompt=text, name=name, header=header, look=look, sources=sources,
-                   theirs=theirs, company=company, posting=job.description or "")
+                   theirs=theirs, company=company, posting=job.description or "", wording=wording)
 
 
 _NOTE = re.compile(r'(?is)<company_note\s+source\s*=\s*"([^"]*)"\s*>(.*?)</company_note>')
@@ -279,14 +327,18 @@ class Check:
 
 def problems(request: Request, body: str, pages: int | None) -> Check:
     over = max(0, (pages or 0) - MAX_PAGES)
-    found = (checks.cv(body, request.sources) if request.kind == "cv"
-             else checks.letter(body, company=request.company, posting=request.posting))
     written = text_of(body)
+    # A CV is in its posting's language, whatever their documents are in (`posting_language`). In another
+    # language than theirs a faithful translation is in neither their documents nor the posting: a name ("VAT"
+    # for "áfa"), a length said in words ("nove anni" is "9 years", `checks.cv`), and so a small number,
+    # which their own language may have written out (`_SPELLED` reads English alone).
+    translated = request.kind == "cv" and checks.language(written) != checks.language(request.theirs)
+    found = (checks.cv(body, request.sources, translated) if request.kind == "cv"
+             else checks.letter(body, company=request.company, posting=request.posting))
     invented = numbers_not_in(written, request.sources)
-    # A name is checked in a CV written in the language of their documents: in another, a faithful
-    # translation ("VAT" for "áfa") is in neither their documents nor the posting.
-    if (NAMES_SAID_BACK and request.kind == "cv"
-            and checks.language(written) == checks.language(request.theirs)):
+    if translated:
+        invented = tuple(each for each in invented if each not in _AS_WORDS)
+    elif NAMES_SAID_BACK and request.kind == "cv":
         invented += names_not_in(written, request.sources)
     return Check(pages_over=over, invented=invented, faults=tuple(found))
 
@@ -467,11 +519,14 @@ def _one_profile(body: str) -> str:
 _NUMBER = re.compile(r"(\d+(?:[.,]\d+)*)(?:\s?([kKmM])(?![a-zA-Z]))?")
 # Thousands set apart by a space, as Polish, French or Hungarian write them: "1 100" is one number, the
 # "1,100" an English letter makes of a Polish CV's "ok. 1 100 osób" (2026-11-19). Only from a group of one
-# to three figures: "2019 120 clients" is a year and a count.
-_SPACED = re.compile(r"(?<!\d)(\d{1,3})((?:[ \u00a0\u202f]\d{3})+)(?!\d)")
+# to three figures: "2019 120 clients" is a year and a count. And never from figures that end a word: "p95
+# 240 ms" is a percentile and a time, read as 95,240 in a Polish CV and said back (2026-12-03).
+_SPACED = re.compile(r"(?<!\w)(\d{1,3})((?:[ \u00a0\u202f]\d{3})+)(?!\d)")
 
 
 _SPELLED = re.compile(rf"(?i)\b({'|'.join(checks.NUMBER_WORDS)})\b(\s+and\s+a\s+half\b)?")
+# The figures a person may have written as a word in any language: the ones `_SPELLED` reads in English.
+_AS_WORDS = frozenset(str(figure) for figure in range(1, len(checks.NUMBER_WORDS) + 1))
 
 
 def numbers_not_in(text: str, sources: str) -> tuple[str, ...]:
@@ -498,8 +553,9 @@ def numbers_not_in(text: str, sources: str) -> tuple[str, ...]:
 
     written = _NUMBER.findall(sources) + _NUMBER.findall(joined(sources))
     known = set().union(*(forms(*each) for each in written))
-    # A date written with dots is read as one number ("07.02.2029", "2028.05.16."): its year is theirs too.
-    known |= {part for digits, _ in _NUMBER.findall(sources) if digits.count(".") >= 2
+    # A date written with dots is read as one number ("07.02.2029", "2028.05.16.", and a job's "05.2019",
+    # which a CV in English writes "May 2019"): its year is theirs too.
+    known |= {part for digits, _ in _NUMBER.findall(sources) if "." in digits
               for part in digits.split(".") if len(part) == 4}
     # A number they wrote as a word is theirs as a figure too: "two days a week" is "2 days", and "four and a
     # half years" is "4.5", which a Polish CV writes "4,5" and was said back for (2026-12-02). English words,

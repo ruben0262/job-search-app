@@ -525,6 +525,81 @@ def _ai(session, user, client=None, **kwargs):
                       kind=kwargs.pop("kind", "cv"), **kwargs)
 
 
+def test_a_gpt_account_writes_a_cv_with_its_own_wording_and_the_document_says_which(monkeypatch,
+                                                                                    fake_chrome):
+    """A GPT model writes a CV from a wording of its own (owner, 2026-12-03: "copy the prompt and name it gpt
+    and slightly optimize it so it works for gpt"). Which wording wrote a document is kept with it
+    (`prompt_version`): what people say came of their applications is read wording by wording, and a GPT CV
+    filed under Claude's would be counted for a prompt that never wrote it. A letter has one wording for
+    all."""
+    from libs import prompts
+    from libs.settings import DEFAULT_DOCUMENT_MODELS
+
+    session, user = _session(monkeypatch)
+    sent, kept = {}, {}
+    for provider in DEFAULT_DOCUMENT_MODELS["cv"]:
+        client = FakeClient()
+        kept[provider] = _ai(session, user, client, provider=provider).prompt_version
+        sent[provider] = client.calls[0]["messages"]
+
+    assert kept["codex"] == kept["openai"] == prompts.version(prompts.CV_GPT)
+    assert kept["anthropic"] == kept["gemini"] == prompts.version(prompts.CV) != kept["codex"]
+    assert sent["codex"] == sent["openai"] != sent["anthropic"] == sent["gemini"]
+    assert _ai(session, user, provider=None).prompt_version == prompts.version(prompts.CV), "a bench call"
+    letters = {provider: _request("cover", provider=provider).prompt for provider in ("codex", "anthropic")}
+    assert letters["codex"] == letters["anthropic"]
+
+
+GERMAN_POSTING = ("Wir suchen eine Pflegefachassistenz (m/w/d) für unsere Seniorenresidenz in Rheinfelden. "
+                  "Sie unterstützen unsere Bewohnerinnen und Bewohner im Alltag und dokumentieren die "
+                  "Pflege.")
+ENGLISH_POSTING = ("We are looking for a backend engineer to build and run our billing services in Python "
+                   "and Postgres, with on-call for what you ship.")
+HUNGARIAN_CV = {"cv": ["Öt év pénzügyi és könyvelési tapasztalattal rendelkezem, ebből több mint három évet "
+                       "könyvelőirodában dolgoztam. Jelenleg 22 ügyfél könyveléséért felelek."]}
+
+
+def test_a_cv_is_written_in_the_language_of_its_posting_whatever_theirs_is():
+    """Owner, 2026-12-03: "whatever language the job is in, can mainly tell from the job description, that's
+    the language we should give the CV ... it should not matter what language the user's cv or cover or about
+    you section is". Code reads the posting's language and names it to the prompt, for either wording: a rule
+    left to the model ("when they can work in it") wrote English for a Polish posting on the cheaper GPT
+    model. A posting too short to read is as the corpus stored it, and one nobody could read is left to the
+    model."""
+    german, english = FakeJob(GERMAN_POSTING), FakeJob(ENGLISH_POSTING)
+
+    assert build.posting_language(german) == "German" and build.posting_language(english) == "English"
+    for provider in ("anthropic", "codex"):
+        asked = _request(job=german, documents=HUNGARIAN_CV, provider=provider).prompt
+        assert "in German" in asked and "{{" not in asked
+        assert "in German" not in _request(job=english, documents=HUNGARIAN_CV, provider=provider).prompt
+    stored, unread = FakeJob("Rövid."), FakeJob("")
+    stored.language, unread.language = "hu", None
+    assert build.posting_language(stored) == "Hungarian"
+    assert build.posting_language(unread) == build.ITS_OWN
+
+
+def test_how_to_translate_is_said_only_where_the_posting_is_in_another_language_than_theirs():
+    """A part of a prompt for one case only (`{{#another_language}}`, `{{^another_language}}`), which code
+    decides (`build.another_language`). On 2026-12-03 the rule on translating, said to everyone, had a blind
+    reader rank Claude's English CVs below the wording before it in 8 of 10: so a posting in their own
+    language is asked for without a word of it. A posting nobody could read counts as another language: the
+    model reads it and follows it, where the other answer would leave a foreign posting an untranslated CV."""
+    parts = ("{{^another_language}}\nas theirs\n{{/another_language}}\n"
+             "{{#another_language}}\nin {{posting_language}}\n{{/another_language}}\nthe rest\n")
+    english, german = FakeJob(ENGLISH_POSTING), FakeJob(GERMAN_POSTING)
+    hungarian, unread = FakeJob("Rövid."), FakeJob("")
+    hungarian.language, unread.language = "hu", None
+
+    assert _request(job=english, template=parts).prompt == "as theirs\nthe rest\n"
+    assert _request(job=hungarian, documents=HUNGARIAN_CV, template=parts).prompt == "as theirs\nthe rest\n"
+    assert _request(job=german, template=parts).prompt == "in German\nthe rest\n"
+    assert _request(job=english, documents=HUNGARIAN_CV, template=parts).prompt == "in English\nthe rest\n"
+    assert _request(job=unread, template=parts).prompt == f"in {build.ITS_OWN}\nthe rest\n"
+    for provider in ("anthropic", "codex"):
+        assert "{{" not in _request(job=english, provider=provider).prompt
+
+
 def test_a_cv_comes_back_as_a_pdf_named_for_the_person_in_one_call(monkeypatch, fake_chrome):
     session, user = _session(monkeypatch)
     client = FakeClient()
@@ -821,6 +896,10 @@ def test_a_cv_that_talks_about_applying_or_rates_itself_is_sent_back_saying_so()
     assert checks.cv(CV_BODY) == [], "a CV with nothing wrong is left alone"
     assert any('"applying"' in fault for fault in checks.cv(applying))
     assert any('"strong in"' in fault for fault in checks.cv(rating))
+    # What is still open or owed is "outstanding" too, and is not praise (a site manager's handover).
+    assert checks.cv(CV_BODY.replace("who cut", "who left no outstanding snags and cut")) == []
+    praised = CV_BODY.replace("who cut", "with outstanding results, who cut")
+    assert any("rates them" in fault for fault in checks.cv(praised))
 
 
 def _entry(dates: str) -> str:
@@ -1121,6 +1200,31 @@ def test_a_number_they_wrote_as_a_word_is_theirs_as_a_figure():
     assert build.numbers_not_in("Runs 3 kitchens, 5.5 years", theirs) == ("3", "5.5")
 
 
+def test_a_cv_in_another_language_than_their_documents_is_not_sent_back_for_what_theirs_say():
+    """A CV is written in its posting's language, whatever their documents are in (owner, 2026-12-03). The
+    first ten written so were sent back three times by each writer for facts that were theirs, a second call
+    on the person's plan each: an Italian cook's "nove anni di esperienza" said as "9 years", a Hungarian
+    bookkeeper's "Öt év" as "5 years", and a Polish driver's "15 lat" with a job dated "05.2019" as "15
+    years" and "May 2019". A number their documents give in no form is still named, and a CV in their own
+    language is held to the lengths they stated as before."""
+    def written(profile: str, dates: str = "2021 - Present") -> str:
+        reply = re.sub(r'(?s)(<p class="profile">).*?(</p>)', rf"\g<1>{profile}\g<2>", ANSWER)
+        return build.answer(reply.replace("2021 - Present", dates), "cv")
+
+    italian = {"cv": ["Cuoco capo partita con nove anni di esperienza in ristoranti di cucina italiana e di "
+                      "pesce. Gestisco la partita dei primi e dei secondi, preparo la linea e controllo la "
+                      "merce in arrivo.\n05.2019 - oggi  Ristorante Il Gabbiano, Roma"]}
+    theirs = _request(documents=italian)
+    since = "May 2019 - Present"
+
+    assert build.problems(theirs, written("Chef de partie with 9 years in Italian kitchens.", since), 1).ok
+    made_up = build.problems(theirs, written("Chef de partie who runs a brigade of 37.", since), 1)
+    assert made_up.invented == ("37",)
+    # In the language of their documents, a length they never stated is still said back.
+    own = build.problems(_request(), written("Backend engineer with 9 years of experience."), 1)
+    assert any("9 years" in fault for fault in own.faults)
+
+
 def test_a_range_of_years_is_written_in_the_form_a_parser_takes():
     """Owner, 2026-12-02: the CV has to pass its ATS checks. A project's "2023–24" was copied as the person
     wrote it and failed the dates check in 2 of 11 CVs; 182 of the 2,493 dates the bench had kept were in no
@@ -1147,7 +1251,8 @@ def test_a_number_written_the_way_another_language_writes_it_is_still_theirs():
                              ("3.5 years", "3,5 Jahre Erfahrung"),
                              ("ok. 1 100 osób", "about 1,100 people"),
                              ("1.250.000 EUR", "1,250,000 EUR"),
-                             ("120 clients since 2019", "Since 2019 120 clients")):
+                             ("120 clients since 2019", "Since 2019 120 clients"),
+                             ("wyszukiwanie przy p95 240 ms", "cut p95 from 1.8 s to 240 ms")):
         assert build.numbers_not_in(written, sources) == (), written
     # A number they never wrote is still found.
     assert build.numbers_not_in("about 1,200 people", "ok. 1 100 osób") == ("1,200",)

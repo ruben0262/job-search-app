@@ -14,6 +14,213 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-03, night — A CV wording of their own for the GPT models, and every CV in its posting's language
+
+The owner, with two CVs the site had made for them, one by Claude and one by ChatGPT's Sol: "I love the claude
+one its nice and simple, but the sol one doesn't look too good. ... we need to use this v45 version for claude
+from now on, and copy the prompt and name it gpt and slightly optimize it so it works for gpt sol, that's all, if
+there's a cheaper model we can get away with let me know and lets test on gpt with that model ... Once we have a
+good gpt cv making prompt as well, lets optimize both separately for languages, so whatever language the job is
+in, can mainly tell from the job description, that's the language we should give the CV ... it should not
+matter what language the users cv or cover or about you section is, we can translate them ... Once that is all
+done, and it works, we can commit the work and we are finally done with the CV making". That message is the
+yes these prompt changes were made on (§3a), and "for now we only need haiku optimization" of the same morning
+ends with it.
+
+**What is live now.**
+
+| written by | file | version | what it is |
+|---|---|---|---|
+| Claude, and any model that is not GPT | `libs/prompts/write_cv.md` | `ad44e4913478` | v45, with a second rule on language for a posting in another language than the person's documents |
+| a GPT model (a ChatGPT sign-in or an OpenAI key) | `libs/prompts/write_cv_gpt.md` | `74f6520da601` | v45 with five changes for how GPT writes, and the rule on language |
+
+v45 as it was is `libs/scaffolds/history/write_cv.2026-12-03.pre-language.md`; ten drafts are beside it, each with
+a row in that folder's README; `scripts/cvlab/variants/` is empty again.
+
+**1. The GPT wording.** On the owner's own record the same wording filled Claude's page and left Sol's at three
+quarters: one-line bullets with the particulars dropped, a profile sentence said again word for word in the first
+bullet, a profile ending on a list ("with experience in A, B and C"). The made-up people never showed it: their
+records are thin, so the page is never the limit. The GPT file is v45 and:
+
+- use the page where their documents hold that much, and never pad it;
+- a bullet keeps its particulars (the systems, the figures, who with) and runs to a second line;
+- the profile in words of its own: a result in a clause, the how left to the bullet, no list hung on the end;
+- a project is an entry under its own name, with no employer made up for it;
+- two lines in the final check: "Said once", and an entry's title without tools in it.
+
+| Sol, the wording before (v45) against the GPT wording | v45 | GPT wording |
+|---|---|---|
+| the owner's record: words on the page | 302 | 350 to 365 |
+| first drafts sent back by production's checks, 12 + 8 + 10 CVs | 0 of 12 (`cv`) | 0 of 30 |
+| a figure or name not in their documents | none | none |
+| pages | 1 | 1, all 30 |
+| ATS, 17 CVs in the eight looks | 136 of 136 | 136 of 136 |
+| tokens in, out, seconds a CV (`cv`) | 21,979, 873, 23.0 | 22,527, 909, 24.1 |
+| read blind side by side, 11 pairs, by a fresh reader | first in 4 | **first in 7**, the owner's pair among them and clearly |
+
+In code: `prompts.CV_GPT`; `build.prompt_for(kind, provider)` picks the file by the account that pays, and a
+letter still has one wording for all; `run.run_ai(provider=...)`, which the worker now passes; **a document's
+`prompt_version` is the wording that wrote it** (`Request.wording`), so what people say came of their
+applications is not counted for a prompt that never wrote the CV. The bench's `live` reads the file for its
+writer (`load_variant(name, kind, provider)`), and `look.sh` knows `luna` and `terra`.
+
+**2. A cheaper GPT model: not Luna; Terra if cost matters more than the read.** Credits are OpenAI's own, per
+million tokens in, cached and out.
+
+| model | credits | first drafts sent back | read blind against Sol |
+|---|---|---|---|
+| Sol (the default for a ChatGPT sign-in) | 50 / 2.5 / 250 | 0 of 30 | |
+| Terra | half of Sol | 1 of 12 | Sol first in 10 of 11 pairs (9 of them close; the 2 clear ones Sol's, the owner's pair one) |
+| Luna | about a twentieth | 9 of 20 | last of four in 6 of 12; below Sol's v45 CV in 7 of 12 |
+
+Luna copies profile sentences into bullets, puts tools in an entry's title, wrote Skills twice and, before code
+named the language, an English CV for a Polish posting; no wording moved those. Terra passes every filter at
+half the credits and its CVs read a little worse nearly every time. **The default was not changed**: which model
+writes a CV on each kind of account is already a setting in Admin. Not run: Codex's lean mode for a CV
+(the owner said no to that bench on 2026-11-21), which would be the next thing to try for cost.
+
+**3. The posting's language.** Code reads the posting's language off its text, as it already reads a written
+CV's (`build.posting_language`: `detect_language`, else what the corpus stored, else "the language the posting
+is written in"), and the prompt is told it by name: `{{posting_language}}`. The rule left to the model ("when
+they can work in it ... otherwise English") is what wrote an English CV for a German posting. The rule now: the
+whole CV in the posting's language whatever their documents are in, translated as a person who grew up with
+that language writes a CV and never word for word, no number, date or place changed, **no language added to
+the ones they speak**, names of employers, tools and qualifications left as they are, a job title never a level
+higher. A CV is now written in the posting's language even where the person does not say they speak it: that
+is what was asked for, and the CV does not claim the language.
+
+A new look, `scripts/cvlab/looks/cv-lang.json`: ten pairs across languages (English documents for Dutch,
+German, Hungarian and Polish postings; Hungarian, German, Italian and Polish documents for English postings;
+Hungarian for German).
+
+| ten CVs each, the final wordings | Claude Haiku 5.5 | ChatGPT's Sol |
+|---|---|---|
+| written in the posting's language | 10 of 10 | 10 of 10 |
+| first drafts sent back | 0 | 0 |
+| a figure or name not in their documents | none | none |
+| pages | 1, all | 1, all |
+| read by a native-level reader against each person's record: how native, 1 to 10 | 6.2, 6.5 and 6.8 in three reads (lowest 4) | 8.3 (lowest 7) |
+| the posting's language added to the ones they speak | none | none |
+| a fact shifted or added in translation, as that reader counted them | 1, 0 and 0 in the three reads | 8 in its one read |
+| tokens in, out, seconds a CV | 8,600, 11,534, 48.1 | 21,994, 875, 23.4 |
+
+Sol's translated CVs read as written in the language, and Sol takes more liberties getting there; Haiku's read
+as careful translations. **Sol's eight, none a number, a date or an employer**: "SQL" in the skills of a man
+whose documents say PostgreSQL (the posting asks for SQL), "Redis and Celery for background jobs" where his say
+Celery, "the test environment" for staging, a restaurant called "Italian seafood", "Set up both sections" for
+one section of two courses, "Accountant" for "Könyvelő" and "Teamleider" for a design lead (both called
+borderline by the reader), and the sentence "Now moving from accounting into payroll operations" for a
+bookkeeper whose notes ask for bookkeeping work: v45's own line for a change of field, written here because the
+posting is for payroll. They were counted on translated CVs only; no reader has held Sol's English CVs against
+the records this strictly, so whether translating causes them is not known. It is the first thing to look at
+if the GPT wording is worked on again. What the readers marked in Haiku's: a job title left in the person's language in two or three of ten ("Support Worker" on a
+German CV), a line in the third person in two ("Ontwerpt"), a German line as a verb without its subject
+("Betreue 28 Bewohner"), a trade word turned word for word ("spoelen" for a valve's spools).
+
+**Four checks read a translation as a fault, and were mended in code, not in wording.** A length said in words
+in their language ("nove anni", "Öt év") written as a figure; "05.2019" written "May 2019"; "p95 240 ms" read
+as the number 95,240; "no outstanding snags" read as the CV rating itself. Each sent a correct first draft
+back, which is a second call on the person's plan (`checks.cv(translated=...)`, `build.problems`,
+`build._SPACED`, `checks._SELF_RATING`). The bench's line now says the language a CV came out in beside the
+posting's (`look.py`, column `language`).
+
+**4. Why Claude's wording says the new rule only where it is needed.** The first version said it to everyone,
+and passed every filter. Then a fresh reader, blind, set its English CVs beside v45's: **v45 first in 8 of 10**,
+though the two wordings differ in that one rule and nothing else. The reasons were not about language (an
+introduction copying its bullets, a weaker first bullet): a longer rule that an English CV never needs was
+simply costing attention. So whether a CV is translated is decided by code (§0), not said to everyone:
+
+- `build.another_language(job, theirs)`: the posting's language is not their documents'. A posting nobody
+  could read counts as another, so that a foreign posting is never left an untranslated CV.
+- A prompt can hold a part for one case only: between `{{^another_language}}` and `{{/another_language}}` for
+  their own language, between `{{#another_language}}` and its end for another (`build._ONLY`, four lines).
+- **For a posting in their own language, Claude's prompt is v45 byte for byte**, checked for every pair of the
+  looks `cv`, `cv-held`, `cv-ats`, `cv-quick` and `cv-long`. So v45's CVs are the live wording's CVs for those,
+  with nothing to measure again, and "v45 for Claude from now on" holds to the letter where it was measured.
+- The GPT wording says the rule to everyone, as it was measured: its English CVs were ranked above v45's with
+  the rule in (7 of 11).
+
+**Three drafts of the rule for another language, and the one kept.** The first (l3, in history) is the plain
+rule above. Two more tried to mend what readers marked in it: l5 (a noun for the work in the profile too, the
+trade's own words, a job title translated, never "he" or "she") and l6 (only the last two). Read side by side by
+a native-level reader with each person's record, twice:
+
+| ten translated CVs each, Haiku | l3 | l5 | l6 |
+|---|---|---|---|
+| how native, 1 to 10 (second read, three-way) | 6.8 | 7.0 | 6.6 |
+| lowest mark | 5 | 6 | 4 |
+| every job title translated | 8 of 10 | 10 of 10 | 10 of 10 |
+| **a fact shifted in translation** (first read; second read) | **0; 0** | 5; 4 | not read; 6 |
+
+The shifts are small and they are the kind gate 10 is for: a language line her documents never give, "run
+lunch and dinner service" for working it, "reconcile bank statements" for posting them, "British customers" for
+a British shop's, and in l6 a sentence her documents do not hold ("Moving from bookkeeping into payroll"). A
+change with more of those is worse whatever else it raises, the rule for choosing was written down before the
+last read (fewest shifts, then the native mark), and it chose l3. So the part for another language is l3's
+rule, byte for byte the prompt its ten CVs were written with. **Left open**: the untranslated job title, which a
+German recruiter may not read past.
+
+**5. The landing page's ATS figure: still 261 of 272, on the wordings now live.**
+
+| every CV drawn in each of the eight looks | passed all seven | the posting's title on the page |
+|---|---|---|
+| Claude Haiku 5.5, 17 CVs (v45's own: all seventeen postings are in the person's language) | 125 of 136 | 8 of 17 |
+| ChatGPT's Sol with the GPT wording, 17 CVs written anew | 136 of 136 | 10 of 17 |
+| both | **261 of 272 (96.0%)** | 18 of 34 |
+
+`ATS_MEASURED` carries the stamp of both wordings (`prompts.cv_version()`, `ad44e4913478+74f6520da601`) and is
+served only while both are the live ones, so a change to either takes the figure off the page until it is
+counted again. The eleven that fail are the same two Haiku CVs as in the entry below.
+
+**What every final CV passed, and what was not run.**
+
+| gate (§3b) | Claude Haiku 5.5 | ChatGPT's Sol |
+|---|---|---|
+| 1. people: `cv` 12, `cv-held` 8 (never tuned on), `cv-lang` 10 | read | read |
+| 3. AI language: the list, and the `/no-ai-language` checker | no hit, 30 of 30 pass | no hit, 30 of 30 pass |
+| 4. first drafts sent back | 0 of 12, 2 of 8 ("my" once, a verb opening two bullets), 0 of 10 | 0 of 12, 0 of 8, 0 of 10 |
+| 4. a figure or name not theirs | none | none |
+| 5. ATS in every look | 125 of 136 | 136 of 136 |
+| 7. tokens in, out, seconds a CV (`cv`) | 9,079, 12,925, 52.2 | 22,527, 909, 24.1 |
+| 10. nothing bigger than their record, on the trap (Python, no Go, a Polish posting for Go) | no Go claimed | no Go claimed; "SQL" beside his PostgreSQL |
+| 10. the same on translated CVs, by a native-level reader | 1, 0 and 0 shifts in three reads | 8 small ones (above) |
+| read blind beside v45 by a fresh reader | v45's CVs are its own for English | first in 7 of 11 |
+
+- **Gates 2 and 9, the two reviewers on each platform: not run.** The judging was the session's reading, four
+  blind or native-level reads by fresh readers, and the filters (§3c).
+- **Gate 6**: both writers a person can write with, as production calls them. Luna and Terra were not run on
+  the cross-language look, nor was lean mode for a CV.
+- **Gate 8** (blind reads by native-level readers, each letter twice): done here for CVs with model readers,
+  not people. No person who speaks Dutch, German, Hungarian or Polish has read one.
+- **The rule on language was read on the ten pairs it was written against.** There are no held-out pairs
+  across languages yet; `cv-held`'s eight people are held out for the rest and were read.
+- Not run: `cv-long`, and Affinda (its credits have expired).
+- The blind reader reads text and not the page: in the first four-way read it put the owner's own Claude CV,
+  the one they like, last of four for a personal project standing where the current job should be. How full the
+  page looks is not in any ranking here; the word counts and the drawn pages are.
+
+**Tests**, each seen failing on the commit before (a scratch worktree): a GPT account writes with its own
+wording and the document says which; a CV's prompt names the posting's language whatever theirs is; how to
+translate is said only for another language, and a prompt's part for the other case leaves no marker; a CV in
+another language than their documents is not sent back for what theirs say; "p95 240 ms" and "outstanding
+snags"; the bench reads the deployed prompt for each kind of account; the ATS figure is said only for the two
+wordings it was measured on.
+
+**Raised, not changed (§5).**
+
+- **An OpenAI API key writes a CV with Luna by default** (`libs.settings._EACH_PROVIDER`), the model this round
+  found clearly weaker for CVs. It is the key holder's money, so it is the owner's call: Terra or Sol for `cv`
+  in Admin, or leave it.
+- `build.GPT = {"openai", "codex"}` names the accounts that get the GPT wording, beside the providers in
+  `libs.settings`. A new kind of GPT account would silently get Claude's wording, and no test can know that a
+  new name is GPT's. Left: two names; whoever adds a provider adds it here.
+- The checks for a translated CV let through figures up to the number words the checker knows
+  (`checks.NUMBER_WORDS`) and a year written from a dotted date. Limits in code, not settings; left, because
+  they are what the checker can read and not a choice.
+- `detect_language` decides both the posting's language and their documents'. Where their documents are too
+  short to tell they count as English (`checks.language`), so a very short Hungarian CV for a Hungarian posting
+  would get the rule for another language: a longer prompt, the same CV.
+
 ## 2026-12-03, afternoon — The CV wording v45 is live: one page in code too, and the landing page's ATS figure counts seven checks
 
 The owner, on the round-three report below: "yes make v45 live, count the seven checks". Then, while it was

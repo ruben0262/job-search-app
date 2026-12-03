@@ -126,7 +126,8 @@ _WORK_HEADING = re.compile(r"(?i)experience|employment|work|career|projects")
 
 
 def cv_line(row: dict, parts: list[str], posting: str) -> dict[str, str]:
-    """What a CV's line says beside the look's counts: the order of its sections, the words of its title
+    """What a CV's line says beside the look's counts: the order of its sections, the language it is in (and
+    its posting's, where that is another), the words of its title
     line and of the profile under it, its bullets and how many of them are a bare duty, what is said twice
     in the same words, what the ATS checks failed (in the look it was
     written for, and in every look where the run drew them), the numbers found in no document of theirs, and
@@ -138,7 +139,10 @@ def cv_line(row: dict, parts: list[str], posting: str) -> dict[str, str]:
     bullets = [line for part in parts[1:] if _WORK_HEADING.search(part.split("\n", 1)[0])
                for line in part.split("\n")[1:] if line.startswith("- ")]
     bare = sum(1 for line in bullets if len(line.split()) <= BARE_BULLET_WORDS)
+    # A CV is in its posting's language, whatever the person's documents are in (owner, 2026-12-03).
+    written, asked = (run.build.checks.language(text) for text in (" ".join(parts), posting))
     return {"order": " > ".join(part.split("\n", 1)[0].title() for part in parts[1:]),
+            "language": written if written == asked else f"{written} ! the posting is {asked}",
             "title words": str(len(title.split())), "profile words": str(len(summary.split())),
             "bullets": str(row.get("bullets")), "bare bullets": str(bare),
             "said twice": str(row.get("said_twice")),

@@ -79,7 +79,7 @@ from services.docgen import build, pdf  # noqa: E402
 logger = logging.getLogger("cvlab")
 
 HERE = pathlib.Path(__file__).resolve().parent
-LIVE_PROMPTS = {kind: REPO / "libs" / "prompts" / name for kind, name in build.PROMPTS.items()}
+PROMPTS = REPO / "libs" / "prompts"
 VARIANTS = {"cv": HERE / "variants", "cover": HERE / "variants" / "cover"}
 JUDGE_PROMPT = REPO / "libs" / "prompts" / "eval_cv.md"
 # The letters' reviewer: the bench's own, as the CV's reviewer was before it was approved (owner, 2026-11-16:
@@ -189,12 +189,13 @@ def load_postings(root: pathlib.Path, candidate: str | None, only: list[str] | N
     return postings
 
 
-def load_variant(name: str, kind: str = "cv") -> str | None:
-    """`live` is the prompt every account is written with, read fresh; `uploaded` has none. Anything else
-    is a file under `variants/`, or `variants/cover/` for a letter."""
+def load_variant(name: str, kind: str = "cv", provider: str | None = None) -> str | None:
+    """`live` is the prompt an account of `provider` is written with (`build.prompt_for`: a GPT model's CV
+    has a wording of its own), read fresh; `uploaded` has none. Anything else is a file under `variants/`,
+    or `variants/cover/` for a letter."""
     if name == UPLOADED:
         return None
-    path = LIVE_PROMPTS[kind] if name == "live" else VARIANTS[kind] / f"{name}.md"
+    path = PROMPTS / build.prompt_for(kind, provider) if name == "live" else VARIANTS[kind] / f"{name}.md"
     if not path.exists():
         raise SystemExit(f"variant {name!r} not found at {path}")
     return path.read_text(encoding="utf-8")
@@ -862,7 +863,8 @@ def _run_cell(client, candidate: Candidate, posting: Posting, *, variant: str, s
     where the account that writes cannot (a ChatGPT or Gemini sign-in asked for a Claude reviewer)."""
     kind, uploaded = args.kind, variant == UPLOADED
     tag = "" if kind == "cv" else ".cover"
-    wording = None if uploaded else template if template is not None else load_variant(variant, kind)
+    wording = (None if uploaded else template if template is not None
+               else load_variant(variant, kind, getattr(args, "provider", None)))
     version = version_of(wording) if wording else None
     # Asked for no model (a ChatGPT sign-in takes its plan's own), it is kept under its provider's name.
     out = out / UPLOADED if uploaded else kept_in(
@@ -1064,7 +1066,7 @@ def run(args) -> int:
     for name, candidate in candidates.items():
         postings = load_postings(jobs_root, name, args.only.split(",") if args.only else None)
         for variant in variants:
-            template = None if args.dry_run else load_variant(variant, args.kind)
+            template = None if args.dry_run else load_variant(variant, args.kind, provider)
             if variant != UPLOADED and template is None and not args.dry_run:
                 raise SystemExit(f"variant {variant} has no prompt")
             for posting in postings:

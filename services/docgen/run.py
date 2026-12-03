@@ -56,9 +56,10 @@ class Built:
 
 
 def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: str, kind: str,
-           http: object | None = None) -> Built:
+           http: object | None = None, provider: str | None = None) -> Built:
     """The document for this job, written by the model on the account that pays for it, as hard as `effort`
-    asks (`libs.settings.claude_effort`)."""
+    asks (`libs.settings.claude_effort`), with the wording for that kind of account (`provider`,
+    `build.prompt_for`)."""
     user, job = _load(db, user_id, job_id)
     if not (job.description or "").strip():
         # Without the posting there is nothing to tailor to, and the result is the generic CV.
@@ -73,6 +74,7 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: 
 
     request = build.prepare(kind, user=user, job=job, documents=documents_of(db, user_id),
                             look=templates.chosen(user, kind), languages=_languages(db, user_id),
+                            provider=provider,
                             company=_company(db, job, client=client, model=model) if kind == "cover" else "")
     # Where the time goes and what each call used, said with the document (`_done`).
     seconds: dict[str, float] = {"write": 0.0, "render": 0.0}
@@ -116,7 +118,7 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: 
                        "their documents (%s) and %d other fault(s)", kind, user_id, check.pages_over,
                        ", ".join(check.invented) or "none", len(check.faults))
     return _done(db, user, job, kind=kind, mode="ai", document=document, report=report, calls=calls,
-                 model=wrote, seconds=seconds, used=used)
+                 model=wrote, seconds=seconds, used=used, wording=request.wording)
 
 
 @contextmanager
@@ -130,7 +132,8 @@ def _timed(seconds: dict[str, float], part: str):
 
 
 def _done(db, user: User, job: CorpusJob, *, kind: str, mode: str, document: bytes,
-          report: pdf.PdfReport, calls: int, model: str, seconds: dict[str, float], used: list) -> Built:
+          report: pdf.PdfReport, calls: int, model: str, seconds: dict[str, float], used: list,
+          wording: str) -> Built:
     """Say the build happened, once, with what it took: the seconds the model wrote for and Chrome drew
     for, and the tokens in and out over its calls ("-" where the account's tool does not count them). It
     is not an application: "Mark as applied" on the jobs page is."""
@@ -141,7 +144,7 @@ def _done(db, user: User, job: CorpusJob, *, kind: str, mode: str, document: byt
         # A warning rather than a refusal: the layout is single-column and known good.
         logger.warning("docgen: ATS check flagged %s for user %s: %s",
                        job.url, user.id, report.issues)
-    version = prompts.version(build.PROMPTS[kind])
+    version = prompts.version(wording)
     audit(logger, "docgen.built", user=user.id, job=job.id, mode=mode, kind=kind,
           pages=report.pages, calls=calls, revised=calls > 1, ats_ok=report.ats_ok,
           chars=report.chars, scale=report.scale, prompt=version, model=model or "-",

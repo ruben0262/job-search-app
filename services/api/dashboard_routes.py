@@ -327,21 +327,24 @@ class AtsMeasured(BaseModel):
     when taken off the page, so they are said here and not served)."""
     passed: int
     of: int
-    # The version of `write_cv.md` that wrote the CVs measured (`libs.prompts.version`).
+    # The wordings that wrote the CVs measured: Claude's and the GPT models' own, as one stamp
+    # (`libs.prompts.cv_version`).
     prompt: str
 
 
-# Measured 2026-12-03 (CHANGELOG): 34 CVs, seventeen made-up people and a posting each
-# (`scripts/cvlab/looks/cv-ats.json`), 17 written by Claude Haiku 5.5 and 17 by GPT, each drawn in all eight
-# looks (272) and read back by two PDF readers, against the seven checks of
-# `scripts/cvlab/run.py::ats_checks` that do not depend on what the person has done (owner, 2026-12-03:
-# "count the seven checks"). The eighth, the posting's title on the page, is true only where that title is
-# theirs, since a CV now names no job that is not: 17 of the 34, counted beside the figure and not in it
-# (`look.py ats`). By writer: Haiku's 125 of 136, GPT's 136 of 136. The wording before it (`6fcbbabfca70`)
-# was 285 of 288 on all eight checks (2026-11-16). **A figure about one wording**: `stats` serves it only
-# while that wording is the live one, so a changed prompt takes it off the page until it is measured again and
-# this line is rewritten (`tests/test_dashboard.py` holds the two together).
-ATS_MEASURED = AtsMeasured(passed=261, of=272, prompt="7a987d8e5d3b")
+# Measured 2026-12-03 (CHANGELOG, evening): 34 CVs, seventeen made-up people and a posting each
+# (`scripts/cvlab/looks/cv-ats.json`), 17 written by Claude Haiku 5.5 and 17 by ChatGPT's Sol with the GPT
+# models' own wording, each drawn in all eight looks (272) and read back by two PDF readers, against the seven
+# checks of `scripts/cvlab/run.py::ats_checks` that do not depend on what the person has done (owner,
+# 2026-12-03: "count the seven checks"). The eighth, the posting's title on the page, is true only where that
+# title is theirs, since a CV now names no job that is not: 18 of the 34, counted beside the figure and not in
+# it (`look.py ats`). By writer: Haiku's 125 of 136, Sol's 136 of 136. Haiku's seventeen are the ones v45
+# (`7a987d8e5d3b`) wrote: all seventeen postings are in the person's own language, and for those Claude's
+# wording is v45's byte for byte (`build.another_language`). The wording before v45 (`6fcbbabfca70`) was 285
+# of 288 on all eight checks (2026-11-16). **A figure about these wordings**: `stats` serves it only while
+# they are the live ones, so a changed prompt takes it off the page until it is measured again and this line
+# is rewritten (`tests/test_dashboard.py` holds the two together).
+ATS_MEASURED = AtsMeasured(passed=261, of=272, prompt="ad44e4913478+74f6520da601")
 
 
 class Board(BaseModel):
@@ -367,7 +370,7 @@ class Reach(BaseModel):
 def stats() -> Reach:
     """Public: the landing page asks before anybody has an account."""
     return Reach(boards=[Board(key=key, name=board_name(key)) for key in HARVEST_SOURCES],
-                 ats=ATS_MEASURED if prompts.version("write_cv.md") == ATS_MEASURED.prompt else None)
+                 ats=ATS_MEASURED if prompts.cv_version() == ATS_MEASURED.prompt else None)
 
 
 

@@ -4123,6 +4123,39 @@ work, or opening and closing sessions faster, would help):
       (said back by the check, a second call) and their dates left as "04/2021".
     - **Left as found in the code**: the number check's "classes 2 to 6" for their 2 to 6.2.
 
+60. **A CV wording for the GPT models, and every CV in its posting's language** (owner, 2026-12-03, on two CVs
+    of their own, Claude's and Sol's: "use this v45 version for claude from now on, and copy the prompt and name
+    it gpt and slightly optimize it so it works for gpt sol ... if there's a cheaper model we can get away with
+    let me know ... whatever language the job is in ... that's the language we should give the CV ... we can
+    translate them"). This ends "only Haiku is tuned" of item 59.
+    **Done 2026-12-03, night** (CHANGELOG): `libs/prompts/write_cv_gpt.md` (`74f6520da601`) for a ChatGPT
+    sign-in or an OpenAI key, picked by `build.prompt_for`, and kept with each document as its
+    `prompt_version`; code names the posting's language to both prompts (`build.posting_language`); Claude's
+    wording (`ad44e4913478`) is v45 byte for byte for a posting in the person's own language and says how to
+    translate only for another (`build.another_language`, a prompt's `{{#another_language}}` part); four
+    checks that read a translation as a fault mended; the ATS figure counted again, still 261 of 272. Sol
+    stays the default: Luna is clearly weaker for CVs, Terra passes the filters at half the credits and reads
+    a little worse. Committed, not pushed.
+    For the owner:
+    - **An OpenAI API key writes a CV with Luna by default.** This round found Luna clearly weaker (9 of 20
+      first drafts sent back, last of four in 6 of 12 blind sets). Terra or Sol for `cv` in Admin, or leave it:
+      it is the key holder's money.
+    - **Terra for a ChatGPT sign-in, if a plan's usage matters more than the read**: half of Sol's credits, 1 of
+      12 sent back, and a blind reader preferred Sol's CV in 10 of 11 pairs, 9 of them narrowly. A setting in
+      Admin. Codex's lean mode for a CV was not tried (the owner's no of 2026-11-21).
+    - **Haiku's translated CVs read as translations** (6.2 to 6.8 of 10 by native-level readers; Sol 8.3): a job
+      title left in the person's language in two or three of ten, a line in the third person in two. Two
+      drafts that mend the titles are in history (l5, l6); both shifted small facts in translation, so neither
+      was kept.
+    - **Sol's translated CVs take small liberties** (8 in ten CVs by one reader: "SQL" beside a man's
+      PostgreSQL, a restaurant called Italian seafood, a sentence about moving into payroll). Nobody has read
+      Sol's English CVs against the records that strictly, so it is not known whether translating causes them.
+    - **No person who speaks Dutch, German, Hungarian or Polish has read one**, and the rule was read on the
+      ten pairs it was written against (`scripts/cvlab/looks/cv-lang.json`). A second set of pairs across
+      languages would be the held-out read.
+    - A CV is now written in the posting's language even where the person does not say they speak it. It never
+      adds that language to the ones they speak.
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

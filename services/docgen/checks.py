@@ -123,8 +123,11 @@ _YEARS_SAID = re.compile(rf"(?i)(?<![\d.,])\b(\d+(?:[.,]\d)?|an?|{'|'.join(NUMBE
 STILL_HELD = re.compile(r"(?i)\b(?:present|current|now|today|since|heute|aktuell|seit|pr[ée]sent|aujourd|"
                         r"depuis|actualidad|presente|desde|attuale|dal|jelenleg|napjainkig|obecnie|heden|nu)\b")
 _DATES = re.compile(r'(?is)<div class="entry">.*?(?:<span class="entry-date">(.*?)</span>|</div>)')
-_SELF_RATING = re.compile(r"(?i)\b(?:strong in|strengths in|excellent|exceptional|outstanding|"
-                          r"highly skilled)\b")
+# "Outstanding" of what is still owed or open is not praise: a site manager's "no outstanding snags" was said
+# back as rating himself (2026-12-03), and accounts are full of outstanding invoices.
+_SELF_RATING = re.compile(r"(?i)\b(?:strong in|strengths in|excellent|exceptional|highly skilled|"
+                          r"outstanding(?!\s+(?:snags?|defects?|invoices?|balances?|debts?|payments?|amounts?|"
+                          r"items?|issues?|queries|actions?|orders?|works?)\b))\b")
 
 # First person. Bare "I" is the hard one: "I/O" and a title's numeral ("Design Engineer I") are not the
 # pronoun, and counting them reported first person in CVs that had none (the CV bench, 2026-07).
@@ -213,18 +216,22 @@ def bullets(body: str) -> list[str]:
     return [text(item) for item in _LI.findall(rest)]
 
 
-def cv(body: str, sources: str = "") -> list[str]:
+def cv(body: str, sources: str = "", translated: bool = False) -> list[str]:
     """What is wrong with a CV, each as the instruction that fixes it. `sources` are their documents and
     the posting, where a stated length of experience must come from, and whose own turns of phrase are
-    theirs to use. A CV is held to the AI-language list as a letter is (owner, 2026-12-02: "the cv still has
-    a human language and ai work is not detected"): none of the 456 English CVs the bench had kept had a hit,
-    so it costs nobody a second call until a wording or a model starts writing that way."""
+    theirs to use. `translated`: the CV is in another language than their documents (it is written in its
+    posting's, owner 2026-12-03), so a length they stated is there in words this cannot read ("nove anni",
+    "15 lat") and is not looked for: three of six English CVs written from Italian, Polish and Hungarian
+    records were sent back for a length that was theirs, by both writers (2026-12-03). A CV is held to the
+    AI-language list as a letter is (owner, 2026-12-02: "the cv still has a human language and ai work is not
+    detected"): none of the 456 English CVs the bench had kept had a hit, so it costs nobody a second call
+    until a wording or a model starts writing that way."""
     items = bullets(body)
     found = [*_order(body), *_long(items)]
     if is_english(body):
         prose = text(_SKILLS.sub("", body))
         summary = text(" ".join(_PROFILE.findall(body)))
-        found += [*_words_of(prose, summary), *_profile(summary, sources), *_bullets(items)]
+        found += [*_words_of(prose, summary), *_profile(summary, sources, translated), *_bullets(items)]
         if said := ai_language(prose, but=sources):
             found.append(_reads_as_ai(said))
     else:
@@ -269,10 +276,11 @@ def _words_of(prose: str, summary: str) -> list[str]:
     return found
 
 
-def _profile(summary: str, sources: str) -> list[str]:
+def _profile(summary: str, sources: str, translated: bool = False) -> list[str]:
     found = []
     stated = _lengths(sources)
-    if worked_out := [written for length, written in _lengths(summary).items() if length not in stated]:
+    if worked_out := [written for length, written in _lengths(summary).items()
+                      if length not in stated and not translated]:
         found.append(f'The profile says "{worked_out[0]} years", which their documents do not. Leave the '
                      "length of their experience to the dates.")
     if match := _ABOUT_APPLYING.search(summary):

@@ -207,18 +207,40 @@ below with more, never said again the same way.
 - **How to count it**: bullets under the jobs of which four fifths of the words are in the top of the page
   ("only say the top again"); shared runs of five words cannot tell backing a point from repeating it.
 
-## Where it stands (2026-12-03)
+## Where it stands (2026-12-03, night)
 
-Live is v45 (`7a987d8e5d3b`), on the owner's yes of 2026-12-03: title line of what is screened for, full
-sentences, reinforce not repeat, one page (in code too: `build.MAX_PAGES`). Read blind as v44 it was level with
-v24 and above v12 in 16 of 17. v12 is `libs/scaffolds/history/write_cv.2026-12-03.pre-v45.md`; every draft is
-beside it, v24 among them, the one to read a new draft against besides the live wording. The numbers are in
-`CHANGELOG.md` of 2026-12-02 (two entries) and 2026-12-03 (two); what is open is ROADMAP item 59. From here only
-Haiku is tuned (owner, 2026-12-03: "for now we only need haiku optimization"); Sol is read only when asked.
+Two wordings write CVs (owner, 2026-12-03: "use this v45 version for claude from now on, and copy the prompt and
+name it gpt"), picked by the account that pays (`build.prompt_for`):
 
-**The landing page's ATS figure** is served only while the live wording is the one it was measured on
-(`services/api/dashboard_routes.py`, `ATS_MEASURED`), so any new live wording needs it counted again, the same
-way: the look `cv-ats` (the seventeen English pairs) with `--every-look`, then `look.py ats` on the results. It
+- `libs/prompts/write_cv.md` (`ad44e4913478`), for Claude and anything that is not GPT: v45, with a second rule
+  on language between `{{#another_language}}` and its end. **For a posting in the person's own language the
+  prompt sent is v45 byte for byte** (`build.another_language` decides), so an English draft is read against
+  v45's kept CVs. Change the common text and that stops being true: read the English pairs blind again.
+- `libs/prompts/write_cv_gpt.md` (`74f6520da601`), for a ChatGPT sign-in or an OpenAI key: v45 with "use the
+  page", bullets that keep their particulars, a profile in words of its own, projects under their own name,
+  and the rule on language said to everyone. Bench: `look.sh <look> live sol` reads this file by itself.
+
+Every CV is written in its posting's language, which code names to the prompt (`{{posting_language}}`). The look
+for it is `cv-lang`, ten pairs across languages, read by a native-level reader holding each person's record
+(the brief is in CHANGELOG 2026-12-03, night: language, how native, facts against the record, would you read
+on). Two things that round taught:
+
+- **A rule said to everyone costs those it is not for.** The rule on translating, in every prompt, had a blind
+  reader rank Claude's English CVs below v45's in 8 of 10, for reasons that had nothing to do with language.
+  What only some cases need goes in a part for that case, decided by code.
+- **A translation that reads better may have moved a fact.** Two drafts that translated job titles and read
+  more native also shifted four to six small facts in ten CVs where the plain rule shifted none. Count
+  "a fact shifted" in every native read, and fix the rule for choosing before unblinding.
+
+Open, in ROADMAP item 60: Haiku's translated job titles, Sol's small liberties in translation, a held-out set
+across languages, an OpenAI key's default model (Luna, weak for CVs). v12 is
+`libs/scaffolds/history/write_cv.2026-12-03.pre-v45.md` and v45 `write_cv.2026-12-03.pre-language.md`; every
+draft is beside them. The numbers are in `CHANGELOG.md` of 2026-12-02 (two entries) and 2026-12-03 (three).
+
+**The landing page's ATS figure** is served only while both live wordings are the ones it was measured on
+(`services/api/dashboard_routes.py`, `ATS_MEASURED`, stamped with `prompts.cv_version()`), so a change to either
+needs it counted again, the same way: the look `cv-ats` (the seventeen English pairs) with `--every-look` for
+`haiku` and for `sol`, then `look.py ats` on the two results. It
 counts the seven checks that do not depend on the person; the posting's title on the page (`run.ATS_BESIDE`) is
 said beside it (owner, 2026-12-03: "count the seven checks"), since a CV names no job that is not theirs.
 

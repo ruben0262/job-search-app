@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import pathlib
 import re
 from types import SimpleNamespace
 
@@ -174,14 +173,18 @@ def test_a_surviving_placeholder_dominates_the_violation_score():
 
 
 def test_the_bench_reads_the_prompt_that_is_actually_deployed():
-    """`live` must be the file every CV and letter is written with, or the baseline drifts from what users
-    get."""
-    from scripts.cvlab.run import LIVE_PROMPTS, load_variant
-    from services.docgen.build import PROMPTS
+    """`live` must be the file a CV or a letter is written with on that kind of account, or the baseline
+    drifts from what users get: a GPT model's CV has a wording of its own (owner, 2026-12-03), and the bench
+    measuring Sol under Claude's would be measuring what nobody is sent."""
+    from libs import prompts
+    from libs.settings import DEFAULT_DOCUMENT_MODELS
+    from scripts.cvlab.run import load_variant
+    from services.docgen.build import PROMPTS, prompt_for
 
-    for kind, name in PROMPTS.items():
-        assert (pathlib.Path("libs/prompts") / name).resolve() == LIVE_PROMPTS[kind]
-        assert load_variant("live", kind) == LIVE_PROMPTS[kind].read_text(encoding="utf-8")
+    for kind in PROMPTS:
+        for provider in (None, *DEFAULT_DOCUMENT_MODELS[kind]):
+            assert load_variant("live", kind, provider) == prompts.load(prompt_for(kind, provider))
+    assert load_variant("live", "cv", "codex") != load_variant("live", "cv", "anthropic")
     assert load_variant("uploaded") is None, "their own document is measured without a prompt"
 
 

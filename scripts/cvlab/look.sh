@@ -6,8 +6,9 @@
 #
 # haiku: Claude Haiku 5.5 on this machine's own Claude Code sign-in (run.py --own-claude: the same call production
 #        makes, on nobody's linked account; its usage cannot be read, so keep a round to a look or two).
-# sol:   ChatGPT's Sol, lean, on the ChatGPT sign-in linked to the first admin of certificates/dev.env (needs the
-#        local mongod, where that sign-in is kept).
+# sol:   ChatGPT's Sol, on the ChatGPT sign-in linked to the first admin of certificates/dev.env (needs the local
+#        mongod, where that sign-in is kept). luna and terra: the same sign-in's cheaper models (Luna about a
+#        twentieth of Sol's credits a document, Terra half).
 # One run a writer at a time: a stored sign-in is used by one process (memory: provider CLI sign-in rotation).
 # LOOK_OUT is where documents are kept (scripts/cvlab/out/look); a document already there is not written again.
 set -euo pipefail
@@ -16,7 +17,9 @@ look=$1; variants=$2; writer=$3; shift 3
 case $writer in
   haiku) with=(--own-claude) ;;
   sol)   with=(--provider codex --model gpt-6.2-sol) ;;
-  *)     echo "writer is haiku or sol, not $writer" >&2; exit 2 ;;
+  luna)  with=(--provider codex --model gpt-6-luna) ;;
+  terra) with=(--provider codex --model gpt-6.1-terra) ;;
+  *)     echo "writer is haiku, sol, luna or terra, not $writer" >&2; exit 2 ;;
 esac
 export CLAUDE_CLI=${CLAUDE_CLI:-$HOME/.local/share/job-search-app/ai-tools/node_modules/.bin/claude}
 export CODEX_CLI=${CODEX_CLI:-$HOME/.local/share/job-search-app/ai-tools/node_modules/.bin/codex}

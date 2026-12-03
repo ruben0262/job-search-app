@@ -1,0 +1,84 @@
+{
+  "kind": "cv",
+  "why": "A CV is in its posting's language, whatever the person's documents are in (owner, 2026-12-03). People whose record is in English for postings in Dutch, German, Hungarian and Polish; people whose record is in Hungarian, German, Italian and Polish for postings in English; and one from Hungarian to German. Read for: the whole CV in the posting's language with that language's own headings and dates, names left as they are, no fact changed by the translation, and the posting's language never added to the languages they speak.",
+  "pairs": [
+    [
+      "mech-graduate",
+      "christiaens-group-bv-junior-mechanical-engineer"
+    ],
+    [
+      "backend-dev",
+      "227-data-software-engineer"
+    ],
+    [
+      "care-worker",
+      "alloheim-senioren-residenzen-se-pflegefachassistenz-m-w-d"
+    ],
+    [
+      "accounts-assistant",
+      "amc-global-media-accounts-receivable-coordinator"
+    ],
+    [
+      "backend-dev",
+      "1dea-golang-go-developer-backend-dev"
+    ],
+    [
+      "konyvelo",
+      "adecco-payroll-administrator-f-m"
+    ],
+    [
+      "lagerist",
+      "cosentino-warehouse-operator"
+    ],
+    [
+      "cuoco",
+      "radisson-hotel-group-chef-de-partie"
+    ],
+    [
+      "kierowca",
+      "greenstar-hgv-class-1-adr-driver"
+    ],
+    [
+      "ugyfelszolgalat",
+      "bosch-group-mitarbeiter-kundenservice-f-r-krankenkassen-und"
+    ]
+  ],
+  "counts": [
+    {
+      "name": "ends on the job wanted",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:looking for|seeking|in search of)\\b[^.]*\\b(?:role|position|post|job|opportunity)\\b\\.?\\s*$"
+    },
+    {
+      "name": "a number in the profile",
+      "in": "first",
+      "good": "some",
+      "pattern": "\\d"
+    },
+    {
+      "name": "a trait sentence alone",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)(?:^|[.!?] )(?:reliable|punctual|calm|friendly|organised|organized|flexible|discreet|dependable|hard-?working)\\b[^.!?]{0,60}[.!?]"
+    },
+    {
+      "name": "rates itself",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:strong|excellent|exceptional|outstanding|highly skilled|skilled|seasoned|accomplished|talented|expert|dedicated|experienced)\\b"
+    },
+    {
+      "name": "opens on years",
+      "in": "first",
+      "good": "any",
+      "pattern": "(?i)^[^.]{0,80}\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b[^.]{0,12}\\byears\\b"
+    },
+    {
+      "name": "names itself as the job's",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:applicant|applying|candidate|ideal fit|perfect fit|well[- ]suited|right fit)\\b"
+    }
+  ]
+}

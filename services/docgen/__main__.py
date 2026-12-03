@@ -77,7 +77,7 @@ def _with_ai(db, job: QueueJob, *, job_id: int, kind: str, payer: str | None):
                                "settings")
         client, provider = paid
         try:
-            return run.run_ai(db, job.user_id, job_id, client=client, kind=kind, http=http,
+            return run.run_ai(db, job.user_id, job_id, client=client, kind=kind, http=http, provider=provider,
                               model=settings.document_model(db, provider, kind),
                               effort=settings.claude_effort(db, kind))
         except LlmError as exc:
