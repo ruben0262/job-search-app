@@ -14,6 +14,66 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-04 — Simpler pages: fewer screens to set up, nothing to save by hand, no text links
+
+The owner: "simplify pages or the work that users have to do, to make it the easiest to onbaord and actually use the
+site daily ... put, add jobs, bookmark in a more visible place ... without having any hyperlinks anywhere that is
+bad design"; of the list proposed, "lets implement your suggestions to make the page simpler" (the seven new
+features proposed with it were declined: "they're all complicating").
+
+**Setting up is two screens, from four**: "Upload your CV", then "Is this right?", the search read off it with the
+name for the CVs, and "Show me my jobs" (`web/src/pages/Onboarding.tsx`). The server already counted two pages
+(`libs/onboarding/state.py`); the client had About you, a cover letter and a "You're all set" screen around them.
+Each is now asked for where it is used: About you by the bell and the menu's dot as before; a cover letter at the
+first "Make my cover letter", a sheet that takes the file and then makes the letter (`documents.tsx`'s
+`AskSheet`, from the server's own 409 `missing`); alerts as a card at the top of the jobs, "Hear about new jobs
+first", with Set up alerts and Not now (`alerts.tsx`'s `AlertsOffer`). The theme switch stays on both screens
+(owner, 2026-11-01).
+
+**Saved is a place of its own.** Jobs had three tabs, Your jobs, Bookmarks and Add a job (`JobsTabs`, removed).
+Saved is in the menu, and on a phone's bar: Jobs, Saved, Applied, Docs and More, Alerts moving into More. Add a job
+is a "+ Add a job" button beside the count of jobs. The line "You have applied to N jobs. See them" is gone: the
+count is beside Applied in the menu.
+
+**My search keeps itself** (`useAutosave` in `ui.tsx`, 800 ms after the last change, and at once on leaving).
+There is no Save button, so the "Save your changes?" question on the way out went with it: `web/src/leave.ts` and
+`route.ts`'s leave guard are deleted. A search the server would refuse is not sent, and the page says what it
+lacks where Save was. Its parts are named "Jobs I want" and "Jobs I don't want"; each green word shows how many jobs
+on the list have it, from `/feed`'s own `words` (read with `limit=1`, again after each save); the red words fold into
+one line, "Hiding jobs with …", with Change; countries and languages are typed and picked (`Choose`, moved from
+Alerts to `ui.tsx`) instead of a grid of every one.
+
+**My documents** reads Made for you, Your details, then How your CVs and cover letters look. One Upload button takes
+any file and asks "What is this file?", CV or cover letter, unless it is the first (a CV). The name, links and About
+you keep themselves like My search (About you 4 s after typing stops, or on leaving the box, because the server
+takes 60 saves an hour).
+
+**Alerts**: Telegram is a "Connect Telegram" button and a phone's notifications "Turn on for this phone"; Delete is
+inside an alert's Change sheet; the job sites fold behind "Only some job sites".
+
+**No text links in the app.** Every link that was a word in a sentence is a button or a row: "Fix it in Alerts",
+"Add words", "Make room", "Email us", the legal pages and the rest. The legal pages and Discord left Settings for
+the Help page, where they are rows; Discord's sign-in returns to `/help?discord=` (`discord_routes.py`), not
+Settings. The landing page and Admin were not swept: the landing's layout is the owner's (2026-11-25), Admin is the
+owner's own.
+
+**Removed, with why**: `leave.ts` and the leave guard (nothing left to lose on leaving); `JobsTabs` (its three
+places are a menu place and a button); the onboarding screens for About you, the cover letter and "You're all set";
+Settings' Discord card and line of legal links (both on Help); the `.linklike`, `.tabs.split` and onboarding form
+section styles nothing draws now; `test_every_language_opened_on_my_search_fits_the_smallest_phone`, which checked a
+grid of every language that is no longer drawn. 991 lines added and 1,091 taken out over 27 files.
+
+**Tests** (`tests/test_e2e_site.py`): setting up is two screens and the second reads the search off the CV; Saved
+has a search of its own; My search keeps itself (a change is sent without a button, a change made just before
+leaving is kept) and shows each word's count; My documents takes any file by one button and keeps the name and
+links by themselves; countries and languages by typing; the cover letter asked for at its button; an alert's sites
+folded and Delete inside. Not shown failing on the last commit in a scratch worktree: each walks a screen, button or
+place that commit does not have.
+
+Gates, `scripts/gates.sh --all`: import boundaries, ruff, schema, the API's contract and the build ok; 2,055 passed,
+5 skipped (the Stripe test keys), 2 min 32 s. Then, with the last unused style taken out, `scripts/gates.sh`:
+every gate ok, 47 of 93 test files reached, 968 passed, none skipped.
+
 ## 2026-12-04 — Back closes what is open before it leaves the page
 
 The owner, of the redesign's list of what was not built: "build the android back gesture too, then commit".

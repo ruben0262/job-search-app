@@ -165,5 +165,6 @@ def _keep(db: Database, user: User, discord_id: str | None, name: str | None) ->
 
 
 def _back(said: str) -> RedirectResponse:
-    """Back to Settings, with how it went in the address for the page to say (`web/src/discord.tsx`)."""
-    return RedirectResponse(site_url(f"/settings?discord={said}"), status_code=status.HTTP_303_SEE_OTHER)
+    """Back to Help and support, where the Discord steps are now that Settings has none (2026-12-04), with how
+    it went in the address for the page to say (`web/src/discord.tsx`)."""
+    return RedirectResponse(site_url(f"/help?discord={said}"), status_code=status.HTTP_303_SEE_OTHER)

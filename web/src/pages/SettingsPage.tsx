@@ -1,24 +1,19 @@
-/** Settings: AI writing and your account. Help moved to the "?" beside the bell, and alerts to a page of their own
- * (owner, 2026-11-17). */
+/** Settings: AI writing, your plan and your account. Help, Discord and the legal pages are on the Help page and in
+ * the menu (2026-12-04); alerts are a page of their own (owner, 2026-11-17). */
 import { useState } from "react";
 
 import { AiAccounts } from "../aiaccounts";
-import { api, type Ready, type Schema } from "../api";
-import { DiscordSteps, WHY_DISCORD } from "../discord";
+import { api, type Schema } from "../api";
 import { useKept } from "../kept";
 import { MembershipCard } from "../membership";
 import { Card, Error, Field, Prompt, useAction, useNewPassword } from "../ui";
-import { LegalLinks } from "./LegalPage";
 
 type Account = Schema<"AccountOut">;
 
 /** What Settings reads, as `kept.ts` keeps it: shown at once on every visit. */
 export const ACCOUNT = "/account";
 
-export function SettingsPage({ dashboard, onSignedOut }: {
-  dashboard: Ready;
-  onSignedOut: () => void;
-}) {
+export function SettingsPage({ onSignedOut }: { onSignedOut: () => void }) {
   const { data: account } = useKept<Account>(ACCOUNT);
 
   const signOut = useAction(async () => {
@@ -38,11 +33,6 @@ export function SettingsPage({ dashboard, onSignedOut }: {
 
       <MembershipCard />
 
-      <Card title="Discord">
-        <p>{WHY_DISCORD}</p>
-        <DiscordSteps />
-      </Card>
-
       <Card title="Your account">
         <p>{account.email}</p>
         <Password onChanged={onSignedOut} />
@@ -54,11 +44,6 @@ export function SettingsPage({ dashboard, onSignedOut }: {
         </div>
         <Error>{signOut.error}</Error>
       </Card>
-
-      <p className="small legal-links">
-        <LegalLinks />
-        {dashboard.is_admin ? <a href="/admin">Platform</a> : null}
-      </p>
     </>
   );
 }

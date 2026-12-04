@@ -176,7 +176,7 @@ function Places({ label, many, places, picked, onPick, findable = false }: {
         {sought && !found.length ? <span className="small muted">No {label.toLowerCase()} called that.</span> : null}
       </div>
       {!sought && found.length > SHOWN ? (
-        <button type="button" className="linklike place-more" aria-expanded={all} onClick={() => setAll(!all)}>
+        <button type="button" className="secondary small place-more" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? `Show fewer ${many}` : `Show all ${found.length} ${many}`}
         </button>
       ) : null}

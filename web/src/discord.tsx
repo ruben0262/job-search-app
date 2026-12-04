@@ -2,7 +2,8 @@
  * discord on the app ... link their discord first through the app, and then they can join the group after, so we
  * can assign proper roles for them"). Two steps, in order: link, on Discord's own page (`discord_routes.py`), so
  * RoleLogic, the bot in the server, gives the account their plan's role; then join. Discord is a row of the menu on
- * every page with the steps behind it (`menu.tsx`), and Settings and Help hold them too. */
+ * every page with the steps behind it (`menu.tsx`), and the Help page holds them too, where Discord's page sends
+ * people back to. */
 import { api, type Schema } from "./api";
 import { useKept } from "./kept";
 import { SocialMark, useSocials } from "./socials";
@@ -11,7 +12,7 @@ import { Error, Sheet, useAction } from "./ui";
 
 type Link = Schema<"DiscordLink">;
 
-/** What Settings, Help and the menu's sheet read, as `kept.ts` keeps it. */
+/** What Help and the menu's sheet read, as `kept.ts` keeps it. */
 export const DISCORD = "/discord";
 
 /** What each way back from Discord's page means (`discord_routes._back`). */
@@ -63,7 +64,7 @@ export function DiscordSteps() {
             {linked ? (
               <p className="small muted">
                 Your plan's role is waiting for you in the server.{" "}
-                <button type="button" className="linklike small" disabled={unlink.busy}
+                <button type="button" className="secondary small" disabled={unlink.busy}
                         onClick={() => void unlink.run()}>Unlink</button>
               </p>
             ) : (

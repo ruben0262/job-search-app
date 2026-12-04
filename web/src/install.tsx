@@ -164,7 +164,7 @@ function GetApp({ onClose }: { onClose: () => void }) {
           ))}
         </ol>
       )}
-      <button type="button" className="linklike" onClick={onClose}>{installable ? "Not now" : "Got it"}</button>
+      <button type="button" className="secondary" onClick={onClose}>{installable ? "Not now" : "Got it"}</button>
     </div>
   );
 }

@@ -8,8 +8,6 @@
  * no address another site is told the visitor came from. */
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-import { stopped } from "./leave";
-
 /** An address from before, wherever it was kept (an email, a bookmark, an alert already sent, a notification
  * stored): read as the address it means. `#/feed?job=7` was Jobs. */
 function modern(old: string): string {
@@ -29,11 +27,8 @@ if ((window.history.state as { step?: number } | null)?.step) window.history.rep
 
 const drawn = new Set<() => void>();
 const here = () => window.location.pathname + window.location.search;
-/** The page shown: where the back button is put back to while a page asks about its unsaved changes. */
-let shown = here();
 
 function changed(): void {
-  shown = here();
   drawn.forEach((draw) => draw());
 }
 
@@ -80,7 +75,6 @@ export function go(to: string, replace = false): void {
     return;
   }
   const next = to.startsWith("#/") ? modern(to) : to;
-  if (next !== shown && stopped(next)) return;
   const moved = next.split(/[?#]/)[0] !== window.location.pathname;
   // From inside something open (a row of More, a link in the bell's panel): the new page takes that open
   // thing's step, so one Back returns to the page it was opened on, not to the page with nothing open on it.
@@ -121,8 +115,8 @@ export function useBack(close: () => boolean | void, open = true): void {
   }, [open]);
 }
 
-// The back and forward buttons. Back over something open closes it (above); while a page has changes not
-// saved, it is put back while the page asks (`leave.ts`).
+// The back and forward buttons. Back over something open closes it (above). No page asks before it is left: every
+// form keeps itself as it changes (`useAutosave`, 2026-12-04), and `leave.ts`, which asked, is gone.
 window.addEventListener("popstate", (event) => {
   pushed = (event.state as { step?: number } | null)?.step ?? 0;
   if (travelling) {
@@ -143,11 +137,6 @@ window.addEventListener("popstate", (event) => {
   }
   settle();
   righted();
-  if (here() !== shown && stopped(here())) {
-    window.history.pushState(null, "", shown);
-    pushed = 0;
-    return;
-  }
   changed();
 });
 

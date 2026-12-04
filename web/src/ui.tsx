@@ -1,6 +1,6 @@
 /** The handful of pieces every page needs. */
 import type { ReactNode } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ApiError } from "./api";
 import { useBack } from "./route";
@@ -39,6 +39,52 @@ export function useAction<A extends unknown[]>(fn: (...args: A) => Promise<unkno
     }
   };
   return { run, busy, error };
+}
+
+/** How long after the last change a form keeps it by itself. */
+const AUTOSAVE_MS = 800;
+
+/** A form kept by itself a moment after the last change, as a phone's own settings are: no Save button to find
+ * and none to forget, and no "Save your changes?" on the way out (2026-12-04). `value` is kept by `save` while
+ * `armed`: changed, and whole enough for the server to take (a form says what is missing meanwhile). One still
+ * waiting as the page closes is kept at once, and `now` keeps it sooner (a box left). Saves go one after another,
+ * so the last change is the one kept. `wait`: longer for a box the server takes only so often. */
+export function useAutosave<T>(value: T, armed: boolean, save: (value: T) => Promise<unknown>, wait = AUTOSAVE_MS) {
+  const [state, setState] = useState<"saving" | "saved" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef({ value, save });
+  latest.current = { value, save };
+  const waiting = useRef(false);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const now = useCallback(() => {
+    if (!waiting.current) return queue.current;
+    waiting.current = false;
+    const { value: kept, save: keep } = latest.current;
+    setState("saving");
+    queue.current = queue.current.then(() => keep(kept)).then(() => {
+      setState("saved");
+      setError(null);
+    }, (caught: unknown) => {
+      setState(null);
+      setError(caught instanceof ApiError ? caught.detail : "Not saved. Check your connection and change it again.");
+    });
+    return queue.current;
+  }, []);
+  const key = JSON.stringify(value);
+  useEffect(() => {
+    waiting.current = armed;
+    if (!armed) return;
+    const timer = window.setTimeout(() => void now(), wait);
+    return () => window.clearTimeout(timer);
+  }, [key, armed, now, wait]);
+  useEffect(() => () => void now(), [now]);
+  return { state, error, now };
+}
+
+/** What `useAutosave` has done, in a line: said to a screen reader as it changes. */
+export function Autosaved({ state, error }: { state: "saving" | "saved" | null; error: string | null }) {
+  if (error) return <p className="error" role="alert">{error}</p>;
+  return <p className="saved-flash" role="status">{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : ""}</p>;
 }
 
 export function Error({ children }: { children: ReactNode }) {
@@ -274,6 +320,66 @@ export function Words({ tone, label, hint, values, onChange, suggested = [], sug
           + Add
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Picking from a long list by typing (a country, a language, a place): each one picked a chip, and the list
+ * offered as the box is typed in, the browser's own. The same on My search and in an alert (2026-12-04): a page of
+ * buttons with "Show 54 more" under it was the other way, and the longer one. `most`: how many may be picked. */
+export function Choose({ label, hint, options, values, onChange, placeholder = "Type to find one", most }: {
+  label: string;
+  hint?: string;
+  options: { value: string; label: string }[];
+  values: string[];
+  onChange: (values: string[]) => void;
+  placeholder?: string;
+  most?: number;
+}) {
+  const [draft, setDraft] = useState("");
+  const list = useId();
+  const named = (value: string) => options.find((option) => option.value === value)?.label ?? value;
+  const full = most !== undefined && values.length >= most;
+  const add = (typed: string) => {
+    const found = options.find((option) => option.label.toLowerCase() === typed.trim().toLowerCase());
+    if (found && !full && !values.includes(found.value)) onChange([...values, found.value]);
+    if (found) setDraft("");
+  };
+  return (
+    <div className="field">
+      <span className="label">{label}</span>
+      {hint ? <span className="hint">{hint}</span> : null}
+      <div className="chips">
+        {values.map((value) => (
+          <span key={value} className="word plain">
+            {named(value)}
+            <button type="button" aria-label={`Remove ${named(value)}`}
+                    onClick={() => onChange(values.filter((each) => each !== value))}>×</button>
+          </span>
+        ))}
+      </div>
+      {full ? <p className="picker-hint">That is the most you can pick: {most}.</p> : (
+        <div className="row add-word">
+          <input list={list} value={draft} aria-label={`Add to: ${label}`} placeholder={placeholder}
+                 onChange={(event) => {
+                   setDraft(event.target.value);
+                   // Picked from the browser's list: added at once, no Add to press.
+                   if (options.some((option) => option.label === event.target.value)) add(event.target.value);
+                 }}
+                 onKeyDown={(event) => {
+                   if (event.key === "Enter") {
+                     event.preventDefault();
+                     add(draft);
+                   }
+                 }} />
+          <button type="button" className="add plain" onClick={() => add(draft)}>+ Add</button>
+          <datalist id={list}>
+            {options.filter((option) => !values.includes(option.value)).map((option) => (
+              <option key={option.value} value={option.label} />
+            ))}
+          </datalist>
+        </div>
+      )}
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 
 import { api, type Schema } from "./api";
 import { DiscordSteps, WHY_DISCORD } from "./discord";
+import { CHEVRON } from "./menu";
+import { LEGAL_PAGES } from "./pages/LegalPage";
 import { SocialMark, useSocials } from "./socials";
 import { Error, Field, useAction } from "./ui";
 
@@ -77,6 +79,16 @@ function HelpAndContact() {
               <summary>{question}</summary>
               <p>{answer}</p>
             </details>
+          ))}
+        </div>
+        {/* The legal pages, as rows (2026-12-04): they were a line of links at the end of Settings. */}
+        <h2 className="help-head">The small print</h2>
+        <div className="more-group">
+          {LEGAL_PAGES.map(([name, label]) => (
+            <a key={name} href={`/${name}`} className="more-row">
+              <span className="more-text"><span className="place-name">{label}</span></span>
+              {CHEVRON}
+            </a>
           ))}
         </div>
       </section>
@@ -161,7 +173,8 @@ function HelpAndContact() {
         {reach ? (
           <p className="contact-mail">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6" /></svg>
-            <span>Prefer your own email app? Write to <a href={`mailto:${reach.email}`}>{reach.email}</a>.</span>
+            <span>Prefer your own email app? Write to {reach.email}.</span>
+            <a className="button secondary small" href={`mailto:${reach.email}`}>Email us</a>
           </p>
         ) : null}
       </div>

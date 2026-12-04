@@ -12,7 +12,7 @@ type Legal = Schema<"LegalDocument">;
 export const LEGAL_PAGES = [["terms", "Terms"], ["privacy", "Privacy"], ["cookies", "Cookies"], ["data", "Data use"]] as const;
 export type LegalName = (typeof LEGAL_PAGES)[number][0];
 
-/** The four, as links: in the landing page's foot and at the end of Settings. */
+/** The four, as links: in the landing page's foot. In the app they are rows of the Help page. */
 export function LegalLinks() {
   return (
     <>
@@ -36,7 +36,7 @@ export function LegalPage({ name }: { name: LegalName }) {
 
   return (
     <main className="legal">
-      <p><a href="/">Back</a></p>
+      <a className="back" href="/">← Back</a>
       {failed ? <p>This page can't be loaded right now. Check your connection and try again.</p>
         : !doc ? <p>Loading…</p>
           : <Blocks blocks={parsed} />}

@@ -4,7 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { needsMore } from "./about";
 import { ApiError, api, type Dashboard } from "./api";
 import { sayBackFromDiscord } from "./discord";
-import { Making, forgetBuilds, resumeBuilds } from "./documents";
+import { AskForFile, Making, forgetBuilds, resumeBuilds } from "./documents";
 import { HelpPage } from "./help";
 import { InstallSheet, useAsked } from "./install";
 import { forgetMarks } from "./marks";
@@ -143,13 +143,13 @@ export function App() {
   const Visitors = useLanding(session.state === "out");
   const [path = "/", query = ""] = route.split("?");
   // The place the address is in: its first word. `/`, `/jobs` and anything unknown are Jobs.
-  const section = ["applied", "words", "alerts", "documents", "admin", "settings", "help"]
+  const section = ["bookmarks", "applied", "words", "alerts", "documents", "admin", "settings", "help"]
     .find((name) => path === `/${name}` || path.startsWith(`/${name}/`)) ?? "jobs";
   // Every other tab's first read, once, so the first visit to each draws at once too. Not the jobs list: Jobs
   // is where everybody lands, and it reads that itself. After its first answer, not beside it: the list was the
   // last of some eighteen requests to leave, behind reads that open a hundred postings or parse a CV.
   const ready = session.state === "in" && session.dashboard.stage === "ready";
-  const listing = section === "jobs" && !["/add", "/bookmarks", "/upgrade"].some((other) => path.startsWith(other));
+  const listing = section === "jobs" && !["/add", "/upgrade"].some((other) => path.startsWith(other));
   const ahead = ready && (fed || !listing);
   const isAdmin = session.state === "in" && session.dashboard.stage === "ready" && session.dashboard.is_admin;
   // Whether to ask this phone to install the app (`install.tsx`): here, before any page returns, as a hook is.
@@ -204,7 +204,7 @@ export function App() {
   if (path === "/upgrade") return <UpgradePage onChanged={reload} />;
   if (dashboard.stage === "onboarding") {
     // Deliberately not routable past: a half-configured account produces a bad feed and the user concludes.
-    return <Onboarding state={dashboard.onboarding} areas={dashboard.areas} onChanged={reload} />;
+    return <Onboarding state={dashboard.onboarding} onChanged={reload} />;
   }
 
   const focus = Number(new URLSearchParams(query).get("job")) || null;
@@ -212,8 +212,8 @@ export function App() {
   // notification red circle next to the tab that needs attention").
   const asking = needsMore(dashboard.about);
 
-  // The page's name, in the bar up top on a phone and a tablet. Bookmarks and Add a job are tabs of Jobs.
-  const title = [...PLACES, HELP].find(([key]) => key === section)?.[1] ?? "Jobs";
+  // The page's name, in the bar up top on a phone and a tablet. Add a job is a page of Jobs, opened from its head.
+  const title = path.startsWith("/add") ? "Add a job" : [...PLACES, HELP].find(([key]) => key === section)?.[1] ?? "Jobs";
 
   return (
     <>
@@ -235,10 +235,10 @@ export function App() {
             : <PlanBar plan={dashboard.plan} wait={dashboard.wait_hours} ahead={ahead} />}
           <Making />
           {path.startsWith("/add") ? (
-            // A tab of Jobs, not a place of its own; and so is the next.
+            // A page of Jobs, not a place of its own: its button is at the head of the list.
             <AddJobPage onChanged={reload} can={dashboard.areas.includes("add_job")}
                         starter={dashboard.plan === "starter"} />
-          ) : path.startsWith("/bookmarks") ? (
+          ) : section === "bookmarks" ? (
             <BookmarksPage onChanged={reload} />
           ) : section === "applied" ? (
             <AppliedPage />
@@ -250,7 +250,7 @@ export function App() {
             <DocumentsPage areas={dashboard.areas} about={dashboard.about} onChanged={reload}
                            focus={new URLSearchParams(query).has("about")} starter={dashboard.plan === "starter"} />
           ) : section === "settings" ? (
-            <SettingsPage dashboard={dashboard} onSignedOut={reload} />
+            <SettingsPage onSignedOut={reload} />
           ) : section === "help" ? (
             <HelpPage />
           ) : section === "admin" ? (
@@ -268,6 +268,7 @@ export function App() {
         </main>
       </div>
       <Toasts />
+      <AskForFile />
       <InstallSheet asked={asked} />
     </>
   );

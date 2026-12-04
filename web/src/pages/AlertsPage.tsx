@@ -10,7 +10,8 @@ import { api, type Schema } from "../api";
 import { useKept } from "../kept";
 import { ago } from "../time";
 import { toast } from "../toast";
-import { Error, Field, Sheet, Words, useAction } from "../ui";
+import { go } from "../route";
+import { Choose, Error, Field, Sheet, Words, useAction } from "../ui";
 import { useJobList } from "./JobsPage";
 
 type Page = Schema<"AlertsPage">;
@@ -81,6 +82,10 @@ export function AlertsPage({ onChanged, query }: { onChanged: () => void; query:
                        toast({ text: wouldHaveFound(saved, page.found_days) });
                        void reload();
                        onChanged();
+                     }}
+                     onDeleted={() => {
+                       setEditing(null);
+                       void reload();
                      }} />
         </Sheet>
       ) : null}
@@ -89,7 +94,8 @@ export function AlertsPage({ onChanged, query }: { onChanged: () => void; query:
 }
 
 /** One alert: what it follows, where it sends, what it found lately, and its switch: the only on and off. A place
- * it sends to that is not set up is said on it, since nothing would arrive there and nothing else would say. */
+ * it sends to that is not set up is said on it with the button that sets it up, since nothing would arrive there
+ * and nothing else would say. Deleting it is inside Change, away from the buttons tapped every day. */
 function AlertCard({ alert, page, phone, onEdit, onChanged }: {
   alert: Alert; page: Page; phone: Phone; onEdit: () => void; onChanged: () => void;
 }) {
@@ -109,10 +115,6 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
     }
     onChanged();
   });
-  const remove = useAction(async () => {
-    await api.del(`/alerts/${alert.id}`);
-    onChanged();
-  });
   const allow = useAction(async () => {
     await phone.allow();
     onChanged();
@@ -123,7 +125,7 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
   return (
     <li className={`card alert-card${on ? "" : " off"}`}>
       <div className="alert-head">
-        <a className="alert-name" href={`/alerts?alert=${alert.id}`}>{alert.name}</a>
+        <strong className="alert-name">{alert.name}</strong>
         <label className="switch">
           <input type="checkbox" role="switch" checked={on} aria-label={`${alert.name} on`}
                  onChange={(event) => void flip.run(event.target.checked)} />
@@ -136,28 +138,34 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
         {sends.length ? ` · Sends to ${sends.join(", ")}` : " · Sends nowhere"}
       </p>
       {telegram ? (
-        <p className="small unset">
-          {page.telegram === "broken" ? "Telegram stopped taking messages. Tap Change to fix it."
-            : "Telegram is not connected yet. Tap Change to connect it."}
-        </p>
+        <div className="unset">
+          <p className="small">
+            {page.telegram === "broken" ? "Telegram stopped taking messages." : "Telegram is not connected yet."}
+          </p>
+          <button type="button" className="small" onClick={onEdit}>
+            {page.telegram === "broken" ? "Fix Telegram" : "Connect Telegram"}
+          </button>
+        </div>
       ) : null}
       {noPhone ? (
-        <p className="small unset">
-          No phone gets these yet.{" "}
+        <div className="unset">
+          <p className="small">
+            No phone gets these yet.{phone.state === "off" ? "" : " Open this alert on your phone and save it."}
+          </p>
           {phone.state === "off" ? (
-            <button type="button" className="linklike small" disabled={allow.busy} onClick={() => void allow.run()}>
-              Allow on this phone
+            <button type="button" className="small" disabled={allow.busy} onClick={() => void allow.run()}>
+              Turn on for this phone
             </button>
-          ) : "Open this alert on your phone and save it."}
-        </p>
+          ) : null}
+        </div>
       ) : null}
       <div className="row">
-        <a className="button secondary small" href={`/alerts?alert=${alert.id}`}>See what it found</a>
+        <button type="button" className="secondary small" onClick={() => go(`/alerts?alert=${alert.id}`)}>
+          See what it found
+        </button>
         <button type="button" className="secondary small" onClick={onEdit}>Change</button>
-        <button type="button" className="linklike small" disabled={remove.busy}
-                onClick={() => void remove.run()}>Delete</button>
       </div>
-      <Error>{flip.error ?? remove.error ?? allow.error}</Error>
+      <Error>{flip.error ?? allow.error}</Error>
     </li>
   );
 }
@@ -191,11 +199,18 @@ function draftOf(alert: Alert): Draft {
 }
 
 /** Making or changing an alert: a name, what to look for, where, and where to send it, with what each place needs
- * set up shown under it once it is ticked. Saved sending to the phone, it asks this one first, in the tap. */
-function AlertForm({ page, alert, phone, onChanged, onSaved }: {
+ * set up shown under it once it is ticked. Saved sending to the phone, it asks this one first, in the tap. The job
+ * sites are folded behind one switch, as most alerts want every site; changing one, Delete is at its foot. */
+function AlertForm({ page, alert, phone, onChanged, onSaved, onDeleted }: {
   page: Page; alert: Alert | null; phone: Phone; onChanged: () => void; onSaved: (saved: Saved) => void;
+  onDeleted: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => (alert ? draftOf(alert) : blank(page)));
+  const [someSites, setSomeSites] = useState(() => draft.sources.length > 0);
+  const remove = useAction(async () => {
+    await api.del(`/alerts/${alert!.id}`);
+    onDeleted();
+  });
   const set = (change: Partial<Draft>) => setDraft((now) => ({ ...now, ...change }));
   const save = useAction(async () => {
     if (draft.on && draft.channels.includes("push")) await phone.allow();
@@ -219,11 +234,16 @@ function AlertForm({ page, alert, phone, onChanged, onSaved }: {
       <Words tone="plain" label="Companies" hint="Jobs from any of these employers." placeholder="Type a company"
              values={draft.companies} onChange={(companies) => set({ companies })} />
       <Choose label="Places" hint="Countries or cities. None: anywhere." options={page.places}
-              values={draft.places} onChange={(places) => set({ places })} />
-      <fieldset className="picker">
-        <legend>Job sites</legend>
-        <p className="picker-hint">None picked: every site.</p>
-        <div className="toggles">
+              placeholder="Type a place" values={draft.places} onChange={(places) => set({ places })} />
+      <label className="pick">
+        <input type="checkbox" role="switch" checked={someSites} onChange={(event) => {
+          setSomeSites(event.target.checked);
+          if (!event.target.checked) set({ sources: [] });
+        }} />
+        <span>Only some job sites<span className="pick-hint">Off: every site.</span></span>
+      </label>
+      {someSites ? (
+        <div className="toggles" role="group" aria-label="Job sites">
           {page.sources.map((source) => (
             <button key={source.value} type="button" className="toggle"
                     aria-pressed={draft.sources.includes(source.value)}
@@ -232,7 +252,7 @@ function AlertForm({ page, alert, phone, onChanged, onSaved }: {
             </button>
           ))}
         </div>
-      </fieldset>
+      ) : null}
       <Field label="Match score" hint={page.scores ? "How well a job fits your CV, 1 to 10."
         : "Upload your CV in My documents to use this."}>
         <select value={draft.min_fit ?? ""} disabled={!page.scores && !draft.min_fit}
@@ -255,60 +275,16 @@ function AlertForm({ page, alert, phone, onChanged, onSaved }: {
           </div>
         ))}
       </fieldset>
-      <Error>{save.error}</Error>
+      <Error>{save.error ?? remove.error}</Error>
       <button type="submit" className="main" disabled={save.busy || !draft.name.trim()}>
         {save.busy ? "Saving…" : alert ? "Save" : "Make this alert"}
       </button>
+      {alert ? (
+        <button type="button" className="danger" disabled={remove.busy} onClick={() => void remove.run()}>
+          {remove.busy ? "Deleting…" : "Delete this alert"}
+        </button>
+      ) : null}
     </form>
-  );
-}
-
-/** Picking from a long list by typing: each picked one a chip, the list offered as the box is typed in. */
-function Choose({ label, hint, options, values, onChange }: {
-  label: string; hint: string; options: Page["places"]; values: string[]; onChange: (values: string[]) => void;
-}) {
-  const [draft, setDraft] = useState("");
-  const named = (value: string) => options.find((option) => option.value === value)?.label ?? value;
-  const add = (typed: string) => {
-    const found = options.find((option) => option.label.toLowerCase() === typed.trim().toLowerCase());
-    if (found && !values.includes(found.value)) onChange([...values, found.value]);
-    if (found) setDraft("");
-  };
-  const list = `${label.toLowerCase()}-options`;
-  return (
-    <div className="field">
-      <span className="label">{label}</span>
-      <span className="hint">{hint}</span>
-      <div className="chips">
-        {values.map((value) => (
-          <span key={value} className="word plain">
-            {named(value)}
-            <button type="button" aria-label={`Remove ${named(value)}`}
-                    onClick={() => onChange(values.filter((each) => each !== value))}>×</button>
-          </span>
-        ))}
-      </div>
-      <div className="row add-word">
-        <input list={list} value={draft} aria-label={`Add to: ${label}`} placeholder="Type a place"
-               onChange={(event) => {
-                 setDraft(event.target.value);
-                 // Picked from the browser's list: added at once, no Add to press.
-                 if (options.some((option) => option.label === event.target.value)) add(event.target.value);
-               }}
-               onKeyDown={(event) => {
-                 if (event.key === "Enter") {
-                   event.preventDefault();
-                   add(draft);
-                 }
-               }} />
-        <button type="button" className="add plain" onClick={() => add(draft)}>+ Add</button>
-        <datalist id={list}>
-          {options.filter((option) => !values.includes(option.value)).map((option) => (
-            <option key={option.value} value={option.label} />
-          ))}
-        </datalist>
-      </div>
-    </div>
   );
 }
 
@@ -317,7 +293,7 @@ function Found({ alert, days, onChanged }: { alert: Alert; days: number; onChang
   const { jobs, failed, card, more } = useJobList(`/alerts/${alert.id}/jobs`, onChanged);
   return (
     <>
-      <p><a className="small" href="/alerts">← All alerts</a></p>
+      <button type="button" className="back" onClick={() => go("/alerts")}>← All alerts</button>
       <h1>{alert.name}</h1>
       <p className="lede">
         {!jobs ? "Loading what it found…" : jobs.length ? `${alert.found} found in the last ${days} days, the newest first.`

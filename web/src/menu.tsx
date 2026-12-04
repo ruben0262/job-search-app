@@ -18,7 +18,7 @@ type Place = [key: string, label: string, icon: ReactNode, short: string];
 const MOON = "M20 13.4A8 8 0 1110.6 4a6.3 6.3 0 009.4 9.4z";
 /** Discord, in the menu's one colour: a speech bubble, where its own mark in its own blue was a second colour. */
 const CHAT = "M4.5 5.5h15v10h-9l-4.5 3.8v-3.8h-1.5z";
-const CHEVRON = <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>;
+export const CHEVRON = <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>;
 
 /** What each row of More is for, in a line under its name: a page says what it does. */
 const WHAT: Record<string, string> = {

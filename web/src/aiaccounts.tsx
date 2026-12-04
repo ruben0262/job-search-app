@@ -189,7 +189,7 @@ export function AiAccounts() {
                       {going ? (going.on ? "Turning on…" : "Turning off…") : account.in_use ? "In use" : "Off"}
                     </span>
                   </label>
-                  <button type="button" className="linklike small" disabled={remove.busy}
+                  <button type="button" className="secondary small" disabled={remove.busy}
                           onClick={() => {
                             if (window.confirm(`Remove ${account.label}?`)) void remove.run(account);
                           }}>
@@ -216,7 +216,7 @@ export function AiAccounts() {
             <span className="ai-provider-text">
               <strong>{SIGN_IN[kind].name}</strong>
               <span className="small muted">{SIGN_IN[kind].who}</span>
-              <span className="ai-provider-go" aria-hidden="true">Sign in →</span>
+              <span className="ai-provider-go" aria-hidden="true">Sign in</span>
             </span>
           </button>
         ))}
@@ -407,8 +407,11 @@ function SignIn({ kind, tab, onClose, onLinked }: {
           <li>
             {pasted ? `Approve on the ${page} page that opened.` : `Sign in on the ${page} page that opened.`}
             {started ? (
-              <span className="small muted"> Not there? <a href={started.url} target="_blank"
-                                                           rel="noopener noreferrer">Open it here</a>.</span>
+              <span className="small muted"> Not there?{" "}
+                <a className="button secondary small" href={started.url} target="_blank" rel="noopener noreferrer">
+                  Open it here
+                </a>
+              </span>
             ) : null}
           </li>
           {pasted ? (

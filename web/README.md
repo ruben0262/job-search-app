@@ -16,18 +16,18 @@ npm run build    # tsc --noEmit, then vite build
 |---|---|
 | `src/api.ts` | every request, the single-flight refresh, and `Schema<"Name">` for the generated types |
 | `src/App.tsx` | routing, the frame (the bar up top, the menu, the page), and where a signed-in user belongs |
-| `src/places.tsx` | the places, the picture of each, and the four a phone's bar holds before More |
+| `src/places.tsx` | the places, the picture of each, and the four a phone's bar holds before More (Jobs, Saved, Applied, Docs) |
 | `src/menu.tsx` | the menu, one at every size: a phone's bar and its More sheet, a tablet's rail, a laptop's sidebar; Help and support, Discord, Settings and the theme at its foot |
 | `src/help.tsx` | Help and support, a page of its own: the quick answers and the ways to reach a person |
 | `src/landing/` | the landing page, and the job card that works on it (`Demo.tsx`) |
 | `src/wheel.tsx` | the wheel, drawn once: the landing's halo, the sign-in art, the brand's mark |
-| `src/pages/Onboarding.tsx` | the four screens: your CV (and cover letter), about you, what we found, done |
-| `src/pages/{Jobs,Words,Documents,Settings}Page.tsx` | the places after signup |
-| `src/documents.ts` | a CV or cover letter for a job: start it, show it being made, hand over the PDF |
+| `src/pages/Onboarding.tsx` | the two screens: your CV, then "Is this right?", the search read off it, whose button opens the jobs |
+| `src/pages/{Jobs,Bookmarks,Words,Documents,Settings}Page.tsx` | the places after signup; Add a job opens from the head of Jobs |
+| `src/documents.tsx` | a CV or cover letter for a job: start it, ask for the file it is written from if there is none, show it being made, hand over the PDF |
 | `src/pages/AlertsPage.tsx` | the person's named alerts: made, changed, switched off, and what each found |
 | `src/alerts.tsx`, `src/push.ts`, `public/sw.js` | where an alert reaches somebody, set up inside the alert (`AlertsPage`'s form): this phone's or browser's notifications, asked for as an alert sending to them is saved or switched on, and Telegram through their own bot, with a test of each |
 | `src/install.tsx`, `public/manifest.webmanifest` | the site as an app on a phone's home screen: the browser's offer kept from the first moment, and a phone asked once a visit until the app is on it (Chrome on Android tells by `related_applications`; an iPhone's browser cannot, and asks), with "Get the app" first in More; the icons are `branding/build.py`'s |
-| `src/ui.tsx` | the pieces every page needs: word chips, the upload button, errors |
+| `src/ui.tsx` | the pieces every page needs: word chips, the type-to-pick box, the upload button, errors, and `useAutosave`, which every form keeps itself with (no Save buttons) |
 
 ## Look
 
@@ -71,7 +71,7 @@ zoom in on it, so none is. The landing's hero follows the screen's height as wel
 phone on its side shows the title and a 720px-tall laptop the buttons. Checked at 23 widths from 320 to
 2560px and five short screens (`tests/test_e2e_site.py` keeps the edge and the bars honest).
 
-**No component library and no router.** This is a wizard plus four screens: `react-router` would be
+**No component library and no router.** This is a wizard of two screens and a dozen places: `react-router` would be
 more configuration than routing, and a component library would be a build-time dependency and a lot
 of generated markup for markup that is already written. What the site loads: `react`, `react-dom`, Stripe's
 loader and Sora for titles, served with the site so no page asks a font host; text is in the device's own

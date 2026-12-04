@@ -1,6 +1,8 @@
-/** My documents: your CV and cover letters, the "About you" text, and your name and links.
+/** My documents: what was made for you first, then what it is made from (your files, your name and links, About
+ * you), then how it looks (2026-12-04: the order of what is opened most; the owner's order of 2026-11-08 put who you
+ * are first). Every box keeps itself as it is typed in: no Save buttons.
  *
- * `Files` and `AboutYou` are also onboarding's first screen.
+ * `Files` is also onboarding's first screen, and the sheet a Make button opens without the file it needs.
  */
 import { useEffect, useRef, useState } from "react";
 
@@ -11,8 +13,8 @@ import { MemberLock } from "../membership";
 import { TemplatePicks } from "../templates";
 import { ago, useNow } from "../time";
 import { toast } from "../toast";
-import { BinIcon, Card, DownloadIcon, Error, Field, Prompt, UploadButton, useAction } from "../ui";
-import { IdentityFields } from "./WordsPage";
+import { Autosaved, BinIcon, Card, DownloadIcon, Error, Field, Prompt, UploadButton, Words, useAction,
+         useAutosave } from "../ui";
 
 type DocumentList = Schema<"DocumentList">;
 
@@ -54,13 +56,16 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
     void suggested().then(setBefore).catch(() => undefined);
   }, []);
 
-  // Every save is read by rules on the spot, so the new suggestions are already there to count.
+  // Every save is read by rules on the spot, so the new suggestions are already there to count: said only when
+  // there are some, as "Saved" is said beside the box that kept itself.
   const saved = async () => {
     await reload();
     const after = await suggested().catch(() => before ?? new Set<string>());
     const found = [...after].filter((term) => !before?.has(term)).length;
-    toast(found ? { text: `We found ${found} new word${found === 1 ? "" : "s"} for you.`,
-                    links: [{ href: "/words", label: "See them in My search" }] } : { text: "Saved." });
+    if (found) {
+      toast({ text: `We found ${found} new word${found === 1 ? "" : "s"} for you.`,
+              links: [{ href: "/words", label: "See them in My search" }] });
+    }
     setBefore(after);
   };
 
@@ -68,14 +73,14 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
     <>
       <h1>Your CV and the rest</h1>
 
-      {/* In the owner's order (2026-11-08): who you are, how your documents look, what was made, then
-          the files they are made from. */}
-      <Card title="Your name and links">
-        <Identity />
+      <Card title="Made for you">
+        <Made makes={makes} starter={starter} />
       </Card>
-      {/* Untitled: the box's own label says "About you". While it says too little, a note over it says why it
-          matters (owner, 2026-11-22). */}
-      <Card>
+      {/* What every document is made from. While About you says too little, a note over it says why it matters
+          (owner, 2026-11-22). */}
+      <Card title="Your details">
+        <Files list={list} onChanged={saved} />
+        <Identity />
         {needsMore(about) ? <AboutNudge about={about} areas={areas} /> : null}
         <AboutYou focus={focus} onSaved={() => {
           void saved();
@@ -84,16 +89,6 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
       </Card>
       <Card title="How your CVs and cover letters look">
         <TemplatePicks />
-      </Card>
-      <Card title="CVs and cover letters we made for you">
-        <Made makes={makes} starter={starter} />
-      </Card>
-      <Card title="Your CV">
-        <p className="small muted">Used to find your words and to make your CVs and cover letters.</p>
-        <Files kind="cv" list={list} onChanged={saved} />
-      </Card>
-      <Card title="Cover letters and other files">
-        <Files kind="cover_letter" list={list} onChanged={saved} />
       </Card>
     </>
   );
@@ -216,16 +211,25 @@ function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
   );
 }
 
-/** Their CVs, or everything else they uploaded, with a big button to add one. */
-export function Files({ kind, list, onChanged }: {
-  kind: "cv" | "cover_letter";
+/** What a file is, as its row and the question after an upload say it. */
+const KINDS = { cv: "CV", cover_letter: "Cover letter" } as const;
+type Kind = keyof typeof KINDS;
+
+/** Their CVs and cover letters in one list, with one big button to add a file (2026-12-04: it was a section and a
+ * button for each). Without a CV, the file is their CV; with one, it is asked what the file is once it is picked.
+ * `only`: one kind alone, as setting up asks for the CV and a Make button for the file it needs. */
+export function Files({ list, onChanged, only }: {
   list: DocumentList | null;
   onChanged: () => void;
+  only?: Kind;
 }) {
   // Kept on screen, not flashed: it says what was left out while they can still act on it.
   const [note, setNote] = useState<string | null>(null);
+  // A file picked, waiting to be said what it is.
+  const [picked, setPicked] = useState<File | null>(null);
   const now = useNow();
-  const upload = useAction(async (file: File) => {
+  const upload = useAction(async (file: File, kind: Kind) => {
+    setPicked(null);
     const form = new FormData();
     form.set("kind", kind);
     form.set("file", file);
@@ -243,7 +247,13 @@ export function Files({ kind, list, onChanged }: {
 
   // The "About you" text is a document too, edited in its own box.
   const shown = (list?.documents ?? []).filter((document) =>
-    kind === "cv" ? document.kind === "cv" : !["cv", "history"].includes(document.kind));
+    only ? document.kind === only : document.kind !== "history");
+  const hasCv = shown.some((document) => document.kind === "cv");
+  // Without a CV it is their CV; before their files are read, or with one, they are asked what it is.
+  const take = (file: File) => {
+    if (only || (list && !hasCv)) void upload.run(file, only ?? "cv");
+    else setPicked(file);
+  };
 
   // What is up, as solid cards that say so, apart from the dashed place to add more: someone looking
   // fast must not take one for the other (owner, 2026-11-02).
@@ -262,7 +272,8 @@ export function Files({ kind, list, onChanged }: {
               <span className="file-text">
                 <span className="file-name">{document.filename}</span>
                 <span className="small muted">
-                  {[document.uploaded_at ? `Uploaded ${ago(document.uploaded_at, now)}` : null,
+                  {[KINDS[document.kind as Kind] ?? "Other file",
+                    document.uploaded_at ? `Uploaded ${ago(document.uploaded_at, now)}` : null,
                     `${document.chars.toLocaleString()} characters read`].filter(Boolean).join(" · ")}
                 </span>
               </span>
@@ -292,40 +303,49 @@ export function Files({ kind, list, onChanged }: {
           ))}
         </ul>
       ) : null}
-      {shown.length ? <p className="files-add">{kind === "cv" ? "Add another CV" : "Add another file"}</p> : null}
       <UploadButton
-        label={kind === "cv" ? (shown.length ? "Upload another CV" : "Upload your CV") : "Upload a cover letter"}
+        label={only === "cover_letter" ? "Upload a cover letter" : !hasCv ? "Upload your CV" : "Upload a file"}
         busy={upload.busy}
         accept={list?.supported ?? []}
-        // Only the first CV is the thing to do; after it, uploading more is an option.
-        quiet={kind !== "cv" || shown.length > 0}
-        onFile={(file) => void upload.run(file)}
+        // Only the first file is the thing to do; after it, uploading more is an option.
+        quiet={shown.length > 0}
+        onFile={take}
       />
       {note ? <p className="upload-note">{note}</p> : null}
       <Error>{upload.error ?? remove.error ?? use.error}</Error>
+      {picked ? (
+        <Prompt title="What is this file?" onClose={() => setPicked(null)}>
+          <p className="small muted">{picked.name}</p>
+          <div className="row">
+            {(Object.keys(KINDS) as Kind[]).map((kind, index) => (
+              <button key={kind} type="button" className={index ? "secondary" : undefined}
+                      onClick={() => void upload.run(picked, kind)}>
+                {kind === "cv" ? "My CV" : "A cover letter"}
+              </button>
+            ))}
+          </div>
+        </Prompt>
+      ) : null}
     </>
   );
 }
 
 const ABOUT_HINT = "What your CV leaves out, so your personal context such as projects, your extensive experience, competitions, day-to-day activities, achievements, research and so on.";
 
-/** The text about themselves they can always edit: what a CV leaves out. Setting up gives it a screen of its
- * own, with its own reason and button (`Onboarding`); My documents, a card. Its words are counted as they are
- * typed, against what is enough and the most it takes (owner, 2026-11-22). */
-export function AboutYou({ onSaved, label = "About you", action = "Save", main = false, hint = ABOUT_HINT,
-                           placeholder, focus = false }: {
+/** How long About you waits after the last key before it keeps itself: the server takes it 60 times an hour
+ * (`put_history`), and each one reads their words again. Leaving the box keeps it at once. */
+const ABOUT_WAIT_MS = 4000;
+
+/** The text about themselves they can always edit: what a CV leaves out. Kept by itself as it is typed
+ * (2026-12-04). Its words are counted as they are typed, against what is enough and the most it takes (owner,
+ * 2026-11-22). The bell's note and the menu's dot ask for it: it is no longer a screen of setting up. */
+export function AboutYou({ onSaved, focus = false }: {
   onSaved: () => void;
-  label?: string;
-  action?: string;
-  /** The screen's one thing to do, in the purple, rather than a quiet save. */
-  main?: boolean;
-  hint?: string;
-  placeholder?: string;
   /** The box, ready to type in, as soon as it is drawn. */
   focus?: boolean;
 }) {
   const { data, reload } = useKept<Schema<"HistoryText">>(HISTORY);
-  // What they typed, until it is saved: a fresh read never writes over it.
+  // What they typed: a fresh read never writes over it.
   const [typed, setText] = useState<string | null>(null);
   const text = typed ?? data?.text ?? null;
   const box = useRef<HTMLTextAreaElement>(null);
@@ -334,32 +354,24 @@ export function AboutYou({ onSaved, label = "About you", action = "Save", main =
     // A frame on: a new page is put back at its top as it opens, which would take the box off screen again.
     if (focus && drawn) requestAnimationFrame(() => box.current?.focus());
   }, [focus, drawn]);
-  const save = useAction(async () => {
-    await api.put(HISTORY, { text });
-    await reload();
-    setText(null);
-    onSaved();
-  });
+  const words = countWords(text ?? "");
+  const saving = useAutosave(typed, typed !== null && typed.trim() !== "" && !!data && words <= data.most,
+                             async (next) => {
+                               await api.put(HISTORY, { text: next });
+                               void reload();
+                               onSaved();
+                             }, ABOUT_WAIT_MS);
 
   if (text === null || !data) return null;
-  const words = countWords(text);
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save.run();
-      }}
-    >
-      <Field label={label} hint={hint}>
-        <textarea ref={box} value={text} placeholder={placeholder} onChange={(event) => setText(event.target.value)} />
+    <div className="about-you">
+      <Field label="About you" hint={ABOUT_HINT}>
+        <textarea ref={box} value={text} onChange={(event) => setText(event.target.value)}
+                  onBlur={() => void saving.now()} />
       </Field>
       <WordMeter words={words} enough={data.enough} most={data.most} />
-      <Error>{save.error}</Error>
-      <button type="submit" className={main ? "main" : "secondary"}
-              disabled={save.busy || !text.trim() || words > data.most}>
-        {save.busy ? "Saving…" : action}
-      </button>
-    </form>
+      <Autosaved state={saving.state} error={saving.error} />
+    </div>
   );
 }
 
@@ -382,38 +394,30 @@ function WordMeter({ words, enough, most }: { words: number; enough: number; mos
   );
 }
 
+/** Your name and links, as they go on top of every CV we make: kept by themselves as they change. */
 function Identity() {
-  const { data, reload } = useKept<Schema<"NameAndLinks">>(IDENTITY);
-  // What they typed, until it is saved: a fresh read never writes over it.
+  const { data } = useKept<Schema<"NameAndLinks">>(IDENTITY);
+  // What they typed: a fresh read never writes over it.
   const [typed, setTyped] = useState<{ name: string; links: string[] } | null>(null);
-  const [done, setDone] = useState(false);
   const name = typed?.name ?? data?.full_name ?? "";
   const links = typed?.links ?? data?.links.map((link) => link.url) ?? [];
-  const setName = (value: string) => setTyped({ name: value, links });
-  const setLinks = (value: string[]) => setTyped({ name, links: value });
-  const save = useAction(async () => {
-    await api.put(IDENTITY, { full_name: name, links: links.map((url) => ({ url })) });
-    await reload();
-    setTyped(null);
-    setDone(true);
+  const saving = useAutosave(typed, typed !== null && typed.name.trim().length >= 2, async (next) => {
+    await api.put(IDENTITY, { full_name: next!.name, links: next!.links.map((url) => ({ url })) });
   });
 
   if (!data) return null;
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save.run();
-      }}
-    >
-      <IdentityFields name={name} links={links}
-                      onName={(value) => { setName(value); setDone(false); }}
-                      onLinks={(value) => { setLinks(value); setDone(false); }} />
-      <Error>{save.error}</Error>
-      <button type="submit" className="secondary" disabled={save.busy || !name.trim()}>
-        {save.busy ? "Saving…" : "Save"}
-      </button>
-      {done ? <p className="saved-flash" role="status">Saved.</p> : null}
-    </form>
+    <>
+      <Field label="Your name" hint="On top of every CV we make.">
+        <input value={name} autoComplete="name" onChange={(event) => setTyped({ name: event.target.value, links })}
+               onBlur={() => void saving.now()} />
+      </Field>
+      <Words tone="plain" label="Your links" chipClass="link-chip"
+             hint="LinkedIn, a portfolio or your own site. Optional."
+             placeholder="linkedin.com/in/you" values={links} onChange={(next) => setTyped({ name, links: next })}
+             display={(url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")} />
+      {typed && typed.name.trim().length < 2 ? <p className="small unsaved">Not saved yet: type your name.</p>
+        : <Autosaved state={saving.state} error={saving.error} />}
+    </>
   );
 }

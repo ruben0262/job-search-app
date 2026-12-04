@@ -4201,6 +4201,19 @@ work, or opening and closing sessions faster, would help):
     - **The pricing editor's one-line width (204px) was measured in Inter**; it now measures in whatever the
       admin's computer draws, so a line near the limit can pass on one machine and not on another.
 
+63. **Simpler pages** (owner, 2026-12-04: "simplify pages or the work that users have to do ... without having any
+    hyperlinks anywhere"; "lets implement your suggestions to make the page simpler"). **Built 2026-12-04**
+    (CHANGELOG), committed, not pushed: setting up two screens; Saved a place and on a phone's bar; "+ Add a job" beside the
+    count; My search and My documents keep themselves; countries and languages typed; no text links in the app.
+    The seven new features proposed with it were declined ("they're all complicating").
+    For the owner:
+    - **The landing page and Admin still have text links**: the landing's layout is yours (2026-11-25), Admin is
+      yours. Say if either should follow.
+    - **The server still says "upload a cover letter in My documents"** (`libs/documents/needs.py`) where the app now
+      asks for it at the button. Still true, so left.
+    - **Onboarding's pages carry a `title` and a `detail` nothing reads** (`libs/onboarding/state.py`), the client's
+      bar names its own two steps. Before this change too. Remove them from the API, or show them.
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

@@ -1,4 +1,5 @@
-/** Add a job, the third tab of Jobs: a job found anywhere, brought here by its link. If it is here
+/** Add a job, opened from the head of the Jobs page (2026-12-04; it was the third of three tabs there): a job found
+ * anywhere, brought here by its link. If it is here
  * already, it says so; if not, it is read from its page and kept, for you and for everyone whose words
  * it has. What the page will not say, you write in, and a job written in is yours alone. Each one you
  * add stays listed here, a tap from a CV, until you skip it or apply (owner, 2026-11-03). */
@@ -8,7 +9,8 @@ import type { ChangeEvent, FormEvent } from "react";
 import { api, type Schema } from "../api";
 import { MemberLock } from "../membership";
 import { Banner, Error, Field, useAction } from "../ui";
-import { JobsTabs, useJobList } from "./JobsPage";
+import { go } from "../route";
+import { useJobList } from "./JobsPage";
 
 /** The jobs they added, as `kept.ts` keeps them. */
 export const ADDED = "/jobs/added";
@@ -47,7 +49,7 @@ export function AddJobPage({ onChanged, can, starter }: {
   const others = (added ?? []).filter((job) => job.id !== shown?.id);
   return (
     <>
-      <JobsTabs on="add" />
+      <button type="button" className="back" onClick={() => go("/jobs")}>← Your jobs</button>
       <h1>Found a job somewhere else?</h1>
       <p className="lede">Paste its link here. We show it if we have it, or read it from its page and add it.</p>
 
@@ -84,7 +86,9 @@ export function AddJobPage({ onChanged, can, starter }: {
 /** What the link turned out to be, in a line. */
 function Said({ answer }: { answer: Answer }) {
   const draft = answer.draft;
-  const page = draft ? <a href={draft.url} target="_blank" rel="noreferrer">Open its page</a> : null;
+  const page = draft ? (
+    <a className="button secondary small" href={draft.url} target="_blank" rel="noreferrer">Open its page</a>
+  ) : null;
   if (answer.outcome === "known") return <Banner level="info">We already have this job. Here it is.</Banner>;
   if (answer.outcome === "added") {
     return (

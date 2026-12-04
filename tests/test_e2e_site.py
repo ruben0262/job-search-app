@@ -35,6 +35,18 @@ expect = sync_api.expect
 
 # Two jobs their CV's title matches, and one it does not.
 TITLES = ("Backend Engineer", "Senior Backend Engineer", "Registered Nurse")
+# The green words' box, by its label: what a person adds to find jobs (My search, setting up's second screen).
+WANT = "Jobs I want"
+# A cover letter of theirs, uploaded as one.
+LETTER = """Dear hiring team,
+
+I have spent eight years building backend systems in Python and Postgres, most recently running the payments
+service at a Berlin company that grew from ten thousand to two million customers while I was there. I would
+like to bring that experience to your team.
+
+Kind regards,
+Jordan Ellery"""
+
 CV = """Jordan Ellery
 jordan.ellery@example.com | Berlin, Germany | linkedin.com/in/jordanellery
 
@@ -378,7 +390,8 @@ def test_a_person_links_their_discord_from_the_menu_and_then_joins(site, capsys,
         sheet.get_by_role("button", name="Link my Discord").click()
 
         expect(page.get_by_text("Your Discord is linked.")).to_be_visible()
-        card = page.locator("section.card").filter(has=page.get_by_role("heading", name="Discord"))
+        # Back on Help and support, whose Discord steps say it is linked, joining the one thing left to do.
+        card = page.locator("section.contact.social")
         expect(card).to_contain_text("Linked as Jordan E")
         expect(card.get_by_role("link", name="Join our Discord")).to_have_class(re.compile(r"\bmain\b"))
         assert "discord=" not in page.url, "said once: a reload says nothing"
@@ -444,11 +457,11 @@ def _a_phones_bar(page) -> None:
     """An app's (owner, 2026-11-17): four places and More, the rest in More's sheet, and More lit on one of
     them."""
     bar = page.locator(".menu .place:visible")
-    expect(bar).to_have_text(["Jobs", "Applied", "Docs", "Alerts", "More"], use_inner_text=True)
+    expect(bar).to_have_text(["Jobs", "Saved", "Applied", "Docs", "More"], use_inner_text=True)
     page.get_by_role("button", name="More", exact=True).click()
     more = page.get_by_role("dialog", name="More")
     expect(more.locator(".more-row .place-name")).to_have_text(
-        ["My search", "Settings", "Help and support", "Discord", "Dark mode"])
+        ["My search", "Alerts", "Settings", "Help and support", "Discord", "Dark mode"])
     more.get_by_role("link", name="My search").click()
     expect(page.get_by_role("heading", name="The jobs you want", level=1)).to_be_visible()
     expect(more).to_have_count(0)
@@ -504,7 +517,7 @@ def test_the_legal_pages_are_plain_text_from_the_foot_and_say_who_runs_the_site(
                 doc = page.locator("main.legal")
                 expect(doc.get_by_role("heading", level=1)).to_have_text(title)
                 expect(doc).to_contain_text(shown)
-                expect(doc.locator('a[href="/"]')).to_have_text(["Back"])
+                expect(doc.locator('a[href="/"]')).to_have_count(1)
                 expect(page.get_by_role("button")).to_have_count(0)
                 expect(page.locator("nav")).to_have_count(0)
                 assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"{title} at {width}px"
@@ -737,10 +750,12 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
         browser.close()
 
 
-def test_step_two_says_what_it_found_with_its_words_ready_and_a_plain_way_to_add_more(site, capsys):
-    """The review screen: said to be setting up their profile, three titled parts, two of their own
-    words already filtering, a "+ Add" that always answers, places as buttons, ways of working as
-    switches — and all of it saved."""
+def test_setting_up_is_two_screens_and_the_second_reads_the_search_off_the_cv(site, capsys):
+    """Setting up is two screens (2026-12-04; there were four): the CV alone, then "Is this right?", the
+    search read off it to check: two of their own words already filtering, a "+ Add" that always answers,
+    countries and languages picked by typing, ways of working as switches. Its one button keeps all of it and
+    opens their jobs. No cover letter, About you or "You're all set" is asked for on the way: each is asked
+    where it is used."""
     from libs.db import database
     from libs.db.models import User, UserConfig
 
@@ -749,116 +764,90 @@ def test_step_two_says_what_it_found_with_its_words_ready_and_a_plain_way_to_add
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
         page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
         _sign_up(page, base, email, capsys)
+        expect(page.locator("label.drop")).to_have_count(1)
         _upload(page)
 
         # Said to be setting up their profile, with the steps left before their jobs.
         steps = page.get_by_role("list", name="Set up your profile")
-        expect(steps.get_by_role("listitem")).to_have_text(["Your CV", "About you", "Your search", "Done"])
-        expect(steps.locator("[aria-current=step]")).to_have_text("Your search")
-        for title in ("Your name and links", "The jobs you want", "Where and how you work"):
-            expect(page.get_by_role("heading", name=title)).to_be_visible()
+        expect(steps.get_by_role("listitem")).to_have_count(2)
+        expect(steps.locator("[aria-current=step]")).to_have_count(1)
         # Two of their own job titles are filters already, so the list reads as one they can add to.
         for word in ("backend engineer", "software engineer"):
             expect(page.locator(".word.green", has_text=word)).to_be_visible()
 
-        _one_word_short(page)
+        # Two words is one short of a search, and the page says so where the button is.
+        expect(page.get_by_role("button", name="Show me my jobs")).to_be_disabled()
+        expect(page.get_by_text("add 1 more green word")).to_be_visible()
 
         # "+ Add" is never greyed out: empty, it puts the cursor in the box; with a word, it adds it.
-        add = page.get_by_label("Add to: Show me jobs with these words").locator("..").get_by_role(
-            "button", name="+ Add")
+        box = page.get_by_label(f"Add to: {WANT}")
+        add = box.locator("..").get_by_role("button", name="+ Add")
         expect(add).to_be_enabled()
         add.click()
-        expect(page.get_by_label("Add to: Show me jobs with these words")).to_be_focused()
-        page.get_by_label("Add to: Show me jobs with these words").fill("golang")
+        expect(box).to_be_focused()
+        box.fill("golang")
         add.click()
         expect(page.locator(".word.green", has_text="golang")).to_be_visible()
 
         # A long phrase is said to be one.
         expect(page.get_by_text("Long phrases find fewer jobs")).to_have_count(0)
-        page.get_by_label("Add to: Show me jobs with these words").fill("team coordinator and co lead")
-        page.get_by_label("Add to: Show me jobs with these words").press("Enter")
+        box.fill("team coordinator and co lead")
+        box.press("Enter")
         expect(page.get_by_text("Long phrases find fewer jobs")).to_contain_text(
             "“team coordinator and co lead”")
 
-        # Read off the CV: Berlin, offered as its country. Every country a button, most folded away.
-        countries = page.get_by_role("group", name="Which countries?")
-        expect(countries.get_by_role("button", name="Germany")).to_have_attribute("aria-pressed", "true")
-        expect(countries.get_by_role("button", name="France")).to_have_count(0)
-        countries.get_by_role("button", name=re.compile(r"^Show \d+ more countries$")).click()
-        countries.get_by_role("button", name="France").click()
-        expect(countries.get_by_role("button", name="France")).to_have_attribute("aria-pressed", "true")
-        _readable_under_the_pointer(countries.get_by_role("button", name="France"))
-        countries.get_by_role("button", name="Germany").click()
-        expect(countries.get_by_role("button", name="Germany")).to_have_attribute("aria-pressed", "false")
-        expect(page.get_by_label("Add a city")).to_have_count(0)
-        _the_last_one_stays_on(page, countries)
+        _countries_and_languages_by_typing(page)
 
         # Remote and hybrid are on to begin with; one more switch, and on-site jobs are theirs too.
         expect(page.get_by_role("switch", name=re.compile("^Hybrid"))).to_be_checked()
         page.get_by_role("switch", name=re.compile("^On-site")).click()
+        assert page.evaluate(FAULTS) == {"off": [], "over": []}, "the second screen at 390px"
 
-        page.get_by_role("button", name="Looks good").click()
-        expect(page.get_by_role("heading", name="You're all set")).to_be_visible()
+        page.get_by_role("button", name="Show me my jobs").click()
+        expect(page.locator(".menu")).to_be_visible()
         browser.close()
 
     db = database()
     user = db[User.COLLECTION].find_one({"email": email})
+    assert user["onboarding_completed_at"] is not None
     section = db[UserConfig.COLLECTION].find_one({"user_id": user["_id"]})["config"]["sections"][0]
     assert {"backend engineer", "software engineer", "golang"} <= set(section["keywords"])
-    assert section["locations"] == ["france"], "what the buttons said is what was saved"
+    assert section["locations"] == ["france"], "what the chips said is what was saved"
     assert section["workplaces"] == ["remote", "hybrid", "onsite"]
     assert db[UserConfig.COLLECTION].find_one({"user_id": user["_id"]})["config"]["languages"] == ["en"]
 
 
-def test_setting_up_shows_the_cover_letter_and_asks_about_you_on_a_screen_of_its_own(site, db, capsys):
-    """Owner, 2026-11-17: the cover letter is offered on the CV's screen, not folded away, and About you is a
-    screen of its own that says what it is for, which can be skipped (asked: "can skip"). What is written
-    there is read at once: a job title boards use, written in it, is offered on the very next screen."""
-    from libs.suggestions import DRIFT_MIN
+def _countries_and_languages_by_typing(page) -> None:
+    """Read off the CV: Berlin, as its country. Another is typed; the first taken off. A search needs a
+    language: the last one taken off, the page says so and the button waits for one."""
+    expect(page.locator(".word.plain", has_text="Germany")).to_be_visible()
+    page.get_by_label("Add to: Countries").fill("France")
+    page.get_by_label("Add to: Countries").press("Enter")
+    page.get_by_role("button", name="Remove Germany").click()
+    expect(page.locator(".word.plain", has_text="France")).to_be_visible()
+    expect(page.locator(".word.plain", has_text="Germany")).to_have_count(0)
+    # A search needs a language: the last one taken off, the page says so and the button waits.
+    page.get_by_role("button", name="Remove English").click()
+    page.get_by_role("button", name="Remove German", exact=True).click()
+    expect(page.get_by_text("pick a language")).to_be_visible()
+    expect(page.get_by_role("button", name="Show me my jobs")).to_be_disabled()
+    page.get_by_label("Add to: Languages").fill("English")
+    page.get_by_label("Add to: Languages").press("Enter")
 
-    base, email, _ = site
-    # A title enough postings here use to be offered when it is written (`libs.suggestions._written`).
-    _jobs(db, uuid.uuid4().hex[:8], ["Registered Nurse"] * DRIFT_MIN)
-    wrote = "Next I want to work as a registered nurse, nights included."
-    with sync_api.sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
-        page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
-        _sign_up(page, base, email, capsys)
 
-        expect(page.locator("label.drop", has_text="Upload a cover letter")).to_be_visible()
-        page.locator("label.drop", has_text="Upload your CV").locator("input").set_input_files(
-            files=[{"name": "cv.txt", "mimeType": "text/plain", "buffer": CV.encode()}])
-        expect(page.get_by_text("cv.txt")).to_be_visible()
-        page.get_by_role("button", name="Next").click()
-
-        expect(page.get_by_role("heading", name="About you")).to_be_visible()
-        steps = page.get_by_role("list", name="Set up your profile")
-        expect(steps.locator("[aria-current=step]")).to_have_text("About you")
-        tops = steps.get_by_role("listitem").evaluate_all("items => items.map((item) => item.offsetTop)")
-        assert len(tops) == 4 and len(set(tops)) == 1, f"the four steps are not on one line: {tops}"
-        # What it is for, naming only what their plan gives: a member's, everything (owner, 2026-11-22).
-        expect(page.get_by_text("We use it to score every job for you, find more jobs that fit you and write "
-                                "your CVs and cover letters.")).to_be_visible()
-        expect(page.locator(".word-meter")).to_have_text("Write more than 150 words.")
-        save = page.get_by_role("button", name="Save and continue")
-        expect(save).to_be_disabled()
-        page.get_by_label("In your own words").fill(wrote)
-        save.click()
-
-        expect(page.get_by_role("heading", name="What we found")).to_be_visible()
-        # Folded under their title, which is in sight (owner, 2026-11-24).
-        page.get_by_text("Suggested for you — tap one to add it").click()
-        expect(page.locator(".suggestion", has_text="registered nurse")).to_be_visible()
-        page.get_by_role("button", name="← About you").click()
-        expect(page.get_by_label("In your own words")).to_have_value(wrote)
-        assert page.evaluate(FAULTS) == {"off": [], "over": []}, "About you at 390px"
-        browser.close()
+def _readable_under_the_pointer(button) -> None:
+    """A pressed button's label is the page's background colour on the ink: the hover painted it in ink as
+    well, and the label vanished (2026-11-04)."""
+    button.hover()
+    ink, ground = button.evaluate("b => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor]")
+    assert ink != ground, f"the label is {ink} on {ground}"
 
 
 def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
     """Owner, 2026-11-22: About you empty, or 150 words or fewer, and the site keeps asking, saying why: a
     red dot on My documents, a note pinned at the top of the bell that takes them to the box, ready to type
-    in, and one over the box. The box counts the words as they are typed. Saved past 150, all of them go."""
+    in, and one over the box. The box counts the words as they are typed, and keeps itself (2026-12-04): left,
+    it is saved, and past 150 all of them go."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -879,42 +868,21 @@ def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
         expect(box).to_be_focused()
         expect(page.locator(".about-nudge")).to_contain_text("Tell us about yourself")
 
-        form, meter = page.locator("form", has=box), page.locator(".word-meter")
+        meter = page.locator(".word-meter")
         box.fill("I run night shifts in a warehouse. " * 10)
         expect(meter).to_have_text("70 words. Write more than 150.")
-        form.get_by_role("button", name="Save").click()
+        box.blur()
         expect(page.locator(".about-nudge")).to_contain_text("You have written 70 words.")
         expect(dot).to_be_visible()
 
         box.fill("I run night shifts in a warehouse. " * 25)
         expect(meter).to_contain_text("175 words. That is enough to work with.")
-        form.get_by_role("button", name="Save").click()
+        box.blur()
         expect(page.locator(".about-nudge")).to_have_count(0)
         expect(dot).to_have_count(0)
         page.locator(".bell-wrap > button.bell").click()
         expect(page.get_by_role("dialog", name="Notifications").locator(".bell-row.pinned")).to_have_count(0)
         browser.close()
-
-
-def _readable_under_the_pointer(button) -> None:
-    """A pressed button's label is the page's background colour on the ink: the hover painted it in ink as
-    well, and the label vanished (2026-11-04)."""
-    button.hover()
-    ink, ground = button.evaluate("b => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor]")
-    assert ink != ground, f"the label is {ink} on {ground}"
-
-
-def _the_last_one_stays_on(page, countries) -> None:
-    """The last country picked stays picked: a search always has one. So does the last language."""
-    expect(countries.get_by_role("button", name="France")).to_be_disabled()
-    page.get_by_role("switch", name="German").click()
-    expect(page.get_by_role("switch", name="English")).to_be_disabled()
-
-
-def _one_word_short(page) -> None:
-    """Two words is one short of a search, and the page says so before Save does."""
-    expect(page.get_by_role("button", name="Looks good")).to_be_disabled()
-    expect(page.get_by_text("To go on: add 1 more green word.")).to_be_visible()
 
 
 def test_the_admin_charts_the_jobs_found_in_each_country(site, capsys):
@@ -1294,9 +1262,9 @@ def test_a_job_found_somewhere_else_is_brought_in_by_its_link(site, capsys):
         page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
         _sign_up(page, base, email, capsys)
         _onboard(page)
-        # A tab of Jobs, not a place of its own: Jobs stays the place lit in the bar.
-        page.get_by_role("navigation", name="Jobs").get_by_role("link", name="Add a job").click()
-        expect(page.get_by_role("heading", name="Found a job somewhere else?")).to_be_visible()
+        # Opened from the head of the Jobs page, not a place of its own: Jobs stays the place lit in the bar.
+        page.get_by_role("button", name="+ Add a job").click()
+        expect(page.get_by_label("The job's link")).to_be_visible()
         expect(page.locator(".menu .place[aria-current=page]")).to_have_text("Jobs", use_inner_text=True)
 
         page.get_by_label("The job's link").fill(nurse)
@@ -1317,17 +1285,17 @@ def test_a_job_found_somewhere_else_is_brought_in_by_its_link(site, capsys):
         browser.close()
 
 
-def test_the_notifications_open_over_the_jobs_tabs(site, capsys):
-    """The Jobs tab row is a `nav`, and the top bar's rule (sticky, opaque, over the page) caught it, so
+def test_the_notifications_open_over_the_page(site, capsys):
+    """The Jobs tab row was a `nav`, and the top bar's rule (sticky, opaque, over the page) caught it, so
     it sat across the open notifications (owner's screenshot, 2026-11-03). What is on top at the panel's
-    middle row must be the panel."""
+    middle row must be the panel, whatever the page has under it."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
         page = browser.new_context(**STILL, viewport={"width": 1490, "height": 860}).new_page()
         _sign_up(page, base, email, capsys)
         _onboard(page)
-        expect(page.get_by_role("navigation", name="Jobs")).to_be_visible()
+        expect(page.locator("article.job-card").first).to_be_visible()
         page.get_by_role("button", name="Notifications").click()
         panel = page.get_by_role("dialog", name="Notifications")
         expect(panel).to_be_visible()
@@ -1357,8 +1325,8 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         _onboard(page)
         menu = page.locator(".menu")
         places = menu.locator(".menu-places .place-name")
-        # My documents before Alerts: the owner's order (2026-11-22).
-        expect(places).to_have_text(["Jobs", "Applied", "My search", "My documents", "Alerts"])
+        # My documents before Alerts: the owner's order (2026-11-22). Saved, its own place (2026-12-04).
+        expect(places).to_have_text(["Jobs", "Saved", "Applied", "My search", "My documents", "Alerts"])
         expect(menu.locator(".menu-foot .place-name")).to_have_text(
             ["Help and support", "Discord", "Settings", "Dark mode"])
 
@@ -1386,7 +1354,8 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
 
         database().users.update_one({"email": email}, {"$set": {"is_admin": True}})
         page.reload()
-        expect(places).to_have_text(["Jobs", "Applied", "My search", "My documents", "Alerts", "Admin"])
+        expect(places).to_have_text(
+            ["Jobs", "Saved", "Applied", "My search", "My documents", "Alerts", "Admin"])
         menu.get_by_role("link", name="Admin").click()
         page.get_by_role("button", name="Messages").click()
         expect(page.get_by_text("My CV shows the wrong city")).to_be_visible()
@@ -1470,13 +1439,13 @@ def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
 
 def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
     """A tablet, and a phone on its side: every place on the rail, a tap away, with no More, and nothing on it
-    over anything else. The smallest phone: the four places and More fit, each a whole word, an admin's Admin
-    is in More (owner, 2026-11-17), and the bar up top is at the very top of the screen (owner, 2026-11-07: a
-    phone's page began 16px down)."""
+    over anything else. The smallest phone: the four places and More fit, each a whole word, Saved among them
+    and Alerts in More (2026-12-04), an admin's Admin in More (owner, 2026-11-17), and the bar up top is at
+    the very top of the screen (owner, 2026-11-07: a phone's page began 16px down)."""
     menu = page.locator(".menu")
     shown = menu.locator(".place:visible")
-    everything = ["Jobs", "Applied", "Search", "Docs", "Alerts", "Admin", "Help", "Discord", "Settings",
-                  "Dark"]
+    everything = ["Jobs", "Saved", "Applied", "Search", "Docs", "Alerts", "Admin", "Help", "Discord",
+                  "Settings", "Dark"]
     for width, height in ((820, 1180), (844, 390)):
         page.set_viewport_size({"width": width, "height": height})
         page.goto(f"{base}/jobs")
@@ -1489,7 +1458,7 @@ def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
 
     page.set_viewport_size({"width": 320, "height": 640})
     page.goto(f"{base}/#/")
-    expect(shown).to_have_text(["Jobs", "Applied", "Docs", "Alerts", "More"], use_inner_text=True)
+    expect(shown).to_have_text(["Jobs", "Saved", "Applied", "Docs", "More"], use_inner_text=True)
     assert page.evaluate("""() => [...document.querySelectorAll(".menu .place")]
         .filter((tab) => tab.getClientRects().length).every((tab) => {
             const word = tab.querySelector(".place-short");
@@ -1498,7 +1467,7 @@ def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
         })"""), "a word cut short, or a tab past the screen's edge"
     page.get_by_role("button", name="More", exact=True).click()
     expect(page.get_by_role("dialog", name="More").locator(".more-row .place-name")).to_have_text(
-        ["My search", "Admin", "Settings", "Help and support", "Discord", "Dark mode"])
+        ["My search", "Alerts", "Admin", "Settings", "Help and support", "Discord", "Dark mode"])
     page.keyboard.press("Escape")
     page.evaluate("scrollTo(0, 0)")
     assert page.locator(".topbar").bounding_box()["y"] == 0, "space above the bar"
@@ -1706,12 +1675,51 @@ def test_a_person_picks_how_their_cvs_and_letters_look_and_it_stays_picked(site,
 
 
 def _documents_in_order(page) -> None:
-    """Who you are first, then how your documents look, what was made, and the files (owner, 2026-11-08)."""
+    """What was made for them first, then what it is made from, then how it looks (2026-12-04; the owner's
+    order of 2026-11-08 put who they are first)."""
     firsts = page.locator("main section.card").evaluate_all("""cards => cards.map((card) =>
         (card.querySelector(':scope > h2') ?? card.querySelector('label')).innerText.split('\\n')[0])""")
     firsts = [first.strip() for first in firsts]
-    assert firsts == ["Your name and links", "About you", "How your CVs and cover letters look",
-                      "CVs and cover letters we made for you", "Your CV", "Cover letters and other files"]
+    assert firsts == ["Made for you", "Your details", "How your CVs and cover letters look"]
+
+
+def test_my_documents_takes_any_file_by_one_button_and_keeps_the_name_and_links_by_themselves(site, capsys):
+    """2026-12-04: one button takes a file, which is their CV until they have one and is asked about after (a
+    CV or a cover letter), in one list where each says what it is. Their name and links keep themselves as
+    they change, with no Save, and so does the name of someone who leaves the page at once."""
+    from libs.db import database
+    from libs.db.models import User
+
+    base, email, _ = site
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
+        page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
+        _sign_up(page, base, email, capsys)
+        _onboard(page)
+        page.goto(f"{base}/documents")
+        details = page.locator("section.card").filter(has=page.get_by_role("heading", name="Your details"))
+        rows = details.locator(".files li")
+        expect(rows).to_have_count(1)
+        details.locator("label.drop").locator("input").set_input_files(
+            files=[{"name": "letter.txt", "mimeType": "text/plain", "buffer": LETTER.encode()}])
+        asked = page.get_by_role("dialog", name="What is this file?")
+        asked.get_by_role("button", name="A cover letter").click()
+        expect(asked).to_have_count(0)
+        expect(rows).to_have_count(2)
+        expect(rows.filter(has_text="letter.txt")).to_contain_text("Cover letter")
+        expect(details.get_by_role("button", name=re.compile("^Save"))).to_have_count(0)
+
+        details.get_by_label("Your name").fill("Jordan A. Ellery")
+        details.get_by_label("Add to: Your links").fill("github.com/jordan")
+        details.get_by_label("Add to: Your links").press("Enter")
+        # Left at once: what was typed a moment ago is kept as the page goes.
+        with page.expect_response(lambda answer: answer.url.endswith("/onboarding/identity")
+                                  and answer.request.method == "PUT"):
+            page.locator(".menu").get_by_role("link", name="Jobs").click()
+        user = database()[User.COLLECTION].find_one({"email": email})
+        assert user["full_name"] == "Jordan A. Ellery"
+        assert any("github.com/jordan" in link["url"] for link in user["links"]), user["links"]
+        browser.close()
 
 
 def _the_sheet_opens_drawn(page, templates) -> None:
@@ -1768,9 +1776,10 @@ def test_a_claude_sign_in_shows_its_plans_limits_in_settings(site, capsys, monke
 
 def test_an_ai_account_linked_in_settings_is_what_the_make_buttons_were_missing(site, capsys, monkeypatch):
     """CVs and cover letters are written with the person's own AI account (owner, 2026-11-09). Linked in
-    Settings, each way in by its provider's mark, in use at once, named and never shown back. A switch
-    is seen to move, and the rows stay where they are (owner, 2026-11-10). Once linked, a Make button
-    no longer asks for one. The provider's check of the key is a stand-in."""
+    Settings, each way in by its provider's mark, in use at once, named and never shown back. A switch is seen
+    to move, and the rows stay where they are (owner, 2026-11-10). Once linked, a Make button no longer asks
+    for one; one without the file it is written from asks for that there and then, and makes the document once
+    it is in (2026-12-04). The provider's check of the key is a stand-in."""
     from libs.credentials import ValidationResult
     from libs.secrets import generate_key
 
@@ -1819,20 +1828,28 @@ def test_an_ai_account_linked_in_settings_is_what_the_make_buttons_were_missing(
         expect(accounts.get_by_text("Turning on…")).to_be_visible()
         expect(rows).to_have_text([re.compile("^OpenAI API key.*Off"), re.compile("^Claude API key.*In use")])
 
-        # Their account is no longer what is missing, and a cover letter still needs one of theirs, said with
-        # the one way to it.
+        # Their account is no longer what is missing; a cover letter still needs one of theirs, asked for
+        # where the button is, and the letter is begun once it is in.
         page.goto(f"{base}/#/")
-        cards.first.get_by_role("button", name="Make my cover letter").click()
-        expect(toasts).to_have_text([re.compile(
-            "^To make your cover letter, first upload a cover letter in My documents.")])
-        expect(toasts.get_by_role("link", name="Open Settings")).to_have_count(0)
-        expect(toasts.get_by_role("link", name="Open My documents")).to_be_visible()
+        _the_letter_asked_for_at_its_button(page, cards.first)
 
         page.goto(f"{base}/#/settings")
         accounts.get_by_role("switch", name="Use Claude API key").uncheck()
         expect(accounts.get_by_text("Turning off…")).to_be_visible()
         expect(rows).to_have_text([re.compile("^OpenAI API key.*Off"), re.compile("^Claude API key.*Off")])
         browser.close()
+
+
+def _the_letter_asked_for_at_its_button(page, card) -> None:
+    """Make my cover letter with no letter of theirs: the letter asked for there, in a sheet, and the document
+    begun once it is in, with nothing said in a toast."""
+    card.get_by_role("button", name="Make my cover letter").click()
+    asked = page.get_by_role("dialog", name="Upload a cover letter first")
+    asked.locator("label.drop").locator("input").set_input_files(
+        files=[{"name": "letter.txt", "mimeType": "text/plain", "buffer": LETTER.encode()}])
+    expect(asked).to_have_count(0)
+    expect(page.locator(".making-now")).to_contain_text("cover letter")
+    expect(page.locator(".toast")).to_have_count(0)
 
 
 def _help_with_the_members_chat(page) -> None:
@@ -1859,15 +1876,15 @@ def _said_over_the_open_job(view) -> None:
 
 
 def _what_is_missing(page, card) -> None:
-    """Without an AI account and without a cover letter, each button says what it lacks in a toast, with a
-    way to each; closed, it goes, and left alone, it goes by itself (owner, 2026-11-10)."""
+    """Without an AI account and without a cover letter, each button says what it lacks in a toast, with the
+    way to an account (the letter is asked for once there is one); closed, it goes, and left alone, it goes by
+    itself (owner, 2026-11-10)."""
     toasts = page.locator(".toast")
     card.get_by_role("button", name="Make my cover letter").click()
     expect(toasts).to_have_text([re.compile(
         "^To make your cover letter, first link your AI account in Settings and upload a cover letter in "
         "My documents.")])
     expect(toasts.get_by_role("link", name="Open Settings")).to_have_attribute("href", "/settings")
-    expect(toasts.get_by_role("link", name="Open My documents")).to_have_attribute("href", "/documents")
     toasts.get_by_role("button", name="Close").click()
     expect(toasts).to_have_count(0)
     # In the bell at once too, not at its next look a minute on: opening it reloads nothing, so it is
@@ -2020,26 +2037,9 @@ def test_the_orders_to_sort_by_are_one_list_from_one_left_edge_the_chosen_one_ma
         browser.close()
 
 
-def test_every_language_opened_on_my_search_fits_the_smallest_phone(site, capsys):
-    """Thirty-six languages two to a row ran 42px off a 320px screen ("Luxembourgish" beside its switch,
-    2026-11-24): one to a row where two do not fit, and nothing past the screen's edge."""
-    base, email, _ = site
-    with sync_api.sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
-        page = browser.new_context(**STILL, viewport={"width": 320, "height": 700}).new_page()
-        _sign_up(page, base, email, capsys)
-        _onboard(page)
-        page.goto(f"{base}/words")
-        page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
-        page.get_by_role("button", name=re.compile(r"^Show \d+ more languages$")).click()
-        expect(page.get_by_role("switch", name="Luxembourgish")).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-        assert page.evaluate(FAULTS)["off"] == []
-        browser.close()
-
-
-def test_bookmarks_have_a_search_of_their_own(site, capsys):
-    """Owner, 2026-11-24: Bookmarks "should also have a basic search bar and filtering function too"."""
+def test_saved_jobs_have_a_search_of_their_own(site, capsys):
+    """Owner, 2026-11-24: Bookmarks "should also have a basic search bar and filtering function too". Saved, a
+    place of its own in the menu since 2026-12-04."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -2051,14 +2051,14 @@ def test_bookmarks_have_a_search_of_their_own(site, capsys):
                 has=page.get_by_role("button", name=title, exact=True))
             card.get_by_role("button", name="Bookmark this job").click()
             expect(card.get_by_role("button", name="Remove bookmark")).to_be_visible()
-        page.get_by_role("navigation", name="Jobs").get_by_role("link", name="Bookmarks").click()
-        expect(page.get_by_role("heading", name="2 bookmarked jobs")).to_be_visible()
+        page.locator(".menu").get_by_role("link", name="Saved").click()
+        cards = page.locator("article.job-card h3")
+        expect(cards).to_have_count(2)
 
-        page.get_by_label("Search bookmarks").fill("senior")
-        expect(page.get_by_role("heading", name="1 bookmark matches your search")).to_be_visible()
-        expect(page.locator("article.job-card h3")).to_have_text([TITLES[1]])
-        page.get_by_label("Search bookmarks").fill("")
-        expect(page.get_by_role("heading", name="2 bookmarked jobs")).to_be_visible()
+        page.get_by_label("Search saved jobs").fill("senior")
+        expect(cards).to_have_text([TITLES[1]])
+        page.get_by_label("Search saved jobs").fill("")
+        expect(cards).to_have_count(2)
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         browser.close()
 
@@ -2078,8 +2078,8 @@ def test_applied_shows_a_calendar_of_the_days_applied_and_a_day_tapped_lists_tha
         _onboard(page)
         for title in TITLES[:2]:
             _mark_applied(page, _card(page, title))
-        # Said once the server has both.
-        expect(page.get_by_text("You have applied to 2 jobs.")).to_be_visible()
+        # Counted beside Applied once the server has both.
+        expect(page.locator(".menu .place-count")).to_have_text("2")
         user = db[User.COLLECTION].find_one({"email": email})
         # The second a day and two hours before, in this machine's own time as in the browser's.
         earlier = (datetime.now(UTC) - timedelta(hours=26)).astimezone()
@@ -2136,6 +2136,8 @@ def test_my_searchs_suggestions_are_folded_under_their_title_and_one_tapped_is_a
         green = page.get_by_text("Suggested for you — tap one to add it")
         red = page.get_by_text("Suggested — tap one to hide those jobs")
         expect(green).to_be_visible()
+        # The red words are one line until changed (2026-12-04), their suggestions inside.
+        page.locator(".hidden-words").get_by_role("button", name="Change").click()
         expect(red).to_be_visible()
         offered = [page.locator(".suggestion", has_text=word) for word in ("python", "sales")]
         expect(offered[0]).to_be_hidden()
@@ -2402,10 +2404,12 @@ def test_a_job_opens_whole_and_skipping_survives_a_lost_connection_and_new_jobs_
         browser.close()
 
 
-def test_my_search_asks_before_leaving_unsaved_and_applied_opens_the_whole_job(site, capsys):
-    """Changes not saved are not lost to a stray tap: leaving asks, and can save on the way out.
-    A job applied to opens whole from Applied too, an uploaded CV is plainly not the place to upload
-    one, and the CVs made are folded, found by a search and the old ones deleted (owner, 2026-11-02)."""
+def test_my_search_keeps_itself_and_applied_opens_the_whole_job(site, capsys):
+    """My search keeps itself (2026-12-04): a country typed in is saved with no button, and one taken off a
+    moment before leaving is kept on the way out, where until then the page asked "Save your changes?". Each
+    green word says how many jobs on their list have it, and the red words are one line until changed. A job
+    applied to opens whole from Applied too, an uploaded CV is plainly not the place to upload one, and the
+    CVs made are folded, found by a search and the old ones deleted (owner, 2026-11-02)."""
     from libs.db import database
 
     base, email, ids = site
@@ -2417,32 +2421,36 @@ def test_my_search_asks_before_leaving_unsaved_and_applied_opens_the_whole_job(s
         tabs = page.locator(".menu .place")
 
         tabs.filter(has_text="My search").click()
-        countries = page.get_by_role("group", name="Which countries?")
-        expect(countries.get_by_role("button", name="European Union")).to_be_visible()
-        countries.get_by_role("button", name=re.compile(r"^Show \d+ more countries$")).click()
-        countries.get_by_role("button", name="Austria").click()
+        # Both jobs have "backend engineer"; "golang", added in setting up, is on none, and says no number.
+        expect(page.locator(".word.green", has_text="backend engineer")).to_have_text(
+            re.compile("backend engineer · 2"))
+        expect(page.locator(".word.green", has_text="golang")).not_to_have_text(re.compile("·"))
+        # The red words, one line until somebody changes them.
+        expect(page.get_by_label("Add to: Jobs I don't want")).to_have_count(0)
+        page.locator(".hidden-words").get_by_role("button", name="Change").click()
+        expect(page.get_by_label("Add to: Jobs I don't want")).to_be_visible()
 
-        tabs.filter(has_text="Applied").click()
-        prompt = page.get_by_role("dialog", name="Save your changes?")
-        expect(prompt).to_be_visible()
-        prompt.get_by_role("button", name="Stay here").click()
-        expect(page.get_by_role("heading", name="The jobs you want", level=1)).to_be_visible()
-
-        tabs.filter(has_text="Applied").click()
-        prompt.get_by_role("button", name="Save and go").click()
-        expect(page.get_by_role("heading", name=re.compile("You applied to"))).to_be_visible()
         user = database().users.find_one({"email": email})
-        saved = database().user_config.find_one({"user_id": user["_id"]})["config"]["sections"][0]
-        assert "austria" in saved["locations"], "saved on the way out"
 
-        tabs.filter(has_text="My search").click()
-        page.get_by_role("group", name="Which countries?").get_by_role("button", name="Austria").click()
+        def countries() -> list[str]:
+            config = database().user_config.find_one({"user_id": user["_id"]})["config"]
+            return config["sections"][0]["locations"]
+
+        def saving():
+            return page.expect_response(lambda answer: answer.url.endswith("/onboarding/config")
+                                        and answer.request.method == "PUT")
+
+        with saving():
+            page.get_by_label("Add to: Countries").fill("Austria")
+            page.get_by_label("Add to: Countries").press("Enter")
+        assert "austria" in countries(), "kept with no button"
+
+        page.get_by_role("button", name="Remove Austria").click()
+        with saving():
+            tabs.filter(has_text="Applied").click()
+        expect(page.get_by_role("heading", name=re.compile("You applied to"))).to_be_visible()
+        assert "austria" not in countries(), "kept on the way out"
         tabs.filter(has_text="Jobs").click()
-        page.get_by_role("dialog", name="Save your changes?").get_by_role(
-            "button", name="Leave without saving").click()
-        expect(page.get_by_role("heading", name=re.compile("match your"))).to_be_visible()
-        saved = database().user_config.find_one({"user_id": user["_id"]})["config"]["sections"][0]
-        assert "austria" in saved["locations"], "left, and nothing saved"
 
         card = page.locator("article.job-card").filter(
             has=page.get_by_role("button", name=TITLES[0], exact=True))
@@ -2457,7 +2465,7 @@ def test_my_search_asks_before_leaving_unsaved_and_applied_opens_the_whole_job(s
 
         tabs.filter(has_text="My documents").click()
         _switched_off_and_on(page, user["_id"])
-        expect(page.get_by_text("Add another CV")).to_be_visible()
+        expect(page.locator("label.drop.quiet", has_text="Upload a file")).to_be_visible()
         _made_documents(page, user["_id"], ids[TITLES[0]])
         browser.close()
 
@@ -2569,9 +2577,10 @@ def test_telegram_is_three_steps_with_no_chat_id_and_the_morning_email_is_one_ti
                                                                                     monkeypatch):
     """Their own bot, set up inside the alert that sends to Telegram (owner, 2026-11-19): paste its token,
     press Start in it, and the form says it is connected by itself; until then the alert's card says Telegram
-    is not connected. Reached from setting up's last screen. Telegram's Bot API is the stand-in from the
-    alerts tests; everything else is the real site. The morning email is an alert's own (owner, 2026-11-17):
-    one tick on My search."""
+    is not connected, with the button that connects it. Reached from the offer at the top of the jobs once
+    setting up is done (2026-12-04; it was setting up's last screen). Telegram's Bot API is the stand-in from
+    the alerts tests; everything else is the real site. The morning email is an alert's own (owner,
+    2026-11-17): one tick on My search."""
     from libs import telegram as bot_api
     from libs.secrets import generate_key
     from tests.test_alerts import FakeTelegram
@@ -2585,15 +2594,16 @@ def test_telegram_is_three_steps_with_no_chat_id_and_the_morning_email_is_one_ti
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
         page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
         _sign_up(page, base, email, capsys)
-        _onboard(page, then="Set up alerts")
+        _onboard(page)
+        page.get_by_role("region", name="Get alerts").get_by_role("button", name="Set up alerts").click()
         expect(page.get_by_role("heading", name="Alerts", exact=True)).to_be_visible()
 
         # My search sends to Telegram from the start, and its card says Telegram is not set up.
-        mine = page.locator("li.alert-card").filter(has=page.get_by_role("link", name="My search"))
-        unset = "Telegram is not connected yet. Tap Change to connect it."
+        mine = _alert_card(page, "My search")
+        unset = "Telegram is not connected yet."
         expect(mine).to_contain_text(unset)
         expect(page.get_by_role("button", name="Pause alerts")).to_have_count(0)
-        mine.get_by_role("button", name="Change").click()
+        mine.get_by_role("button", name="Connect Telegram").click()
         form = page.get_by_role("dialog", name="Change “My search”")
         expect(form.get_by_text("Make your bot.")).to_be_visible()
         # Enter in the token box saves the token, not the alert around it.
@@ -2669,7 +2679,8 @@ def _pick_free(page) -> None:
     """The page between the email link and setting up: the free plan, and on to setting up."""
     expect(page.get_by_role("heading", name="Choose your plan")).to_be_visible()
     page.get_by_role("button", name="Start free").click()
-    expect(page.get_by_role("heading", name="Your CV")).to_be_visible()
+    expect(page.locator("label.drop", has_text="Upload your CV")).to_be_visible()
+
 
 
 def _member(page, email: str) -> None:
@@ -2905,47 +2916,40 @@ def test_sign_up_confirm_sign_in_and_reset_the_password(site, capsys):
 
 
 def _upload(page) -> None:
-    """The first screen: the CV, About you skipped, then on to what was read off it."""
-    expect(page.get_by_role("heading", name="Your CV")).to_be_visible()
+    """The first screen: the CV, then on to what was read off it."""
     page.locator("label.drop", has_text="Upload your CV").locator("input").set_input_files(
         files=[{"name": "cv.txt", "mimeType": "text/plain", "buffer": CV.encode()}])
     expect(page.get_by_text("cv.txt")).to_be_visible()
     page.get_by_role("button", name="Next").click()
-    expect(page.get_by_role("heading", name="About you")).to_be_visible()
-    page.get_by_role("button", name="Skip for now").click()
-    expect(page.get_by_role("heading", name="What we found")).to_be_visible()
+    expect(page.get_by_role("button", name="Show me my jobs")).to_be_visible()
 
 
-def _onboard(page, then: str = "See my jobs") -> None:
-    """The screens: the CV, About you, what was read off them, done, and out by `then`: "See my jobs", or
-    "Set up alerts", which finishes them as well."""
+def _onboard(page) -> None:
+    """The two screens (2026-12-04): the CV, and what was read off it to check, out by the button that opens
+    the jobs."""
     _upload(page)
     # Read off the CV by rules: their name, and the job they do as a green word.
     expect(page.get_by_label("Your name")).to_have_value("Jordan Ellery")
     expect(page.locator(".word.green", has_text="backend engineer").first).to_be_visible()
     # A third green word: a search takes at least three.
-    page.get_by_label("Add to: Show me jobs with these words").fill("golang")
-    page.get_by_label("Add to: Show me jobs with these words").press("Enter")
-    page.get_by_role("button", name="Looks good").click()
-
-    expect(page.get_by_role("heading", name="You're all set")).to_be_visible()
-    page.get_by_role("button", name=then).click()
+    page.get_by_label(f"Add to: {WANT}").fill("golang")
+    page.get_by_label(f"Add to: {WANT}").press("Enter")
+    page.get_by_role("button", name="Show me my jobs").click()
+    expect(page.locator(".menu")).to_be_visible()
 
 
 def _bookmarks(page) -> None:
-    """A little mark in the corner of a job (owner, 2026-11-15): tapped, the job stays on the Jobs page and
-    is under Bookmarks too, shown as it is there. Taken off under Bookmarks, it can be put straight back;
-    left off, it is gone from there the next time. A refresh loses nothing, and three tabs fit a phone."""
+    """A little mark in the corner of a job (owner, 2026-11-15): tapped, the job stays on the Jobs page and is
+    under Saved too, shown as it is there, Saved a place of the menu (2026-12-04). Taken off there, it can be
+    put straight back; left off, it is gone from there the next time. A refresh loses nothing."""
     def card(title):
         return page.locator("article.job-card").filter(has=page.get_by_role("button", name=title, exact=True))
 
-    tabs = page.get_by_role("navigation", name="Jobs")
-    tabs.get_by_role("link", name="Bookmarks").click()
-    expect(page.get_by_role("heading", name="No bookmarks yet")).to_be_visible()
-    expect(page.locator(".menu .place[aria-current=page]")).to_have_text("Jobs", use_inner_text=True)
-    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), (
-        "the three tabs are wider than a phone")
-    tabs.get_by_role("link", name="Your jobs").click()
+    menu = page.locator(".menu")
+    menu.get_by_role("link", name="Saved").click()
+    expect(page.get_by_role("heading", name="No saved jobs yet")).to_be_visible()
+    expect(page.locator(".menu .place[aria-current=page]")).to_have_text("Saved", use_inner_text=True)
+    menu.get_by_role("link", name="Jobs").click()
 
     card(TITLES[0]).get_by_role("button", name="Bookmark this job").click()
     on = card(TITLES[0]).get_by_role("button", name="Remove bookmark")
@@ -2953,21 +2957,21 @@ def _bookmarks(page) -> None:
     expect(page.get_by_role("dialog")).to_have_count(0)
     expect(page.locator("article.job-card")).to_have_count(2)
 
-    tabs.get_by_role("link", name="Bookmarks").click()
-    expect(page.get_by_role("heading", name="1 bookmarked job")).to_be_visible()
+    menu.get_by_role("link", name="Saved").click()
+    expect(page.get_by_role("heading", name="1 saved job")).to_be_visible()
     expect(card(TITLES[0]).locator(".why")).to_have_text("Your words: backend engineer")
     expect(card(TITLES[0]).get_by_role("button", name="Make my CV")).to_be_visible()
     card(TITLES[0]).get_by_role("button", name="Remove bookmark").click()
     card(TITLES[0]).get_by_role("button", name="Bookmark this job").click()
     page.reload()
-    expect(page.get_by_role("heading", name="1 bookmarked job")).to_be_visible()
+    expect(page.get_by_role("heading", name="1 saved job")).to_be_visible()
 
     card(TITLES[0]).get_by_role("button", name="Remove bookmark").click()
-    page.get_by_role("navigation", name="Jobs").get_by_role("link", name="Your jobs").click()
+    menu.get_by_role("link", name="Jobs").click()
     expect(card(TITLES[0]).get_by_role("button", name="Bookmark this job")).to_be_visible()
-    page.get_by_role("navigation", name="Jobs").get_by_role("link", name="Bookmarks").click()
-    expect(page.get_by_role("heading", name="No bookmarks yet")).to_be_visible()
-    page.get_by_role("navigation", name="Jobs").get_by_role("link", name="Your jobs").click()
+    menu.get_by_role("link", name="Saved").click()
+    expect(page.get_by_role("heading", name="No saved jobs yet")).to_be_visible()
+    menu.get_by_role("link", name="Jobs").click()
     expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
 
 
@@ -2983,7 +2987,7 @@ def _marks(page) -> None:
     expect(apply).to_have_attribute("target", "_blank")
     _mark_applied(page, card(TITLES[0]))
     expect(page.get_by_text(f"Moved to Applied: {TITLES[0]}")).to_be_visible()
-    expect(page.get_by_text("You have applied to 1 job.")).to_be_visible()
+    expect(page.locator(".menu .place-count")).to_have_text("1")
     expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
     card(TITLES[1]).get_by_role("button", name="Skip").click()
     asked = page.get_by_role("dialog", name="Skip this job?")
@@ -3023,6 +3027,29 @@ def _alert_links(page, base: str, ids: dict[str, int]) -> None:
                 expect(page.locator(".menu a[aria-current=page]")).to_have_attribute("href", event.url)
 
 
+def _sites_folded_and_delete_inside(page, card) -> None:
+    """The job sites fold behind one switch, as most alerts want them all; Delete is inside Change, under
+    Save, away from the buttons tapped every day (2026-12-04)."""
+    expect(card.get_by_role("button", name=re.compile("Delete"))).to_have_count(0)
+    card.get_by_role("button", name="Change").click()
+    form = page.get_by_role("dialog", name=re.compile("^Change"))
+    sites = form.get_by_role("group", name="Job sites")
+    expect(sites).to_have_count(0)
+    form.get_by_role("switch", name=re.compile("^Only some job sites")).click()
+    first = sites.get_by_role("button").first
+    first.click()
+    expect(first).to_have_attribute("aria-pressed", "true")
+    _readable_under_the_pointer(first)
+    form.get_by_role("button", name="Delete this alert").click()
+    expect(form).to_have_count(0)
+    expect(card).to_have_count(0)
+
+
+def _alert_card(page, name: str):
+    """One alert's card on the Alerts page, by its name."""
+    return page.locator("li.alert-card").filter(has=page.locator(".alert-name", has_text=name))
+
+
 def _alerts_on_an_iphone(browser, page, base: str) -> None:
     """An iPhone or iPad outside its home screen is told what to do, not failed: on the card of an alert that
     sends to the phone, and inside it, where the phone is set up (owner, 2026-11-19)."""
@@ -3032,7 +3059,7 @@ def _alerts_on_an_iphone(browser, page, base: str) -> None:
                               "Object.defineProperty(navigator, 'maxTouchPoints', {get: () => 5})")
         settings = apple.new_page()
         settings.goto(f"{base}/#/alerts")
-        mine = settings.locator("li.alert-card").filter(has=settings.get_by_role("link", name="My search"))
+        mine = _alert_card(settings, "My search")
         expect(mine).to_contain_text("No phone gets these yet. Open this alert on your phone and save it.")
         mine.get_by_role("button", name="Change").click()
         expect(settings.get_by_text("On an iPhone, add this site to your Home Screen first")).to_be_visible()
@@ -3128,7 +3155,7 @@ def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
                                     {"$set": {"subscription_status": "active", "active": True}})
         page.goto(f"{base}/#/alerts")
         expect(page.get_by_role("heading", name="Alerts", exact=True)).to_be_visible()
-        expect(page.get_by_role("link", name="My search", exact=True)).to_be_visible()
+        expect(page.locator(".alert-name", has_text="My search")).to_be_visible()
 
         page.get_by_role("button", name="New alert").click()
         form = page.get_by_role("dialog", name="New alert")
@@ -3141,7 +3168,7 @@ def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
         expect(form).to_have_count(0)
         said = "“LEGO in Denmark” would have found nothing in the last 7 days."
         expect(page.get_by_text(said)).to_be_visible()
-        card = page.locator("li.alert-card").filter(has=page.get_by_role("link", name="LEGO in Denmark"))
+        card = _alert_card(page, "LEGO in Denmark")
         expect(card).to_contain_text("LEGO · Denmark")
         expect(card).to_contain_text("Nothing found yet")
         _fits(page)
@@ -3163,12 +3190,15 @@ def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
         assert db[UserJobState.COLLECTION].distinct("job_id", {"alerts": lego}) == [brick.id]
 
         page.reload()
-        card.get_by_role("link", name="See what it found").click()
+        card.get_by_role("button", name="See what it found").click()
         expect(page.get_by_role("heading", name="LEGO in Denmark")).to_be_visible()
         expect(page.get_by_role("button", name="Brick Designer", exact=True)).to_be_visible()
-        page.get_by_role("link", name="← All alerts").click()
+        page.get_by_role("button", name="← All alerts").click()
         card.get_by_role("switch").uncheck()
         expect(card.get_by_text("Off", exact=True)).to_be_visible()
+
+        _sites_folded_and_delete_inside(page, card)
+        assert db[Alert.COLLECTION].find_one({"name": "LEGO in Denmark"}) is None
         browser.close()
 
 
@@ -3347,7 +3377,7 @@ def test_the_site_installs_as_an_app_and_a_job_it_pushes_shows_the_wheel(site, c
         cdp = context.new_cdp_session(page)
         assert cdp.send("Page.getInstallabilityErrors")["installabilityErrors"] == []
         page.goto(f"{base}/#/alerts")
-        mine = page.locator("li.alert-card").filter(has=page.get_by_role("link", name="My search"))
+        mine = _alert_card(page, "My search")
         mine.get_by_role("button", name="Change").click()
         form = page.get_by_role("dialog", name="Change “My search”")
         expect(form.get_by_role("button", name="Install the app")).to_be_visible()
@@ -4024,10 +4054,11 @@ def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_somebody_signe
         browser.close()
 
 
-def test_more_bookmarks_than_a_page_say_how_many_and_show_more_brings_the_rest(site, db, capsys):
-    """Bookmarks drew the first hundred it was sent and counted those: with more, the heading said a smaller
-    number and nothing led to the others. It says how many there are, shows a page as Jobs does, and "Show
-    more jobs" brings the rest, each once, and then is gone. One skipped is one fewer in the heading."""
+def test_more_saved_jobs_than_a_page_say_how_many_and_show_more_brings_the_rest(site, db, capsys):
+    """Saved (Bookmarks until 2026-12-04) drew the first hundred it was sent and counted those: with more, the
+    heading said a smaller number and nothing led to the others. It says how many there are, shows a page as
+    Jobs does, and "Show more jobs" brings the rest, each once, and then is gone. One skipped is one fewer in
+    the heading."""
     from libs.db.models import User
     from libs.db.models.tenant import record_state
     from services.api.dashboard_routes import FEED_PAGE
@@ -4040,18 +4071,18 @@ def test_more_bookmarks_than_a_page_say_how_many_and_show_more_brings_the_rest(s
         for n, job_id in enumerate(kept.values()):
             record_state(db, user_id, job_id, bookmarked_at=datetime.now(UTC) - timedelta(minutes=n))
 
-        page.get_by_role("navigation", name="Jobs").get_by_role("link", name="Bookmarks").click()
-        expect(page.get_by_role("heading", name=f"{FEED_PAGE + 2} bookmarked jobs")).to_be_visible()
+        page.locator(".menu").get_by_role("link", name="Saved").click()
+        expect(page.get_by_role("heading", name=f"{FEED_PAGE + 2} saved jobs")).to_be_visible()
         expect(page.locator("article.job-card")).to_have_count(FEED_PAGE)
         _skip(page, "Bookkeeper 0")
-        expect(page.get_by_role("heading", name=f"{FEED_PAGE + 1} bookmarked jobs")).to_be_visible()
+        expect(page.get_by_role("heading", name=f"{FEED_PAGE + 1} saved jobs")).to_be_visible()
 
         page.get_by_role("button", name="Show more jobs").click()
         expect(page.locator("article.job-card")).to_have_count(FEED_PAGE + 1)
         titles = page.locator("article.job-card button.title").all_inner_texts()
         assert len(set(titles)) == len(titles) == FEED_PAGE + 1, "each once, the skipped one not among them"
         expect(page.get_by_role("button", name="Show more jobs")).to_have_count(0)
-        expect(page.get_by_role("heading", name=f"{FEED_PAGE + 1} bookmarked jobs")).to_be_visible()
+        expect(page.get_by_role("heading", name=f"{FEED_PAGE + 1} saved jobs")).to_be_visible()
         browser.close()
 
 

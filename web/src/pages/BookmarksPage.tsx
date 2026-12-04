@@ -1,13 +1,13 @@
-/** Bookmarks, the second tab of Jobs: the jobs you put a bookmark on, each shown as the Jobs page shows
- * a job, the latest first. One leaves when you take its bookmark off, skip it or apply, or when it closes
- * (owner, 2026-11-15). Searched and filtered as Jobs is (owner, 2026-11-24: "a basic search bar and filtering
- * function too"), for as long as the site is open. */
+/** Saved: the jobs you put a bookmark on, each shown as the Jobs page shows a job, the latest first. One leaves
+ * when you take its bookmark off, skip it or apply, or when it closes (owner, 2026-11-15). Searched and filtered as
+ * Jobs is (owner, 2026-11-24: "a basic search bar and filtering function too"), for as long as the site is open. A
+ * place of its own in the menu since 2026-12-04, where it was the second of three tabs inside Jobs. */
 import { useEffect, useState } from "react";
 
 import { FilterSheet, Finder, FiltersOn, type Narrow, SitesSection, WhereSection, WIDE, narrowed, narrowing,
          showing } from "../finder";
 import { keep, peek } from "../kept";
-import { JobsTabs, useJobList } from "./JobsPage";
+import { useJobList } from "./JobsPage";
 
 /** The jobs they bookmarked, as `kept.ts` keeps them. */
 export const BOOKMARKED = "/jobs/bookmarked";
@@ -32,21 +32,20 @@ export function BookmarksPage({ onChanged }: {
   const on = offers ? narrowing(narrow, offers) : [];
   const filtered = narrow.q.trim() !== "" || on.length > 0;
   const clear = () => setNarrow({ q: "", ...WIDE });
-  const bookmarks = (n: number) => `${n} ${n === 1 ? "bookmark" : "bookmarks"}`;
+  const jobsSaid = (n: number) => `${n} saved ${n === 1 ? "job" : "jobs"}`;
   return (
     <>
-      <JobsTabs on="bookmarks" />
       <h1>
-        {!jobs ? "Bookmarks"
-          : filtered ? `${bookmarks(count)} ${count === 1 ? "matches" : "match"} your search`
-            : count ? `${count} bookmarked job${count === 1 ? "" : "s"}` : "No bookmarks yet"}
+        {!jobs ? "Saved"
+          : filtered ? `${jobsSaid(count)} ${count === 1 ? "matches" : "match"} your search`
+            : count ? jobsSaid(count) : "No saved jobs yet"}
       </h1>
       {jobs && !count && !filtered ? (
         <p className="lede">Tap the bookmark in the corner of a job, and it is kept here for you.</p>
       ) : null}
       {count || filtered ? (
         <>
-          <Finder query={narrow.q} onQuery={(q) => set({ q })} label="Search bookmarks" on={on.length}
+          <Finder query={narrow.q} onQuery={(q) => set({ q })} label="Search saved jobs" on={on.length}
                   onOpen={() => setChoosing(true)} />
           <FiltersOn on={on} set={set} clear={clear} />
         </>
@@ -60,13 +59,13 @@ export function BookmarksPage({ onChanged }: {
       ) : null}
       {jobs && !count && filtered ? (
         <p className="muted">
-          None of your bookmarks match.{" "}
+          None of your saved jobs match.{" "}
           <button type="button" className="secondary small" onClick={clear}>Clear filters</button>
         </p>
       ) : null}
       <div className="jobs">{(jobs ?? []).map(card)}</div>
       {more}
-      {failed ? <p className="error">Your bookmarks did not load. Refresh the page to try again.</p> : null}
+      {failed ? <p className="error">Your saved jobs did not load. Refresh the page to try again.</p> : null}
     </>
   );
 }

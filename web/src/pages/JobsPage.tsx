@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 
+import { AlertsOffer } from "../alerts";
 import { api, request, type Ready, type Schema } from "../api";
 import { useBuild } from "../documents";
 import { FilterSheet, Finder, FiltersOn, type Offers, SitesSection, SLIDERS, WhereSection, WIDE, narrowed, narrowing,
@@ -14,6 +15,7 @@ import { keep, peek, useKept } from "../kept";
 import { type Mark, bookmark, bookmarked, mark as record, send, unsent } from "../marks";
 import { POLL_MS } from "../notifications";
 import { PLACES } from "../places";
+import { go } from "../route";
 import { ago, span, useNow } from "../time";
 import { Banner, Error, Field, Prompt, useAction } from "../ui";
 
@@ -46,7 +48,7 @@ export const PICTURES = {
   apply: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4.5h6v6M19.5 4.5l-8 8M18 13.5v5a1.5 1.5 0 01-1.5 1.5h-11A1.5 1.5 0 014 18.5v-11A1.5 1.5 0 015.5 6h5" /></svg>,
   applied: <svg viewBox="0 0 24 24" aria-hidden="true">{PLACES.find(([key]) => key === "applied")?.[2]}</svg>,
   skip: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM14.5 12a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM4 4l16 16" /></svg>,
-  bookmark: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z" /></svg>,
+  bookmark: <svg viewBox="0 0 24 24" aria-hidden="true">{PLACES.find(([key]) => key === "bookmarks")?.[2]}</svg>,
 };
 
 /** The orders the list comes in, each saying what it goes by (owner, 2026-11-24: "the last two sounds similar but
@@ -108,24 +110,6 @@ function jobsNarrowing(filters: Filters, offers: Offers, scoring: boolean): [str
 /** What the filters offer, and none of the jobs, from an answer that has both. */
 const offersOf = ({ sources, continents, countries, cities }: Offers): Offers => ({ sources, continents, countries, cities });
 const NO_OFFERS: Offers = { sources: [], continents: [], countries: [], cities: [] };
-
-/** Jobs has three tabs: the jobs that match your words, the ones you bookmarked, and one brought in by
- * its link. */
-const TABS = [["list", "/jobs", "Your jobs"], ["bookmarks", "/bookmarks", "Bookmarks"],
-              ["add", "/add", "Add a job"]] as const;
-
-export function JobsTabs({ on }: { on: (typeof TABS)[number][0] }) {
-  return (
-    <nav className="tabs split" aria-label="Jobs">
-      {TABS.map(([key, href, name]) => (
-        <a key={key} className={on === key ? "tab on" : "tab"} href={href}
-           aria-current={on === key ? "page" : undefined}>
-          {name}
-        </a>
-      ))}
-    </nav>
-  );
-}
 
 /** The jobs kept under `path` (`kept.ts`), a page of them at first, as cards, with what is done to each: a
  * skipped one is gone, one marked applied shows its Undo. What Bookmarks, Add a job and an alert's own list
@@ -381,11 +365,11 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   );
   return (
     <>
-      <JobsTabs on="list" />
+      <AlertsOffer can={dashboard.areas.includes("alerts")} />
       {dashboard.banners.map((banner) => (
         <Banner key={banner.key} level={banner.level}>
           <span>{banner.text}</span>{" "}
-          <a className="button small" href="/alerts">Fix it in Alerts</a>
+          <button type="button" className="small" onClick={() => go("/alerts")}>Fix it in Alerts</button>
         </Banner>
       ))}
 
@@ -396,13 +380,17 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
         </button>
       ) : null}
 
-      {/* "+" when more matched than one read takes in: these are the newest of them. */}
-      <h1>
-        {feed === null
-          ? "Finding your jobs…"
-          : `${total}${feed.cut ? "+" : ""} ${total === 1 && !feed.cut ? "job matches" : "jobs match"} your ${
-            filtered ? "search" : "words"}`}
-      </h1>
+      {/* "+" when more matched than one read takes in: these are the newest of them. A job found somewhere else
+          is brought in from here, the button beside the count (2026-12-04: it was the third of three tabs). */}
+      <div className="page-head">
+        <h1>
+          {feed === null
+            ? "Finding your jobs…"
+            : `${total}${feed.cut ? "+" : ""} ${total === 1 && !feed.cut ? "job matches" : "jobs match"} your ${
+              filtered ? "search" : "words"}`}
+        </h1>
+        <button type="button" className="secondary small" onClick={() => go("/add")}>+ Add a job</button>
+      </div>
       {/* How long a job stays here, as Admin sets it: a job leaving is then no surprise (owner, 2026-11-06). */}
       {feed ? (
         <p className="small muted">
@@ -410,12 +398,6 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
           {feed.shelf_longest_hours > feed.shelf_hours
             ? `, or ${span(feed.shelf_longest_hours)} from slower boards` : ""}.
           {feed.cut ? " More match your words than the page reads at once, so these are the newest." : ""}
-        </p>
-      ) : null}
-      {dashboard.applied ? (
-        <p className="small muted">
-          You have applied to {dashboard.applied} {dashboard.applied === 1 ? "job" : "jobs"}.{" "}
-          <a href="/applied">See them</a>
         </p>
       ) : null}
 
@@ -455,13 +437,14 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
             </>
           ) : posted ? (
             <>
-              Nothing from the {posted} matches your words yet. Choose a longer time under “Posted”, or{" "}
-              <a href="/words">add more words</a>.
+              Nothing from the {posted} matches your words yet. Choose a longer time under “Posted”, or add more
+              words.{" "}
+              <button type="button" className="secondary small" onClick={() => go("/words")}>Add words</button>
             </>
           ) : (
             <>
-              No jobs match your words yet. New jobs come in all day, or{" "}
-              <a href="/words">add more words</a>.
+              No jobs match your words yet. New jobs come in all day, or add more words.{" "}
+              <button type="button" className="secondary small" onClick={() => go("/words")}>Add words</button>
             </>
           )}
         </p>
@@ -769,7 +752,8 @@ export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" |
         </a>
         {build?.saved === false ? (
           <span className="small muted">
-            Not kept: your storage is full. <a href="/documents">Make room</a>
+            Not kept: your storage is full.{" "}
+            <button type="button" className="secondary small" onClick={() => go("/documents")}>Make room</button>
           </span>
         ) : (
           <button type="button" className="again" onClick={() => void start()}>{MORE_PICTURES.again}Make it again</button>

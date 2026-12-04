@@ -7,6 +7,7 @@ import { api, type Schema } from "./api";
 import { openInstall, standalone, useInstallable } from "./install";
 import { MemberLock } from "./membership";
 import { enablePush, pushState, testPush, type PushState } from "./push";
+import { go } from "./route";
 import { Error, useAction } from "./ui";
 
 type Telegram = Schema<"TelegramState">;
@@ -142,9 +143,11 @@ export function TelegramSetup({ onChanged }: { onChanged: () => void }) {
       <li className={waiting ? "done" : ""}>
         <span className="step-number" aria-hidden="true">1</span>
         <div>
-          <strong>Make your bot.</strong> In Telegram, open{" "}
-          <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a>, send{" "}
-          <code>/newbot</code>, and give it any name. It replies with a token.
+          <strong>Make your bot.</strong> In Telegram, open @BotFather, send <code>/newbot</code>, and give it any
+          name. It replies with a token.
+          <a className="button secondary small" href="https://t.me/BotFather" target="_blank" rel="noreferrer">
+            Open @BotFather
+          </a>
         </div>
       </li>
       <li className={waiting ? "done" : ""}>
@@ -154,7 +157,7 @@ export function TelegramSetup({ onChanged }: { onChanged: () => void }) {
           {waiting ? (
             <p className="small muted">
               Saved: @{state.bot}.{" "}
-              <button type="button" className="linklike small" onClick={() => void forget.run()}>Use another bot</button>
+              <button type="button" className="secondary small" onClick={() => void forget.run()}>Use another bot</button>
             </p>
           ) : (
             <div className="row">
@@ -197,6 +200,40 @@ export function TelegramSetup({ onChanged }: { onChanged: () => void }) {
  * (owner, 2026-11-13), and a quiet one: it sits under the page's own main button, as on onboarding's last step. */
 export function AlertsForMembers() {
   return <MemberLock>Alerts come with a membership.</MemberLock>;
+}
+
+/** Just set up: alerts offered once, at the top of the jobs, where setting up's last screen offered them until
+ * 2026-12-04. For this visit only: nothing is stored, and the jobs are the page's own again after it. */
+let welcomed = false;
+
+/** Setting up is done: the next Jobs page offers alerts. */
+export function welcome(): void {
+  welcomed = true;
+}
+
+/** The offer, on the Jobs page after setting up, to a plan that has alerts. */
+export function AlertsOffer({ can }: { can: boolean }) {
+  const [shown, setShown] = useState(welcomed);
+  if (!shown || !can) return null;
+  const close = () => {
+    welcomed = false;
+    setShown(false);
+  };
+  return (
+    <section className="card alerts-offer" aria-label="Get alerts">
+      <h2>Hear about new jobs first</h2>
+      <p className="small muted">
+        Your search already sends new jobs to the bell here. Get them on your phone or in Telegram too.
+      </p>
+      <div className="row">
+        <button type="button" onClick={() => {
+          close();
+          go("/alerts");
+        }}>Set up alerts</button>
+        <button type="button" className="secondary" onClick={close}>Not now</button>
+      </div>
+    </section>
+  );
 }
 
 /** The site as an app: the sheet that says why and how (`install.tsx`), on a phone or wherever the browser

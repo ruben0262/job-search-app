@@ -3,9 +3,10 @@
  * The only place that knows the calls: `POST /documents/build` starts one, `GET /documents/build/{id}`
  * says where it is, `GET /documents/builds` lists the ones still being made, and a ready one's
  * `download_url` is the PDF. Every button asks here.
- * The buttons show for everyone (owner, 2026-11-10); pressed without an AI account in use, or without
- * the CV or cover letter it is written from, the server says what is missing (`libs.documents.needs`),
- * and a toast says it, with the way to each. Pressed by a free account, the toast is the way to a
+ * The buttons show for everyone (owner, 2026-11-10); pressed without an AI account in use, the server says so
+ * (`libs.documents.needs`) and a toast is the way to Settings. Pressed without the CV or cover letter it is
+ * written from, the button asks for that file there and then, and makes the document once it is in
+ * (2026-12-04: setting up no longer asks for a letter). Pressed by a free account, the toast is the way to a
  * membership, which the documents come with (owner, 2026-11-12). The server puts each in the bell too.
  *
  * One record of the builds for the whole site, not one per button (owner, 2026-11-19: "it doesn't just
@@ -18,7 +19,9 @@ import { useState, useSyncExternalStore } from "react";
 import { InUse } from "./aiaccounts";
 import { ApiError, api, type Schema } from "./api";
 import { notificationsChanged } from "./notifications";
+import { Files, useDocuments } from "./pages/DocumentsPage";
 import { toast } from "./toast";
+import { Sheet } from "./ui";
 
 type Build = Schema<"BuildStatus">;
 type Ask = Schema<"BuildRequest">;
@@ -125,12 +128,11 @@ export function useBuild(jobId: number, kind: Ask["kind"]) {
       if (refusal.status === 402) {
         notificationsChanged();
         toast({ text: refusal.detail, links: [{ href: "/upgrade", label: "Become a member" }] });
+      } else if (missing && !missing.includes("account")) {
+        wanted.set({ job_id: jobId, kind, mode: "ai" });
       } else if (missing) {
         notificationsChanged();
-        toast({ text: refusal.detail, links: [
-          ...missing.includes("account") ? [{ href: "/settings", label: "Open Settings" }] : [],
-          ...missing.some((each) => each !== "account") ? [{ href: "/documents", label: "Open My documents" }] : [],
-        ] });
+        toast({ text: refusal.detail, links: [{ href: "/settings", label: "Open Settings" }] });
       } else {
         setRefused(refusal);
       }
@@ -143,6 +145,49 @@ export function useBuild(jobId: number, kind: Ask["kind"]) {
     : build?.state === "failed" ? build.detail ?? "We could not make it this time. Try again."
       : build?.state === "expired" ? "It was deleted. Make it again." : null;
   return { build, making: making(build), start, error };
+}
+
+/** A Make button pressed without the file its document is written from: one at a time for the whole site, asked
+ * for once (`AskForFile`), whichever copy of the button was pressed (a card and its open view both draw one). */
+const wanted = (() => {
+  let now: Ask | null = null;
+  const drawn = new Set<() => void>();
+  return {
+    get: () => now,
+    set: (next: Ask | null) => {
+      now = next;
+      drawn.forEach((draw) => draw());
+    },
+    subscribe: (draw: () => void) => {
+      drawn.add(draw);
+      return () => void drawn.delete(draw);
+    },
+  };
+})();
+
+/** The file a Make button needs, asked for where it was pressed: uploaded, the document is started. */
+export function AskForFile() {
+  const ask = useSyncExternalStore(wanted.subscribe, wanted.get);
+  // Their files are read only once one is asked for: the Jobs list is asked for first (`App.tsx`).
+  return ask ? <AskSheet ask={ask} /> : null;
+}
+
+function AskSheet({ ask }: { ask: Ask }) {
+  const { list } = useDocuments();
+  const cv = ask.kind === "cv";
+  return (
+    <Sheet title={cv ? "Upload your CV first" : "Upload a cover letter first"} onClose={() => wanted.set(null)}>
+      <p className="small muted">
+        {cv ? "Each CV we make is written from yours." : "Your cover letters are written from one you wrote before."}
+      </p>
+      <Files list={list} only={cv ? "cv" : "cover_letter"} onChanged={() => {
+        wanted.set(null);
+        api.post<Build>("/documents/build", ask).then(put).catch(() => {
+          toast({ text: `We could not start your ${NAME[ask.kind]}. Tap Make again.` });
+        });
+      }} />
+    </Sheet>
+  );
 }
 
 /** Every document being made, on every page, until it is ready. */

@@ -955,7 +955,7 @@ button.danger {
 
 /* What is not the purple's own does not brighten: a quiet button, a link that is a button, a word, a ×. Its own
    hover says it is under the pointer. */
-:is(.secondary, .danger, .danger-btn, .linklike, .title, .back, .chip, .tab, .toggle, .dismiss, .close, .add,
+:is(.secondary, .danger, .danger-btn, .title, .back, .chip, .tab, .toggle, .dismiss, .close, .add,
     .bell, .bell-act, .bell-x, .bell-item, .alert-dismiss, .theme-toggle, .icon-btn, .word, .word button,
     .look-card, .toast-close, .bookmark, .bar-action, .again, .swatch, .place, .more-row,
     .sort-option, .calendar-day, .calendar-step):hover:not([disabled]) {
@@ -2082,6 +2082,27 @@ td.num {
   font-size: var(--text-sm);
 }
 
+/* A form that keeps itself, while what it has the server would refuse: what is missing, where "Saved" goes. */
+.unsaved {
+  margin-top: 0.9rem;
+  color: var(--muted);
+}
+
+/* The red words, folded into a line of what they hide and a button to change them (My search). */
+.hidden-words p {
+  margin: 0.2rem 0 0.5rem;
+}
+
+/* A page's heading with the one thing beside it to do (Jobs' "+ Add a job"): on the heading's line, and under it
+   where the screen is too narrow for both. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
 /* ── the five places: jobs, words, documents, settings, help ─────────────────────────────────
  *
  * Built for a phone first and a person who does not read instructions: every control a thumb can
@@ -2092,13 +2113,12 @@ td.num {
 /* Taps, not clicks. Admin is a laptop tool and keeps its dense controls. A link inside a sentence is a
    word of it: a thumb's height there pushed its line away from the one above ("Read it all"). A round
    one is out of it, or it is drawn an oval; a sheet's × reaches a thumb by its `::before` instead. */
-.app main:not(.admin) :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, p .linklike, .calendar-day),
-.wizard :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, p .linklike) {
+.app main:not(.admin) :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, .calendar-day),
+.wizard :is(button, .button):not(.theme-toggle, .swatch, .sheet .close) {
   min-height: var(--control);
 }
 
-/* Not a link that is a button: its padding put "Read it all" on a line of its own, indented. */
-button.small:not(.linklike),
+button.small,
 .button.small {
   padding: 0.4rem 1rem;
 }
@@ -2829,13 +2849,6 @@ button.making::after {
 .file.off .file-status { color: var(--muted); }
 .file.off .file-status::before { content: none; }
 
-/* Above the dashed box once something is up: adding is a second thing to do, said as one. */
-.files-add {
-  margin: 1.25rem 0 0.5rem;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
 /* Pop-up notices (`toast.tsx`, owner 2026-11-10): at the foot of the screen, above the tab bar on a phone,
    and in the top layer, so the open job's dialog does not cover them. The popover's own box is undone:
    this is a stack of cards, each with the time it has left running down its foot. */
@@ -2962,11 +2975,27 @@ button.toast-close:hover:not([disabled]) {
   width: 100%;
 }
 
-/* A place an alert sends to that is not set up, on its card: plainly, since nothing would arrive there. */
+/* A place an alert sends to that is not set up, on its card: plainly, since nothing would arrive there, with the
+   button that sets it up beside the words. */
 .alert-card .unset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.5rem;
   padding-left: calc(var(--gap) / 2);
   border-left: 2px solid var(--accent);
   color: var(--ink);
+}
+
+.alert-card .unset p {
+  margin: 0;
+}
+
+/* Delete, at the foot of an alert's form, under Save: red, and as wide, so it is never taken for it. */
+.alert-form .danger {
+  width: 100%;
+  margin-top: 0.6rem;
 }
 
 /* What a ticked place needs, under its tick in an alert's form (owner, 2026-11-19: set up inside the alert): set
@@ -2982,42 +3011,6 @@ button.toast-close:hover:not([disabled]) {
 
 .channel-setup .row {
   margin-top: calc(var(--gap) / 3);
-}
-
-.optional {
-  margin-top: calc(var(--gap) * 2.5);
-  padding-top: var(--card-pad);
-  border-top: 1px solid var(--hairline);
-}
-
-/* Setting up's About you: what to write about, a dot each, before the box. */
-.about-asks {
-  display: grid;
-  gap: 0.45rem;
-  margin: -0.5rem 0 1.25rem;
-  padding: 0;
-  list-style: none;
-}
-
-.about-asks li {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.about-asks li::before {
-  content: "";
-  flex: none;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-/* Skip, under the one thing to do: plainly there, and plainly second. */
-.wizard .skip {
-  display: flex;
-  margin-top: 0.5rem;
 }
 
 /* "Add more", "Change your password", "Advanced": there when wanted, out of the way when not. */
@@ -3234,7 +3227,7 @@ button.toast-close:hover:not([disabled]) {
   margin-top: 0;
 }
 
-.get-app .linklike {
+.get-app > .secondary {
   justify-self: center;
 }
 
@@ -3407,27 +3400,6 @@ button.toast-close:hover:not([disabled]) {
 
 .history tr:last-child td {
   border-bottom: none;
-}
-
-/* A table cell that opens a detail view. A button for the semantics, a link for the look. */
-.linklike {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 500;
-  text-align: left;
-  text-decoration: underline;
-  text-decoration-color: rgba(var(--accent-rgb), 0.5);
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.linklike:hover:not([disabled]) {
-  color: var(--ink);
-  text-decoration-color: var(--accent);
-  transform: none;
 }
 
 /* ── scrollbars ──────────────────────────────────────────────────────────────────────────────── */
@@ -3658,7 +3630,7 @@ button.toast-close:hover:not([disabled]) {
 }
 
 /* At the end of its line, wherever the row wraps. */
-.ai-accounts li > .linklike {
+.ai-accounts li > .secondary {
   margin-left: auto;
 }
 
@@ -3736,9 +3708,14 @@ button.ai-provider {
   font-size: var(--text-base);
 }
 
+/* What tapping the card does, drawn as the button it is: words in the purple read as a link inside a button. */
 .ai-provider-go {
-  margin-top: 0.45rem;
-  color: var(--accent-text);
+  width: fit-content;
+  margin-top: 0.55rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -3854,7 +3831,7 @@ button.ai-provider {
 
 /* ── admin tabs ──────────────────────────────────────────────────────────────────────────────── */
 
-/* A row of tabs inside a page (Jobs, Admin): one control, the open tab filled in the purple, the way the
+/* A row of tabs inside a page (Admin): one control, the open tab filled in the purple, the way the
    top bar lights the place you are on. */
 .tabs {
   display: flex;
@@ -3900,17 +3877,6 @@ button.ai-provider {
 .tab.on:hover:not([disabled]) {
   background: rgba(var(--ink-rgb), 0.1);
   color: var(--ink);
-}
-
-/* The tabs of a page share a phone's width, as the parts of one switch. */
-@media (max-width: 720px) {
-  .tabs.split {
-    width: 100%;
-  }
-
-  .tabs.split .tab {
-    flex: 1;
-  }
 }
 
 /* How many things need a person, on the tab that holds them, so the count is visible from any
@@ -3970,14 +3936,15 @@ button.ai-provider {
 }
 
 /* Back was a bare link, which read as "leave this page" rather than "the step before". Now a quiet
-   button naming where it goes, and the arrow slides on hover so the direction is felt. */
+   button naming where it goes, shaped as one (2026-12-04: nothing on the site looks like a link). */
 .back {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  background: none;
+  background: rgba(var(--ink-rgb), 0.05);
   border: none;
-  padding: 0;
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
   margin-bottom: 1.1rem;
   color: var(--dim);
   font: inherit;
@@ -5152,48 +5119,6 @@ input[type="checkbox"]:disabled {
   cursor: not-allowed;
 }
 
-/* ── the review and My search: one titled block each ───────────────────────────────────────── */
-
-.form-section {
-  margin: 0 0 calc(var(--gap) * 1.75);
-  padding-top: var(--card-pad);
-  border-top: 1px solid var(--hairline);
-}
-
-.form-section:first-of-type {
-  border-top: none;
-  padding-top: 0;
-}
-
-.form-section > h2 {
-  margin: 0 0 0.3rem;
-  font-size: var(--text-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.form-section > .section-lede {
-  margin: 0 0 1.25rem;
-  font-size: var(--text-control);
-  color: var(--muted);
-}
-
-.form-section .label {
-  font-size: var(--text-base);
-}
-
-.form-section .picker legend {
-  font-size: var(--text-control);
-}
-
-.form-section .picker-hint {
-  font-size: var(--text-sm);
-}
-
-.form-section .pick {
-  font-size: var(--text-control);
-}
-
 /* Suggestions are offers, so they are said to be: a titled box apart from the words already chosen. */
 .suggested-box {
   margin: 0.25rem 0 0.9rem;
@@ -5477,6 +5402,7 @@ input[type="checkbox"]:disabled {
 
 .contact-mail {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
   margin: 1rem 0 0;
@@ -5487,6 +5413,11 @@ input[type="checkbox"]:disabled {
 .contact-mail svg {
   flex: none;
   color: var(--dim);
+}
+
+/* The address beside its picture, the button under them where the column is narrow. */
+.contact-mail span {
+  flex: 1 1 12rem;
 }
 
 /* ── documents made for a job ─────────────────────────────────────────────────────────────────
@@ -6336,11 +6267,6 @@ button.toggle[aria-pressed="true"]::before {
   content: "✓" / "";
 }
 
-.picker .more {
-  margin-top: 0.8rem;
-  font-size: var(--text-sm);
-}
-
 /* Telegram, folded: its name and where it stands, and the steps once opened. */
 .telegram > summary .label {
   color: var(--ink);
@@ -6786,13 +6712,6 @@ button.toggle[aria-pressed="true"]::before {
   border: 1px solid var(--faint);
   text-align: left;
   vertical-align: top;
-}
-
-/* The four pages' names in a row, at the end of Settings. */
-.legal-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1rem;
 }
 
 /* ── the admin's filters ─────────────────────────────────────────────────────────────────────
