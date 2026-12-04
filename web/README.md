@@ -15,17 +15,18 @@ npm run build    # tsc --noEmit, then vite build
 | File | What it owns |
 |---|---|
 | `src/api.ts` | every request, the single-flight refresh, and `Schema<"Name">` for the generated types |
-| `src/App.tsx` | routing, the top bar, and where a signed-in user belongs |
-| `src/places.tsx` | the places, the picture of each, and the four a phone's tab bar holds before More |
-| `src/more.tsx` | More, the phone bar's last tab: the other places, help and the theme, in a sheet |
+| `src/App.tsx` | routing, the frame (the bar up top, the menu, the page), and where a signed-in user belongs |
+| `src/places.tsx` | the places, the picture of each, and the four a phone's bar holds before More |
+| `src/menu.tsx` | the menu, one at every size: a phone's bar and its More sheet, a tablet's rail, a laptop's sidebar; Help and support, Discord, Settings and the theme at its foot |
+| `src/help.tsx` | Help and support, a page of its own: the quick answers and the ways to reach a person |
 | `src/landing/` | the landing page, and the job card that works on it (`Demo.tsx`) |
 | `src/wheel.tsx` | the wheel, drawn once: the landing's halo, the sign-in art, the brand's mark |
 | `src/pages/Onboarding.tsx` | the four screens: your CV (and cover letter), about you, what we found, done |
-| `src/pages/{Jobs,Words,Documents,Settings}Page.tsx` | the places after signup; Help is the support chat's |
+| `src/pages/{Jobs,Words,Documents,Settings}Page.tsx` | the places after signup |
 | `src/documents.ts` | a CV or cover letter for a job: start it, show it being made, hand over the PDF |
 | `src/pages/AlertsPage.tsx` | the person's named alerts: made, changed, switched off, and what each found |
 | `src/alerts.tsx`, `src/push.ts`, `public/sw.js` | where an alert reaches somebody, set up inside the alert (`AlertsPage`'s form): this phone's or browser's notifications, asked for as an alert sending to them is saved or switched on, and Telegram through their own bot, with a test of each |
-| `src/install.tsx`, `public/manifest.webmanifest` | the site as an app on a phone's home screen: the browser's offer kept from the first moment, and a phone asked once a visit until the app is on it (Chrome on Android tells by `related_applications`; an iPhone's browser cannot, and asks), with "Get the app" up top and in More; the icons are `branding/build.py`'s |
+| `src/install.tsx`, `public/manifest.webmanifest` | the site as an app on a phone's home screen: the browser's offer kept from the first moment, and a phone asked once a visit until the app is on it (Chrome on Android tells by `related_applications`; an iPhone's browser cannot, and asks), with "Get the app" first in More; the icons are `branding/build.py`'s |
 | `src/ui.tsx` | the pieces every page needs: word chips, the upload button, errors |
 
 ## Look
@@ -54,15 +55,17 @@ effect runs after the first frame, so a dark-mode viewer would see one white fla
 
 Colour changes take 0.25 s, one duration, because different speeds on one page read as jitter; movement
 eases out fast and settles (`--out`), or springs a little past (`--spring`). A route rises in once.
-`prefers-reduced-motion` turns all of it off. Frost (`backdrop-filter`) only on what is fixed over the page
-— the bars, a dialog — never on what scrolls: a blur behind a moving element is drawn again every frame.
+`prefers-reduced-motion` turns all of it off. No frost in the signed-in app (owner, 2026-12-03): its bars, menu,
+dialogs and toasts are solid, and nothing glows. A blur behind a moving element is drawn again every frame.
 **Scroll and pointer effects write to the element that moves, never a CSS variable on a page-wide element:**
 one on the landing's root restyled every element under it on every frame (96% of a laptop's frames late,
 2026-11-06). Animate `transform` and `opacity`; a `backdrop-filter` on an element also makes it the box its
 fixed children are placed against, which once moved the phone's tab bar.
 
-**Sizes.** A phone and a tablet held upright (to 900px) get an app's tab bar at the foot: four places and
-More, each a picture over its word, and only the name and the bell up top. A laptop gets the words up top.
+**Sizes.** By the window, never the device (`styles.css`, "the app's frame"): under 600px an app's bar at the foot,
+four places and More, each a picture over its word, and the wheel, the page's name and the bell up top; 600 to
+1023px, and any screen under 500px tall, a rail of every place down the left; from 1024px a sidebar, every place
+by its name. Notches, home bars and gesture bars are kept clear of with `env(safe-area-inset-*)`.
 A tap shows no box of the phone's own (`-webkit-tap-highlight-color`), and a box under 16px makes an iPhone
 zoom in on it, so none is. The landing's hero follows the screen's height as well as its width, so a
 phone on its side shows the title and a 720px-tall laptop the buttons. Checked at 23 widths from 320 to
@@ -70,12 +73,13 @@ phone on its side shows the title and a 720px-tall laptop the buttons. Checked a
 
 **No component library and no router.** This is a wizard plus four screens: `react-router` would be
 more configuration than routing, and a component library would be a build-time dependency and a lot
-of generated markup for markup that is already written. Four runtime dependencies: `react`, `react-dom`,
-and the two typefaces (Sora for titles, Inter for text), served with the site so no page asks a font
-host. 108 kB of gzipped script and 15 kB of style (2026-11-06).
+of generated markup for markup that is already written. What the site loads: `react`, `react-dom`, Stripe's
+loader and Sora for titles, served with the site so no page asks a font host; text is in the device's own
+letters (Inter left the site on 2026-12-03; the package stays for `branding/build.py`'s brand-kit pictures). 108 kB of gzipped script and 15 kB of style (2026-11-06).
 
-**A hash router, not history.** Cloudflare Pages then serves `index.html` for every URL with no
-rewrite rule for anybody to forget.
+**The address is the page, through the browser's history** (`route.ts`, since 2026-11-21: `/jobs`, not `/#/jobs`;
+the server gives the one page for any of them). Whatever is open over a page is a step of it too, so Back closes
+that first, as a phone's own apps do (2026-12-04).
 
 ## Two rules worth keeping
 

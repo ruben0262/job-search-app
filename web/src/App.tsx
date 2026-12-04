@@ -3,10 +3,10 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 
 import { needsMore } from "./about";
 import { ApiError, api, type Dashboard } from "./api";
-import { DiscordButton, sayBackFromDiscord } from "./discord";
+import { sayBackFromDiscord } from "./discord";
 import { Making, forgetBuilds, resumeBuilds } from "./documents";
-import { HelpButton } from "./help";
-import { GetAppButton, InstallSheet, useAsked } from "./install";
+import { HelpPage } from "./help";
+import { InstallSheet, useAsked } from "./install";
 import { forgetMarks } from "./marks";
 import { MEMBERSHIP, PlanBar, backFromStripe } from "./membership";
 import { forgetKept, readAhead } from "./kept";
@@ -26,13 +26,12 @@ import { UpgradePage } from "./pages/UpgradePage";
 import { Verify } from "./pages/Verify";
 import { REVIEW, WordsPage } from "./pages/WordsPage";
 import { NotificationBell } from "./notifications";
-import { More } from "./more";
-import { PLACES, TABS } from "./places";
+import { Menu } from "./menu";
+import { HELP, PLACES } from "./places";
 import { useRoute } from "./route";
 import { markSignedIn, markSignedOut, onSessionChanged, wasSignedIn } from "./session";
 import { readLimitsAhead } from "./aiaccounts";
 import { TEMPLATES } from "./templates";
-import { ThemeToggle } from "./theme";
 import { Toasts } from "./toast";
 import { Brand } from "./wheel";
 
@@ -144,7 +143,7 @@ export function App() {
   const Visitors = useLanding(session.state === "out");
   const [path = "/", query = ""] = route.split("?");
   // The place the address is in: its first word. `/`, `/jobs` and anything unknown are Jobs.
-  const section = ["applied", "words", "alerts", "documents", "admin", "settings"]
+  const section = ["applied", "words", "alerts", "documents", "admin", "settings", "help"]
     .find((name) => path === `/${name}` || path.startsWith(`/${name}/`)) ?? "jobs";
   // Every other tab's first read, once, so the first visit to each draws at once too. Not the jobs list: Jobs
   // is where everybody lands, and it reads that itself. After its first answer, not beside it: the list was the
@@ -213,42 +212,22 @@ export function App() {
   // notification red circle next to the tab that needs attention").
   const asking = needsMore(dashboard.about);
 
+  // The page's name, in the bar up top on a phone and a tablet. Bookmarks and Add a job are tabs of Jobs.
+  const title = [...PLACES, HELP].find(([key]) => key === section)?.[1] ?? "Jobs";
+
   return (
     <>
-      <div className="backdrop" aria-hidden="true" />
       <div className="app">
-        <nav>
+        {/* Up top: the wheel, the page's name and the bell on a phone and a tablet, and on a laptop the name and
+            the bell over the sidebar (owner, 2026-12-03). Nothing else: help, Discord, the theme and "Get the app"
+            are in the menu. */}
+        <header className="topbar">
           <Brand href="/jobs" />
-          {/* A row of names up top on a laptop (owner, 2026-11-12). On a phone, an app's tab bar along the
-              bottom: the four in `TABS`, each a picture over its short name, and More for the rest, help and the
-              theme (owner, 2026-11-17). */}
-          <div className="places">
-            {PLACES.filter(([key]) => key !== "admin" || dashboard.is_admin).map(([key, label, icon, short]) => (
-              <a key={key} href={`/${key}`}
-                 // Admin's first reads, as the pointer reaches its link, so it opens drawn. They were asked
-                 // for on every page an admin loaded, whichever page it was.
-                 onPointerEnter={key === "admin" ? () => void admin().then((pages) => readAhead(pages.ADMIN_READS))
-                   : undefined}
-                 className={`${section === key ? "on" : ""}${TABS.includes(key) ? "" : " in-more"}`.trim()}
-                 aria-current={section === key ? "page" : undefined}>
-                <svg className="place-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>
-                <span className="place-name">{label}</span>
-                <span className="place-short">{short}</span>
-                {key === "documents" && asking ? (
-                  <i className="place-dot" role="img" aria-label="About you needs more" />
-                ) : null}
-              </a>
-            ))}
-            <More admin={dashboard.is_admin} section={section} asked={asked} />
-          </div>
-          <div className="nav-icons">
-            {asked ? <GetAppButton /> : null}
-            <DiscordButton />
-            <HelpButton />
-            <NotificationBell about={dashboard.about} areas={dashboard.areas} />
-            <ThemeToggle />
-          </div>
-        </nav>
+          <span className="topbar-title">{title}</span>
+          <NotificationBell about={dashboard.about} areas={dashboard.areas} />
+        </header>
+        <Menu section={section} admin={dashboard.is_admin} applied={dashboard.applied} asking={asking}
+              asked={asked} onAdmin={() => void admin().then((pages) => readAhead(pages.ADMIN_READS))} />
         {/* No fade between places: it began each one invisible, and switching tabs showed nothing for
             a moment (owner, 2026-11-03). Each page draws at once from what it read last (`kept.ts`). */}
         <main className={section === "admin" ? "admin" : undefined}>
@@ -272,6 +251,8 @@ export function App() {
                            focus={new URLSearchParams(query).has("about")} starter={dashboard.plan === "starter"} />
           ) : section === "settings" ? (
             <SettingsPage dashboard={dashboard} onSignedOut={reload} />
+          ) : section === "help" ? (
+            <HelpPage />
           ) : section === "admin" ? (
             <Suspense fallback={<p className="muted">Loading…</p>}>
               {/* `/admin/users/<id>` is its own page, not a panel that unfolds inside the list. */}

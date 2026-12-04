@@ -6,7 +6,7 @@
  * A secret in an address goes after the `#`: the link in a confirmation or reset email is
  * `/verify#token=…`. That part never leaves the browser, so it is in no request, in no log on the way, and in
  * no address another site is told the visitor came from. */
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { stopped } from "./leave";
 
@@ -24,6 +24,8 @@ function righted(): void {
   if (window.location.hash.startsWith("#/")) window.history.replaceState(null, "", modern(window.location.hash));
 }
 righted();
+// Loaded again over a step of its own (below), nothing is open: the page's own place in the history again.
+if ((window.history.state as { step?: number } | null)?.step) window.history.replaceState(null, "", window.location.href);
 
 const drawn = new Set<() => void>();
 const here = () => window.location.pathname + window.location.search;
@@ -35,14 +37,57 @@ function changed(): void {
   drawn.forEach((draw) => draw());
 }
 
+// ── Back closes what is open first (owner, 2026-12-04: "build the android back gesture") ─────────────────
+//
+// A sheet, a question or the bell's panel open over a page is a step in the history of its own, at the same
+// address: Back (Android's gesture or button, the browser's) closes the one on top and stays on the page, as a
+// phone's own apps do. Closed any other way (its ×, Escape, an answer), its step is taken back off, so the next
+// Back leaves the page and is not spent on nothing. One opening as another closes (More's Discord row) takes
+// over its step.
+
+/** What is open, the top last: each says whether Back closed it (one that must be answered stays). */
+const steps: (() => boolean)[] = [];
+/** How many steps of ours are in the history over the page's own. */
+let pushed = 0;
+/** Steps being taken back off: the history moves by itself, and nothing else moves it until it has landed. A
+ * change of page asked for meanwhile (a link in something that has just shut) waits for it: made before, the
+ * page went back with the step. */
+let travelling = false;
+let waiting: (() => void) | null = null;
+let settling = false;
+
+/** The history made to match what is open, once whatever opens and closes now has done so. */
+function settle(): void {
+  if (settling) return;
+  settling = true;
+  queueMicrotask(() => {
+    settling = false;
+    if (travelling) return; // settled again where it lands
+    while (pushed < steps.length) window.history.pushState({ step: ++pushed }, "");
+    if (pushed > steps.length) {
+      travelling = true;
+      window.history.go(steps.length - pushed);
+    }
+  });
+}
+
 /** Go to a page of the site. `replace`: in this one's place, so Back does not return to it. Another page
  * starts at its top: the address names no part of a page, and the browser left the new one scrolled as far
  * down as the old one was. Going back is the browser's own to put right, and is left to it. */
 export function go(to: string, replace = false): void {
+  if (travelling) {
+    waiting = () => go(to, replace);
+    return;
+  }
   const next = to.startsWith("#/") ? modern(to) : to;
   if (next !== shown && stopped(next)) return;
   const moved = next.split(/[?#]/)[0] !== window.location.pathname;
-  window.history[replace ? "replaceState" : "pushState"](null, "", next);
+  // From inside something open (a row of More, a link in the bell's panel): the new page takes that open
+  // thing's step, so one Back returns to the page it was opened on, not to the page with nothing open on it.
+  const fromStep = pushed > 0;
+  pushed = 0;
+  window.history[replace || fromStep ? "replaceState" : "pushState"](null, "", next);
+  settle();
   changed();
   if (moved) window.scrollTo(0, 0);
 }
@@ -55,12 +100,52 @@ export function useRoute(): string {
   }, here);
 }
 
-// The back and forward buttons. While a page has changes not saved, it is put back while the page asks
-// (`leave.ts`).
-window.addEventListener("popstate", () => {
+/** While mounted and `open`, `close` is what Back does to it: a step of the history (above). `close` returns
+ * false for something Back must not close. */
+export function useBack(close: () => boolean | void, open = true): void {
+  const latest = useRef(close);
+  useEffect(() => {
+    latest.current = close;
+  });
+  useEffect(() => {
+    if (!open) return;
+    const step = () => latest.current() !== false;
+    steps.push(step);
+    settle();
+    return () => {
+      const at = steps.indexOf(step);
+      if (at < 0) return; // closed by Back: its step has gone already
+      steps.splice(at, 1);
+      settle();
+    };
+  }, [open]);
+}
+
+// The back and forward buttons. Back over something open closes it (above); while a page has changes not
+// saved, it is put back while the page asks (`leave.ts`).
+window.addEventListener("popstate", (event) => {
+  pushed = (event.state as { step?: number } | null)?.step ?? 0;
+  if (travelling) {
+    // Ours, over steps of this same page: nothing to draw, and whatever waited for it can go now.
+    travelling = false;
+    settle();
+    const then = waiting;
+    waiting = null;
+    then?.();
+    return;
+  }
+  while (steps.length > pushed) {
+    const close = steps.pop() as () => boolean;
+    if (!close()) {
+      steps.push(close);
+      break;
+    }
+  }
+  settle();
   righted();
   if (here() !== shown && stopped(here())) {
     window.history.pushState(null, "", shown);
+    pushed = 0;
     return;
   }
   changed();

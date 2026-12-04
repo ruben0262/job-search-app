@@ -5,7 +5,7 @@
  *
  * Asked of a phone until it is done (owner, the same night: "we need to make sure its in front of users until
  * they do install it, perhaps when we tell them we show the benefits too"), for a plan whose alerts the app
- * carries: the sheet once a visit, saying why, and "Get the app" in the bar up top and in More whenever it is
+ * carries: the sheet once a visit, saying why, and "Get the app" first in More whenever it is
  * wanted. Done is the app on this phone, never on the account: one installed and then deleted is asked for
  * again (owner, 2026-11-18). Opened as the app, nothing is asked; in a browser, Chrome on Android says whether
  * the app is on the phone (`related_applications` in the manifest). An iPhone's browser cannot tell, and asks. */
@@ -97,16 +97,6 @@ export async function install(): Promise<void> {
 
 // Said "not now" in this visit: the sheet waits for the next one. "Get the app" stays.
 const LATER = "install-later";
-
-/** "Get the app", up top on a phone until it is installed. */
-export function GetAppButton() {
-  return (
-    <button type="button" className="get-app-pill" onClick={openInstall}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={DOWN} /></svg>
-      Get the app
-    </button>
-  );
-}
 
 /** The sheet: once a visit by itself while `asked`, and whenever "Get the app" is tapped. */
 export function InstallSheet({ asked }: { asked: boolean }) {

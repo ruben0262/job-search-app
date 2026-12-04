@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { ApiError } from "./api";
+import { useBack } from "./route";
 import { redrawToasts } from "./toast";
 
 /** A small question mark after a line that says more about it, pointed at, tapped or reached by keyboard
@@ -108,6 +109,8 @@ export function Prompt({ title, onClose, dismissable = true, children }: {
     // Gone, it takes any notice drawn inside it along: drawn again outside (`toast.tsx`).
     return redrawToasts;
   }, []);
+  // Back is the answer that changes nothing, as Escape is; one that must be answered stays (`route.ts`).
+  useBack(() => (dismissable ? onClose() : false));
   return (
     <dialog ref={dialog} className="prompt" aria-label={title} onClose={onClose}
             onCancel={(event) => {
@@ -124,7 +127,7 @@ export function Prompt({ title, onClose, dismissable = true, children }: {
   );
 }
 
-/** A page's worth over the page: a title, a × in its corner, and closed by it, by Escape or by a tap
+/** A page's worth over the page: a title, a × in its corner, and closed by it, by Escape, by Back or by a tap
  * outside. The whole job opens in one, and so does the help. */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -133,6 +136,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     // Gone, it takes any notice drawn inside it along: drawn again outside (`toast.tsx`).
     return redrawToasts;
   }, []);
+  // Back closes it and stays on the page (`route.ts`).
+  useBack(onClose);
   return (
     // × and a tap outside close it themselves: the page that opened it takes it away, and an open
     // dialog taken out of the page is closed. Through the browser's own `close` event, the page was

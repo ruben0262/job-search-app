@@ -39,8 +39,8 @@ const pageAsked = (method: string | undefined, accept: string | undefined, url: 
 // The landing page is a file of its own: the page says where it is (`<meta name="landing">`), and
 // `public/theme.js`, which runs before anything is drawn, asks for it there and then for a visitor: beside the
 // site's script, not a round trip after it.
-// The two fonts Latin text is set in (Inter, and Sora for titles) were asked for only once the first words
-// were drawn, in another font, and the page was drawn again in its own when they came. Asked for from the
+// Sora, the font titles are set in, was asked for only once the first words were drawn, in another font, and the
+// page was drawn again in its own when it came (text is the device's own font since 2026-12-03, Inter with it). Asked for from the
 // page itself, a visitor's headline is there in its font 0.3 s sooner on a slow connection (3.73 s to 3.42)
 // and nothing moves when it comes (layout shift 0.021 to 0; 2026-11-21).
 const hints = (): Plugin => ({

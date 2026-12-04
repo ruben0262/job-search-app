@@ -1,10 +1,8 @@
 /** Discord in the app (owner, 2026-11-19: "a solid way to make sure people do not miss the fact that there is a
  * discord on the app ... link their discord first through the app, and then they can join the group after, so we
  * can assign proper roles for them"). Two steps, in order: link, on Discord's own page (`discord_routes.py`), so
- * RoleLogic, the bot in the server, gives the account their plan's role; then join. A Discord button sits in the
- * bar up top on every page with the steps behind it, and Settings and Help hold them too. */
-import { useState } from "react";
-
+ * RoleLogic, the bot in the server, gives the account their plan's role; then join. Discord is a row of the menu on
+ * every page with the steps behind it (`menu.tsx`), and Settings and Help hold them too. */
 import { api, type Schema } from "./api";
 import { useKept } from "./kept";
 import { SocialMark, useSocials } from "./socials";
@@ -13,7 +11,7 @@ import { Error, Sheet, useAction } from "./ui";
 
 type Link = Schema<"DiscordLink">;
 
-/** What Settings, Help and the bar's sheet read, as `kept.ts` keeps it. */
+/** What Settings, Help and the menu's sheet read, as `kept.ts` keeps it. */
 export const DISCORD = "/discord";
 
 /** What each way back from Discord's page means (`discord_routes._back`). */
@@ -92,23 +90,13 @@ export function DiscordSteps() {
   );
 }
 
-/** Discord, up top on every page: a picture anybody knows, and the steps behind it. */
-export function DiscordButton() {
-  const [open, setOpen] = useState(false);
-  const discord = useSocials().find((social) => social.network === "discord");
-  if (!discord) return null;
+/** Discord's steps over the page, from the menu: a row at its foot on a tablet or a laptop, and in More on a phone
+ * (owner, 2026-12-03: out of the row of circles up top). */
+export function DiscordSheet({ onClose }: { onClose: () => void }) {
   return (
-    <>
-      <button type="button" className="bell discord-button" aria-label="Discord" title="Join our Discord"
-              onClick={() => setOpen(true)}>
-        <SocialMark social={discord} />
-      </button>
-      {open ? (
-        <Sheet title="Join us on Discord" onClose={() => setOpen(false)}>
-          <p className="discord-why">{WHY_DISCORD}</p>
-          <DiscordSteps />
-        </Sheet>
-      ) : null}
-    </>
+    <Sheet title="Join us on Discord" onClose={onClose}>
+      <p className="discord-why">{WHY_DISCORD}</p>
+      <DiscordSteps />
+    </Sheet>
   );
 }

@@ -4184,6 +4184,23 @@ work, or opening and closing sessions faster, would help):
     - Not run this round: the two reviewers (§3b gates 2 and 9), a native-level read, more than one sample a
       pair.
 
+62. **The app's frame redrawn, desktop to phone** (owner, 2026-12-03: "a full updated design on the app and inside
+    the mobile ... take help and support away from the top as a circle button ... zero tell tales of ai design"; to
+    the wireframes' four changes, "yes to all four, build it").
+    **Built 2026-12-03, evening** (CHANGELOG): one menu (`web/src/menu.tsx`) as a phone's bar and More under 600px,
+    a rail from 600px or under 500px tall, a sidebar from 1024px; Help and support a page; no glow, frost or
+    gradient; the device's own font for text. Job and Applied cards unchanged. **2026-12-04**: Back (Android's
+    gesture) closes what is open first (`route.ts`'s `useBack`). Committed with it, not pushed.
+    For the owner:
+    - **Not built from the wireframes**: a thin progress line under the bar while a request waits, grey shapes on
+      a first open, an account row and Sign out in More, More rising from the foot. Each is its own small change.
+    - **The landing and sign-in pages keep the grid-and-glow backdrop and the frosted bar** (their layout is
+      yours, 2026-11-25). Onboarding, the plan page and the upgrade page keep the backdrop too.
+    - **The brand kit still says "Inter: everything else"** (`branding/build.py`, its sheet and pictures): the
+      package stays for it. Redraw the kit in the new type, or leave it.
+    - **The pricing editor's one-line width (204px) was measured in Inter**; it now measures in whatever the
+      admin's computer draws, so a line near the limit can pass on one machine and not on another.
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

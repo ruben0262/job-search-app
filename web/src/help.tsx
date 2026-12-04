@@ -1,11 +1,12 @@
-/** Help and contact, behind the "?" beside the bell on every page (owner, 2026-11-02): the answers
- * people look for first, then a form that reaches a person. */
+/** Help and support, a page of its own at the foot of the menu, and in More on a phone (owner, 2026-12-03: "take
+ * help and support away from the top as a circle button"; it was a sheet behind a "?" beside the bell since
+ * 2026-11-02): the answers people look for first, then the ways to reach a person. */
 import { useEffect, useState } from "react";
 
 import { api, type Schema } from "./api";
 import { DiscordSteps, WHY_DISCORD } from "./discord";
 import { SocialMark, useSocials } from "./socials";
-import { Error, Field, Sheet, useAction } from "./ui";
+import { Error, Field, useAction } from "./ui";
 
 type Receipt = Schema<"ContactReceipt">;
 
@@ -38,28 +39,15 @@ const ANSWERS: [string, string][] = [
    "Sign out, then tap “Forgot your password?” on the sign-in page. We email you a link to set a new one."],
 ];
 
-/** The "?" beside the bell on a laptop, and what it opens over the page. A phone has it in More (`more.tsx`). */
-export function HelpButton() {
-  const [open, setOpen] = useState(false);
+/** The page: the answers beside the ways to a person on a laptop, one under the other on a phone. */
+export function HelpPage() {
   return (
     <>
-      <button type="button" className="bell help" aria-label="Help and contact" title="Help and contact"
-              onClick={() => setOpen(true)}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d={HELP_ICON} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      {open ? <HelpSheet onClose={() => setOpen(false)} /> : null}
+      <h1>Help and support</h1>
+      <p className="lede">The quick answers first. If yours is not here, write to us and a person replies.</p>
+      <HelpAndContact />
     </>
   );
-}
-
-/** The question mark, here and in More. */
-export const HELP_ICON = "M7.8 8.6a4.2 4.2 0 1 1 6.1 3.8c-1.1.5-1.9 1.5-1.9 2.7v.7M12 20h.01";
-
-/** Help and contact over the page, wherever it was opened from. */
-export function HelpSheet({ onClose }: { onClose: () => void }) {
-  return <Sheet title="Help and contact" onClose={onClose}><HelpAndContact /></Sheet>;
 }
 
 function HelpAndContact() {
@@ -80,101 +68,103 @@ function HelpAndContact() {
   const ready = subject.trim().length >= 3 && message.trim().length >= 10;
 
   return (
-    <>
-      <p className="help-intro">The quick answers first. If yours is not here, write to us and a person replies.</p>
-
-      <h3 className="help-head">Quick answers</h3>
-      <section className="answers">
-        {ANSWERS.map(([question, answer]) => (
-          <details key={question}>
-            <summary>{question}</summary>
-            <p>{answer}</p>
-          </details>
-        ))}
+    <div className="help-page">
+      <section className="help-answers" aria-labelledby="quick-answers">
+        <h2 id="quick-answers" className="help-head">Quick answers</h2>
+        <div className="answers">
+          {ANSWERS.map(([question, answer]) => (
+            <details key={question}>
+              <summary>{question}</summary>
+              <p>{answer}</p>
+            </details>
+          ))}
+        </div>
       </section>
 
-      {/* A member's way straight to the people who build the site (owner, 2026-11-16): the chat the owner runs. */}
-      {reach?.channel ? (
-        <section className="contact team">
-          <div className="contact-head">
-            <span className="contact-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-9l-4.5 3.8v-3.8h-1.5z" /></svg>
-            </span>
-            <div>
-              <h3>Talk to the team</h3>
-              <p>Your members' chat with the people who build Mahoraga.</p>
-            </div>
-          </div>
-          <a className="button main contact-send" href={reach.channel} target="_blank" rel="noreferrer">
-            Open the members' chat
-          </a>
-        </section>
-      ) : null}
-
-      {/* Everybody's way to the people who build it, and to each other (owner, 2026-11-18). */}
-      {discord ? (
-        <section className="contact social">
-          <div className="contact-head">
-            <span className="contact-icon social" style={{ color: discord.colour }} aria-hidden="true">
-              <SocialMark social={discord} />
-            </span>
-            <div>
-              <h3>Join us on Discord</h3>
-              <p>{WHY_DISCORD}</p>
-            </div>
-          </div>
-          {/* Discord's link first, so the server gives their plan's role (`discord.tsx`). */}
-          <DiscordSteps />
-        </section>
-      ) : null}
-
-      {/* Its own card: a person at the other end, said so, and a receipt once it is sent. */}
-      <section className="contact">
-        {sent ? (
-          <div className="contact-sent" role="status">
-            <span className="contact-icon ok" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-8.5" /></svg>
-            </span>
-            <h3>Message received</h3>
-            <p>We will reply to {sent.email}.</p>
-            <p className="contact-ref">Your reference <code>{sent.reference}</code></p>
-            <button type="button" className="secondary" onClick={() => setSent(null)}>Write another</button>
-          </div>
-        ) : (
-          <form onSubmit={(event) => {
-            event.preventDefault();
-            if (ready) void send.run();
-          }}>
+      <div className="help-reach">
+        {/* A member's way straight to the people who build the site (owner, 2026-11-16): the chat the owner runs. */}
+        {reach?.channel ? (
+          <section className="contact team">
             <div className="contact-head">
               <span className="contact-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6" /></svg>
+                <svg viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-9l-4.5 3.8v-3.8h-1.5z" /></svg>
               </span>
               <div>
-                <h3>Write to us</h3>
-                <p>A person reads every message and replies by email.</p>
+                <h3>Talk to the team</h3>
+                <p>Your members' chat with the people who build Mahoraga.</p>
               </div>
             </div>
-            <Field label="Subject" hint="A few words about what it is.">
-              <input value={subject} maxLength={120} onChange={(event) => setSubject(event.target.value)} />
-            </Field>
-            <Field label="Message"
-                   hint="What you were trying to do, and what happened. Please leave out passwords and keys.">
-              <textarea rows={6} value={message} maxLength={4000}
-                        onChange={(event) => setMessage(event.target.value)} />
-            </Field>
-            <Error>{send.error}</Error>
-            <button type="submit" className="main contact-send" disabled={!ready || send.busy}>
-              {send.busy ? "Sending…" : "Send message"}
-            </button>
-          </form>
-        )}
-      </section>
-      {reach ? (
-        <p className="contact-mail">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6" /></svg>
-          <span>Prefer your own email app? Write to <a href={`mailto:${reach.email}`}>{reach.email}</a>.</span>
-        </p>
-      ) : null}
-    </>
+            <a className="button main contact-send" href={reach.channel} target="_blank" rel="noreferrer">
+              Open the members' chat
+            </a>
+          </section>
+        ) : null}
+
+        {/* Everybody's way to the people who build it, and to each other (owner, 2026-11-18). */}
+        {discord ? (
+          <section className="contact social">
+            <div className="contact-head">
+              <span className="contact-icon social" style={{ color: discord.colour }} aria-hidden="true">
+                <SocialMark social={discord} />
+              </span>
+              <div>
+                <h3>Join us on Discord</h3>
+                <p>{WHY_DISCORD}</p>
+              </div>
+            </div>
+            {/* Discord's link first, so the server gives their plan's role (`discord.tsx`). */}
+            <DiscordSteps />
+          </section>
+        ) : null}
+
+        {/* Its own card: a person at the other end, said so, and a receipt once it is sent. */}
+        <section className="contact">
+          {sent ? (
+            <div className="contact-sent" role="status">
+              <span className="contact-icon ok" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-8.5" /></svg>
+              </span>
+              <h3>Message received</h3>
+              <p>We will reply to {sent.email}.</p>
+              <p className="contact-ref">Your reference <code>{sent.reference}</code></p>
+              <button type="button" className="secondary" onClick={() => setSent(null)}>Write another</button>
+            </div>
+          ) : (
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              if (ready) void send.run();
+            }}>
+              <div className="contact-head">
+                <span className="contact-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6" /></svg>
+                </span>
+                <div>
+                  <h3>Write to us</h3>
+                  <p>A person reads every message and replies by email.</p>
+                </div>
+              </div>
+              <Field label="Subject" hint="A few words about what it is.">
+                <input value={subject} maxLength={120} onChange={(event) => setSubject(event.target.value)} />
+              </Field>
+              <Field label="Message"
+                     hint="What you were trying to do, and what happened. Please leave out passwords and keys.">
+                <textarea rows={6} value={message} maxLength={4000}
+                          onChange={(event) => setMessage(event.target.value)} />
+              </Field>
+              <Error>{send.error}</Error>
+              <button type="submit" className="main contact-send" disabled={!ready || send.busy}>
+                {send.busy ? "Sending…" : "Send message"}
+              </button>
+            </form>
+          )}
+        </section>
+        {reach ? (
+          <p className="contact-mail">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16v11H4zM4.5 7l7.5 6 7.5-6" /></svg>
+            <span>Prefer your own email app? Write to <a href={`mailto:${reach.email}`}>{reach.email}</a>.</span>
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }

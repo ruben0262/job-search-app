@@ -37,7 +37,8 @@ let ruler: CanvasRenderingContext2D | null = null;
 function tooLong(text: string): boolean {
   ruler ??= document.createElement("canvas").getContext("2d");
   if (!ruler) return false;
-  ruler.font = '16px "Inter Variable", ui-sans-serif, system-ui, sans-serif';
+  // In the letters the cards are drawn in: this computer's own (`--font-body`), since Inter left (2026-12-03).
+  ruler.font = `16px ${getComputedStyle(document.documentElement).getPropertyValue("--font-body")}`;
   return ruler.measureText(text).width > ONE_LINE_PX;
 }
 

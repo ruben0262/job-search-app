@@ -61,7 +61,7 @@ export function Mark() {
 
 /** The wordmark: a link home, or only the name where there is nowhere else to go yet (onboarding). */
 export function Brand({ href }: { href?: string }) {
-  // The name apart, so a narrow phone's bar can keep the wheel alone when "Get the app" is beside it.
+  // The name apart: the app's bar on a phone and a tablet has the wheel alone, beside the page's name.
   return href ? (
     <a className="brand" href={href} aria-label="Mahoraga"><Mark /><span className="brand-name">Mahoraga</span></a>
   ) : (

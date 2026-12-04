@@ -14,6 +14,107 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-04 — Back closes what is open before it leaves the page
+
+The owner, of the redesign's list of what was not built: "build the android back gesture too, then commit".
+
+**Each thing open over a page is a step in the history** (`web/src/route.ts`, `useBack`): every sheet and question
+(`ui.tsx`'s `Sheet` and `Prompt`, so the whole job, More, Discord's steps, Filters, an alert, the app's offer, "Skip
+this job?") and the bell's panel. Back, Android's gesture or button or a browser's, closes the one on top and stays
+on the page; a question that must be answered with its own buttons stays and keeps its step. Closed any other way (×,
+Escape, an answer), its step is taken back off, so the next Back leaves the page rather than doing nothing. One
+opening as another closes (More's Discord row) takes over its step; a page picked inside one (a row of More, the
+bell's "Write it now") takes its step, so one Back returns to the page it was picked on. A page loaded again over a
+step is the page's own entry again.
+
+**One ordering problem, found by the suite.** The step taken off is the browser's to move, a moment later; a link
+tapped in the bell's panel shut the panel and moved the page in that moment, and the page went back with the step
+(`test_about_you_is_asked_for_until_it_says_enough`); a sheet opened in it lost its step
+(`test_the_discord_is_under_...`). While a step is being taken off, nothing else moves the history: a change of page
+waits until it has landed, and what opened meanwhile gets its step then.
+
+**Test**: `test_back_closes_what_is_open_before_it_leaves_the_page`, on a phone: Back closes the app's offer, More,
+the whole job, the bell's panel and Discord opened from More, each time still on Jobs with its cards; after More
+shut by its ×, Back is Applied's; a place picked in More is one Back from Applied, More shut. It fails on the
+redesign without this change (a scratch worktree with `route.ts`, `ui.tsx` and `notifications.tsx` as they were):
+the app's offer stays open and the page is left.
+
+Gates, `scripts/gates.sh --all`, with the redesign below: import boundaries, ruff, schema, the API's contract and the
+build ok; 2,056 passed, 5 skipped (the Stripe test keys), 2 min 30 s on battery. The new test and ten others that
+open, close or go back passed three runs in a row.
+
+## 2026-12-03, evening — The app's frame redrawn: one menu at every size, Help a page of its own, nothing that glows
+
+The owner: "a full updated design on the app and inside the mobile with proper wireframes, breakpoints as well, with a
+lot professional and higher quality menu, with fast transitions, loading time, and simple to use, easy to understand
+interface, both from desktop to mobile and make sure it fits both android and iphone. the one thing we should mainly
+keep is the way jobs are displayed and the way applied is displayed. I would also take help and support away from the
+top as a circle button ... a much better layout for the mobile menu that is friendlier ... zero tell tales of ai design
+at all". The wireframes went to them on a Design canvas (13 boards: five phone screens, a tablet, a phone on its side,
+four laptop screens, the breakpoints, and the look, motion and speed), with four changes to earlier choices asked by
+name. Their answer: "yes to all four, build it".
+
+**One menu, laid out by the window, never by the device** (`web/src/menu.tsx`, new; `App.tsx`; "the app's frame" in
+`styles.css`):
+
+- **Under 600px**, a phone: the bar up top is the wheel, the page's name and the bell, nothing else. Along the foot,
+  Jobs, Applied, Docs, Alerts and More, as since 2026-11-17. More is rows in groups, each with a line saying what it
+  is for: Get the app (while the phone is asked), My search, Admin, Settings; Help and support, Discord; Dark mode.
+- **600 to 1023px, and any window under 500px tall** (a tablet, a phone on its side): a rail down the left with every
+  place, its picture over its short name. No More: everything fits.
+- **1024px and up**: a 248px sidebar, every place by its whole name, Applied with its count, and at its foot Help and
+  support, Discord, Settings and the dark-mode switch; the name and the bell over it.
+- The open place is marked the same way at every size: a short bar of the purple where the menu meets the page, and
+  its picture in the purple. Notches, home bars and gesture bars are kept clear of (`env(safe-area-inset-*)`).
+
+**Help and support is a page** (`/help`, `help.tsx`): the quick answers, and beside them on a laptop the ways to reach
+a person (the members' chat, Discord, the form). It was a sheet behind a "?" circle beside the bell (2026-11-02).
+**Discord** is a row of the menu, in More on a phone, opening the same two steps (`DiscordSheet`); it was a button in
+the phone's top bar (2026-11-19: "make sure people do not miss"). It is now in the same place as Help on every size.
+
+**The four the owner said yes to:**
+
+1. "Become a member" is the solid purple, still a pill with the bolt so it is never taken for a page's own button. The
+   purple-to-pink gradient is gone from it and from the upgrade bar (2026-11-23), and `--member` with it.
+2. Text is in the device's own letters (San Francisco on an iPhone or a Mac, Roboto on Android, Segoe UI on Windows)
+   on every page, the landing's too, since it is one setting (`--font-body`); Sora stays for titles. Inter is no longer imported, so a first visit loads 48 KB less (85 KB more where a page has
+   accented letters). The npm package stays: `branding/build.py` draws the brand kit's pictures with it. Admin's
+   pricing editor measured a card's line in Inter; it measures in `--font-body` now.
+3. Alerts' picture is waves going out; the bell is the notifications' own.
+4. "Get the app" left the phone's top bar. The sheet still rises by itself once a visit while the phone is asked, and
+   "Get the app" is More's first row.
+
+**Taken away as the look of a site an AI made:** the grid and purple glow behind the app (`.backdrop`: the landing and
+sign-in pages keep theirs, their layout being the owner's, 2026-11-25), the frosted bar and toast, the blur behind a
+dialog (dimmed now), the light round and under every purple button (a press darkens at once instead of springing),
+the purple glow on a job card under the pointer (its border still lights), the purple chosen tab on Jobs (a step
+lighter in the ink now), and the glows on the drop button, the app's icon, the contact card and "N new jobs".
+
+**Kept as they were:** the job cards and the Applied cards.
+
+**Found by the suite on the way:** on a laptop the bell's panel hung to the bell's left, off the screen, and under
+the sidebar (`test_the_notifications_open_over_the_jobs_tabs`; About you's "Write it now" in it could not be
+pressed). It opens rightwards from the bell there now, and the bar up top sits over the menu.
+
+**Deleted with what replaced them:** `more.tsx`; `HelpButton`, `HelpSheet`, `GetAppButton`, `DiscordButton`; the
+`.places`, `.nav-icons`, `.get-app-pill`, 900px tab-bar and 901–1099px rules; `--member`, `--glass`. The stylesheet
+is 135.6 KB → 133.8 KB (27.1 → 27.0 KB gzipped) with the new frame in it.
+
+**Not built from the wireframes:** a thin progress line under the bar while a request waits, grey shapes on a first
+open, an account row and Sign out in More, and More rising from the foot (it is the site's one dialog, centred, as
+every other). The Android back gesture followed the next day (above).
+
+**Tests** (`tests/test_e2e_site.py`), the same behaviour found in its new places: the theme switch at the sidebar's
+foot; Discord and Help through More on a phone; "Get the app" read off More's first row (`_offers_the_app`, which
+also checks it is absent where it should be, where the old check counted a button that is now never in the bar);
+`FAULTS` checks the menu wherever it is not fixed to the foot. `test_the_tabs_in_order_and_what_each_one_is_for`
+became `test_the_menu_in_order_at_every_size_and_what_each_place_is_for`: the sidebar's places and foot, Applied's
+count, Help as a page from the menu, and the rail at 820×1180 and 844×390 with every place and no More.
+
+Shown failing on the last commit (a68f2d3, in a scratch worktree, its own build): the four tests changed for the new
+menu, 4 failed. Gates, `scripts/gates.sh --all`: import boundaries, ruff, schema, the API's contract and the build
+all ok; 2,055 passed, 5 skipped (the Stripe test keys, as always), 2 min 10 s on battery.
+
 ## 2026-12-03, round five — The CV opens on an introduction, not a title line: three connected sentences, in both wordings
 
 The owner, of the CVs both writers made after the last round: "we can still work on a stronger introduction for both

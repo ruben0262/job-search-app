@@ -5,7 +5,7 @@ import { type AboutLength, needsMore, nudge } from "./about";
 import { api, type Schema } from "./api";
 import { ago, useNow } from "./time";
 import { BinIcon } from "./ui";
-import { go } from "./route";
+import { go, useBack } from "./route";
 
 type Feed = Schema<"NotificationList">;
 type Notification = Feed["notifications"][number];
@@ -31,6 +31,8 @@ export function NotificationBell({ about, areas }: {
   const [feed, setFeed] = useState<Feed>({ unread: 0, notifications: [] });
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  // Open, Back closes it and stays on the page (`route.ts`).
+  useBack(() => setOpen(false), open);
 
   const load = useCallback(() => {
     api
