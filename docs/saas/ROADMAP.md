@@ -4211,8 +4211,7 @@ work, or opening and closing sessions faster, would help):
     foot on a phone, title and buttons fixed), with the file's kind, the AI sign-in and the browser's `confirm`
     no longer boxes.
     For the owner:
-    - **Skip still asks first** (your rule, 2026-11-02), now from the foot of a phone's screen. An Undo in its
-      place would take one more box away; say if you want it.
+    - **Skip has an Undo instead of asking first** (owner, 2026-12-04, evening: "yes use undo for skip").
     - **"Did you apply?" is forgotten on a reload** (kept on the page only). A person whose phone reloads the app
       while they are on the board's site comes back to the plain buttons.
     - **Admin still uses the browser's `confirm`** for giving up on stuck jobs: yours, so left.

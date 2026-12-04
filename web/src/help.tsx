@@ -33,7 +33,8 @@ const ANSWERS: [string, string][] = [
    "morning. All are optional, and your Jobs page fills up either way. On a phone, tap “Get the app” first: " +
    "on an iPhone, notifications only arrive through the app."],
   ["How do I stop seeing a job?",
-   "Tap “Skip”, then “Skip it”. It leaves your Jobs page and does not come back, even after a refresh."],
+   "Tap “Skip”. It leaves your Jobs page and does not come back, even after a refresh. Tapped it by mistake? " +
+   "Tap “Undo” on the line it leaves behind."],
   ["Where are the jobs I applied to?",
    "Tap “Mark as applied” on a job. It leaves your Jobs page and is kept in Applied, even after it stops " +
    "matching your search."],

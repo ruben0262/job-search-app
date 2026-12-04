@@ -14,6 +14,27 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-04, evening — Skip takes the job away with an Undo, instead of asking first
+
+The owner, offered it in place of "Skip this job?": "yes use undo for skip". Skip asked first since 2026-11-02, the
+one question left on the Jobs page.
+
+Skip now does what "Mark as applied" does (`JobsPage.tsx`): the card becomes a line, "Skipped: <title>", with Undo,
+for `UNDO_MS` (6 s) on the Jobs page and for as long as the page is open on Saved and an alert's list, and the count
+in the heading drops at once. The mark is sent as before (`marks.ts`), and Undo takes it back at the server
+(`DELETE /jobs/{id}/hidden`, which already existed). The landing page's working card does the same, and its
+"Show it again" is "Undo" as in the app; Help's answer says Undo where it said "Skip it". The help chat's prompt
+(`libs/prompts/support.md`) says Skip "takes a job off the list for good", still true, so it is unchanged.
+
+**Removed**: the "Skip this job?" question and its state, in the app and the landing's card.
+
+**Tests**: the walk from sign-up skips a job, sees the heading drop to 0, and takes it back with Undo; it fails on
+5833c33 in a scratch worktree, where the question is in the way. Four other walks lost the question's click; two
+count the cards still listed (`:not(.gone)`), since the skipped one's line is a card for its moment.
+
+Gates, `scripts/gates.sh`: every gate ok, 11 of 93 test files reached, 179 passed, none skipped, 3 min 10 s. The
+whole browser file before it: 76 passed.
+
 ## 2026-12-04, later — Boxes over the page redrawn, the ones that need not be boxes gone; the AI account asked for at the button, "Did you apply?" on the way back
 
 The owner, after the simpler pages: "commit it, then build ideas 1 and 3", and "do something about the modals and

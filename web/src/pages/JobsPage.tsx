@@ -17,7 +17,7 @@ import { POLL_MS } from "../notifications";
 import { PLACES } from "../places";
 import { go } from "../route";
 import { ago, span, useNow } from "../time";
-import { Banner, Error, Field, Prompt, useAction } from "../ui";
+import { Banner, Error, Field, useAction } from "../ui";
 
 type Feed = Schema<"Feed">;
 type Filters = Schema<"JobFilters">;
@@ -34,7 +34,7 @@ export function latest(documents: Made[]): Partial<Record<Made["kind"], Made>> {
   return found;
 }
 
-/** How long a job marked applied keeps its Undo before it leaves the page. */
+/** How long a job marked applied or skipped keeps its Undo before it leaves the page. */
 const UNDO_MS = 6000;
 
 /** "Posted": hours back, as the server's `since_hours` takes them. */
@@ -112,7 +112,7 @@ const offersOf = ({ sources, continents, countries, cities }: Offers): Offers =>
 const NO_OFFERS: Offers = { sources: [], continents: [], countries: [], cities: [] };
 
 /** The jobs kept under `path` (`kept.ts`), a page of them at first, as cards, with what is done to each: a
- * skipped one is gone, one marked applied shows its Undo. What Bookmarks, Add a job and an alert's own list
+ * skipped one and one marked applied show their Undo. What Bookmarks, Add a job and an alert's own list
  * show, Bookmarks with its filters on (`query`). Marks still waiting in this browser are sent before the list is
  * asked for, so a bookmark tapped a moment ago is in it. `total` is how many there are, on this page or not,
  * and `more` the way to the rest. */
@@ -152,9 +152,8 @@ export function useJobList(base: string, onChanged: () => void, query = "") {
     set(() => longer);
     keep(path, less(longer, marked));
   });
-  const card = (job: Job) => marked.get(job.id) === "hidden" ? null : (
-    <JobCard key={job.id} job={job} focus={false} fresh={false} onMark={onMark}
-             done={marked.get(job.id) === "applied" ? "applied" : undefined} />
+  const card = (job: Job) => (
+    <JobCard key={job.id} job={job} focus={false} fresh={false} onMark={onMark} done={marked.get(job.id)} />
   );
   const more = listed && listed.jobs.length < listed.total ? (
     <>
@@ -196,7 +195,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   // it (the My search walk, under another suite's load, 2026-12-02).
   const [busy, setBusy] = useState(true);
   // Skipped or applied here, by what: still counted in `feed.total`, so the heading subtracts them.
-  // A skip, asked about first, is gone at once; "Mark as applied" keeps an Undo for a moment.
+  // A skip and "Mark as applied" each keep an Undo for a moment (owner, 2026-12-04: Skip asked first).
   const [marked, setMarked] = useState<Map<number, Mark>>(new Map());
   const [gone, setGone] = useState<Set<number>>(new Set());
   // How many jobs reached the list since it was read and how long the list is now, and when the one
@@ -338,8 +337,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       keep(path, { ...before, total: before.total - 1, jobs: before.jobs.filter((each) => each.id !== job.id) });
     }
     const leave = () => setGone((now) => new Set([...now, job.id]));
-    if (on && kind === "hidden") leave();
-    else if (on) leaving.current.set(job.id, window.setTimeout(leave, UNDO_MS));
+    if (on) leaving.current.set(job.id, window.setTimeout(leave, UNDO_MS));
     void record(job.id, kind, on).then(() => {
       if (kind === "applied") onChanged();
     });
@@ -606,7 +604,7 @@ function Where({ job }: { job: Job }) {
 export function JobCard({ job, focus, done, fresh, onMark }: {
   job: Job;
   focus: boolean;
-  /** Marked applied here, and still showing its Undo. */
+  /** Marked applied or skipped here, and still showing its Undo. */
   done?: Mark;
   /** Found since the list before this one was read. */
   fresh: boolean;
@@ -616,8 +614,6 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   const cv = useBuild(job.id, "cv");
   const cover = useBuild(job.id, "cover");
   const [open, setOpen] = useState(false);
-  // A Skip asks first: a job skipped is never shown again (owner, 2026-11-02).
-  const [skipping, setSkipping] = useState(false);
   // Its posting opened to apply there: back here, the card asks whether they did (2026-12-04), so nobody has to
   // remember to find "Mark as applied".
   const [away, setAway] = useState(false);
@@ -633,13 +629,14 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   if (cv.build?.state === "ready") made.add("cv");
   if (cover.build?.state === "ready") made.add("cover");
 
-  // Marked applied a moment ago: said in a line, with an Undo that is a button like any other (owner,
-  // 2026-11-16: "when we undo its a writing or a hyperlink").
+  // Marked applied or skipped a moment ago: said in a line, with an Undo that is a button like any other (owner,
+  // 2026-11-16: "when we undo its a writing or a hyperlink"). A skip asked "Skip this job?" first, until the owner
+  // chose the Undo (2026-12-04): one box less, and a wrong tap is taken back the same way.
   if (done) {
     return (
-      <article className="job-card gone">
-        <span className="gone-mark">{PICTURES.applied}</span>
-        <p><strong>Moved to Applied:</strong> {job.title}</p>
+      <article className={done === "applied" ? "job-card gone" : "job-card gone skipped"}>
+        <span className="gone-mark">{done === "applied" ? PICTURES.applied : PICTURES.skip}</span>
+        <p><strong>{done === "applied" ? "Moved to Applied" : "Skipped"}:</strong> {job.title}</p>
         <button type="button" className="secondary small undo" onClick={() => onMark(job, done, false)}>
           {MORE_PICTURES.undo}Undo
         </button>
@@ -675,7 +672,7 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
       <button type="button" className="bar-action" onClick={() => onMark(job, "applied", true)}>
         {PICTURES.applied}Mark as applied
       </button>
-      <button type="button" className="bar-action skip" onClick={() => setSkipping(true)}>
+      <button type="button" className="bar-action skip" onClick={() => onMark(job, "hidden", true)}>
         {PICTURES.skip}Skip
       </button>
     </div>
@@ -734,15 +731,6 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
           {documents}
           {marks}
         </JobView>
-      ) : null}
-      {skipping ? (
-        <Prompt title="Skip this job?" onClose={() => setSkipping(false)}>
-          <p className="small muted"><strong>{job.title}</strong> leaves your list and is not shown to you again.</p>
-          <div className="row">
-            <button type="button" autoFocus onClick={() => onMark(job, "hidden", true)}>Skip it</button>
-            <button type="button" className="secondary" onClick={() => setSkipping(false)}>Keep it</button>
-          </div>
-        </Prompt>
       ) : null}
     </article>
   );

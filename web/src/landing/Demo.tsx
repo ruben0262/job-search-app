@@ -1,5 +1,5 @@
 /** The Jobs page's card, working, on a made-up job: it writes a CV or a cover letter in front of you, says
- * where you would apply, asks before a Skip, and offers an Undo after "Mark as applied". The app's own
+ * where you would apply, and offers an Undo after "Mark as applied" or a Skip. The app's own
  * classes and pictures, so it looks as the real one does. Fictional, as every example on the landing page
  * is: never real pipeline output. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
@@ -7,7 +7,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { NEXT, STEPS } from "../pages/AppliedPage";
 import { MORE_PICTURES, PICTURES } from "../pages/JobsPage";
 import { MORE_ICON, PLACES, TABS } from "../places";
-import { Prompt } from "../ui";
 import { Mark } from "../wheel";
 
 type Kind = "cv" | "cover";
@@ -51,7 +50,6 @@ export function Demo({ auto = 0 }: { auto?: number }) {
   const [written, setWritten] = useState(0);
   const [mark, setMark] = useState<"applied" | "skipped" | null>(null);
   const [saved, setSaved] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [told, setTold] = useState(false);
   // Said at the card's foot, which the phone may have scrolled out of sight: brought into it.
   const note = useRef<HTMLParagraphElement>(null);
@@ -99,7 +97,7 @@ export function Demo({ auto = 0 }: { auto?: number }) {
         <span className="gone-mark">{mark === "applied" ? PICTURES.applied : PICTURES.skip}</span>
         <p><strong>{mark === "applied" ? "Moved to Applied" : "Skipped"}:</strong> {TITLE}</p>
         <button type="button" className="secondary small undo" onClick={() => setMark(null)}>
-          {MORE_PICTURES.undo}{mark === "applied" ? "Undo" : "Show it again"}
+          {MORE_PICTURES.undo}Undo
         </button>
       </article>
     );
@@ -159,7 +157,7 @@ export function Demo({ auto = 0 }: { auto?: number }) {
         <button type="button" className="bar-action" onClick={() => setMark("applied")}>
           {PICTURES.applied}Mark as applied
         </button>
-        <button type="button" className="bar-action skip" onClick={() => setAsking(true)}>
+        <button type="button" className="bar-action skip" onClick={() => setMark("skipped")}>
           {PICTURES.skip}Skip
         </button>
       </div>
@@ -167,20 +165,6 @@ export function Demo({ auto = 0 }: { auto?: number }) {
         <p ref={note} className="small muted">
           On a real job, this opens it on LinkedIn, and you apply there with the CV you made here.
         </p>
-      ) : null}
-      {asking ? (
-        <Prompt title="Skip this job?" onClose={() => setAsking(false)}>
-          <p className="small muted"><strong>{TITLE}</strong> leaves your list and is not shown to you again.</p>
-          <div className="row">
-            <button type="button" autoFocus onClick={() => {
-              setAsking(false);
-              setMark("skipped");
-            }}>
-              Skip it
-            </button>
-            <button type="button" className="secondary" onClick={() => setAsking(false)}>Keep it</button>
-          </div>
-        </Prompt>
       ) : null}
     </article>
   );

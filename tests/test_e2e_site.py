@@ -2387,7 +2387,6 @@ def test_a_job_opens_whole_and_skipping_survives_a_lost_connection_and_new_jobs_
 
         page.context.set_offline(True)
         card(TITLES[1]).get_by_role("button", name="Skip").click()
-        page.get_by_role("dialog", name="Skip this job?").get_by_role("button", name="Skip it").click()
         expect(card(TITLES[1])).to_have_count(0)
         page.context.set_offline(False)
         state = database().user_job_state
@@ -2988,8 +2987,9 @@ def _bookmarks(page) -> None:
 def _marks(page) -> None:
     """Nobody applies here: a job opens on the site it was posted on, in a tab of its own (owner,
     2026-11-06), and back here its card asks whether they applied (2026-12-04): Not yet puts its buttons back,
-    Yes is "Mark as applied", which takes the job away with an Undo, and is counted; "Skip" asks first. A
-    job applied to stays away after a refresh; one taken back, or not skipped after all, stays."""
+    Yes is "Mark as applied", which takes the job away with an Undo, and is counted; "Skip" takes it away with
+    an Undo too, where it asked first (owner, 2026-12-04). A job applied to stays away after a refresh; one
+    taken back, from Skip or from Applied, stays."""
     def card(title):
         return page.locator("article.job-card").filter(has=page.get_by_role("button", name=title, exact=True))
 
@@ -3009,10 +3009,9 @@ def _marks(page) -> None:
     expect(page.locator(".menu .place-count")).to_have_text("1")
     expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
     card(TITLES[1]).get_by_role("button", name="Skip").click()
-    asked = page.get_by_role("dialog", name="Skip this job?")
-    expect(asked).to_contain_text(f"{TITLES[1]} leaves your list")
-    asked.get_by_role("button", name="Keep it").click()
-    expect(asked).to_have_count(0)
+    expect(page.get_by_role("heading", name="0 jobs match your words")).to_be_visible()
+    page.locator("article.gone", has_text=f"Skipped: {TITLES[1]}").get_by_role("button", name="Undo").click()
+    expect(card(TITLES[1])).to_be_visible()
     _mark_applied(page, card(TITLES[1]))
     page.locator("article.gone", has_text=f"Applied: {TITLES[1]}").get_by_role("button", name="Undo").click()
     expect(card(TITLES[1])).to_be_visible()
@@ -3570,7 +3569,6 @@ def _mark_applied(page, card, button: str = "Mark as applied") -> None:
 
 def _skip(page, title: str) -> None:
     _card(page, title).get_by_role("button", name="Skip").click()
-    page.get_by_role("dialog", name="Skip this job?").get_by_role("button", name="Skip it").click()
 
 
 def test_a_visitor_is_shown_the_landing_page_before_the_server_has_said_a_word(site):
@@ -3687,7 +3685,7 @@ def test_a_job_skipped_is_not_drawn_again_from_the_list_read_before_it_was(site,
         browser, _, page = _someone(playwright, site, capsys)
         with page.expect_response(lambda response: "/hidden" in response.url):
             _skip(page, TITLES[1])
-        expect(page.locator("article.job-card")).to_have_count(1)
+        expect(page.locator("article.job-card:not(.gone)")).to_have_count(1)
         held = []
         page.route(lambda url: _path(url) == "/feed", _holding(held))
 
@@ -4113,7 +4111,7 @@ def test_more_saved_jobs_than_a_page_say_how_many_and_show_more_brings_the_rest(
         expect(page.get_by_role("heading", name=f"{FEED_PAGE + 1} saved jobs")).to_be_visible()
 
         page.get_by_role("button", name="Show more jobs").click()
-        expect(page.locator("article.job-card")).to_have_count(FEED_PAGE + 1)
+        expect(page.locator("article.job-card:not(.gone)")).to_have_count(FEED_PAGE + 1)
         titles = page.locator("article.job-card button.title").all_inner_texts()
         assert len(set(titles)) == len(titles) == FEED_PAGE + 1, "each once, the skipped one not among them"
         expect(page.get_by_role("button", name="Show more jobs")).to_have_count(0)
