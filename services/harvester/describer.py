@@ -5,8 +5,8 @@ waiting job's text from then on, newest first, a round at a time, as many pages 
 addresses (`proxy_exits`). Read inside the run before, it had 11 minutes of every 15, after the lists, and
 the first connection the proxy refused stopped it for the run: about four texts a run while 13,800 waited.
 
-- Between rounds it looks again: for newer jobs, which go first, and for a sweep running (the `linkedin`
-  lease). A sweep goes first, so the two never spend LinkedIn's allowance at once.
+- Between rounds it looks again for newer jobs, which go first. It reads while a run lists too: it waited
+  for each sweep until 2026-12-04, idle 140 of 480 daytime minutes, while the jobs waiting grew to 14,046.
 - After a round that read nothing it rests `LINKEDIN_REST_SECONDS`: nothing waiting, LinkedIn refusing every
   try, or the proxy down. The last two are said.
 - One line every `PLATFORM_TICK_MIN`, what was read and what was refused, rather than one a round.
@@ -24,7 +24,7 @@ from time import monotonic
 from libs.corpus.freshness import platform_windows
 from libs.corpus.repository import CorpusRepository
 from libs.corpus.site_limits import LINKEDIN_REST_SECONDS, LINKEDIN_ROUND
-from libs.db import database, held
+from libs.db import database
 from libs.obs import configure
 from libs.proxy import ENV as PROXY_ENV
 from libs.proxy import site_proxy
@@ -57,8 +57,8 @@ class Tally:
 
 def run_round(db) -> DescribeReport | None:
     """Up to `LINKEDIN_ROUND` of the newest LinkedIn jobs waiting for their text, or `None` when none can be
-    read now: LinkedIn switched off, no proxy, or a sweep running."""
-    if not linkedin_enabled() or (proxy := site_proxy()) is None or held(db, "linkedin"):
+    read now: LinkedIn switched off, or no proxy."""
+    if not linkedin_enabled() or (proxy := site_proxy()) is None:
         return None
     with redacting(proxy), make_site_client(proxy) as client:
         report = describe_pending(CorpusRepository(db), client, linkedin=True, limit=LINKEDIN_ROUND,

@@ -14,6 +14,47 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-04, night — LinkedIn's texts are read while a sweep lists, not after it
+
+The owner: "Text Read in admin pipeline keeps stacking up, some jobs are not getting their text fetched and I have
+to add them manually".
+
+**Why it stacked up.** On production (server_db, read only), 10:00 to 18:00 UTC today: 67,420 LinkedIn jobs found,
+55,239 texts read. The describer read in 337 of those 480 minutes, about 164 texts a minute, and read nothing for
+140: every 15 minutes a sweep held the `linkedin` lease for four to six minutes, and the describer waited for it
+"so the two never spend LinkedIn's allowance at once" (2026-11-06). Each sweep stored about 2,100 new jobs, the
+describer read about 1,700 between sweeps, and the rest waited. Newest go first, so what waited was the morning's
+jobs: at 18:08, 14,046 waiting, the oldest found at 10:17, 10,890 past Pipeline's too-long limit, and not on any
+Jobs page until the evening, when fewer are listed and the describer catches up (every job of 2026-12-03 was read
+by morning). The "Read them next" button only changed which jobs waited.
+
+**The change.** The describer reads while a sweep lists (`describer.run_round` no longer asks `held`). The owner
+asked for the texts to be "read all the time, beside the 15-minute run" (2026-11-05); the wait was added on top.
+At 164 a minute with no idle minutes, the eight hours above would read about 78,700, against 67,420 found. The
+lease still keeps two sweeps apart.
+
+**Why the allowance holds, and what to watch.** LinkedIn's limit is a rate per address: 60 pages a minute asked of
+each got 75% through, 90 almost none (2026-11-04). The describer alone asks about 225 a minute of six addresses, an
+estimate from its 164 read and its two-second wait after each refusal; a sweep of ~2,100 new jobs is a few hundred list pages over its
+five minutes. Together that is about 50 a minute an address, under the 60 measured. Not measured on the server:
+after the deploy, the texts read in a sweep's minutes (from `described_at`, no longer zero), the waiting count at
+the day's end, the new jobs a sweep stores (no fewer), and the harvester's `ended on empty pages` and `out of time`
+lines, which say whether the sweep is refused more. If it is, more proxy addresses (Admin → Settings → Proxy
+addresses) is the lever; reading during a sweep with fewer pages at once is the fallback.
+
+**Not changed: 45 company-board jobs that never get their text** (44 Workday, one Recruitee whose site does not
+answer). Workday's job pages answer 429 to a plain read, from the server and the laptop alike, and a few of its jobs
+are listed with no text (about 17 of 811 in 30 hours). A
+refusal is not counted against a job (`postings._no_answer`, after 1,398 live Workday jobs were given up on,
+2026-12-01), so these are asked every run until they age out. Four of them were asked to be read next on
+2026-12-03 and are still waiting. Reading them through Workday's own job API would need building; not done here.
+
+**Tests**: `test_the_describer_reads_while_a_sweep_lists` (in place of `test_a_sweep_running_goes_first`) reads all
+25 stored jobs while a sweep holds the lease; it fails on 2eebe39 in a scratch worktree, where nothing is read.
+
+Gates, `scripts/gates.sh`: every gate ok, contracts 2 kept, 59 of 93 test files reached, 1,301 passed, none
+skipped, 1 min 58 s.
+
 ## 2026-12-04, evening — Skip takes the job away with an Undo, instead of asking first
 
 The owner, offered it in place of "Skip this job?": "yes use undo for skip". Skip asked first since 2026-11-02, the

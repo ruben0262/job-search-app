@@ -56,11 +56,11 @@ LINKEDIN_BACKOFF = 2.0
 # A person waits on a job added by its link, so a LinkedIn page refused is asked again at once, each time from
 # the proxy's next address, rather than after the harvest's backoff.
 LINKEDIN_LINK_TRIES = 3
-# Jobs a describer round reads before looking again for newer ones and for a sweep: about half a minute at the
-# pace six addresses allow.
+# Jobs a describer round reads before looking again for newer ones: about half a minute at the pace six
+# addresses allow.
 LINKEDIN_ROUND = 120
 # The rest after a round that read nothing. LinkedIn answered again a minute after refusing everything
-# (2026-11-04), and a sweep takes one to three minutes: half a minute is late for neither by much.
+# (2026-11-04): half a minute is not late by much.
 LINKEDIN_REST_SECONDS = 30
 
 # ── Himalayas ────────────────────────────────────────────────────────

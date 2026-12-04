@@ -490,18 +490,17 @@ def test_the_tier_can_be_switched_off_for_everybody(db, site, monkeypatch):
 
 # ── the describer, all the time (2026-11-05) ──────────────────────────────────────────────────
 
-def test_a_sweep_running_goes_first(db, site):
-    """The two never spend LinkedIn's allowance at once: while the run lists, the describer waits."""
+def test_the_describer_reads_while_a_sweep_lists(db, site):
+    """Texts are read beside the run, not after it. Waiting for each sweep left the describer idle 140 of 480
+    daytime minutes while the jobs waiting for their text grew to 14,046 (production, 2026-12-04)."""
     linkedin_site = site({"Germany": GERMANY})
     _user(db, _config("python", "golang", "sql"))
     _pass(db)
 
     with lease(db, "linkedin", 60):
         rests = _described(db)
-    assert (linkedin_site.opened, rests) == ([], [describer.LINKEDIN_REST_SECONDS])
 
-    _described(db)
-    assert len(linkedin_site.opened) == 25
+    assert (len(linkedin_site.opened), rests) == (25, [])
 
 
 def test_the_describer_goes_straight_on_while_there_is_text_to_read_and_rests_when_there_is_none(db, site,

@@ -228,9 +228,9 @@ def _when(posted, read_at: datetime) -> str | None:
 
 
 def run_pass(db, *, now: datetime | None = None, sweep=None) -> LinkedInReport:
-    """One pass: every place somebody picked, swept, and what is new stored. Held as the `linkedin` lease,
-    which the describer waits on, so the two never spend LinkedIn's allowance at once. `sweep` is
-    `sweep_places`, looked up when called."""
+    """One pass: every place somebody picked, swept, and what is new stored. Held as the `linkedin` lease, so
+    two passes never sweep at once; the describer reads beside it. `sweep` is `sweep_places`, looked up when
+    called."""
     report = LinkedInReport()
     if not linkedin_enabled():
         logger.warning("linkedin: tier disabled by HARVEST_LINKEDIN_DISABLED")
