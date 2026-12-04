@@ -54,13 +54,13 @@
   --text-control: 0.9375rem; /* 15: buttons and labels */
   --text-base: 1rem;         /* 16: reading, and every box typed in: under 16px an iPhone zooms in */
   --text-lg: 1.125rem;       /* 18: a card's or a part's title */
-  --text-xl: 1.375rem;       /* 22: a sheet's title, a figure */
+  --text-xl: 1.375rem;       /* 22: a figure */
   --text-2xl: 1.75rem;       /* 28: a big figure */
   --text-title: 1.875rem;    /* 30: a page's title */
   --text-display: 2.125rem;  /* 34: the sign-in and setting-up pages' title */
   /* A button's or a box's height: a thumb's, Apple's and Google's floor. */
   --control: 2.75rem;
-  /* A round button in a bar: the bell, help, the theme, a sheet's ×. On a touch screen it reaches as far
+  /* A round button in a bar: the bell, help, the theme, a sheet's Close. On a touch screen it reaches as far
      as a --control all the same (below). */
   --circle: 2.375rem;
   /* The bar up top, the app's and the landing page's. */
@@ -2112,7 +2112,7 @@ td.num {
 
 /* Taps, not clicks. Admin is a laptop tool and keeps its dense controls. A link inside a sentence is a
    word of it: a thumb's height there pushed its line away from the one above ("Read it all"). A round
-   one is out of it, or it is drawn an oval; a sheet's × reaches a thumb by its `::before` instead. */
+   one is out of it, or it is drawn an oval; a sheet's Close reaches a thumb by its `::before` instead. */
 .app main:not(.admin) :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, .calendar-day),
 .wizard :is(button, .button):not(.theme-toggle, .swatch, .sheet .close) {
   min-height: var(--control);
@@ -2483,7 +2483,7 @@ button.main {
 }
 
 /* The pictures in the job lists' buttons, in each button's colour. */
-:is(.bar-action, .job-docs, .undo) svg {
+:is(.bar-action, .job-docs, .undo, .job-bar.asked) svg {
   flex: none;
   width: 1.1rem;
   height: 1.1rem;
@@ -2492,6 +2492,25 @@ button.main {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Back from the posting: whether they applied, asked in the place of its buttons, the answer one tap. The question
+   a line of its own, the answers under it. */
+.job-bar.asked {
+  gap: 0.5rem;
+  padding: 0.55rem 0.45rem 0.35rem;
+}
+
+.asked-what {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .job-bar.asked button {
+    flex: 1;
+  }
 }
 
 /* On a phone, beside two others, the way to the job's site has the foot's first row to itself, so a long board
@@ -2706,6 +2725,20 @@ button.making::after {
   border-radius: var(--radius-lg);
   text-align: center;
   cursor: pointer;
+}
+
+/* What a file just picked is, asked in the place it was dropped, in the same frame, solid now it holds a file. */
+.file-ask {
+  margin: 0.5rem 0 1rem;
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: rgba(var(--accent-rgb), 0.06);
+}
+
+.file-ask p {
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 .drop:hover,
@@ -2971,10 +3004,6 @@ button.toast-close:hover:not([disabled]) {
   margin-top: 0.6rem;
 }
 
-.alert-form .main {
-  width: 100%;
-}
-
 /* A place an alert sends to that is not set up, on its card: plainly, since nothing would arrive there, with the
    button that sets it up beside the words. */
 .alert-card .unset {
@@ -2990,12 +3019,6 @@ button.toast-close:hover:not([disabled]) {
 
 .alert-card .unset p {
   margin: 0;
-}
-
-/* Delete, at the foot of an alert's form, under Save: red, and as wide, so it is never taken for it. */
-.alert-form .danger {
-  width: 100%;
-  margin-top: 0.6rem;
 }
 
 /* What a ticked place needs, under its tick in an alert's form (owner, 2026-11-19: set up inside the alert): set
@@ -3761,23 +3784,43 @@ button.ai-provider {
   cursor: not-allowed;
 }
 
-/* A question that needs an answer first (`Prompt`): the browser's dialog, above everything, springing
-   in over a page gone soft behind it. */
+/* Over the page (2026-12-04), two kinds, each the browser's own dialog above everything: a sheet, a page's worth
+   (the whole job, Filters, an alert), and a question that needs an answer first (`Prompt`). Wider than a phone, a
+   sheet is a panel down the right, the height of the screen, with the page still in sight beside it, and a
+   question is a small box in the middle, its answers at its right foot as most sites put them. On a phone both
+   rise from the foot of the screen, where the thumb is, as a phone's own do. They were all one box in the middle,
+   which on a phone floated over the page's middle with its title scrolling away. */
 .prompt {
-  width: min(30rem, calc(100% - 2rem));
+  width: min(28rem, calc(100% - 2rem));
   --round: calc(var(--radius-lg) + 4px);
   padding: var(--round) 0;
   border: 1px solid var(--glass-line);
   border-radius: var(--round);
   background: var(--bg-raised);
   color: var(--ink);
-  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 70%);
+  box-shadow: 0 24px 64px -24px rgb(0 0 0 / 60%);
 }
 
-/* A rounded box over the page holds still and scrolls what is inside it (owner, 2026-11-18: "the scroll
-   goes beyond the page"). Scrolled whole, its scrollbar ran down the straight side and on into the
-   curved corners, cut off by them. Now the box clips at its curve, and the part that scrolls stops a
-   corner's height (`--round`, the curve's own number) short of each end, where the side is straight. */
+.sheet {
+  width: min(40rem, calc(100% - 3rem));
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  --round: calc(var(--radius-lg) + 4px);
+  padding: 0;
+  border: 0 solid var(--glass-line);
+  border-left-width: 1px;
+  border-radius: var(--round) 0 0 var(--round);
+  background: var(--bg-raised);
+  color: var(--ink);
+  box-shadow: -24px 0 64px -32px rgb(0 0 0 / 60%);
+  cursor: auto;
+}
+
+/* A box over the page holds still and scrolls what is inside it (owner, 2026-11-18: "the scroll goes beyond the
+   page"): the part that scrolls stops short of a rounded corner, where the side is straight, so its scrollbar
+   is never cut off by the curve. A sheet's title bar and foot are that margin. */
 :is(.prompt, .sheet)[open],
 .bell-panel,
 .lines-panel {
@@ -3793,16 +3836,30 @@ button.ai-provider {
   overscroll-behavior: contain;
 }
 
-.prompt[open],
 .sheet[open] {
-  animation: pop 0.45s var(--out);
+  animation: slide-in 0.28s var(--out);
+}
+
+.prompt[open] {
+  animation: pop 0.2s var(--out);
+}
+
+@keyframes slide-in {
+  from {
+    translate: 100% 0;
+  }
 }
 
 @keyframes pop {
   from {
     opacity: 0;
-    scale: 0.95;
-    translate: 0 10px;
+    scale: 0.96;
+  }
+}
+
+@keyframes rise {
+  from {
+    translate: 0 100%;
   }
 }
 
@@ -3827,6 +3884,53 @@ button.ai-provider {
 
 .prompt-body h2 {
   margin-top: 0;
+  font-size: var(--text-lg);
+}
+
+/* Its answers at its right foot, the one that does it at the end, where the eye stops. */
+.prompt-body > .row:last-child {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  margin-top: 1.25rem;
+}
+
+/* On a phone, from the foot of the screen, the width of it: the page a strip above it, so it is seen to be over
+   the page. The phone's own bar at the very foot (the home bar) is kept clear. */
+@media (max-width: 599px) {
+  /* As tall as what is in it: the browser's own sizing of a dialog stretched it to the top, and kept it a margin
+     short of the sides. */
+  .sheet,
+  .prompt {
+    width: 100%;
+    max-width: none;
+    height: fit-content;
+    max-height: calc(100dvh - 2.5rem);
+    margin: auto 0 0;
+    border: 0 solid var(--glass-line);
+    border-top-width: 1px;
+    border-radius: var(--round) var(--round) 0 0;
+    box-shadow: 0 -24px 64px -32px rgb(0 0 0 / 60%);
+  }
+
+  .sheet[open],
+  .prompt[open] {
+    animation: rise 0.3s var(--out);
+  }
+
+  .prompt,
+  .sheet-foot {
+    padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
+  }
+
+  .sheet:not(:has(.sheet-foot)) .sheet-body {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+
+  /* A question's answers one under another, each the width of the thumb's reach, the one that does it first. */
+  .prompt-body > .row:last-child {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 /* ── admin tabs ──────────────────────────────────────────────────────────────────────────────── */
@@ -5738,23 +5842,6 @@ input[type="checkbox"]:disabled {
   padding-inline: 0.2rem;
 }
 
-.filter-foot {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.6rem;
-  margin: 0.25rem calc(-1 * var(--card-pad)) 0;
-  padding: 0.9rem var(--card-pad) 0;
-  border-top: 1px solid var(--hairline);
-  background: var(--bg-raised);
-}
-
-.filter-foot button {
-  white-space: nowrap;
-}
-
 /* Where: continents, countries and cities, each a row of chips under a small name, the cities with a box to
    find one by its name. */
 .place-level {
@@ -6024,10 +6111,6 @@ button.calendar-day .calendar-date {
   }
 }
 
-.filter-foot button:last-child {
-  flex: 0 1 15rem;
-}
-
 /* ── steps, one after another: Telegram's, and Discord's (`discord.tsx`) ────────────────────────── */
 
 .steps {
@@ -6128,52 +6211,80 @@ button.calendar-day .calendar-date {
   padding-top: 0.9rem;
 }
 
-/* The whole job, over the page: a tap outside it or the × closes it. */
-.sheet {
-  width: min(44rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 2rem);
-  --round: calc(var(--radius-lg) + 4px);
-  padding: var(--round) 0;
-  border: 1px solid var(--glass-line);
-  border-radius: var(--round);
-  background: var(--bg-raised);
-  color: var(--ink);
-  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 70%);
-  cursor: auto;
+/* A sheet's title and Close, in a bar that stays while the rest scrolls under it. */
+.sheet-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem var(--card-pad);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.sheet-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.35;
 }
 
 /* Anything placed inside it scrolls with it. */
 .sheet-body {
   position: relative;
-  padding: 0 var(--card-pad);
+  flex: 1 1 auto;
+  padding: 1.25rem var(--card-pad) 1.5rem;
 }
 
-.sheet h2 {
-  margin: 0 calc(var(--circle) + 0.25rem) 0.5rem 0;
-  font-size: var(--text-xl);
-  line-height: 1.35;
+/* The buttons that finish it, in sight however far down it is scrolled. Delete, where there is one, at the other
+   end from Save, so it is never taken for it. */
+.sheet-foot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.9rem var(--card-pad);
+  border-top: 1px solid var(--hairline);
 }
 
-/* A bar's circle (--circle). The sheet's, not the scrolled part's: it stays in its corner, the words going
-   by under it. */
+.sheet-foot button {
+  white-space: nowrap;
+}
+
+.sheet-foot button:last-child {
+  flex: 0 1 15rem;
+}
+
+.sheet-foot .danger {
+  margin-right: auto;
+}
+
+/* Close: a bar's circle (--circle), plain until pointed at. */
 .sheet .close {
-  position: absolute;
-  z-index: 1;
-  top: 0.75rem;
-  right: 0.75rem;
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
   width: var(--circle);
   height: var(--circle);
   padding: 0;
-  border: 1px solid var(--faint);
+  border: none;
   border-radius: 50%;
-  background: var(--bg-raised);
+  background: none;
   color: var(--muted);
-  font-size: var(--text-xl);
-  line-height: 1;
+}
+
+.sheet .close svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .sheet .close:hover {
-  border-color: var(--dim);
+  background: rgba(var(--ink-rgb), 0.07);
   color: var(--ink);
   transform: none;
 }

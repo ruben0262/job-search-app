@@ -3,7 +3,7 @@
  * Where an alert sends is set up inside it, and its switch is the only on and off (owner, 2026-11-19): no pause,
  * and no notifications or Telegram apart from the alerts. `/alerts?alert=<id>` is one alert's own list of what it
  * found, where its bell line and its Telegram cards go. */
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { AlertsForMembers, PhoneSetup, TelegramSetup, usePhone, type Phone } from "../alerts";
 import { api, type Schema } from "../api";
@@ -75,19 +75,18 @@ export function AlertsPage({ onChanged, query }: { onChanged: () => void; query:
         </>
       )}
       {editing ? (
-        <Sheet title={editing === "new" ? "New alert" : `Change “${editing.name}”`} onClose={() => setEditing(null)}>
-          <AlertForm page={page} alert={editing === "new" ? null : editing} phone={phone} onChanged={reload}
-                     onSaved={(saved) => {
-                       setEditing(null);
-                       toast({ text: wouldHaveFound(saved, page.found_days) });
-                       void reload();
-                       onChanged();
-                     }}
-                     onDeleted={() => {
-                       setEditing(null);
-                       void reload();
-                     }} />
-        </Sheet>
+        <AlertForm page={page} alert={editing === "new" ? null : editing} phone={phone} onChanged={reload}
+                   onClose={() => setEditing(null)}
+                   onSaved={(saved) => {
+                     setEditing(null);
+                     toast({ text: wouldHaveFound(saved, page.found_days) });
+                     void reload();
+                     onChanged();
+                   }}
+                   onDeleted={() => {
+                     setEditing(null);
+                     void reload();
+                   }} />
       ) : null}
     </>
   );
@@ -198,13 +197,15 @@ function draftOf(alert: Alert): Draft {
   return { name, search, keywords, companies, places, sources, min_fit, channels, on };
 }
 
-/** Making or changing an alert: a name, what to look for, where, and where to send it, with what each place needs
- * set up shown under it once it is ticked. Saved sending to the phone, it asks this one first, in the tap. The job
- * sites are folded behind one switch, as most alerts want every site; changing one, Delete is at its foot. */
-function AlertForm({ page, alert, phone, onChanged, onSaved, onDeleted }: {
-  page: Page; alert: Alert | null; phone: Phone; onChanged: () => void; onSaved: (saved: Saved) => void;
-  onDeleted: () => void;
+/** Making or changing an alert, in a sheet: a name, what to look for, where, and where to send it, with what each
+ * place needs set up shown under it once it is ticked. Saved sending to the phone, it asks this one first, in the
+ * tap. The job sites are folded behind one switch, as most alerts want every site. Save, and changing one Delete,
+ * stay in the sheet's foot, in sight however far down the form is scrolled. */
+function AlertForm({ page, alert, phone, onChanged, onClose, onSaved, onDeleted }: {
+  page: Page; alert: Alert | null; phone: Phone; onChanged: () => void; onClose: () => void;
+  onSaved: (saved: Saved) => void; onDeleted: () => void;
 }) {
+  const formId = useId();
   const [draft, setDraft] = useState<Draft>(() => (alert ? draftOf(alert) : blank(page)));
   const [someSites, setSomeSites] = useState(() => draft.sources.length > 0);
   const remove = useAction(async () => {
@@ -220,71 +221,76 @@ function AlertForm({ page, alert, phone, onChanged, onSaved, onDeleted }: {
     values.includes(value) ? values.filter((each) => each !== value) : [...values, value];
 
   return (
-    <form className="alert-form" onSubmit={(event) => { event.preventDefault(); void save.run(); }}>
-      <Field label="Name" hint="So you know which alert sent a job.">
-        <input value={draft.name} maxLength={60} placeholder="LEGO in Denmark" required
-               onChange={(event) => set({ name: event.target.value })} />
-      </Field>
-      <label className="pick">
-        <input type="checkbox" checked={draft.search} onChange={(event) => set({ search: event.target.checked })} />
-        <span>Only jobs on my Jobs list<span className="pick-hint">Your words from My search must match too.</span></span>
-      </label>
-      <Words tone="green" label="Words" hint="Any of these in the job's title or text." values={draft.keywords}
-             onChange={(keywords) => set({ keywords })} />
-      <Words tone="plain" label="Companies" hint="Jobs from any of these employers." placeholder="Type a company"
-             values={draft.companies} onChange={(companies) => set({ companies })} />
-      <Choose label="Places" hint="Countries or cities. None: anywhere." options={page.places}
-              placeholder="Type a place" values={draft.places} onChange={(places) => set({ places })} />
-      <label className="pick">
-        <input type="checkbox" role="switch" checked={someSites} onChange={(event) => {
-          setSomeSites(event.target.checked);
-          if (!event.target.checked) set({ sources: [] });
-        }} />
-        <span>Only some job sites<span className="pick-hint">Off: every site.</span></span>
-      </label>
-      {someSites ? (
-        <div className="toggles" role="group" aria-label="Job sites">
-          {page.sources.map((source) => (
-            <button key={source.value} type="button" className="toggle"
-                    aria-pressed={draft.sources.includes(source.value)}
-                    onClick={() => set({ sources: toggle(draft.sources, source.value) })}>
-              {source.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <Field label="Match score" hint={page.scores ? "How well a job fits your CV, 1 to 10."
-        : "Upload your CV in My documents to use this."}>
-        <select value={draft.min_fit ?? ""} disabled={!page.scores && !draft.min_fit}
-                onChange={(event) => set({ min_fit: event.target.value ? Number(event.target.value) : null })}>
-          <option value="">Any score</option>
-          {[5, 6, 7, 8, 9].map((score) => <option key={score} value={score}>{score} or more</option>)}
-        </select>
-      </Field>
-      <fieldset className="picker">
-        <legend>Send new jobs to</legend>
-        {CHANNELS.map(([way, label, hint]) => (
-          <div key={way}>
-            <label className="pick">
-              <input type="checkbox" checked={draft.channels.includes(way)}
-                     onChange={() => set({ channels: toggle(draft.channels, way) })} />
-              <span>{label}<span className="pick-hint">{hint}</span></span>
-            </label>
-            {draft.channels.includes(way) && way === "push" ? <PhoneSetup phone={phone} /> : null}
-            {draft.channels.includes(way) && way === "telegram" ? <TelegramSetup onChanged={onChanged} /> : null}
-          </div>
-        ))}
-      </fieldset>
-      <Error>{save.error ?? remove.error}</Error>
-      <button type="submit" className="main" disabled={save.busy || !draft.name.trim()}>
-        {save.busy ? "Saving…" : alert ? "Save" : "Make this alert"}
-      </button>
-      {alert ? (
-        <button type="button" className="danger" disabled={remove.busy} onClick={() => void remove.run()}>
-          {remove.busy ? "Deleting…" : "Delete this alert"}
+    <Sheet title={alert ? `Change “${alert.name}”` : "New alert"} onClose={onClose} foot={(
+      <>
+        {alert ? (
+          <button type="button" className="danger" disabled={remove.busy} onClick={() => void remove.run()}>
+            {remove.busy ? "Deleting…" : "Delete this alert"}
+          </button>
+        ) : null}
+        <button type="submit" form={formId} disabled={save.busy || !draft.name.trim()}>
+          {save.busy ? "Saving…" : alert ? "Save" : "Make this alert"}
         </button>
-      ) : null}
-    </form>
+      </>
+    )}>
+      <form id={formId} className="alert-form" onSubmit={(event) => { event.preventDefault(); void save.run(); }}>
+        <Field label="Name" hint="So you know which alert sent a job.">
+          <input value={draft.name} maxLength={60} placeholder="LEGO in Denmark" required
+                 onChange={(event) => set({ name: event.target.value })} />
+        </Field>
+        <label className="pick">
+          <input type="checkbox" checked={draft.search} onChange={(event) => set({ search: event.target.checked })} />
+          <span>Only jobs on my Jobs list<span className="pick-hint">Your words from My search must match too.</span></span>
+        </label>
+        <Words tone="green" label="Words" hint="Any of these in the job's title or text." values={draft.keywords}
+               onChange={(keywords) => set({ keywords })} />
+        <Words tone="plain" label="Companies" hint="Jobs from any of these employers." placeholder="Type a company"
+               values={draft.companies} onChange={(companies) => set({ companies })} />
+        <Choose label="Places" hint="Countries or cities. None: anywhere." options={page.places}
+                placeholder="Type a place" values={draft.places} onChange={(places) => set({ places })} />
+        <label className="pick">
+          <input type="checkbox" role="switch" checked={someSites} onChange={(event) => {
+            setSomeSites(event.target.checked);
+            if (!event.target.checked) set({ sources: [] });
+          }} />
+          <span>Only some job sites<span className="pick-hint">Off: every site.</span></span>
+        </label>
+        {someSites ? (
+          <div className="toggles" role="group" aria-label="Job sites">
+            {page.sources.map((source) => (
+              <button key={source.value} type="button" className="toggle"
+                      aria-pressed={draft.sources.includes(source.value)}
+                      onClick={() => set({ sources: toggle(draft.sources, source.value) })}>
+                {source.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <Field label="Match score" hint={page.scores ? "How well a job fits your CV, 1 to 10."
+          : "Upload your CV in My documents to use this."}>
+          <select value={draft.min_fit ?? ""} disabled={!page.scores && !draft.min_fit}
+                  onChange={(event) => set({ min_fit: event.target.value ? Number(event.target.value) : null })}>
+            <option value="">Any score</option>
+            {[5, 6, 7, 8, 9].map((score) => <option key={score} value={score}>{score} or more</option>)}
+          </select>
+        </Field>
+        <fieldset className="picker">
+          <legend>Send new jobs to</legend>
+          {CHANNELS.map(([way, label, hint]) => (
+            <div key={way}>
+              <label className="pick">
+                <input type="checkbox" checked={draft.channels.includes(way)}
+                       onChange={() => set({ channels: toggle(draft.channels, way) })} />
+                <span>{label}<span className="pick-hint">{hint}</span></span>
+              </label>
+              {draft.channels.includes(way) && way === "push" ? <PhoneSetup phone={phone} /> : null}
+              {draft.channels.includes(way) && way === "telegram" ? <TelegramSetup onChanged={onChanged} /> : null}
+            </div>
+          ))}
+        </fieldset>
+        <Error>{save.error ?? remove.error}</Error>
+      </form>
+    </Sheet>
   );
 }
 

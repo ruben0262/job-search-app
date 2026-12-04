@@ -4206,7 +4206,16 @@ work, or opening and closing sessions faster, would help):
     (CHANGELOG), committed, not pushed: setting up two screens; Saved a place and on a phone's bar; "+ Add a job" beside the
     count; My search and My documents keep themselves; countries and languages typed; no text links in the app.
     The seven new features proposed with it were declined ("they're all complicating").
+    **Later the same day** (CHANGELOG), committed, not pushed: the AI account asked for at the Make button, "Did you
+    apply?" after a posting is opened, and the boxes over the page redrawn (a panel down the right, rising from the
+    foot on a phone, title and buttons fixed), with the file's kind, the AI sign-in and the browser's `confirm`
+    no longer boxes.
     For the owner:
+    - **Skip still asks first** (your rule, 2026-11-02), now from the foot of a phone's screen. An Undo in its
+      place would take one more box away; say if you want it.
+    - **"Did you apply?" is forgotten on a reload** (kept on the page only). A person whose phone reloads the app
+      while they are on the board's site comes back to the plain buttons.
+    - **Admin still uses the browser's `confirm`** for giving up on stuck jobs: yours, so left.
     - **The landing page and Admin still have text links**: the landing's layout is yours (2026-11-25), Admin is
       yours. Say if either should follow.
     - **The server still says "upload a cover letter in My documents"** (`libs/documents/needs.py`) where the app now

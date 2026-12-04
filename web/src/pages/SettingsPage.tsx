@@ -112,12 +112,12 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
             </Field>
             <Error>{remove.error}</Error>
             <div className="row">
-              <button type="button" className="secondary" onClick={() => setAsking(false)}>
-                Keep it
-              </button>
               <button type="button" className="danger" disabled={remove.busy || !password}
                       onClick={() => void remove.run()}>
                 {remove.busy ? "Deleting…" : "Delete it for good"}
+              </button>
+              <button type="button" className="secondary" onClick={() => setAsking(false)}>
+                Keep it
               </button>
             </div>
         </Prompt>

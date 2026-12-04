@@ -124,12 +124,13 @@ export function FilterSheet({ on, clear, showing, onClose, children }: {
   children: ReactNode;
 }) {
   return (
-    <Sheet title="Filters" onClose={onClose}>
-      <div className="filter-sheet">{children}</div>
-      <div className="filter-foot">
+    <Sheet title="Filters" onClose={onClose} foot={(
+      <>
         {on ? <button type="button" className="secondary" onClick={clear}>Clear all</button> : null}
         <button type="button" onClick={onClose}>{showing}</button>
-      </div>
+      </>
+    )}>
+      <div className="filter-sheet">{children}</div>
     </Sheet>
   );
 }

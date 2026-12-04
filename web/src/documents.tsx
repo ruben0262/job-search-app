@@ -3,11 +3,11 @@
  * The only place that knows the calls: `POST /documents/build` starts one, `GET /documents/build/{id}`
  * says where it is, `GET /documents/builds` lists the ones still being made, and a ready one's
  * `download_url` is the PDF. Every button asks here.
- * The buttons show for everyone (owner, 2026-11-10); pressed without an AI account in use, the server says so
- * (`libs.documents.needs`) and a toast is the way to Settings. Pressed without the CV or cover letter it is
- * written from, the button asks for that file there and then, and makes the document once it is in
- * (2026-12-04: setting up no longer asks for a letter). Pressed by a free account, the toast is the way to a
- * membership, which the documents come with (owner, 2026-11-12). The server puts each in the bell too.
+ * The buttons show for everyone (owner, 2026-11-10). Pressed without what a document needs (`libs.documents.needs`),
+ * a sheet asks for it there and then, their AI account first and then the CV or cover letter it is written from,
+ * and the document is begun once it is in (2026-12-04: a toast sent them to Settings for the account and setting
+ * up asked for a letter). Pressed by a free account, a toast is the way to a membership, which the documents come
+ * with (owner, 2026-11-12). The server puts each in the bell too.
  *
  * One record of the builds for the whole site, not one per button (owner, 2026-11-19: "it doesn't just
  * disappear, otherwise they'll keep clicking it"): a card that leaves the page as its job moves to Applied,
@@ -16,7 +16,7 @@
  */
 import { useState, useSyncExternalStore } from "react";
 
-import { InUse } from "./aiaccounts";
+import { AiAccounts, InUse } from "./aiaccounts";
 import { ApiError, api, type Schema } from "./api";
 import { notificationsChanged } from "./notifications";
 import { Files, useDocuments } from "./pages/DocumentsPage";
@@ -111,32 +111,39 @@ export function forgetBuilds(): void {
   changed(new Map());
 }
 
+/** A document asked for. What it is missing is asked for in a sheet (`AskForMissing`), which asks for the
+ * document again once it is in; any other refusal comes back, for the button to say. */
+async function begin(ask: Ask): Promise<ApiError | null> {
+  try {
+    put(await api.post<Build>("/documents/build", ask));
+    return null;
+  } catch (caught) {
+    const next = new Map(builds);
+    next.delete(keyOf(ask.job_id ?? 0, ask.kind));
+    changed(next);
+    const refusal = caught instanceof ApiError ? caught : new ApiError(0, "");
+    // The first thing missing, their AI account before the file.
+    const need = refusal.status === 409 ? (refusal.data as { missing?: string[] } | undefined)?.missing?.[0] : null;
+    if (refusal.status === 402) {
+      notificationsChanged();
+      toast({ text: refusal.detail, links: [{ href: "/upgrade", label: "Become a member" }] });
+    } else if (need) {
+      notificationsChanged();
+      wanted.set({ ask, need });
+    } else {
+      return refusal;
+    }
+    return null;
+  }
+}
+
 export function useBuild(jobId: number, kind: Ask["kind"]) {
   const build = useSyncExternalStore(subscribe, () => builds.get(keyOf(jobId, kind)) ?? null);
   const [refused, setRefused] = useState<ApiError | null>(null);
 
   const start = async () => {
     setRefused(null);
-    try {
-      put(await api.post<Build>("/documents/build", { job_id: jobId, kind, mode: "ai" } satisfies Ask));
-    } catch (caught) {
-      const next = new Map(builds);
-      next.delete(keyOf(jobId, kind));
-      changed(next);
-      const refusal = caught instanceof ApiError ? caught : new ApiError(0, "");
-      const missing = refusal.status === 409 ? (refusal.data as { missing?: string[] } | undefined)?.missing : null;
-      if (refusal.status === 402) {
-        notificationsChanged();
-        toast({ text: refusal.detail, links: [{ href: "/upgrade", label: "Become a member" }] });
-      } else if (missing && !missing.includes("account")) {
-        wanted.set({ job_id: jobId, kind, mode: "ai" });
-      } else if (missing) {
-        notificationsChanged();
-        toast({ text: refusal.detail, links: [{ href: "/settings", label: "Open Settings" }] });
-      } else {
-        setRefused(refusal);
-      }
-    }
+    setRefused(await begin({ job_id: jobId, kind, mode: "ai" }));
   };
 
   // A 409 says what their account lacks, in words written for them; so does a failed build's detail.
@@ -147,14 +154,16 @@ export function useBuild(jobId: number, kind: Ask["kind"]) {
   return { build, making: making(build), start, error };
 }
 
-/** A Make button pressed without the file its document is written from: one at a time for the whole site, asked
- * for once (`AskForFile`), whichever copy of the button was pressed (a card and its open view both draw one). */
+/** A Make button pressed without something its document needs: the first of them (`needs.missing`: "account",
+ * "cv" or "cover_letter"), one at a time for the whole site, asked for once (`AskForMissing`), whichever copy of
+ * the button was pressed (a card and its open view both draw one). */
+type Wanted = { ask: Ask; need: string };
 const wanted = (() => {
-  let now: Ask | null = null;
+  let now: Wanted | null = null;
   const drawn = new Set<() => void>();
   return {
     get: () => now,
-    set: (next: Ask | null) => {
+    set: (next: Wanted | null) => {
       now = next;
       drawn.forEach((draw) => draw());
     },
@@ -165,27 +174,41 @@ const wanted = (() => {
   };
 })();
 
-/** The file a Make button needs, asked for where it was pressed: uploaded, the document is started. */
-export function AskForFile() {
-  const ask = useSyncExternalStore(wanted.subscribe, wanted.get);
-  // Their files are read only once one is asked for: the Jobs list is asked for first (`App.tsx`).
-  return ask ? <AskSheet ask={ask} /> : null;
+/** What a Make button needs, asked for where it was pressed: once it is in, the document is asked for again, and
+ * begun, or the next thing it needs is asked for. */
+export function AskForMissing() {
+  const want = useSyncExternalStore(wanted.subscribe, wanted.get);
+  if (!want) return null;
+  const { ask, need } = want;
+  const close = () => wanted.set(null);
+  const done = () => {
+    close();
+    void begin(ask).then((refusal) => {
+      if (refusal) toast({ text: `We could not start your ${NAME[ask.kind]}. Tap Make again.` });
+    });
+  };
+  if (need === "account") {
+    return (
+      <Sheet title="Link your AI account first" onClose={close}>
+        <p className="small muted">
+          Your {NAME[ask.kind]} is written by an AI account you already have. Link it once, and it starts.
+        </p>
+        <AiAccounts onLinked={done} />
+      </Sheet>
+    );
+  }
+  return <FileSheet cv={need === "cv"} onClose={close} onDone={done} />;
 }
 
-function AskSheet({ ask }: { ask: Ask }) {
+/** The file a document is written from. Their files are read only now: the Jobs list is asked for first. */
+function FileSheet({ cv, onClose, onDone }: { cv: boolean; onClose: () => void; onDone: () => void }) {
   const { list } = useDocuments();
-  const cv = ask.kind === "cv";
   return (
-    <Sheet title={cv ? "Upload your CV first" : "Upload a cover letter first"} onClose={() => wanted.set(null)}>
+    <Sheet title={cv ? "Upload your CV first" : "Upload a cover letter first"} onClose={onClose}>
       <p className="small muted">
         {cv ? "Each CV we make is written from yours." : "Your cover letters are written from one you wrote before."}
       </p>
-      <Files list={list} only={cv ? "cv" : "cover_letter"} onChanged={() => {
-        wanted.set(null);
-        api.post<Build>("/documents/build", ask).then(put).catch(() => {
-          toast({ text: `We could not start your ${NAME[ask.kind]}. Tap Make again.` });
-        });
-      }} />
+      <Files list={list} only={cv ? "cv" : "cover_letter"} onChanged={onDone} />
     </Sheet>
   );
 }

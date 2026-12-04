@@ -141,7 +141,10 @@ export function Banner({ level, children }: { level: "error" | "warning" | "info
 
 /** A question over the page that needs an answer before anything else: the browser's own dialog, which
  * sits above everything. A box positioned by hand inside the page sat under the bar at the top, held
- * there by the page's fade-in. Escape or a tap outside it is `onClose`, the answer that changes nothing. */
+ * there by the page's fade-in. Escape or a tap outside it is `onClose`, the answer that changes nothing. Its
+ * answers are its last `.row`, the one that does it first: on a phone, one under another at the foot of the
+ * screen; wider, in a small box in the middle, the one that does it at the right. Only for what cannot be taken
+ * back (Skip, a delete): anything else is asked in its place on the page. */
 export function Prompt({ title, onClose, dismissable = true, children }: {
   title: string;
   onClose: () => void;
@@ -173,9 +176,16 @@ export function Prompt({ title, onClose, dismissable = true, children }: {
   );
 }
 
-/** A page's worth over the page: a title, a × in its corner, and closed by it, by Escape, by Back or by a tap
- * outside. The whole job opens in one, and so does the help. */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** A page's worth over the page: its title and Close in a bar that stays while the rest scrolls, and the
+ * buttons that finish it (`foot`) in one that stays at its foot. Closed by Close, Escape, Back or a tap outside.
+ * On a phone it rises from the foot of the screen; wider, it is a panel down the right (`styles.css`). The
+ * whole job opens in one, and so do Filters and an alert. */
+export function Sheet({ title, onClose, foot, children }: {
+  title: string;
+  onClose: () => void;
+  foot?: ReactNode;
+  children: ReactNode;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -195,11 +205,14 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
               event.stopPropagation();
               if (event.target === dialog.current) onClose();
             }}>
-      <button type="button" className="close" aria-label="Close" onClick={onClose}>×</button>
-      <div className="sheet-body">
+      <div className="sheet-head">
         <h2>{title}</h2>
-        {children}
+        <button type="button" className="close" aria-label="Close" onClick={onClose}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
+        </button>
       </div>
+      <div className="sheet-body">{children}</div>
+      {foot ? <div className="sheet-foot">{foot}</div> : null}
     </dialog>
   );
 }

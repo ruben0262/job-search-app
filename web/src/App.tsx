@@ -4,7 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import { needsMore } from "./about";
 import { ApiError, api, type Dashboard } from "./api";
 import { sayBackFromDiscord } from "./discord";
-import { AskForFile, Making, forgetBuilds, resumeBuilds } from "./documents";
+import { AskForMissing, Making, forgetBuilds, resumeBuilds } from "./documents";
 import { HelpPage } from "./help";
 import { InstallSheet, useAsked } from "./install";
 import { forgetMarks } from "./marks";
@@ -268,7 +268,7 @@ export function App() {
         </main>
       </div>
       <Toasts />
-      <AskForFile />
+      <AskForMissing />
       <InstallSheet asked={asked} />
     </>
   );

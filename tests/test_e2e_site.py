@@ -61,8 +61,6 @@ Software Engineer, Contoso    2018 - 2021
 LANGUAGES
 English (native), German (B2)
 """
-# What a Make button answers, pressed with no AI account in use (2026-11-10): the CV is up, from onboarding.
-NO_ACCOUNT = "To make your CV, first link your AI account in Settings."
 # How long a toast stays (`web/src/toast.tsx`).
 TOAST_MS = 8000
 IPHONE = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
@@ -143,10 +141,10 @@ def test_a_new_person_goes_from_sign_up_to_their_jobs(site, capsys):
             expect(card.locator(".why")).to_have_text("Your words: backend engineer")
         expect(page.get_by_text(TITLES[2])).to_have_count(0)
 
-        # No AI account of their own yet: the buttons are there all the same, and a toast says what is
-        # missing, with the way to each (owner, 2026-11-10).
+        # No AI account of their own yet: the buttons are there all the same (owner, 2026-11-10), and one asks
+        # for an account there and then.
         expect(page.get_by_role("button", name="Make my CV")).to_have_count(2)
-        _what_is_missing(page, cards.first)
+        _the_account_asked_for_at_its_button(page, cards.first)
 
         _bookmarks(page)
         _marks(page)
@@ -1702,11 +1700,14 @@ def test_my_documents_takes_any_file_by_one_button_and_keeps_the_name_and_links_
         expect(rows).to_have_count(1)
         details.locator("label.drop").locator("input").set_input_files(
             files=[{"name": "letter.txt", "mimeType": "text/plain", "buffer": LETTER.encode()}])
-        asked = page.get_by_role("dialog", name="What is this file?")
+        asked = details.get_by_role("group", name="What is this file?")
         asked.get_by_role("button", name="A cover letter").click()
         expect(asked).to_have_count(0)
         expect(rows).to_have_count(2)
         expect(rows.filter(has_text="letter.txt")).to_contain_text("Cover letter")
+        details.get_by_role("button", name="Remove letter.txt").click()
+        page.get_by_role("dialog", name="Remove letter.txt?").get_by_role("button", name="Remove it").click()
+        expect(rows).to_have_count(1)
         expect(details.get_by_role("button", name=re.compile("^Save"))).to_have_count(0)
 
         details.get_by_label("Your name").fill("Jordan A. Ellery")
@@ -1777,9 +1778,10 @@ def test_a_claude_sign_in_shows_its_plans_limits_in_settings(site, capsys, monke
 def test_an_ai_account_linked_in_settings_is_what_the_make_buttons_were_missing(site, capsys, monkeypatch):
     """CVs and cover letters are written with the person's own AI account (owner, 2026-11-09). Linked in
     Settings, each way in by its provider's mark, in use at once, named and never shown back. A switch is seen
-    to move, and the rows stay where they are (owner, 2026-11-10). Once linked, a Make button no longer asks
-    for one; one without the file it is written from asks for that there and then, and makes the document once
-    it is in (2026-12-04). The provider's check of the key is a stand-in."""
+    to move, and the rows stay where they are (owner, 2026-11-10). A Make button pressed without one asks
+    for it there, and makes the document once it is linked; one without the file it is written from asks
+    for that the same way (2026-12-04). Removed, after a question. The provider's check of the key is a
+    stand-in."""
     from libs.credentials import ValidationResult
     from libs.secrets import generate_key
 
@@ -1794,11 +1796,9 @@ def test_an_ai_account_linked_in_settings_is_what_the_make_buttons_were_missing(
         _sign_up(page, base, email, capsys)
         _onboard(page)
         cards = page.locator("article.job-card")
-        toasts = page.locator(".toast")
-        cards.first.get_by_role("button", name="Make my CV").click()
-        expect(toasts.get_by_text(NO_ACCOUNT)).to_be_visible()
-        toasts.get_by_role("link", name="Open Settings").click()
+        _linked_where_it_was_missing(page, cards.first, key)
 
+        page.goto(f"{base}/settings")
         accounts = page.locator("section.card").filter(
             has=page.get_by_role("heading", name="Your AI accounts"))
         for provider in ("Claude", "ChatGPT"):
@@ -1813,7 +1813,6 @@ def test_an_ai_account_linked_in_settings_is_what_the_make_buttons_were_missing(
         accounts.get_by_text("Use an API key instead").click()
         expect(accounts.get_by_text("Gemini")).to_have_count(0)
         rows = accounts.locator(".ai-accounts li")
-        _add_key(accounts, "Claude API key", key)
         expect(rows).to_have_text([re.compile("^Claude API key")])
         expect(rows.first.locator(".ai-mark svg path")).to_have_count(1)
         expect(rows.first).to_contain_text("Writes with claude-haiku-5-5")  # the model Admin picked for it
@@ -1837,7 +1836,22 @@ def test_an_ai_account_linked_in_settings_is_what_the_make_buttons_were_missing(
         accounts.get_by_role("switch", name="Use Claude API key").uncheck()
         expect(accounts.get_by_text("Turning off…")).to_be_visible()
         expect(rows).to_have_text([re.compile("^OpenAI API key.*Off"), re.compile("^Claude API key.*Off")])
+        rows.filter(has_text="OpenAI API key").get_by_role("button", name="Remove").click()
+        sure = page.get_by_role("dialog", name="Remove OpenAI API key?")
+        sure.get_by_role("button", name="Remove it").click()
+        expect(rows).to_have_text([re.compile("^Claude API key")])
         browser.close()
+
+
+def _linked_where_it_was_missing(page, card, key: str) -> None:
+    """Make my CV with no AI account: one asked for there, a key added in the sheet, and the CV begun."""
+    card.get_by_role("button", name="Make my CV").click()
+    asked = page.get_by_role("dialog", name="Link your AI account first")
+    asked.get_by_text("Use an API key instead").click()
+    asked.get_by_role("textbox", name=re.compile("^Claude API key")).fill(key)
+    asked.get_by_role("button", name="Add this key").click()
+    expect(asked).to_have_count(0)
+    expect(page.locator(".making-now")).to_contain_text("CV")
 
 
 def _the_letter_asked_for_at_its_button(page, card) -> None:
@@ -1865,45 +1879,37 @@ def _help_with_the_members_chat(page) -> None:
     expect(page.get_by_role("link", name="Open the members' chat")).to_have_attribute("href", chat)
 
 
-def _said_over_the_open_job(view) -> None:
-    """The open job offers the documents too, and what one is missing is said over it, not behind it: in
-    the dialog's own layer, so its toast takes a click."""
+def _asked_over_the_open_job(page, view) -> None:
+    """The open job offers the documents too, and what one is missing is asked for over it, not behind it:
+    the middle of the sheet that asks is its own; closed, the job is still open under it."""
     view.get_by_role("button", name="Make my CV").click()
-    said = view.locator(".toast")
-    expect(said).to_have_text([re.compile(f"^{re.escape(NO_ACCOUNT)}")])
-    said.get_by_role("button", name="Close").click()
-    expect(said).to_have_count(0)
+    asked = page.get_by_role("dialog", name="Link your AI account first")
+    expect(asked).to_be_visible()
+    assert asked.evaluate("""(box) => {
+        const at = box.getBoundingClientRect();
+        return box.contains(document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2));
+    }"""), "the sheet that asks is under the open job"
+    asked.get_by_role("button", name="Close").click()
+    expect(asked).to_have_count(0)
+    expect(view).to_be_visible()
 
 
-def _what_is_missing(page, card) -> None:
-    """Without an AI account and without a cover letter, each button says what it lacks in a toast, with the
-    way to an account (the letter is asked for once there is one); closed, it goes, and left alone, it goes by
-    itself (owner, 2026-11-10)."""
-    toasts = page.locator(".toast")
+def _the_account_asked_for_at_its_button(page, card) -> None:
+    """Without an AI account, a Make button asks for one where it was pressed, in a sheet with each way to
+    link one (2026-12-04: a toast sent them to Settings). Closed, nothing is begun. In the bell at once too,
+    not at its next look a minute on: opening it reloads nothing, so it is there only if the page told the
+    bell (owner, 2026-11-10)."""
     card.get_by_role("button", name="Make my cover letter").click()
-    expect(toasts).to_have_text([re.compile(
-        "^To make your cover letter, first link your AI account in Settings and upload a cover letter in "
-        "My documents.")])
-    expect(toasts.get_by_role("link", name="Open Settings")).to_have_attribute("href", "/settings")
-    toasts.get_by_role("button", name="Close").click()
-    expect(toasts).to_have_count(0)
-    # In the bell at once too, not at its next look a minute on: opening it reloads nothing, so it is
-    # there only if the page told the bell (owner, 2026-11-10).
+    asked = page.get_by_role("dialog", name="Link your AI account first")
+    for provider in ("Claude", "ChatGPT"):
+        expect(asked.get_by_role("button", name=f"Sign in with {provider}")).to_be_visible()
+    asked.get_by_role("button", name="Close").click()
+    expect(asked).to_have_count(0)
+    expect(page.locator(".making-now")).to_have_count(0)
     page.locator(".bell-wrap > button.bell").click()
     expect(page.get_by_role("dialog", name="Notifications")).to_contain_text(
         "Link your AI account to make documents")
     page.locator(".bell-wrap > button.bell").click()
-
-    # The clock is the test's from here, so the time a toast stays is passed, not waited for.
-    page.clock.install()
-    card.get_by_role("button", name="Make my CV").click()
-    expect(toasts).to_have_text([re.compile(f"^{re.escape(NO_ACCOUNT)}")])
-    expect(toasts.get_by_role("link", name="Open My documents")).to_have_count(0)
-    # Left alone: the pointer off it, as a finger lifts. One resting where it lands holds it, on purpose
-    # (`toast.tsx`), and on a phone the toast came to rest under the button just pressed (2026-11-18).
-    page.mouse.move(1, 1)
-    page.clock.run_for(TOAST_MS)
-    expect(toasts).to_have_count(0)
 
 def test_the_jobs_filters_narrow_the_list_stay_as_they_were_left_and_clear_back(site, db, capsys):
     """The page opens on "Last 24 hours" beside the search, and every other filter is behind one button, each
@@ -2154,8 +2160,9 @@ def test_a_box_over_the_page_scrolls_between_its_rounded_corners(site, capsys):
     """Owner, 2026-11-18: "the popups have a weird scroll part, because each popup or modal has rounded
     edges". A sheet scrolled whole, so its scrollbar ran down its side and on into its curved corners, and on
     a phone the Filters' foot was wider than the sheet, so it scrolled sideways too. The part that scrolls
-    stops a corner's height short of each end, does not scroll sideways, and the round × is still in its
-    corner at the end."""
+    stops a corner's height short of each end its scrollbar runs to (a panel down the right has square
+    corners there, a phone's sheet square ones at the foot: 2026-12-04), does not scroll sideways, and the
+    round Close is still in its place at the end."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -2176,14 +2183,17 @@ def test_a_box_over_the_page_scrolls_between_its_rounded_corners(site, capsys):
                 const outer = box.getBoundingClientRect(), inner = scroller.getBoundingClientRect();
                 const close = box.querySelector(".close").getBoundingClientRect();
                 const hit = document.elementFromPoint(close.x + close.width / 2, close.y + close.height / 2);
-                return {round: parseFloat(getComputedStyle(box).borderTopRightRadius),
+                const style = getComputedStyle(box);
+                return {round: parseFloat(style.borderTopRightRadius),
+                        foot: parseFloat(style.borderBottomRightRadius),
                         top: inner.top + scroller.clientTop - outer.top,
                         bottom: outer.bottom - (inner.top + scroller.clientTop + scroller.clientHeight),
                         sideways: scroller.scrollWidth - scroller.clientWidth,
-                        close: hit?.getAttribute("aria-label"), closeSides: [close.width, close.height]};
+                        close: hit?.closest("button")?.getAttribute("aria-label"),
+                        closeSides: [close.width, close.height]};
             }""")
             assert seen, f"{width}px: the Filters do not scroll {height}px tall, so this proves nothing"
-            assert seen["top"] >= seen["round"] and seen["bottom"] >= seen["round"], f"{width}px: {seen}"
+            assert seen["top"] >= seen["round"] and seen["bottom"] >= seen["foot"], f"{width}px: {seen}"
             assert seen["sideways"] <= 0, f"{width}px: {seen}"
             assert seen["close"] == "Close", f"{width}px: {seen}"
             # Round: a page's thumb-height rule drew it 36 by 44 on Jobs, round only opened outside a page.
@@ -2371,7 +2381,7 @@ def test_a_job_opens_whole_and_skipping_survives_a_lost_connection_and_new_jobs_
 
         card(TITLES[0]).get_by_role("button", name=TITLES[0]).click()
         expect(view).to_be_visible()
-        _said_over_the_open_job(view)
+        _asked_over_the_open_job(page, view)
         view.get_by_role("button", name="Close").click()
         _closes_for_good(page, card(TITLES[0]), view)
 
@@ -2977,15 +2987,24 @@ def _bookmarks(page) -> None:
 
 def _marks(page) -> None:
     """Nobody applies here: a job opens on the site it was posted on, in a tab of its own (owner,
-    2026-11-06). "Mark as applied" takes the job away with an Undo, and is counted; "Skip" asks first. A
+    2026-11-06), and back here its card asks whether they applied (2026-12-04): Not yet puts its buttons back,
+    Yes is "Mark as applied", which takes the job away with an Undo, and is counted; "Skip" asks first. A
     job applied to stays away after a refresh; one taken back, or not skipped after all, stays."""
     def card(title):
         return page.locator("article.job-card").filter(has=page.get_by_role("button", name=title, exact=True))
 
     apply = card(TITLES[0]).get_by_role("link", name="Apply on Test")
     expect(apply).to_have_attribute("href", re.compile(r"^https://jobs\.example\.com/"))
-    expect(apply).to_have_attribute("target", "_blank")
-    _mark_applied(page, card(TITLES[0]))
+    page.context.route("https://jobs.example.com/**", lambda route: route.fulfill(body="The posting"))
+    asked = card(TITLES[0]).get_by_role("group", name="Did you apply?")
+    for answer in ("Not yet", "Yes, I applied"):
+        with page.expect_popup() as posting:
+            apply.click()
+        posting.value.close()
+        if answer == "Not yet":
+            asked.get_by_role("button", name=answer).click()
+            expect(asked).to_have_count(0)
+    _mark_applied(page, card(TITLES[0]), "Yes, I applied")
     expect(page.get_by_text(f"Moved to Applied: {TITLES[0]}")).to_be_visible()
     expect(page.locator(".menu .place-count")).to_have_text("1")
     expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
@@ -3028,8 +3047,9 @@ def _alert_links(page, base: str, ids: dict[str, int]) -> None:
 
 
 def _sites_folded_and_delete_inside(page, card) -> None:
-    """The job sites fold behind one switch, as most alerts want them all; Delete is inside Change, under
-    Save, away from the buttons tapped every day (2026-12-04)."""
+    """The job sites fold behind one switch, as most alerts want them all; Delete is inside Change, at the
+    sheet's foot with Save, away from the buttons tapped every day (2026-12-04). Saved from that foot, outside
+    the form it sends, what the alert would have found is said in a toast that goes by itself."""
     expect(card.get_by_role("button", name=re.compile("Delete"))).to_have_count(0)
     card.get_by_role("button", name="Change").click()
     form = page.get_by_role("dialog", name=re.compile("^Change"))
@@ -3040,6 +3060,18 @@ def _sites_folded_and_delete_inside(page, card) -> None:
     first.click()
     expect(first).to_have_attribute("aria-pressed", "true")
     _readable_under_the_pointer(first)
+    # The clock is the test's from here, so the time a toast stays is passed, not waited for.
+    page.clock.install()
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    toasts = page.locator(".toast")
+    expect(toasts).to_have_count(1)
+    # Left alone: the pointer off it, as a finger lifts. One resting where it lands holds it, on purpose
+    # (`toast.tsx`), and on a phone the toast came to rest under the button just pressed (2026-11-18).
+    page.mouse.move(1, 1)
+    page.clock.run_for(TOAST_MS)
+    expect(toasts).to_have_count(0)
+    card.get_by_role("button", name="Change").click()
     form.get_by_role("button", name="Delete this alert").click()
     expect(form).to_have_count(0)
     expect(card).to_have_count(0)
@@ -3167,7 +3199,10 @@ def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
         form.get_by_role("button", name="Make this alert").click()
         expect(form).to_have_count(0)
         said = "“LEGO in Denmark” would have found nothing in the last 7 days."
-        expect(page.get_by_text(said)).to_be_visible()
+        toasts = page.locator(".toast")
+        expect(toasts.get_by_text(said)).to_be_visible()
+        toasts.get_by_role("button", name="Close").click()
+        expect(toasts).to_have_count(0)
         card = _alert_card(page, "LEGO in Denmark")
         expect(card).to_contain_text("LEGO · Denmark")
         expect(card).to_contain_text("Nothing found yet")
@@ -3523,14 +3558,14 @@ def _applied_sent(response) -> bool:
     return response.request.method == "PUT" and _path(response.url).endswith("/applied")
 
 
-def _mark_applied(page, card) -> None:
+def _mark_applied(page, card, button: str = "Mark as applied") -> None:
     """A job marked as applied once its list is at rest, and back when the server has the mark. Two things a
     click used to hide by waiting a second for the screen to stop moving (2026-11-27): a list still being read
     is drawn again when its answer comes, and the "Moved to Applied" line goes with the old drawing, its Undo
     with it; and Applied reads its list once, so a mark still on its way is not on it."""
     expect(page.locator("div.jobs")).not_to_have_attribute("aria-busy", "true")
     with page.expect_response(_applied_sent):
-        card.get_by_role("button", name="Mark as applied").click()
+        card.get_by_role("button", name=button).click()
 
 
 def _skip(page, title: str) -> None:

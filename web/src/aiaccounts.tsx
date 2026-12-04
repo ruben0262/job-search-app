@@ -1,4 +1,5 @@
-/** Your AI accounts, in Settings (owner, 2026-11-09): what writes your CVs and cover letters. Sign in to
+/** Your AI accounts, in Settings (owner, 2026-11-09), and in the sheet a Make button opens when there is none
+ * (2026-12-04): what writes your CVs and cover letters. Sign in to
  * your own Claude or ChatGPT account, or add an API key. Link as many as you like; one is in use, and
  * switching one on switches the others off. Nothing of a key or a sign-in is ever shown back: each is its
  * name and when it was linked. Gemini is not offered (owner, 2026-11-22: "its not configured and it probably
@@ -119,14 +120,22 @@ function openTab(): Window | null {
   return tab;
 }
 
-export function AiAccounts() {
+export function AiAccounts({ onLinked }: {
+  /** One was linked, by a sign-in or a key, and is in use: what a Make button was waiting for. Given, the sheet
+   * says what this is for, so the lead line is left out. */
+  onLinked?: () => void;
+} = {}) {
   const { data, set } = useKept<Accounts>(AI_ACCOUNTS);
   const [signing, setSigning] = useState<{ kind: LoginKind; tab: Window | null } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<Account | null>(null);
   // The one switch on its way, shown moving before the list says it has moved.
   const [moving, setMoving] = useState<{ id: string; on: boolean } | null>(null);
-  // Every change answers with the list as it now is.
-  const changed = (next: Accounts) => set(() => next);
+  // Every change answers with the list as it now is: one in use is what a Make button waits for.
+  const changed = (next: Accounts) => {
+    set(() => next);
+    if (next.accounts.some((each) => each.in_use)) onLinked?.();
+  };
   const switchTo = useAction(async (account: Account, on: boolean) => {
     setMoving({ id: account.id, on });
     try {
@@ -138,16 +147,19 @@ export function AiAccounts() {
     }
   });
   const remove = useAction(async (account: Account) => {
+    setRemoving(null);
     changed(await api.del<Accounts>(`${AI_ACCOUNTS}/${account.id}`));
   });
 
   if (!data) return <p className="muted small">Loading…</p>;
   return (
     <>
-      <p className="ai-lead">
-        Your CVs and cover letters are written by an AI you already have. Link it once, then press{" "}
-        <strong>Make my CV</strong> under any job.
-      </p>
+      {onLinked ? null : (
+        <p className="ai-lead">
+          Your CVs and cover letters are written by an AI you already have. Link it once, then press{" "}
+          <strong>Make my CV</strong> under any job.
+        </p>
+      )}
 
       {data.accounts.length ? (
         <>
@@ -190,9 +202,7 @@ export function AiAccounts() {
                     </span>
                   </label>
                   <button type="button" className="secondary small" disabled={remove.busy}
-                          onClick={() => {
-                            if (window.confirm(`Remove ${account.label}?`)) void remove.run(account);
-                          }}>
+                          onClick={() => setRemoving(account)}>
                     Remove
                   </button>
                 </li>
@@ -206,39 +216,56 @@ export function AiAccounts() {
       ) : null}
       <Error>{switchTo.error ?? remove.error}</Error>
 
-      <h3 className="ai-heading">{data.accounts.length ? "Link another" : "Link yours"}</h3>
-      <div className="ai-providers">
-        {(Object.keys(SIGN_IN) as LoginKind[]).map((kind) => (
-          <button key={kind} type="button" className="secondary ai-provider"
-                  aria-label={`Sign in with ${SIGN_IN[kind].name}`}
-                  onClick={() => setSigning({ kind, tab: openTab() })}>
-            <Mark kind={kind} />
-            <span className="ai-provider-text">
-              <strong>{SIGN_IN[kind].name}</strong>
-              <span className="small muted">{SIGN_IN[kind].who}</span>
-              <span className="ai-provider-go" aria-hidden="true">Sign in</span>
-            </span>
-          </button>
-        ))}
-      </div>
-      <p className="small muted">
-        You sign in on their own page, so we never see your password. What it gives us is stored encrypted
-        and never shown again, not even to you. Remove it here any time.
-      </p>
-
-      <details className="fold-plain" open={adding} onToggle={(event) => setAdding(event.currentTarget.open)}>
-        <summary>Use an API key instead</summary>
-        <p className="small muted">For developers who pay Anthropic or OpenAI per use.</p>
-        {adding ? <AddKey onAdded={(next) => {
-          setAdding(false);
+      {/* A sign-in goes on in the place of the ways to link one, not in a box over the page (2026-12-04). */}
+      {signing ? (
+        <SignIn kind={signing.kind} tab={signing.tab} onClose={() => setSigning(null)} onLinked={(next) => {
+          setSigning(null);
           changed(next);
-        }} /> : null}
-      </details>
+        }} />
+      ) : (
+        <>
+          <h3 className="ai-heading">{data.accounts.length ? "Link another" : "Link yours"}</h3>
+          <div className="ai-providers">
+            {(Object.keys(SIGN_IN) as LoginKind[]).map((kind) => (
+              <button key={kind} type="button" className="secondary ai-provider"
+                      aria-label={`Sign in with ${SIGN_IN[kind].name}`}
+                      onClick={() => setSigning({ kind, tab: openTab() })}>
+                <Mark kind={kind} />
+                <span className="ai-provider-text">
+                  <strong>{SIGN_IN[kind].name}</strong>
+                  <span className="small muted">{SIGN_IN[kind].who}</span>
+                  <span className="ai-provider-go" aria-hidden="true">Sign in</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="small muted">
+            You sign in on their own page, so we never see your password. What it gives us is stored encrypted
+            and never shown again, not even to you. Remove it here any time.
+          </p>
 
-      {signing ? <SignIn kind={signing.kind} tab={signing.tab} onClose={() => setSigning(null)} onLinked={(next) => {
-        setSigning(null);
-        changed(next);
-      }} /> : null}
+          <details className="fold-plain" open={adding} onToggle={(event) => setAdding(event.currentTarget.open)}>
+            <summary>Use an API key instead</summary>
+            <p className="small muted">For developers who pay Anthropic or OpenAI per use.</p>
+            {adding ? <AddKey onAdded={(next) => {
+              setAdding(false);
+              changed(next);
+            }} /> : null}
+          </details>
+        </>
+      )}
+
+      {removing ? (
+        <Prompt title={`Remove ${removing.label}?`} onClose={() => setRemoving(null)}>
+          <p className="small muted">Your CVs and cover letters are no longer written with it. You can link it again.</p>
+          <div className="row">
+            <button type="button" className="danger" autoFocus onClick={() => void remove.run(removing)}>
+              Remove it
+            </button>
+            <button type="button" className="secondary" onClick={() => setRemoving(null)}>Keep it</button>
+          </div>
+        </Prompt>
+      ) : null}
     </>
   );
 }
@@ -285,8 +312,9 @@ function AddKey({ onAdded }: { onAdded: (next: Accounts) => void }) {
 /** "ended": the provider turned the code down, or the sign-in ran out; only a new link carries on. */
 type Phase = "starting" | "waiting" | "finishing" | "ended" | "done";
 
-/** One sign-in, from opening the provider's page to the account being linked. Claude shows a code to paste
- * back here; ChatGPT shows one here, to enter on OpenAI's page, and this waits for it. */
+/** One sign-in, from opening the provider's page to the account being linked, in the place of the ways to link
+ * one. Claude shows a code to paste back here; ChatGPT shows one here, to enter on OpenAI's page, and this waits
+ * for it. Gone before it is done (Cancel, or the sheet it is in closed), the sign-in is called off. */
 function SignIn({ kind, tab, onClose, onLinked }: {
   kind: LoginKind;
   /** The tab opened in the click, which the sign-in page goes into. */
@@ -300,6 +328,8 @@ function SignIn({ kind, tab, onClose, onLinked }: {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const opened = useRef(tab);
+  const now = useRef({ started, phase });
+  now.current = { started, phase };
   const { name, page } = SIGN_IN[kind];
   const pasted = kind !== "codex_login";
 
@@ -387,17 +417,19 @@ function SignIn({ kind, tab, onClose, onLinked }: {
     void begin();
   };
 
-  const close = () => {
-    if (started && phase !== "done" && phase !== "ended") {
-      void api.post(`${AI_ACCOUNTS}/signin/cancel`, { session_id: started.session_id });
+  // However it goes away: one left half done is not left waiting at the server.
+  useEffect(() => () => {
+    const { started: was, phase: at } = now.current;
+    if (was && at !== "done" && at !== "ended") {
+      void api.post(`${AI_ACCOUNTS}/signin/cancel`, { session_id: was.session_id });
     }
-    onClose();
-  };
+  }, []);
 
   const title = phase === "starting" ? `Opening ${name}…` : phase === "done" ? `${name} is linked`
     : phase === "ended" ? "That did not work" : `Sign in to ${name}`;
   return (
-    <Prompt dismissable={false} onClose={close} title={title}>
+    <section className="ai-signin" aria-label={title}>
+      <h3 className="ai-heading">{title}</h3>
       {phase === "starting" ? (
         <p className="small muted">Getting your sign-in page ready. This takes a few seconds.</p>
       ) : phase === "done" ? (
@@ -449,7 +481,7 @@ function SignIn({ kind, tab, onClose, onLinked }: {
       {error ? <p className="error">{error}</p> : null}
       {phase !== "done" ? (
         <div className="row">
-          <button type="button" className="secondary" onClick={close}>Cancel</button>
+          <button type="button" className="secondary" onClick={onClose}>Cancel</button>
           {phase === "ended" ? (
             <button type="button" onClick={again}>Get a new link</button>
           ) : pasted ? (
@@ -459,6 +491,6 @@ function SignIn({ kind, tab, onClose, onLinked }: {
           ) : null}
         </div>
       ) : null}
-    </Prompt>
+    </section>
   );
 }

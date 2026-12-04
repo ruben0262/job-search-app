@@ -14,6 +14,55 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-04, later — Boxes over the page redrawn, the ones that need not be boxes gone; the AI account asked for at the button, "Did you apply?" on the way back
+
+The owner, after the simpler pages: "commit it, then build ideas 1 and 3", and "do something about the modals and
+make sure that they are high quality and professional also or remove modals and do something else instead".
+
+**What they were.** Every sheet and question was one box in the middle of the screen. On a phone it floated over
+the page's middle, a margin short of each side, its title scrolling away with what was under it; Filters had a foot
+of its own that stayed, an alert's Save was at the bottom of a long form. Removing a file or an AI account used the
+browser's own grey `confirm`. "What is this file?" and the AI sign-in were boxes over the page, the sign-in a box
+over a box once it could be opened from a sheet.
+
+**What they are** (`ui.tsx`'s `Sheet` and `Prompt`, "over the page" in `styles.css`):
+- **A sheet** has its title and Close in a bar that stays, and the buttons that finish it in a foot that stays
+  (`foot`: Filters' "Show N jobs", an alert's Save and Delete, Delete at the other end from Save). Wider than a
+  phone it is a panel down the right, the height of the screen, the page still beside it; on a phone it rises from
+  the foot of the screen, the width of it, as tall as what is in it, with the phone's home bar kept clear.
+- **A question** is a small box in the middle, its answers at its right foot, the one that does it at the right;
+  on a phone it rises from the foot, its answers one under another. Kept only for what cannot be taken back: Skip
+  (owner, 2026-11-02: it asks), taking a job off Applied, deleting documents, a file, an AI account, the account.
+- **Gone as boxes**: "What is this file?" is asked in the place the file was dropped (`file-ask`); the AI sign-in
+  goes on in the place of the ways to link one, and is called off at the server however it goes away (it was only
+  on Cancel); removing a file or an AI account is the app's own question, not the browser's.
+
+**The AI account asked for at the button** (idea 1). A Make button pressed without an AI account in use opened a
+toast that sent them to Settings, and they came back to find the job again. Now a sheet, "Link your AI account
+first", holds the same ways to link one (`AiAccounts` with `onLinked`), and the document is asked for again once
+one is in use: begun, or the file it needs asked for next, the same sheet the cover letter got this morning
+(`documents.tsx`: `begin` and `AskForMissing`, one path for the button and the sheet). The bell keeps its notice.
+
+**"Did you apply?"** (idea 3). Opening a job's posting to apply there turns its buttons into the question, on the
+card and the open job alike: "Yes, I applied" is "Mark as applied", with its Undo; "Not yet" puts the buttons back.
+Nobody has to remember to come back and find "Mark as applied". Kept on the page, not across a reload.
+
+**Tests** (`tests/test_e2e_site.py`): the account asked for at the button, the sheet that asks over the open job
+(the middle of it is its own), a key linked in that sheet beginning the CV, an AI account and a file each removed
+after the app's question, the file's kind asked in its place, "Did you apply?" answered both ways, and the toast's
+Close and its going by itself, moved to the alert saved (they rode on the account toast, which is gone). The
+corner test reads each corner's own curve: a panel's right side and a phone sheet's foot are square. Shown failing
+on 8db9026 in a scratch worktree with these tests: each of the four walks fails at its first new step (the
+account's sheet, the file's kind asked in place), and with those stepped over, "Did you apply?" and removing a file
+after the app's question fail too.
+
+More lines than it took out (about 600 for 350, a third of them the alert form moved inside its own sheet and the
+styles' notes): the boxes' rules for two sizes, and the sheet the account is asked in.
+
+Gates, `scripts/gates.sh`: import boundaries, ruff, schema, the API's contract and the build ok; 11 of 93 test files
+reached, 179 passed, none skipped, 1 min 36 s. The whole browser file before it: 75 passed, and the corner test,
+which failed on the Close's picture under the pointer, passed once it read the button round it.
+
 ## 2026-12-04 — Simpler pages: fewer screens to set up, nothing to save by hand, no text links
 
 The owner: "simplify pages or the work that users have to do, to make it the easiest to onbaord and actually use the

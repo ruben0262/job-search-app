@@ -27,7 +27,7 @@ npm run build    # tsc --noEmit, then vite build
 | `src/pages/AlertsPage.tsx` | the person's named alerts: made, changed, switched off, and what each found |
 | `src/alerts.tsx`, `src/push.ts`, `public/sw.js` | where an alert reaches somebody, set up inside the alert (`AlertsPage`'s form): this phone's or browser's notifications, asked for as an alert sending to them is saved or switched on, and Telegram through their own bot, with a test of each |
 | `src/install.tsx`, `public/manifest.webmanifest` | the site as an app on a phone's home screen: the browser's offer kept from the first moment, and a phone asked once a visit until the app is on it (Chrome on Android tells by `related_applications`; an iPhone's browser cannot, and asks), with "Get the app" first in More; the icons are `branding/build.py`'s |
-| `src/ui.tsx` | the pieces every page needs: word chips, the type-to-pick box, the upload button, errors, and `useAutosave`, which every form keeps itself with (no Save buttons) |
+| `src/ui.tsx` | the pieces every page needs: word chips, the type-to-pick box, the upload button, errors, `useAutosave`, which every form keeps itself with (no Save buttons), and the two things over a page: `Sheet` (a panel down the right, rising from the foot on a phone, its title and its finishing buttons fixed) and `Prompt` (a question only for what cannot be taken back) |
 
 ## Look
 
@@ -57,6 +57,8 @@ Colour changes take 0.25 s, one duration, because different speeds on one page r
 eases out fast and settles (`--out`), or springs a little past (`--spring`). A route rises in once.
 `prefers-reduced-motion` turns all of it off. No frost in the signed-in app (owner, 2026-12-03): its bars, menu,
 dialogs and toasts are solid, and nothing glows. A blur behind a moving element is drawn again every frame.
+Nothing is asked in a box over the page that can be asked in its place (2026-12-04): what a file is, a sign-in to
+an AI account, whether they applied. The browser's own `confirm` is never used.
 **Scroll and pointer effects write to the element that moves, never a CSS variable on a page-wide element:**
 one on the landing's root restyled every element under it on every frame (96% of a laptop's frames late,
 2026-11-06). Animate `transform` and `opacity`; a `backdrop-filter` on an element also makes it the box its

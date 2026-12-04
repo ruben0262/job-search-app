@@ -618,6 +618,9 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   const [open, setOpen] = useState(false);
   // A Skip asks first: a job skipped is never shown again (owner, 2026-11-02).
   const [skipping, setSkipping] = useState(false);
+  // Its posting opened to apply there: back here, the card asks whether they did (2026-12-04), so nobody has to
+  // remember to find "Mark as applied".
+  const [away, setAway] = useState(false);
   // A little mark in the card's corner (owner, 2026-11-15): tapped on, the job is under Bookmarks too.
   const [saved, setSaved] = useState(() => bookmarked(job));
   const save = () => {
@@ -655,10 +658,18 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   // Nobody applies here: the job opens where it was posted, and they apply there, then say so here
   // (owner, 2026-11-06). In that order along the card's foot, each its picture and its words, quieter than the
   // documents above them, and Skip, the way out, apart at the far end (owner, 2026-11-16: what every button
-  // does is read off it "just by scrolling through").
-  const marks = (
+  // does is read off it "just by scrolling through"). Once the posting is opened, the question in their place.
+  const marks = away ? (
+    <div className="job-bar asked" role="group" aria-label="Did you apply?">
+      <span className="asked-what">Did you apply?</span>
+      <button type="button" className="small" onClick={() => onMark(job, "applied", true)}>
+        {PICTURES.applied}Yes, I applied
+      </button>
+      <button type="button" className="secondary small" onClick={() => setAway(false)}>Not yet</button>
+    </div>
+  ) : (
     <div className="job-bar">
-      <a className="bar-action apply" href={job.url} target="_blank" rel="noreferrer">
+      <a className="bar-action apply" href={job.url} target="_blank" rel="noreferrer" onClick={() => setAway(true)}>
         Apply on {job.apply_on}{PICTURES.apply}
       </a>
       <button type="button" className="bar-action" onClick={() => onMark(job, "applied", true)}>

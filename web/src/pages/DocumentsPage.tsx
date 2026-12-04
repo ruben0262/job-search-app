@@ -211,7 +211,7 @@ function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
   );
 }
 
-/** What a file is, as its row and the question after an upload say it. */
+/** What a file is, as its row and the question after a file is picked say it. */
 const KINDS = { cv: "CV", cover_letter: "Cover letter" } as const;
 type Kind = keyof typeof KINDS;
 
@@ -225,8 +225,9 @@ export function Files({ list, onChanged, only }: {
 }) {
   // Kept on screen, not flashed: it says what was left out while they can still act on it.
   const [note, setNote] = useState<string | null>(null);
-  // A file picked, waiting to be said what it is.
+  // A file picked, waiting to be said what it is; one asked to be removed, waiting for the answer.
   const [picked, setPicked] = useState<File | null>(null);
+  const [removing, setRemoving] = useState<DocumentList["documents"][number] | null>(null);
   const now = useNow();
   const upload = useAction(async (file: File, kind: Kind) => {
     setPicked(null);
@@ -237,6 +238,7 @@ export function Files({ list, onChanged, only }: {
     onChanged();
   });
   const remove = useAction(async (id: number) => {
+    setRemoving(null);
     await api.del(`/documents/${id}`);
     onChanged();
   });
@@ -293,9 +295,7 @@ export function Files({ list, onChanged, only }: {
                 </a>
                 <button type="button" className="icon-btn file-act remove" disabled={remove.busy}
                         aria-label={`Remove ${document.filename}`} title="Remove"
-                        onClick={() => {
-                          if (window.confirm(`Remove ${document.filename}?`)) void remove.run(document.id);
-                        }}>
+                        onClick={() => setRemoving(document)}>
                   <BinIcon />
                 </button>
               </span>
@@ -303,19 +303,10 @@ export function Files({ list, onChanged, only }: {
           ))}
         </ul>
       ) : null}
-      <UploadButton
-        label={only === "cover_letter" ? "Upload a cover letter" : !hasCv ? "Upload your CV" : "Upload a file"}
-        busy={upload.busy}
-        accept={list?.supported ?? []}
-        // Only the first file is the thing to do; after it, uploading more is an option.
-        quiet={shown.length > 0}
-        onFile={take}
-      />
-      {note ? <p className="upload-note">{note}</p> : null}
-      <Error>{upload.error ?? remove.error ?? use.error}</Error>
+      {/* What a file is, asked where it was picked rather than over the page (2026-12-04). */}
       {picked ? (
-        <Prompt title="What is this file?" onClose={() => setPicked(null)}>
-          <p className="small muted">{picked.name}</p>
+        <div className="file-ask" role="group" aria-label="What is this file?">
+          <p><strong>{picked.name}</strong>: is it your CV or a cover letter?</p>
           <div className="row">
             {(Object.keys(KINDS) as Kind[]).map((kind, index) => (
               <button key={kind} type="button" className={index ? "secondary" : undefined}
@@ -323,6 +314,29 @@ export function Files({ list, onChanged, only }: {
                 {kind === "cv" ? "My CV" : "A cover letter"}
               </button>
             ))}
+            <button type="button" className="secondary" onClick={() => setPicked(null)}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <UploadButton
+          label={only === "cover_letter" ? "Upload a cover letter" : !hasCv ? "Upload your CV" : "Upload a file"}
+          busy={upload.busy}
+          accept={list?.supported ?? []}
+          // Only the first file is the thing to do; after it, uploading more is an option.
+          quiet={shown.length > 0}
+          onFile={take}
+        />
+      )}
+      {note ? <p className="upload-note">{note}</p> : null}
+      <Error>{upload.error ?? remove.error ?? use.error}</Error>
+      {removing ? (
+        <Prompt title={`Remove ${removing.filename}?`} onClose={() => setRemoving(null)}>
+          <p className="small muted">It is deleted from your documents. Upload it again to use it again.</p>
+          <div className="row">
+            <button type="button" className="danger" autoFocus onClick={() => void remove.run(removing.id)}>
+              Remove it
+            </button>
+            <button type="button" className="secondary" onClick={() => setRemoving(null)}>Keep it</button>
           </div>
         </Prompt>
       ) : null}
