@@ -27,6 +27,7 @@ from services.api.discord_routes import router as discord_router
 from services.api.document_routes import router as document_router
 from services.api.guard import Guard
 from services.api.link_routes import router as link_router
+from services.api.map_routes import router as map_router
 from services.api.notification_routes import router as notification_router
 from services.api.onboarding_routes import router as onboarding_router
 from services.api.page_routes import router as page_router
@@ -77,6 +78,7 @@ app.include_router(saved_router)
 app.include_router(dashboard_router)
 app.include_router(discord_router)
 app.include_router(link_router)
+app.include_router(map_router)
 app.include_router(notification_router)
 app.include_router(suggestion_router)
 app.include_router(support_router)

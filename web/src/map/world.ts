@@ -1,0 +1,64 @@
+/** The world the map draws (`/map/world`, built by `scripts/build_map.py`): every country's outline in the map's
+ * own units, its name, its continent and the box a tap on it zooms to, and each continent's box. Read once a
+ * visit, whichever page draws it first, and the outlines made into shapes the canvas fills and hits. */
+import { useEffect, useState } from "react";
+
+import { api } from "../api";
+
+/** West, north, east, south, in the map's units: x from the west, y from the north. */
+export type Box = [number, number, number, number];
+export type Country = {
+  id: string;
+  name: string;
+  continent: string;
+  label: [number, number];
+  box: Box;
+  shape: Path2D;
+};
+export type Continent = { id: string; name: string; box: Box };
+export type World = {
+  width: number;
+  height: number;
+  continents: Continent[];
+  grid: { x: number[]; y: number[] };
+  countries: Country[];
+  /** Every country's outline in one: one stroke draws them all. */
+  outline: Path2D;
+};
+
+type Sent = Omit<World, "countries" | "outline"> & { countries: (Omit<Country, "shape"> & { path: string })[] };
+
+let reading: Promise<World> | null = null;
+
+export function readWorld(): Promise<World> {
+  reading ??= api.get<Sent>("/map/world").then(
+    (sent) => {
+      const outline = new Path2D();
+      const countries = sent.countries.map(({ path, ...rest }) => {
+        const shape = new Path2D(path);
+        outline.addPath(shape);
+        return { ...rest, shape };
+      });
+      return { ...sent, countries, outline };
+    },
+    (error) => {
+      // Asked again by the next page that draws it, not never.
+      reading = null;
+      throw error;
+    },
+  );
+  return reading;
+}
+
+/** The world, once it is here. */
+export function useWorld(): World | null {
+  const [world, setWorld] = useState<World | null>(null);
+  useEffect(() => {
+    let live = true;
+    readWorld().then((read) => live && setWorld(read), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  return world;
+}

@@ -4233,6 +4233,14 @@ work, or opening and closing sessions faster, would help):
     next step, a cross "Ended"), Undo in the corner, "Open the job" and "I did not apply" in the job opened.
     The landing's "Save jobs for later" says "Tap the bookmark" again (owner).
 
+64. **The live map** (owner, 2026-12-05: "a world map ... where all the jobs are listed around the world ... like
+    a digital intel board"). **Built 2026-12-05** (CHANGELOG), committed, not pushed: "Live map" in the app (the
+    whole page with panels over it, a phone's map on top and its list under it, "Map" a tab of its own on a phone's
+    bar), and on the landing page behind the hero, risen in its own section and gone after it; a made-up
+    pipeline, the purple on a dark board. For the owner:
+    - **The landing page's two new lines** ("Every new job, the moment it lands.") are yours to change.
+    - **`/map` has no limit per visitor** (some 50 ms a call). A `rate_limit` on it if traffic grows.
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

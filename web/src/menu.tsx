@@ -1,5 +1,5 @@
 /** The menu, one at every size (owner, 2026-12-03: "a lot professional and higher quality menu ... from desktop
- * to mobile"), which `styles.css` lays out three ways: a phone's bar along the bottom, the four in `TABS` and More
+ * to mobile"), which `styles.css` lays out three ways: a phone's bar along the bottom, those in `TABS` and More
  * for the rest (owner, 2026-11-17); a rail of every place down the side of a tablet or a phone on its side; and a
  * laptop's sidebar, every place by its whole name. Help and support, Discord, Settings and the theme are at its
  * foot, and in More on a phone: nothing of them in a row of circles up top. */

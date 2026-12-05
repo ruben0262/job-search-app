@@ -363,7 +363,7 @@ body {
   white-space: nowrap;
 }
 
-/* A phone's bar: the four places used every day and More, each a picture over its short name, as tall as a
+/* A phone's bar: the five places used every day and More, each a picture over its short name, as tall as a
    thumb, across the foot of the screen. */
 .menu {
   position: fixed;
@@ -2197,13 +2197,14 @@ button.main {
   line-height: 0;
 }
 
-.job-card .bookmark:hover,
-.job-card .bookmark.on {
+/* The same bookmark beside a job opened from the map (`MapPage.tsx`). */
+:is(.job-card, .map-open-bar) .bookmark:hover,
+:is(.job-card, .map-open-bar) .bookmark.on {
   color: var(--accent-text);
   transform: none;
 }
 
-.job-card .bookmark svg {
+:is(.job-card, .map-open-bar) .bookmark svg {
   width: 1.3rem;
   height: 1.3rem;
   fill: none;
@@ -2212,7 +2213,7 @@ button.main {
   stroke-linejoin: round;
 }
 
-.job-card .bookmark.on svg {
+:is(.job-card, .map-open-bar) .bookmark.on svg {
   fill: currentColor;
 }
 

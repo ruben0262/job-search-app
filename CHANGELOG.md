@@ -14,6 +14,80 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-05, evening — The live map: the jobs where they are, as they come, in the app and on the landing page
+
+The owner: "a world map, where we can select continents and countries too by hovering, and we can see where all
+the jobs are listed around the world ... like a digital intel board where we can constantly see jobs moving and
+being plotted on the map like in a spy movie", "its own page" in the app, and on the landing page under the hero,
+"it comes out from the background ... and as we scroll down more ... it moves back in to the background"; then
+"some operations of the jobs moving through the pipeline, where we are not giving any backend info away, we just
+make up something", the purple for every outline and label on a dark board with letters falling down it ("like
+the matrix"), and "a faint grid or dots on the background". Picked that day: on a laptop and a tablet the map is
+the whole page with panels over it, on a phone the map on top and the list under it; on the landing page faint
+behind the hero, risen in its own section, then gone; a free account sees the live lights and counts and its
+list as its plan shows its jobs; a visitor the lights, the counts and each new job's title and town.
+
+**The data** (`scripts/build_map.py`, run once, its two files committed). `libs/corpus/world.json`: Natural
+Earth's 1:50m countries (public domain), 221 of them, simplified to 0.2 of a unit, 186 KB (63 KB sent), each with
+its name and continent as the site gives them, the point its name is written at and the box a tap zooms to; and
+each continent's box, named from `geo.CONTINENTS`. `libs/corpus/towns.tsv.gz`: GeoNames' towns of 5,000 people
+and more (CC BY 4.0), 66,771, 683 KB, read as bytes and halved as `geo`'s place file is, not as a table in the
+API. `libs/corpus/worldmap.py` is the one projection (Miller's): the outlines were built through it and every
+point the API sends goes through it, so a town lies in its country (a test checks each of `CITIES`).
+
+**The API** (`services/api/map_routes.py`). `/map`: the jobs whose text was read in the last `LIVE_HOURS` (24),
+open and not added by a person for themselves, counted by country, gathered by town (the busiest 400), and the
+60 newest; public, each job with its title and town, never its company or its address. `/map/pings?since=`: the
+newest since the last look. `/map/jobs`: a signed-in person's list of a country or a continent, as their plan
+shows their jobs (`jobs_as_of`), with how many of the day wait for them and whether each is bookmarked.
+`/map/world`: the outlines, kept a day by the browser. **It is in the contract on purpose**: an address the
+contract does not list is the site's page (`guard.page_asked`), and left out of it the outlines came back as the
+page. The test for it fails that way. A search's words (at most 4) must all be in a title. Measured on the dev
+copy (90,000 jobs, 30,000 a day): `/map` 46 to 60 ms, `/map/pings` 1 ms. No cache.
+
+**The board** (`web/src/map`). One canvas (`IntelMap.tsx`): what stays put (the 15-degree grid, the countries
+filled by their count, outlined in the purple, the towns as lights, the names that fit, the busiest first) is
+drawn into a layer of its own only when the camera, the day or the pointer's country changes; each frame lays it
+down and draws what moves: the scan going down, brackets round the country picked, crosshairs with the pointer's
+latitude and longitude, and each new job flown in from the pipeline's end, ringing out, its title and town
+decrypting beside it (three at once at most). Letters fall down a canvas of their own under it (`Rain.tsx`). The
+pipeline (`Pipeline.tsx`) is made up, as asked: Intercept, Decrypt, Verify, Geolocate, Plot, a light running
+along them, under each what it made of the last job (its code, its title, a check that means nothing, its town,
+its country). Its moves are built in code from the one list of stage times. The feed (`live.ts`) looks every 8
+seconds and hands the new jobs on one at a time over the time to the next look, so the board neither stands still
+nor floods; the day is counted again every 5 minutes. Nothing is asked or drawn while the tab is hidden or the
+board is off the screen; for somebody who asked for less motion, nothing moves.
+
+**The page** (`pages/MapPage.tsx`, "Live map" in the menu after Applied, and "Map" a tab of its own on a phone's
+bar, the fifth before More: owner, the same evening, "move the map into its own tab"). It opens on Europe,
+where most jobs are. A tap goes in a level (the world to a continent, anything to a country), a tap on the sea
+or the crumbs comes back out. The panels' room is measured, so a place is fitted into what they leave. A job in
+the list opens whole, with "Apply on …" and its bookmark. Loaded only when opened: 2.4 KB, and the board's
+6.7 KB (gzipped) shared with the landing page.
+
+**The landing page** (`landing/LandingMap.tsx`, after the page, in a file of its own). The board is fixed
+behind the whole page: lines and lights alone behind the hero, no words; it comes forward over the `#map`
+section (240 svh), its dark ground, letters and words with it, the line "Every new job, the moment it lands.",
+the day's count, the pipeline and what it just found; and it sinks while the section is still pinned, so it is
+gone before the next one arrives. "Live map" is in the dock.
+
+GeoNames' licence asks for a credit where its data is shown: a line under the pipeline, with Natural Earth's.
+The legal pages are unchanged (owner, 2026-11-25).
+
+Tests: `tests/test_map.py` (the day for anybody, the next look, the list by plan and its bookmark, the outlines
+as data, every town in its country) and one browser walk (`test_the_map_draws_the_days_jobs_and_lists_a_places`:
+drawn, counted, Europe's listed, a search, a job opened, out to the world); `/map` joined the addresses test and
+"Live map" the menu's lists. Gates: affected 84 of 94 test files, 1,976 passed, 0 skipped, contracts 2 kept.
+
+For the owner:
+- **The landing page's words are new**: "Every new job, the moment it lands." and "N new jobs in the last 24
+  hours, on the map as they're found." Yours to change.
+- **The public reads have no limit per visitor.** `/map` costs some 50 ms; a page asks for it once and then
+  every 5 minutes. Recommended: the `rate_limit` the sign-in uses, on `/map`, if traffic grows. Not added.
+- **Numbers in code** (§5), left as constants: `LIVE_HOURS` 24 (the page says what the API sends), the 400
+  towns, 60 newest, 40 listed and 4 searched words (`map_routes.py`); the 8-second look and 5-minute recount
+  (`live.ts`); the map opening on Europe (`MapPage.tsx`, `HOME`).
+
 ## 2026-12-05, afternoon — The cards again: Apply first, the rest after it; Applied moved on by its track
 
 The owner, of the morning's cards: "worse than we had it before, its still too overcroweded and its a lot of one

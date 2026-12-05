@@ -1,0 +1,772 @@
+/* The live map (`pages/MapPage.tsx`, `IntelMap.tsx`, owner 2026-12-05): an intel board, dark whatever the theme,
+ * the purple for every line, label and light on it, and a faint grid of dots behind. A phone's is the board on
+ * top and the list under it; from a tablet up, the board is the whole page and the panels float over it. */
+
+/* The board's own colours: the purple light enough to read on it, and the near-white of what just arrived. */
+.map-page,
+.lp-map {
+  --m-line: 186, 140, 255;
+  --m-hot: 238, 228, 255;
+  --m-ground: #07050e;
+}
+
+/* ── the page round it ─────────────────────────────────────────────────────────────────────────────── */
+
+.app > main.map-main {
+  max-width: none;
+  padding: 0 0 calc(var(--tabbar) + env(safe-area-inset-bottom) + 1.5rem);
+}
+
+.map-main > :is(.upgrade-bar, .making-now) {
+  margin: 0.75rem;
+}
+
+.map-page {
+  display: grid;
+  gap: 1rem;
+}
+
+/* ── the board ─────────────────────────────────────────────────────────────────────────────────────── */
+
+.map-board {
+  position: relative;
+  height: 58svh;
+  min-height: 20rem;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(rgba(var(--accent-rgb), 0.22) 1px, transparent 1.4px) 0 0 / 16px 16px,
+    radial-gradient(120% 90% at 50% 0%, #140b29 0%, var(--m-ground) 62%);
+  color: rgb(var(--m-line));
+  color-scheme: dark;
+}
+
+/* Lines across it, as a screen has, and its edges darker. */
+.map-board::before,
+.map-board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.map-board::before {
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px);
+}
+
+.map-board::after {
+  background: radial-gradient(120% 100% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55));
+}
+
+.map-board canvas,
+.lp-board canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.intel-rain {
+  opacity: 0.32;
+}
+
+/* A phone's page scrolls up and down over the map: a finger across it moves the map, a pinch zooms. */
+.intel-map {
+  touch-action: pan-y;
+}
+
+/* What is said on the board: in capitals, in the code's letters, as a terminal says it. */
+.map-hud,
+.map-crumbs,
+.pipeline,
+.map-log,
+.map-list header p,
+.lp-map-live {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.map-hud {
+  position: absolute;
+  z-index: 2;
+  top: 0.75rem;
+  left: 0.85rem;
+  right: 0.85rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+}
+
+.map-hud p {
+  margin: 0;
+}
+
+.map-live time {
+  margin-left: 0.6em;
+  color: rgba(var(--m-line), 0.7);
+}
+
+/* Live: a light, and a ring going out from it. */
+.map-live i,
+.lp-map-live i {
+  position: relative;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 0.65em;
+  border-radius: 50%;
+  background: rgb(var(--m-hot));
+  vertical-align: 0.05em;
+}
+
+.map-live i::after,
+.lp-map-live i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(var(--accent-rgb));
+  animation: map-live 1.6s var(--out) infinite;
+}
+
+@keyframes map-live {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
+.map-total strong {
+  margin-right: 0.5em;
+  color: rgb(var(--m-hot));
+  font-size: var(--text-control);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* ── the pipeline: made-up stages a real job runs along before it is plotted ──────────────────────────── */
+
+/* A phone's pipeline along the foot of the board, on a ground of its own so the map's names do not run into it. */
+.map-ops {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.5rem 0.5rem 0.6rem;
+  background: linear-gradient(transparent, rgba(7, 5, 14, 0.92) 45%);
+}
+
+.pipeline {
+  position: relative;
+  color: rgba(var(--m-line), 0.8);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.pipeline ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pipeline ol::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, rgba(var(--m-line), 0.55) 0 4px, transparent 4px 8px);
+}
+
+.pipeline li {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  text-align: center;
+}
+
+.pipeline li span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+/* Each stage a diamond, lit for a moment as a job reaches it (`Pipeline.tsx`). */
+.pipeline li i {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  border: 1px solid rgba(var(--m-line), 0.9);
+  background: var(--m-ground);
+  transform: rotate(45deg);
+}
+
+.pipeline li s {
+  position: absolute;
+  inset: -1px;
+  border: 1px solid rgb(var(--m-hot));
+  background: rgba(var(--accent-rgb), 0.5);
+  opacity: 0;
+}
+
+.pipeline-line {
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 11px;
+  pointer-events: none;
+}
+
+/* A job: the whole line wide, moved along it by a share of its own width (`Pipeline.tsx`), so its light goes
+   from the first stage to the last. */
+.pipeline-job {
+  position: absolute;
+  inset: 0;
+}
+
+.pipeline-job::before {
+  content: "";
+  position: absolute;
+  top: 2.5px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--m-hot));
+  box-shadow: 0 0 8px 2px rgba(var(--accent-rgb), 0.9);
+}
+
+/* What the stage made of the last job to reach it (`Pipeline.tsx`). */
+.pipeline output {
+  max-width: 100%;
+  overflow: hidden;
+  color: rgb(var(--m-hot));
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-log {
+  display: none;
+  margin: 0.85rem 0 0;
+  padding: 0.65rem 0 0;
+  border-top: 1px dashed rgba(var(--accent-rgb), 0.35);
+  color: rgba(var(--m-line), 0.85);
+  font-size: 0.65625rem;
+  font-weight: 500;
+  line-height: 1.75;
+  list-style: none;
+}
+
+.map-log li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-log li:first-child {
+  color: rgb(var(--m-hot));
+  animation: map-in 0.5s var(--out);
+}
+
+.map-log time {
+  margin-right: 0.9em;
+  color: rgba(var(--m-line), 0.55);
+}
+
+@keyframes map-in {
+  from {
+    opacity: 0;
+    transform: translateX(-0.5rem);
+  }
+}
+
+/* Whose the data is, small, under the pipeline. */
+.map-credit {
+  margin: 0.5rem 0 0;
+  color: rgba(var(--m-line), 0.5);
+  font: 500 0.5625rem / 1.4 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-align: right;
+}
+
+.map-credit a {
+  color: inherit;
+}
+
+/* ── finding: the search and where the map is ──────────────────────────────────────────────────────── */
+
+.map-find {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0 1rem;
+}
+
+.map-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.app main .map-crumbs button {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.15rem;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+
+.map-crumbs button + button::before {
+  content: "›";
+  margin: 0 0.6em 0 0.45em;
+  color: var(--dim);
+}
+
+.map-crumbs [aria-current] {
+  color: var(--ink);
+}
+
+/* ── the list: the place's newest jobs, as the plan shows them ───────────────────────────────────── */
+
+.map-list {
+  padding: 0 1rem;
+}
+
+.map-list header {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 0.75rem;
+}
+
+.map-list h2 {
+  margin: 0;
+  font: 650 var(--text-xl) / 1.15 var(--font-display);
+  letter-spacing: -0.01em;
+  animation: map-glitch 0.55s steps(1, end);
+}
+
+/* A place's name coming in as a signal does: cut, shifted and doubled for a moment. */
+@keyframes map-glitch {
+  0% {
+    clip-path: inset(0 0 62% 0);
+    text-shadow: 3px 0 rgba(var(--accent-rgb), 0.9), -3px 0 rgba(var(--m-line), 0.6);
+    transform: translateX(-4px);
+  }
+
+  20% {
+    clip-path: inset(38% 0 18% 0);
+    transform: translateX(4px);
+  }
+
+  40% {
+    clip-path: inset(8% 0 48% 0);
+    transform: translateX(-2px);
+  }
+
+  60% {
+    clip-path: inset(70% 0 0 0);
+    text-shadow: -2px 0 rgba(var(--accent-rgb), 0.9);
+    transform: none;
+  }
+
+  80% {
+    clip-path: none;
+    text-shadow: none;
+  }
+}
+
+.map-list header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+
+.map-list header p strong {
+  margin-right: 0.35em;
+  color: var(--accent-text);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.map-list header .map-hint {
+  color: var(--dim);
+  letter-spacing: 0.1em;
+}
+
+.map-list .member-lock {
+  margin-bottom: 0.75rem;
+}
+
+.map-jobs {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-jobs li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.app main .map-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 0.75rem;
+  width: 100%;
+  padding: 0.7rem 0.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+}
+
+.app main .map-job:hover {
+  background: rgba(var(--accent-rgb), 0.1);
+  filter: none;
+}
+
+.map-job strong {
+  font-size: var(--text-control);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.map-job span {
+  grid-column: 1;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-job time {
+  grid-row: 1;
+  grid-column: 2;
+  color: var(--dim);
+  font: 500 var(--text-2xs) / 1.9 var(--font-mono);
+  white-space: nowrap;
+}
+
+.map-open-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 1.25rem;
+}
+
+.app .map-open-bar .bookmark {
+  padding: 0.6rem;
+  border: none;
+  background: none;
+  color: var(--dim);
+  line-height: 0;
+}
+
+/* ── from a tablet up: the board the whole page, the panels over it ──────────────────────────────── */
+
+@media (min-width: 600px), (max-height: 499px) {
+  .app > main.map-main {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--bar) - env(safe-area-inset-top));
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .map-page {
+    position: relative;
+    display: block;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .map-board {
+    position: absolute;
+    inset: 0;
+    height: auto;
+  }
+
+  .intel-map {
+    touch-action: none;
+  }
+
+  /* The panels: the board's dark whatever the theme, a hard edge in the purple and its corners marked. */
+  .map-find,
+  .map-list,
+  .map-ops {
+    --ink: #f5f6f8;
+    --muted: rgba(245, 246, 248, 0.66);
+    --dim: rgba(245, 246, 248, 0.45);
+    --faint: rgba(245, 246, 248, 0.16);
+    --hairline: rgba(245, 246, 248, 0.08);
+    --bg-raised: #110b20;
+    --accent-text: #ba8cff;
+    position: absolute;
+    z-index: 2;
+    padding: 0.85rem;
+    border: 1px solid rgba(var(--accent-rgb), 0.4);
+    border-radius: 4px;
+    background:
+      linear-gradient(rgb(var(--m-hot)) 0 0) top left / 12px 1px,
+      linear-gradient(rgb(var(--m-hot)) 0 0) top left / 1px 12px,
+      linear-gradient(rgb(var(--m-hot)) 0 0) top right / 12px 1px,
+      linear-gradient(rgb(var(--m-hot)) 0 0) top right / 1px 12px,
+      linear-gradient(rgb(var(--m-hot)) 0 0) bottom left / 12px 1px,
+      linear-gradient(rgb(var(--m-hot)) 0 0) bottom left / 1px 12px,
+      linear-gradient(rgb(var(--m-hot)) 0 0) bottom right / 12px 1px,
+      linear-gradient(rgb(var(--m-hot)) 0 0) bottom right / 1px 12px,
+      rgba(9, 6, 18, 0.88);
+    background-repeat: no-repeat;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+    color: var(--ink);
+    color-scheme: dark;
+  }
+
+  .map-find {
+    top: 1rem;
+    left: 1rem;
+    width: min(20rem, calc(100% - 2rem));
+  }
+
+  .map-hud {
+    top: 1.1rem;
+    left: auto;
+    right: 1.25rem;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.3rem;
+  }
+
+  .map-total {
+    display: grid;
+    justify-items: end;
+  }
+
+  .map-total strong {
+    margin: 0;
+    font-size: 1.75rem;
+    line-height: 1;
+  }
+
+  .map-list {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    height: 36%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .map-ops {
+    left: 1rem;
+    right: auto;
+    bottom: calc(36% + 1.75rem);
+    width: min(32rem, calc(100% - 2rem));
+    padding: 0.9rem 0.5rem 0.75rem;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 500px) {
+  .app > main.map-main {
+    height: 100dvh;
+  }
+}
+
+/* Wide: the list a column down the right, the pipeline and what it just found at the foot. */
+@media (min-width: 1180px) and (min-height: 500px) {
+  .map-list {
+    top: 1rem;
+    left: auto;
+    width: 22rem;
+    height: auto;
+  }
+
+  .map-hud {
+    right: calc(22rem + 2.25rem);
+  }
+
+  .map-ops {
+    bottom: 1rem;
+    width: min(38rem, calc(100% - 22rem - 4rem));
+  }
+
+  .map-log {
+    display: block;
+  }
+}
+
+/* A phone on its side: little height, so the list down the right and no pipeline. */
+@media (max-height: 499px) {
+  .map-list {
+    top: 0.75rem;
+    left: auto;
+    bottom: 0.75rem;
+    width: 17rem;
+    height: auto;
+  }
+
+  .map-find {
+    top: 0.75rem;
+    left: 0.75rem;
+    width: min(16rem, calc(100% - 19rem));
+  }
+
+  .map-hud {
+    right: calc(17rem + 1.75rem);
+  }
+
+  .map-ops {
+    display: none;
+  }
+}
+
+/* For somebody who asked for less motion: nothing loops, nothing glitches. */
+@media (prefers-reduced-motion: reduce) {
+  .map-live i::after,
+  .lp-map-live i::after,
+  .map-list h2,
+  .map-log li:first-child {
+    animation: none;
+  }
+}
+
+/* ── the landing page's map (`landing/LandingMap.tsx`) ───────────────────────────────────────────────── */
+
+/* The section is the scroll the board rises and sinks over; the board itself is fixed behind the whole page,
+   under everything in it. `--rise` is how far it has come forward, `--shown` how much of it is left. */
+.landing .lp-map {
+  --rise: 0;
+  --shown: 1;
+  position: relative;
+  height: 240svh;
+}
+
+.landing .lp-board {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: var(--shown);
+  pointer-events: none;
+}
+
+/* Its dark ground and grid of dots come in as it rises; behind the hero only its lines show, faint. */
+.landing .lp-board::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--rise);
+  background:
+    radial-gradient(rgba(var(--accent-rgb), 0.22) 1px, transparent 1.4px) 0 0 / 16px 16px,
+    radial-gradient(120% 90% at 50% 0%, #140b29 0%, var(--m-ground) 62%);
+}
+
+.landing .lp-board .intel-rain {
+  opacity: calc(var(--rise) * 0.3);
+}
+
+.landing .lp-board .intel-map {
+  opacity: calc(0.22 + 0.78 * var(--rise));
+  transform: scale(calc(1.06 - 0.06 * var(--rise)));
+}
+
+.landing .lp-map-stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100svh;
+  padding: calc(var(--bar) + 1.5rem + env(safe-area-inset-top)) var(--pad) calc(1.25rem + env(safe-area-inset-bottom));
+  opacity: var(--rise);
+  color: #f5f6f8;
+  pointer-events: none;
+}
+
+.landing .lp-map-copy {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 34rem;
+  text-shadow: 0 2px 12px #000;
+}
+
+.landing .lp-map-live {
+  color: rgb(var(--m-line));
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+
+.landing .lp-map h2 {
+  font: 700 clamp(2rem, 6vw, 3.5rem) / 1.05 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.landing .lp-map-count {
+  color: rgba(245, 246, 248, 0.75);
+}
+
+.landing .lp-map-count strong {
+  color: rgb(var(--m-hot));
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.landing .lp-map-ops {
+  grid-row: 3;
+  width: min(40rem, 100%);
+  padding: 0.9rem 0.6rem 0.75rem;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  border-radius: 4px;
+  background: rgba(9, 6, 18, 0.82);
+}
+
+.landing .lp-map-ops .map-log {
+  display: block;
+}
+
+/* The stage lets the page's clicks through; its credit's links are the one thing on it to tap. */
+.landing .lp-map-ops .map-credit {
+  pointer-events: auto;
+}
+
+/* Below a laptop the page's sections are a bar at the foot of the screen (`landing.css`): clear of it. */
+@media (max-width: 1023px) {
+  .landing .lp-map-stage {
+    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 599px) {
+  .landing .lp-map-ops .map-log {
+    display: none;
+  }
+}

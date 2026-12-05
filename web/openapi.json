@@ -4177,6 +4177,165 @@
         "title": "MachineAnswer",
         "type": "object"
       },
+      "MapJob": {
+        "properties": {
+          "apply_on": {
+            "title": "Apply On",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "bookmarked": {
+            "title": "Bookmarked",
+            "type": "boolean"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "company",
+          "city",
+          "country",
+          "at",
+          "url",
+          "apply_on",
+          "bookmarked"
+        ],
+        "title": "MapJob",
+        "type": "object"
+      },
+      "MapJobs": {
+        "description": "The newest jobs of a place that the person's plan shows, and how many of the last day it shows them\nlater (none for a member).",
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/MapJob"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobs",
+          "waiting"
+        ],
+        "title": "MapJobs",
+        "type": "object"
+      },
+      "MapView": {
+        "description": "The last day on the map: its jobs in all and by country, the towns they are in as [x, y, jobs], busiest\nfirst, and the newest, oldest first. `as_of` is what the next look asks from (`/map/pings`); `hours` how\nlong the day is, which the page says rather than knows.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "countries": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Countries",
+            "type": "object"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "integer"
+          },
+          "pings": {
+            "items": {
+              "$ref": "#/components/schemas/Ping"
+            },
+            "title": "Pings",
+            "type": "array"
+          },
+          "spots": {
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Spots",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "hours",
+          "total",
+          "countries",
+          "spots",
+          "pings"
+        ],
+        "title": "MapView",
+        "type": "object"
+      },
       "MarkRead": {
         "properties": {
           "all": {
@@ -4733,6 +4892,87 @@
           "new_password"
         ],
         "title": "PasswordChange",
+        "type": "object"
+      },
+      "Ping": {
+        "description": "A job as the map shows it arriving: where on the map, when, and what; no company and no address.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "at",
+          "country",
+          "city",
+          "title"
+        ],
+        "title": "Ping",
+        "type": "object"
+      },
+      "Pings": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "pings": {
+            "items": {
+              "$ref": "#/components/schemas/Ping"
+            },
+            "title": "Pings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "pings"
+        ],
+        "title": "Pings",
         "type": "object"
       },
       "PipelineLane": {
@@ -12162,6 +12402,229 @@
         "summary": "Legal",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/map": {
+      "get": {
+        "description": "The last day's jobs with these words in their title, by country and by town, and the newest of them.",
+        "operationId": "live_map_map_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live Map",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/map/jobs": {
+      "get": {
+        "description": "The newest jobs of a country or a continent with these words in their title, as the person's plan shows\nthem: a member's are the day's, a waiting account's the newest it can see (`jobs_as_of`), with how many of\nthe day's wait for it.",
+        "operationId": "map_jobs_map_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "continent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "EU",
+                    "AS",
+                    "AF",
+                    "NA",
+                    "SA",
+                    "OC",
+                    "AN"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Continent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Z]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapJobs"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Map Jobs",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/map/pings": {
+      "get": {
+        "description": "The jobs read since the last look, the newest `PINGS` of them, oldest first.",
+        "operationId": "pings_map_pings_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "title": "Since",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pings",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/map/world": {
+      "get": {
+        "description": "The countries' outlines (`scripts/build_map.py`), the same for everybody until they are built again. In\nthe contract, as JSON: an address the contract does not list is the site's page (`guard.page_asked`).",
+        "operationId": "world_map_world_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "`libs/corpus/world.json`"
+          }
+        },
+        "summary": "World",
+        "tags": [
+          "map"
         ]
       }
     },

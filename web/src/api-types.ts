@@ -1734,6 +1734,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Map
+         * @description The last day's jobs with these words in their title, by country and by town, and the newest of them.
+         */
+        get: operations["live_map_map_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Map Jobs
+         * @description The newest jobs of a country or a continent with these words in their title, as the person's plan shows
+         *     them: a member's are the day's, a waiting account's the newest it can see (`jobs_as_of`), with how many of
+         *     the day's wait for it.
+         */
+        get: operations["map_jobs_map_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/pings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pings
+         * @description The jobs read since the last look, the newest `PINGS` of them, oldest first.
+         */
+        get: operations["pings_map_pings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/world": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * World
+         * @description The countries' outlines (`scripts/build_map.py`), the same for everybody until they are built again. In
+         *     the contract, as JSON: an address the contract does not list is the site's page (`guard.page_asked`).
+         */
+        get: operations["world_map_world_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -3693,6 +3776,70 @@ export interface components {
             /** Problem */
             problem: string | null;
         };
+        /** MapJob */
+        MapJob: {
+            /** Apply On */
+            apply_on: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Bookmarked */
+            bookmarked: boolean;
+            /** City */
+            city: string | null;
+            /** Company */
+            company: string | null;
+            /** Country */
+            country: string | null;
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * MapJobs
+         * @description The newest jobs of a place that the person's plan shows, and how many of the last day it shows them
+         *     later (none for a member).
+         */
+        MapJobs: {
+            /** Jobs */
+            jobs: components["schemas"]["MapJob"][];
+            /** Waiting */
+            waiting: number;
+        };
+        /**
+         * MapView
+         * @description The last day on the map: its jobs in all and by country, the towns they are in as [x, y, jobs], busiest
+         *     first, and the newest, oldest first. `as_of` is what the next look asks from (`/map/pings`); `hours` how
+         *     long the day is, which the page says rather than knows.
+         */
+        MapView: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Countries */
+            countries: {
+                [key: string]: number;
+            };
+            /** Hours */
+            hours: number;
+            /** Pings */
+            pings: components["schemas"]["Ping"][];
+            /** Spots */
+            spots: [
+                number,
+                number,
+                number
+            ][];
+            /** Total */
+            total: number;
+        };
         /** MarkRead */
         MarkRead: {
             /**
@@ -3869,6 +4016,39 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /**
+         * Ping
+         * @description A job as the map shows it arriving: where on the map, when, and what; no company and no address.
+         */
+        Ping: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** City */
+            city: string | null;
+            /** Country */
+            country: string | null;
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** Pings */
+        Pings: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Pings */
+            pings: components["schemas"]["Ping"][];
         };
         /** PipelineLane */
         PipelineLane: {
@@ -7667,6 +7847,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    live_map_map_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    map_jobs_map_jobs_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                continent?: ("EU" | "AS" | "AF" | "NA" | "SA" | "OC" | "AN") | null;
+                country?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapJobs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pings_map_pings_get: {
+        parameters: {
+            query: {
+                since: string;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    world_map_world_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `libs/corpus/world.json` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

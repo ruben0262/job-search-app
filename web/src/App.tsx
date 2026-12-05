@@ -59,6 +59,8 @@ function useLanding(wanted: boolean): LandingPage | null {
 const admin = () => import("./pages/AdminPage");
 const AdminPage = lazy(() => admin().then((pages) => ({ default: pages.AdminPage })));
 const AdminUserPage = lazy(() => import("./pages/AdminUserPage").then((pages) => ({ default: pages.AdminUserPage })));
+// The map comes in a file of its own too, to somebody who opens it: a canvas and its feed nobody else downloads.
+const MapPage = lazy(() => import("./pages/MapPage").then((pages) => ({ default: pages.MapPage })));
 
 /** What the pages kept dies with the session: the next account must not be drawn this one's, or send its marks. */
 function forget(): void {
@@ -143,7 +145,7 @@ export function App() {
   const Visitors = useLanding(session.state === "out");
   const [path = "/", query = ""] = route.split("?");
   // The place the address is in: its first word. `/`, `/jobs` and anything unknown are Jobs.
-  const section = ["bookmarks", "applied", "words", "alerts", "documents", "admin", "settings", "help"]
+  const section = ["bookmarks", "applied", "map", "words", "alerts", "documents", "admin", "settings", "help"]
     .find((name) => path === `/${name}` || path.startsWith(`/${name}/`)) ?? "jobs";
   // Every other tab's first read, once, so the first visit to each draws at once too. Not the jobs list: Jobs
   // is where everybody lands, and it reads that itself. After its first answer, not beside it: the list was the
@@ -230,7 +232,7 @@ export function App() {
               asked={asked} onAdmin={() => void admin().then((pages) => readAhead(pages.ADMIN_READS))} />
         {/* No fade between places: it began each one invisible, and switching tabs showed nothing for
             a moment (owner, 2026-11-03). Each page draws at once from what it read last (`kept.ts`). */}
-        <main className={section === "admin" ? "admin" : undefined}>
+        <main className={section === "admin" ? "admin" : section === "map" ? "map-main" : undefined}>
           {dashboard.plan === "member" ? null
             : <PlanBar plan={dashboard.plan} wait={dashboard.wait_hours} ahead={ahead} />}
           <Making />
@@ -242,6 +244,10 @@ export function App() {
             <BookmarksPage onChanged={reload} />
           ) : section === "applied" ? (
             <AppliedPage />
+          ) : section === "map" ? (
+            <Suspense fallback={null}>
+              <MapPage starter={dashboard.plan === "starter"} />
+            </Suspense>
           ) : section === "words" ? (
             <WordsPage />
           ) : section === "alerts" ? (

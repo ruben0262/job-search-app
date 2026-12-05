@@ -417,7 +417,7 @@ def test_the_landing_page_shows_every_source_and_a_phones_bar_is_four_places_and
     """Under the hero, every source the harvest reads: the server's one list (`/stats`), which typed into
     the page said 25 sources long after that was true. Nothing runs off a phone's screen, and its bar keeps
     Sign in and Start free (owner, 2026-11-18). No sample review reaches a visitor. Sign in and sign up follow
-    the address, going back included. And signed in, a phone's bar is an app's: four places and More, the
+    the address, going back included. And signed in, a phone's bar is an app's: five places and More, the
     rest in More's sheet (owner, 2026-11-17)."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
@@ -451,10 +451,10 @@ def test_the_landing_page_shows_every_source_and_a_phones_bar_is_four_places_and
 
 
 def _a_phones_bar(page) -> None:
-    """An app's (owner, 2026-11-17): four places and More, the rest in More's sheet, and More lit on one of
-    them."""
+    """An app's (owner, 2026-11-17): five places and More (the map one since 2026-12-05), the rest in More's
+    sheet, and More lit on one of them."""
     bar = page.locator(".menu .place:visible")
-    expect(bar).to_have_text(["Jobs", "Saved", "Applied", "Docs", "More"], use_inner_text=True)
+    expect(bar).to_have_text(["Jobs", "Saved", "Applied", "Map", "Docs", "More"], use_inner_text=True)
     page.get_by_role("button", name="More", exact=True).click()
     more = page.get_by_role("dialog", name="More")
     expect(more.locator(".more-row .place-name")).to_have_text(
@@ -1310,7 +1310,7 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
     """One menu at every size (owner, 2026-12-03): on a laptop a sidebar, every place by its name, Applied
     with its count, and Help and support, Discord, Settings and the theme at its foot; Help a page of its own
     there, not a circle up top; Admin for an admin only, showing what was sent from Help. On a tablet and a
-    phone on its side, a rail with every place and no More; on the smallest phone, four places and More."""
+    phone on its side, a rail with every place and no More; on the smallest phone, five places and More."""
     from libs.db import database
 
     base, email, _ = site
@@ -1322,7 +1322,8 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         menu = page.locator(".menu")
         places = menu.locator(".menu-places .place-name")
         # My documents before Alerts: the owner's order (2026-11-22). Saved, its own place (2026-12-04).
-        expect(places).to_have_text(["Jobs", "Saved", "Applied", "My search", "My documents", "Alerts"])
+        expect(places).to_have_text(
+            ["Jobs", "Saved", "Applied", "Live map", "My search", "My documents", "Alerts"])
         expect(menu.locator(".menu-foot .place-name")).to_have_text(
             ["Help and support", "Discord", "Settings", "Dark mode"])
 
@@ -1351,7 +1352,7 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         database().users.update_one({"email": email}, {"$set": {"is_admin": True}})
         page.reload()
         expect(places).to_have_text(
-            ["Jobs", "Saved", "Applied", "My search", "My documents", "Alerts", "Admin"])
+            ["Jobs", "Saved", "Applied", "Live map", "My search", "My documents", "Alerts", "Admin"])
         menu.get_by_role("link", name="Admin").click()
         page.get_by_role("button", name="Messages").click()
         expect(page.get_by_text("My CV shows the wrong city")).to_be_visible()
@@ -1435,12 +1436,12 @@ def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
 
 def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
     """A tablet, and a phone on its side: every place on the rail, a tap away, with no More, and nothing on it
-    over anything else. The smallest phone: the four places and More fit, each a whole word, Saved among them
+    over anything else. The smallest phone: the five places and More fit, each a whole word, Saved among them
     and Alerts in More (2026-12-04), an admin's Admin in More (owner, 2026-11-17), and the bar up top is at
     the very top of the screen (owner, 2026-11-07: a phone's page began 16px down)."""
     menu = page.locator(".menu")
     shown = menu.locator(".place:visible")
-    everything = ["Jobs", "Saved", "Applied", "Search", "Docs", "Alerts", "Admin", "Help", "Discord",
+    everything = ["Jobs", "Saved", "Applied", "Map", "Search", "Docs", "Alerts", "Admin", "Help", "Discord",
                   "Settings", "Dark"]
     for width, height in ((820, 1180), (844, 390)):
         page.set_viewport_size({"width": width, "height": height})
@@ -1454,7 +1455,7 @@ def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
 
     page.set_viewport_size({"width": 320, "height": 640})
     page.goto(f"{base}/#/")
-    expect(shown).to_have_text(["Jobs", "Saved", "Applied", "Docs", "More"], use_inner_text=True)
+    expect(shown).to_have_text(["Jobs", "Saved", "Applied", "Map", "Docs", "More"], use_inner_text=True)
     assert page.evaluate("""() => [...document.querySelectorAll(".menu .place")]
         .filter((tab) => tab.getClientRects().length).every((tab) => {
             const word = tab.querySelector(".place-short");
@@ -4023,8 +4024,8 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
     the same words are where the page's own data is read from; and an address from before, in an email or a
     bookmark, lands on the page it meant."""
     base, _, _ = site
-    places = {"Applied": "/applied", "My search": "/words", "Alerts": "/alerts", "My documents": "/documents",
-              "Settings": "/settings", "Jobs": "/jobs"}
+    places = {"Applied": "/applied", "Live map": "/map", "My search": "/words", "Alerts": "/alerts",
+              "My documents": "/documents", "Settings": "/settings", "Jobs": "/jobs"}
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)
         here = page.locator(".menu .place[aria-current=page]")
@@ -4036,7 +4037,7 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
             assert urlparse(page.url).path == address and "#" not in page.url, page.url
             page.reload()
             expect(here).to_have_attribute("href", address)
-            if address in ("/applied", "/alerts", "/documents"):
+            if address in ("/applied", "/map", "/alerts", "/documents"):
                 assert page.evaluate(asks) == "application/json", "the page's own code is given the data"
 
         for old, address in (("/#/applied", "/applied"), ("/#/feed?job=1", "/jobs?job=1"),
@@ -4045,6 +4046,39 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
             page.goto(f"{base}{old}")
             page.wait_for_function("(to) => location.pathname + location.search === to", arg=address)
             expect(here).to_have_attribute("href", address.split("?")[0])
+        browser.close()
+
+
+def test_the_map_draws_the_days_jobs_and_lists_a_places(site, capsys):
+    """The live map (owner, 2026-12-05): the world drawn from its outlines, the day's jobs counted, Europe's
+    listed beside it as the map opens, a search narrowing them, a job opened with its way to apply, and the
+    crumbs out to the whole world."""
+    base, _, _ = site
+    with sync_api.sync_playwright() as playwright:
+        browser, _, page = _someone(playwright, site, capsys)
+        page.goto(f"{base}/map")
+        europe = page.get_by_role("region", name="Europe")
+        listed = europe.locator(".map-job strong")
+        expect(listed).to_have_count(len(TITLES))
+        expect(page.locator(".map-total strong")).to_have_text(str(len(TITLES)))
+        # The outlines came as the map's data, not as the page, and were drawn.
+        page.wait_for_function("""() => {
+            const map = document.querySelector(".intel-map");
+            if (!map?.width) return false;
+            const pixels = map.getContext("2d").getImageData(0, 0, map.width, map.height).data;
+            for (let at = 3; at < pixels.length; at += 4) if (pixels[at]) return true;
+            return false;
+        }""")
+
+        page.get_by_label("Search job titles").fill("nurse")
+        expect(listed).to_have_text(["Registered Nurse"])
+        europe.get_by_role("button", name=re.compile("^Registered Nurse")).click()
+        apply = page.get_by_role("link", name=re.compile("^Apply on"))
+        expect(apply).to_have_attribute("href", re.compile("/2$"))
+        page.keyboard.press("Escape")
+
+        page.get_by_role("button", name="World").click()
+        expect(page.get_by_role("region", name="The world").locator(".map-job")).to_have_count(1)
         browser.close()
 
 
