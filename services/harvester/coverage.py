@@ -86,7 +86,7 @@ def coverage(db, source_configs: dict[str, dict], *, hours: float, budget_second
         # Kept back past midnight: a board dating jobs by day keeps today's, which `_between` counts by day.
         window = hours + MARGIN.total_seconds() / 3600 + 24
         cfg = {**source_configs[source.key], "since": start - MARGIN, "max_age_hours": window,
-               "posted_within_hours": window, "conditional": False, "max_companies": 0, "until": until}
+               "posted_within_hours": window, "conditional": False, "until": until}
         try:
             links = read(source, cfg, boards)
         except Exception as exc:                                    # noqa: BLE001

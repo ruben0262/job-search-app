@@ -95,10 +95,6 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
     seed = [str(t).strip().lower() for t in (cfg.get("companies") or []) if str(t).strip()]
     companies = list(dict.fromkeys(
         seed + (load_harvested(repo, ats) if cfg.get("use_harvested", True) else [])))
-    if cap := int(cfg.get("max_companies", 0)):
-        # The `cap` asked longest ago, so every board is polled every few runs. The first `cap` used to be
-        # polled every run and the rest never.
-        companies = companies[:cap]
     if not companies:
         return
     max_age = int(cfg.get("posted_within_hours", 0)) or int(cfg.get("max_age_hours", 24))

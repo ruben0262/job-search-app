@@ -1445,27 +1445,6 @@ def test_a_board_that_did_not_answer_is_asked_again_once_after_the_rest(caplog):
     assert len(failures) == 1 and "name resolution" in failures[0]
 
 
-@needs_db
-def test_every_company_board_is_polled_over_a_round_of_runs_not_only_the_first_few(db):
-    """A run polls `max_companies` boards: it was always the first ones, and a board past them was never
-    polled. Now the ones asked longest ago, each run, so a round of runs asks every board."""
-    from libs.corpus.ats import AtsRepository
-    from services.harvester.sources.ats import gather_ats
-
-    repo = AtsRepository(db)
-    repo.add_tokens([("greenhouse", f"company{n:03d}") for n in range(25)])
-    polled: list[str] = []
-
-    def fetch(token, _etag, within=None):
-        polled.append(token)
-        return [], None
-
-    for _run in range(3):
-        _read(gather_ats({"max_companies": 10}, logging.getLogger("test"), ats="greenhouse", repo=repo,
-                         fetch_company=fetch))
-
-    assert set(polled) == {f"company{n:03d}" for n in range(25)} and len(polled) == 30
-
 def test_never_more_boards_are_read_at_once_than_the_client_has_connections():
     """**A relationship, not a stopwatch.** Every ATS reads with workers of its own and all of them share
     one client. Read together, their workers outnumber its connections: a read then waits for a connection on

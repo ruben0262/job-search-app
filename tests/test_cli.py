@@ -165,9 +165,9 @@ def test_a_claude_sign_in_thinks_as_hard_as_an_api_key_does(tools):
     assert "--effort" not in _write("claude_login", _blob("claude_login"))["args"], "only when asked"
 
 
-def test_codex_is_told_how_hard_to_think_only_by_the_bench(tools, monkeypatch):
-    """A ChatGPT sign-in writes at Codex's own setting, as it has since it was added: an effort changes
-    every ChatGPT user's documents, so it is measured first (owner, 2026-11-15): only the bench sets it."""
+def test_codex_is_told_how_hard_to_think_only_when_asked(tools, monkeypatch):
+    """A ChatGPT sign-in writes at Codex's own setting unless the bench or Admin's AI tab asks for one: an
+    effort changes every ChatGPT user's documents, so it is measured first (owner, 2026-11-15)."""
     assert "-c" not in _write("codex_login", _blob("codex_login"))["args"]
 
     monkeypatch.setattr(cli, "CODEX_EFFORT", "medium")

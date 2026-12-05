@@ -76,6 +76,9 @@ def _with_ai(db, job: QueueJob, *, job_id: int, kind: str, payer: str | None):
             raise NotBuildable("the key that was to pay for this has been removed — add one in "
                                "settings")
         client, provider = paid
+        if provider == "codex":
+            # How hard ChatGPT thinks (`settings.gpt_effort`): "" leaves Codex's own, as before 2026-12-05.
+            client.codex_effort = settings.gpt_effort(db, kind) or None
         try:
             return run.run_ai(db, job.user_id, job_id, client=client, kind=kind, http=http, provider=provider,
                               model=settings.document_model(db, provider, kind),

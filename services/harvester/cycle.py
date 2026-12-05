@@ -35,7 +35,6 @@ from libs.settings import (
     HARVEST_CYCLE_WARN_FRACTION,
 )
 from libs.tenant.repository import TenantRepository
-from services.harvester.describe import SHARED_LIMIT as DESCRIBE_PER_CYCLE_DEFAULT
 from services.harvester.describe import describe_pending
 from services.harvester.fetch import make_shared_client
 from services.harvester.source_config import ATS_SOURCES, DEFAULT_HARVEST_WINDOW_HOURS, union_locations
@@ -96,7 +95,7 @@ def run_cycle(
     db: Database,
     *,
     source_configs: dict[str, dict] | None = None,
-    describe_limit: int = DESCRIBE_PER_CYCLE_DEFAULT,
+    describe_limit: int | None = None,
     run_source: Callable[[Source, dict, AtsRepository], Iterable[list[JobLink]]] = _run_source,
     describe: bool = True,
 ) -> CycleReport:

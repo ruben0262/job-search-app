@@ -1327,24 +1327,6 @@
         "title": "Asked",
         "type": "object"
       },
-      "AtsCeiling": {
-        "properties": {
-          "companies_held": {
-            "title": "Companies Held",
-            "type": "integer"
-          },
-          "companies_per_cycle": {
-            "title": "Companies Per Cycle",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "companies_per_cycle",
-          "companies_held"
-        ],
-        "title": "AtsCeiling",
-        "type": "object"
-      },
       "AtsMeasured": {
         "description": "How many CVs passed every ATS check in our own tests: said on the landing page as a share alone (owner,\n2026-11-15: on the site if above 95.3%; 2026-11-17: \"99% passed all ATS checks.\", what was tested and\nwhen taken off the page, so they are said here and not served).",
         "properties": {
@@ -1423,6 +1405,29 @@
           "name"
         ],
         "title": "Board",
+        "type": "object"
+      },
+      "BoardCount": {
+        "properties": {
+          "ats": {
+            "title": "Ats",
+            "type": "string"
+          },
+          "dead": {
+            "title": "Dead",
+            "type": "integer"
+          },
+          "live": {
+            "title": "Live",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ats",
+          "live",
+          "dead"
+        ],
+        "title": "BoardCount",
         "type": "object"
       },
       "Body_upload_documents_post": {
@@ -3035,11 +3040,22 @@
       },
       "Health": {
         "properties": {
+          "accounts_new_day": {
+            "title": "Accounts New Day",
+            "type": "integer"
+          },
           "alerts": {
             "items": {
               "$ref": "#/components/schemas/HealthAlert"
             },
             "title": "Alerts",
+            "type": "array"
+          },
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/BoardCount"
+            },
+            "title": "Boards",
             "type": "array"
           },
           "checked_at": {
@@ -3063,12 +3079,36 @@
             "title": "Disk Used Bytes",
             "type": "integer"
           },
+          "jobs_new_day": {
+            "title": "Jobs New Day",
+            "type": "integer"
+          },
           "lanes": {
             "items": {
               "$ref": "#/components/schemas/LaneDepth"
             },
             "title": "Lanes",
             "type": "array"
+          },
+          "last_found_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Found At"
+          },
+          "paying": {
+            "title": "Paying",
+            "type": "integer"
+          },
+          "trialing": {
+            "title": "Trialing",
+            "type": "integer"
           },
           "users_active": {
             "title": "Users Active",
@@ -3088,7 +3128,13 @@
           "database_bytes",
           "disk_used_bytes",
           "disk_total_bytes",
-          "alerts"
+          "alerts",
+          "accounts_new_day",
+          "paying",
+          "trialing",
+          "jobs_new_day",
+          "last_found_at",
+          "boards"
         ],
         "title": "Health",
         "type": "object"
@@ -3110,6 +3156,18 @@
             ],
             "title": "Severity",
             "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
           },
           "text": {
             "title": "Text",
@@ -5060,10 +5118,6 @@
             "title": "Archive Copy Every Days",
             "type": "integer"
           },
-          "ats_companies_per_cycle": {
-            "title": "Ats Companies Per Cycle",
-            "type": "integer"
-          },
           "claude_effort": {
             "additionalProperties": {
               "type": "string"
@@ -5077,10 +5131,6 @@
           },
           "deleted_account_keep_days": {
             "title": "Deleted Account Keep Days",
-            "type": "integer"
-          },
-          "describe_per_cycle": {
-            "title": "Describe Per Cycle",
             "type": "integer"
           },
           "document_keep_hours": {
@@ -5105,6 +5155,13 @@
             "title": "Free Delay Hours",
             "type": "integer"
           },
+          "gpt_effort": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Gpt Effort",
+            "type": "object"
+          },
           "job_max_age_hours": {
             "title": "Job Max Age Hours",
             "type": "integer"
@@ -5112,13 +5169,6 @@
           "members_channel_url": {
             "title": "Members Channel Url",
             "type": "string"
-          },
-          "operator": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Operator",
-            "type": "object"
           },
           "price_was": {
             "additionalProperties": {
@@ -5140,13 +5190,6 @@
           "proxy_exits": {
             "title": "Proxy Exits",
             "type": "integer"
-          },
-          "socials": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Socials",
-            "type": "object"
           },
           "source_freshness_hours": {
             "additionalProperties": {
@@ -5184,10 +5227,6 @@
             "title": "Support Chat Enabled",
             "type": "integer"
           },
-          "support_email": {
-            "title": "Support Email",
-            "type": "string"
-          },
           "trial_days": {
             "title": "Trial Days",
             "type": "integer"
@@ -5199,11 +5238,10 @@
           "source_min_age_hours",
           "source_queries_per_cycle",
           "source_results_per_query",
-          "ats_companies_per_cycle",
-          "describe_per_cycle",
           "proxy_exits",
           "document_models",
           "claude_effort",
+          "gpt_effort",
           "document_keep_hours",
           "support_chat_enabled",
           "corpus_retention_days",
@@ -5211,8 +5249,6 @@
           "archive_copy",
           "archive_copy_every_days",
           "deleted_account_keep_days",
-          "support_email",
-          "operator",
           "email_digest_hour",
           "trial_days",
           "free_delay_hours",
@@ -5220,8 +5256,7 @@
           "pricing_cards",
           "pricing_lines",
           "price_was",
-          "members_channel_url",
-          "socials"
+          "members_channel_url"
         ],
         "title": "PlatformSettings",
         "type": "object"
@@ -6052,6 +6087,49 @@
             "title": "Efforts",
             "type": "array"
           },
+          "gpt_efforts": {
+            "default": [
+              "",
+              "low",
+              "medium",
+              "high"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Gpt Efforts",
+            "type": "array"
+          },
+          "models": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "default": {
+              "anthropic": [
+                "claude-haiku-5-5",
+                "claude-sonnet-5-5",
+                "claude-opus-5-5",
+                "claude-fable-5-2"
+              ],
+              "codex": [
+                "gpt-6.2-sol",
+                "gpt-6.2-astra",
+                "gpt-6.1-terra",
+                "gpt-6-luna"
+              ],
+              "openai": [
+                "gpt-6-luna",
+                "gpt-6.2-sol",
+                "gpt-6.2-astra",
+                "gpt-6.1-terra"
+              ]
+            },
+            "title": "Models",
+            "type": "object"
+          },
           "settings": {
             "$ref": "#/components/schemas/PlatformSettings"
           }
@@ -6284,9 +6362,6 @@
       },
       "SourceList": {
         "properties": {
-          "ats": {
-            "$ref": "#/components/schemas/AtsCeiling"
-          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/SourceRow"
@@ -6296,8 +6371,7 @@
           }
         },
         "required": [
-          "sources",
-          "ats"
+          "sources"
         ],
         "title": "SourceList",
         "type": "object"
@@ -12694,7 +12768,7 @@
     },
     "/socials": {
       "get": {
-        "description": "The site's places on social networks that have a link, for anybody, signed in or not (`socials`).",
+        "description": "The site's places on social networks that have a link, for anybody, signed in or not (`SOCIALS`).",
         "operationId": "socials_socials_get",
         "responses": {
           "200": {

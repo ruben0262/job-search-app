@@ -2034,7 +2034,7 @@ export interface paths {
         };
         /**
          * Socials
-         * @description The site's places on social networks that have a link, for anybody, signed in or not (`socials`).
+         * @description The site's places on social networks that have a link, for anybody, signed in or not (`SOCIALS`).
          */
         get: operations["socials_socials_get"];
         put?: never;
@@ -2715,13 +2715,6 @@ export interface components {
             /** Reply Id */
             reply_id: number;
         };
-        /** AtsCeiling */
-        AtsCeiling: {
-            /** Companies Held */
-            companies_held: number;
-            /** Companies Per Cycle */
-            companies_per_cycle: number;
-        };
         /**
          * AtsMeasured
          * @description How many CVs passed every ATS check in our own tests: said on the landing page as a share alone (owner,
@@ -2754,6 +2747,15 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+        };
+        /** BoardCount */
+        BoardCount: {
+            /** Ats */
+            ats: string;
+            /** Dead */
+            dead: number;
+            /** Live */
+            live: number;
         };
         /** Body_upload_documents_post */
         Body_upload_documents_post: {
@@ -3274,8 +3276,12 @@ export interface components {
         };
         /** Health */
         Health: {
+            /** Accounts New Day */
+            accounts_new_day: number;
             /** Alerts */
             alerts: components["schemas"]["HealthAlert"][];
+            /** Boards */
+            boards: components["schemas"]["BoardCount"][];
             /**
              * Checked At
              * Format: date-time
@@ -3289,8 +3295,16 @@ export interface components {
             disk_total_bytes: number;
             /** Disk Used Bytes */
             disk_used_bytes: number;
+            /** Jobs New Day */
+            jobs_new_day: number;
             /** Lanes */
             lanes: components["schemas"]["LaneDepth"][];
+            /** Last Found At */
+            last_found_at: string | null;
+            /** Paying */
+            paying: number;
+            /** Trialing */
+            trialing: number;
             /** Users Active */
             users_active: number;
             /** Users Total */
@@ -3307,6 +3321,8 @@ export interface components {
              * @enum {string}
              */
             severity: "page" | "warn";
+            /** Since */
+            since?: string | null;
             /** Text */
             text: string;
             /** User Email */
@@ -3990,8 +4006,6 @@ export interface components {
             };
             /** Archive Copy Every Days */
             archive_copy_every_days: number;
-            /** Ats Companies Per Cycle */
-            ats_companies_per_cycle: number;
             /** Claude Effort */
             claude_effort: {
                 [key: string]: string;
@@ -4000,8 +4014,6 @@ export interface components {
             corpus_retention_days: number;
             /** Deleted Account Keep Days */
             deleted_account_keep_days: number;
-            /** Describe Per Cycle */
-            describe_per_cycle: number;
             /** Document Keep Hours */
             document_keep_hours: number;
             /** Document Models */
@@ -4014,14 +4026,14 @@ export interface components {
             email_digest_hour: number;
             /** Free Delay Hours */
             free_delay_hours: number;
+            /** Gpt Effort */
+            gpt_effort: {
+                [key: string]: string;
+            };
             /** Job Max Age Hours */
             job_max_age_hours: number;
             /** Members Channel Url */
             members_channel_url: string;
-            /** Operator */
-            operator: {
-                [key: string]: string;
-            };
             /** Price Was */
             price_was: {
                 [key: string]: number;
@@ -4036,10 +4048,6 @@ export interface components {
             };
             /** Proxy Exits */
             proxy_exits: number;
-            /** Socials */
-            socials: {
-                [key: string]: string;
-            };
             /** Source Freshness Hours */
             source_freshness_hours: {
                 [key: string]: number;
@@ -4060,8 +4068,6 @@ export interface components {
             starter_delay_hours: number;
             /** Support Chat Enabled */
             support_chat_enabled: number;
-            /** Support Email */
-            support_email: string;
             /** Trial Days */
             trial_days: number;
         };
@@ -4379,6 +4385,42 @@ export interface components {
              *     ]
              */
             efforts: string[];
+            /**
+             * Gpt Efforts
+             * @default [
+             *       "",
+             *       "low",
+             *       "medium",
+             *       "high"
+             *     ]
+             */
+            gpt_efforts: string[];
+            /**
+             * Models
+             * @default {
+             *       "anthropic": [
+             *         "claude-haiku-5-5",
+             *         "claude-sonnet-5-5",
+             *         "claude-opus-5-5",
+             *         "claude-fable-5-2"
+             *       ],
+             *       "codex": [
+             *         "gpt-6.2-sol",
+             *         "gpt-6.2-astra",
+             *         "gpt-6.1-terra",
+             *         "gpt-6-luna"
+             *       ],
+             *       "openai": [
+             *         "gpt-6-luna",
+             *         "gpt-6.2-sol",
+             *         "gpt-6.2-astra",
+             *         "gpt-6.1-terra"
+             *       ]
+             *     }
+             */
+            models: {
+                [key: string]: string[];
+            };
             settings: components["schemas"]["PlatformSettings"];
         };
         /** SignInCancel */
@@ -4461,7 +4503,6 @@ export interface components {
         };
         /** SourceList */
         SourceList: {
-            ats: components["schemas"]["AtsCeiling"];
             /** Sources */
             sources: components["schemas"]["SourceRow"][];
         };

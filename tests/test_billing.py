@@ -1281,3 +1281,27 @@ def test_without_the_discord_application_only_joining_is_offered(db, http, monke
     sign_in(http, person(db))
     assert http.get("/discord").json() == {"available": False, "name": None}
     assert http.post("/discord/link").status_code == 503
+
+
+def test_the_operators_are_told_when_a_membership_starts_is_paid_fails_and_ends(db, http, fake):
+    """Owner, 2026-12-05: "a notification system for admins, for when new subs arrive". Told once a change,
+    however many of Stripe's events carry it."""
+    from libs.db.models import UserNotification
+
+    operator = person(db, email=ADMIN)
+    member = person(db, stripe_customer_id="cus_9")
+    fake.customers["cus_9"] = {"id": "cus_9", "object": "customer"}
+    subscription = fake.subscribe("cus_9", "trialing", trial_end=int(time.time()) + 7 * DAY)
+    event = {"object": "subscription", "id": "sub_1", "customer": "cus_9"}
+
+    for status in ("trialing", "trialing", "active", "past_due", "canceled"):
+        subscription.update(status=status)
+        deliver(http, "customer.subscription.updated", event)
+
+    told = [(row["event"], row["body"]) for row in
+            db[UserNotification.COLLECTION].find({"user_id": operator.id}).sort("created_at", 1)]
+    assert told == [("admin.new_member", f"{member.email}, Member, trial started"),
+                    ("admin.new_member", f"{member.email}, Member, trial ended, now paying"),
+                    ("admin.payment_failed", f"{member.email}, Member"),
+                    ("admin.member_left", f"{member.email}, Member")]
+    assert not db[UserNotification.COLLECTION].count_documents({"user_id": member.id})

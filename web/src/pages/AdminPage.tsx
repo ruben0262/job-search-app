@@ -6,9 +6,8 @@ import { keep, peek, readAhead, useKept } from "../kept";
 import { standingWord } from "../membership";
 import { AdminStorage } from "./AdminStorage";
 import { AdminSubscriptions } from "./AdminSubscriptions";
-import { BinIcon, Error, Field, Prompt, useAction } from "../ui";
+import { BinIcon, Error, Prompt, useAction } from "../ui";
 import { JobsByCountry } from "./AdminCountries";
-import { NETWORKS } from "../socials";
 import { go } from "../route";
 import { day } from "../time";
 
@@ -22,33 +21,19 @@ type StageDetail = Schema<"StageDetail">;
 type LatencyReport = Schema<"LatencyReport">;
 type PipelineReport = Schema<"PipelineReport">;
 type SourceFound = Schema<"SourceFound">;
-type Settings = Schema<"PlatformSettings">;
+type SettingsNow = Schema<"SettingsNow">;
 type Source = Schema<"SourceRow">;
-type AtsInfo = Schema<"AtsCeiling">;
 type CorpusPage = Schema<"CorpusPage">;
 
-/** The legal details, in the order the Terms name them (`libs.settings.OPERATOR_FIELDS`). */
-const OPERATOR: [string, string][] = [
-  ["name", "Name: the company, or yours as a sole trader"],
-  ["address", "Registered address"],
-  ["registration", "Registration number"],
-  ["tax_number", "Tax or VAT number"],
-  ["phone", "Phone number"],
-  ["hosting", "Hosting provider: its name, address and email"],
-];
-
 /** What each provider and each thing written is called here; the lists themselves are the server's. */
-const PROVIDER_NAMES: Record<string, string> = {
-  anthropic: "Claude", codex: "ChatGPT", openai: "OpenAI key", gemini: "Gemini",
-};
+const PROVIDER_NAMES: Record<string, string> = { anthropic: "Claude", codex: "ChatGPT", openai: "OpenAI key" };
 const WRITTEN_NAMES: Record<string, string> = { cv: "CV", cover: "Cover letter", chat: "Help chat" };
 
-
-
-/** The four questions an operator arrives with, in the order they ask them. */
+/** The questions an operator arrives with, in the order they ask them. */
 const TABS: [Tab, string][] = [
   ["health", "Health"],
   ["settings", "Settings"],
+  ["ai", "AI"],
   ["corpus", "Corpus"],
   ["pipeline", "Pipeline"],
   ["latency", "Latency"],
@@ -59,9 +44,27 @@ const TABS: [Tab, string][] = [
   ["messages", "Messages"],
 ];
 
-type Tab = "health" | "settings" | "corpus" | "pipeline" | "latency" | "storage" | "accounts" | "subscriptions"
-  | "outcomes" | "messages";
+type Tab = "health" | "settings" | "ai" | "corpus" | "pipeline" | "latency" | "storage" | "accounts"
+  | "subscriptions" | "outcomes" | "messages";
 
+/** The platform-wide settings, each one line and a dropdown: the key, its name, a line on it, its choices,
+ * and how a choice is said. Whatever is set is offered too, so a value chosen before these still shows. */
+const PLATFORM: [string, string, string, number[], (n: number) => string][] = [
+  ["job_max_age_hours", "Job shelf life", "How old a job may be and still be shown.",
+   [6, 12, 24, 36, 48, 72, 96, 168, 336, 504, 720], (h) => (h < 48 ? `${h} hours` : `${h / 24} days`)],
+  ["proxy_exits", "Proxy addresses", "LinkedIn pages read at once, one an address. Match the proxy.",
+   [1, 2, 3, 4, 5, 6, 7, 8, 10, 12], String],
+  ["corpus_retention_days", "Jobs kept for", "Then archived. At least the shelf life.",
+   [7, 10, 15, 21, 30, 60, 90], (n) => `${n} days`],
+  ["archive_batch", "Jobs archived a run", "More catches up sooner; 5,000 take about 35 s.",
+   [1000, 2000, 5000, 10000, 20000], (n) => n.toLocaleString()],
+  ["deleted_account_keep_days", "Deleted accounts listed for", "The Privacy Policy says this number.",
+   [7, 14, 30, 60, 90], (n) => `${n} days`],
+  ["document_keep_hours", "Documents kept for", "A CV or letter waiting to be downloaded.",
+   [1, 6, 24], (n) => (n === 1 ? "1 hour" : `${n} hours`)],
+  ["email_digest_hour", "Daily email at", "In each person's own time.",
+   [6, 7, 8, 9, 10, 12, 18], (n) => `${n}:00`],
+];
 
 /**
  * How long since an account did anything, in the unit an operator judges on.
@@ -77,6 +80,9 @@ function lastActive(iso: string | null): string {
   return days === 1 ? "1 day" : `${days} days`;
 }
 
+/** How long ago, as `minutes` says a span. */
+const ago = (iso: string) => `${minutes((Date.now() - new Date(iso).getTime()) / 60_000)} ago`;
+
 /** What Admin reads as it opens, as `kept.ts` keeps it: read ahead when an admin's pointer reaches its link
  * (`App.tsx`), so it opens drawn. Each tab reads its own when it is opened. All of it, with the Corpus and
  * Latency tabs' first pages, was read on every page an admin loaded: eight reads, the heaviest two for tabs
@@ -90,95 +96,35 @@ export function AdminPage({ tab: asked }: { tab: string }) {
   // the page waited for all four, the slowest 2.7 s (2026-11-03).
   const kept = {
     health: useKept<Health>("/admin/health"),
-    settings: useKept<Schema<"SettingsNow">>("/admin/settings"),
+    settings: useKept<SettingsNow>("/admin/settings"),
     sources: useKept<Schema<"SourceList">>("/admin/sources"),
   };
   const health = kept.health.data;
-  const settings = kept.settings.data?.settings ?? null;
-  const efforts = kept.settings.data?.efforts ?? [];
+  const offered = kept.settings.data;
+  const settings = offered?.settings ?? null;
   const sources = kept.sources.data?.sources ?? null;
-  const ats = kept.sources.data?.ats ?? null;
   const setHealth = (next: Health) => kept.health.set(() => next);
-  const setSettings = (next: Settings) =>
-    kept.settings.set((now) => ({ efforts: now?.efforts ?? [], settings: next }));
   const setSources = (change: (rows: Source[] | null) => Source[] | null) =>
     kept.sources.set((now) => now && { ...now, sources: change(now.sources) ?? now.sources });
-  const setAts = (change: (row: AtsInfo | null) => AtsInfo | null) =>
-    kept.sources.set((now) => now && { ...now, ats: change(now.ats) ?? now.ats });
   const tab = TABS.find(([key]) => key === asked)?.[0] ?? "health";
   const failed = kept.health.failed && !health;
 
-  // One source, one number.
-  const savePlatform = useAction(async (key: string, value: number) => {
-    const body = await api.put<Schema<"SettingsNow">>(`/admin/settings/${key}`, { value });
-    setSettings(body.settings);
-  });
+  // Every setting is saved the same way, and the answer is every setting as it now is.
+  const put = async (key: string, value: unknown) => {
+    const body = await api.put<SettingsNow>(`/admin/settings/${key}`, { value });
+    kept.settings.set((now) => now && { ...now, settings: body.settings });
+  };
+  const save = useAction(put);
 
-  const saveAddress = useAction(async (value: string) => {
-    if (!value || value === settings?.support_email) return;
-    const body = await api.put<Schema<"SettingsNow">>("/admin/settings/support_email", { value });
-    setSettings(body.settings);
+  // One source's value in one of the per-source settings, written onto its row too.
+  const saveSource = useAction(async (key: string, field: keyof Source, name: string, value: number) => {
+    await put(key, { ...((settings as Record<string, object> | null)?.[key] ?? {}), [name]: value });
+    setSources((rows) => rows?.map((row) => (row.name === name ? { ...row, [field]: value } : row)) ?? rows);
   });
-
-  const saveSocial = useAction(async (network: string, value: string) => {
-    if (!settings || value === (settings.socials[network] ?? "")) return;
-    const body = await api.put<Schema<"SettingsNow">>("/admin/settings/socials",
-      { value: { ...settings.socials, [network]: value } });
-    setSettings(body.settings);
-  });
-
-  const saveOperator = useAction(async (field: string, value: string) => {
-    if (!settings || value === (settings.operator[field] ?? "")) return;
-    const body = await api.put<Schema<"SettingsNow">>("/admin/settings/operator",
-      { value: { ...settings.operator, [field]: value } });
-    setSettings(body.settings);
-  });
-
-  const saveResults = useAction(async (name: string, value: number) => {
-    const next = { ...(settings?.source_results_per_query ?? {}), [name]: value };
-    const body = await api.put<Schema<"SettingsNow">>(
-      "/admin/settings/source_results_per_query", { value: next });
-    setSettings(body.settings);
-    setSources((rows) =>
-      rows?.map((row) => (row.name === name ? { ...row, results_per_query: value } : row)) ?? rows);
-  });
-
-  const saveAtsCompanies = useAction(async (value: number) => {
-    const body = await api.put<Schema<"SettingsNow">>(
-      "/admin/settings/ats_companies_per_cycle", { value });
-    setSettings(body.settings);
-    setAts((row) => (row ? { ...row, companies_per_cycle: value } : row));
-  });
-
-  const saveQueries = useAction(async (name: string, value: number) => {
-    const next = { ...(settings?.source_queries_per_cycle ?? {}), [name]: value };
-    const body = await api.put<Schema<"SettingsNow">>(
-      "/admin/settings/source_queries_per_cycle", { value: next });
-    setSettings(body.settings);
-    setSources((rows) =>
-      rows?.map((row) => (row.name === name ? { ...row, queries_per_cycle: value } : row)) ?? rows);
-  });
-
-  const saveFreshness = useAction(async (name: string, hours: number) => {
-    const next = { ...(settings?.source_freshness_hours ?? {}), [name]: hours };
-    const body = await api.put<Schema<"SettingsNow">>(
-      "/admin/settings/source_freshness_hours", { value: next });
-    setSettings(body.settings);
-    setSources((rows) => rows?.map((row) => (row.name === name ? { ...row, hours } : row)) ?? rows);
-  });
-
-  // The other half of the same question, and it had no control until 2026-08-09: `fresh` is how
-  // far back the source is asked, `keep` is how long what it returned stays deliverable. Setting
-  // the first without the second meant an operator could widen a window, watch rows arrive, and
-  // never learn that a floor they could not see was discarding them.
-  const saveMinAge = useAction(async (name: string, hours: number) => {
-    const next = { ...(settings?.source_min_age_hours ?? {}), [name]: hours };
-    const body = await api.put<Schema<"SettingsNow">>(
-      "/admin/settings/source_min_age_hours", { value: next });
-    setSettings(body.settings);
-    setSources((rows) =>
-      rows?.map((row) => (row.name === name ? { ...row, min_age_hours: hours } : row)) ?? rows);
-  });
+  const saveResults = {
+    busy: saveSource.busy,
+    run: (name: string, value: number) => saveSource.run("source_results_per_query", "results_per_query", name, value),
+  };
 
   // The alert key is `dead_letter:<lane>`.
   const discardDead = useAction(async (lane: string) => {
@@ -187,27 +133,7 @@ export function AdminPage({ tab: asked }: { tab: string }) {
     setHealth(fresh);
   });
 
-  // One provider's model for one thing written, saved when the field is left.
-  const saveModel = useAction(async (kind: string, provider: string, model: string) => {
-    const now = settings?.document_models ?? {};
-    if (!model || model === now[kind]?.[provider]) return;
-    const next = { ...now, [kind]: { ...now[kind], [provider]: model } };
-    const body = await api.put<Schema<"SettingsNow">>(
-      "/admin/settings/document_models", { value: next });
-    setSettings(body.settings);
-  });
-
-  const saveEffort = useAction(async (kind: string, level: string) => {
-    const next = { ...(settings?.claude_effort ?? {}), [kind]: level };
-    const body = await api.put<Schema<"SettingsNow">>("/admin/settings/claude_effort", { value: next });
-    setSettings(body.settings);
-  });
-
-  const saveMaxAge = useAction(async (hours: number) => {
-    const body = await api.put<Schema<"SettingsNow">>(
-      "/admin/settings/job_max_age_hours", { value: hours });
-    setSettings(body.settings);
-  });
+  const busy = save.busy || saveSource.busy;
 
   // Each tab draws as soon as its own read is back. Every one of them waited for the health read and the
   // whole account list, the two slowest, whichever tab was asked for (2026-11-20).
@@ -240,128 +166,114 @@ export function AdminPage({ tab: asked }: { tab: string }) {
         ))}
       </nav>
 
+      {/* The platform at a glance (owner, 2026-12-05: "a proper page for health ... easy to understand"). */}
       {tab !== "health" ? null : !health ? (
         <p className={failed ? "error" : "muted"}>{failed ? "Could not read the platform state." : "Loading…"}</p>
       ) : (
         <>
-      {/* What needs a person. */}
-      {health.alerts.length === 0 ? (
-        <p className="muted">Nothing needs a person right now.</p>
-      ) : (
-        <div style={{ marginBottom: "2rem" }}>
-          {health.alerts.map((alert) => (
-            <div key={alert.key} className={`banner ${alert.severity === "page" ? "error" : "warning"}`}
-                 style={{ marginBottom: "0.6rem" }}>
-              {/* Only the dead-letter alert is dismissable. */}
-              {alert.key.startsWith("dead_letter") ? (
-                <button className="alert-dismiss" disabled={discardDead.busy}
-                        title="Discard these dead-lettered jobs. The failure is written to the log first."
-                        onClick={() => void discardDead.run(alert.key.split(":")[1] ?? "")}>
-                  ×
-                </button>
-              ) : null}
-              <strong>{alert.severity === "page" ? "Needs you now" : "Needs you today"}</strong>
-              {alert.user_email ? <span className="muted"> · {alert.user_email}</span> : null}
-              <br />
-              {alert.text}
-              <br />
-              <span className="small muted">{alert.action}</span>
+          {health.alerts.length === 0 ? (
+            <p className="banner info">All well: nothing needs you.</p>
+          ) : (
+            <div style={{ marginBottom: "1.5rem" }}>
+              {health.alerts.map((alert) => (
+                <div key={alert.key} className={`banner ${alert.severity === "page" ? "error" : "warning"}`}
+                     style={{ marginBottom: "0.6rem" }}>
+                  {/* Only the dead-letter alert is dismissable. */}
+                  {alert.key.startsWith("dead_letter") ? (
+                    <button className="alert-dismiss" disabled={discardDead.busy}
+                            title="Discard these dead-lettered jobs. The failure is written to the log first."
+                            onClick={() => void discardDead.run(alert.key.split(":")[1] ?? "")}>
+                      ×
+                    </button>
+                  ) : null}
+                  <strong>{alert.text}</strong>
+                  {alert.user_email ? <span className="muted"> · {alert.user_email}</span> : null}
+                  <br />
+                  <span className="small muted">
+                    {alert.action}{alert.since ? ` · since ${ago(alert.since)}` : ""}
+                  </span>
+                </div>
+              ))}
+              <Error>{discardDead.error}</Error>
             </div>
-          ))}
-          <Error>{discardDead.error}</Error>
-        </div>
-      )}
+          )}
 
-      <dl className="stats">
-        <Stat value={health.corpus_rows.toLocaleString()} label="corpus rows" />
-        <Stat value={`${health.users_active}/${health.users_total}`} label="active users" />
-        <Stat value={gigabytes(health.database_bytes)} label="database" />
-        <Stat
-          value={`${gigabytes(health.disk_used_bytes)} of ${gigabytes(health.disk_total_bytes)}`}
-          label={`disk used, ${Math.round((100 * health.disk_used_bytes) / Math.max(health.disk_total_bytes, 1))}%`}
-        />
-      </dl>
+          <dl className="stats">
+            <Stat value={health.users_total.toLocaleString()}
+                  label={`accounts · ${health.users_active.toLocaleString()} active · ${health.accounts_new_day} new in 24h`} />
+            <Stat value={health.paying.toLocaleString()} label={`paying · ${health.trialing} on trial`} />
+            <Stat value={health.corpus_rows.toLocaleString()}
+                  label={`jobs · ${health.jobs_new_day.toLocaleString()} new in 24h`} />
+            <Stat value={health.last_found_at ? ago(health.last_found_at) : "never"} label="last job found" />
+            <Stat value={`${Math.round((100 * health.disk_used_bytes) / Math.max(health.disk_total_bytes, 1))}%`}
+                  label={`disk · ${gigabytes(health.disk_used_bytes)} of ${gigabytes(health.disk_total_bytes)}`} />
+            <Stat value={gigabytes(health.database_bytes)} label="database" />
+          </dl>
 
-      {/* Here, under the numbers, from Corpus (owner, 2026-12-02). */}
-      <div style={{ marginTop: "2.5rem" }}><JobsByCountry /></div>
+          <div style={{ marginTop: "2.5rem" }}><JobsByCountry /></div>
 
-      <h2 style={{ marginTop: "2.5rem" }}>Queue</h2>
-      <div className="table-scroll"><table>
-        <thead>
-          <tr>
-            <th>Lane</th>
-            <th>Ready</th>
-            <th>Claimed</th>
-            <th>Dead</th>
-            <th>Oldest</th>
-          </tr>
-        </thead>
-        <tbody>
-          {health.lanes.map((lane) => (
-            <tr key={lane.lane}>
-              <td>{lane.lane}</td>
-              <td className="num">{lane.ready}</td>
-              <td className="num">{lane.claimed}</td>
-              {/* Dead letters are the only number here worth a colour: everything else is a reading. */}
-              <td className="num" style={lane.dead ? { color: "var(--danger)" } : undefined}>
-                {lane.dead}
-              </td>
-              <td className="num job-sub">
-                {lane.oldest_ready_min ? `${Math.round(lane.oldest_ready_min)}m` : "—"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table></div>
+          {/* The boards held, in place of the setting that said how many a run reads: all of them. */}
+          <h2>Company boards</h2>
+          <div className="table-scroll"><table>
+            <thead><tr><th>ATS</th><th className="num">Live</th><th className="num">Dead</th></tr></thead>
+            <tbody>
+              {health.boards.map((row) => (
+                <tr key={row.ats}>
+                  <td>{row.ats}</td>
+                  <td className="num">{row.live.toLocaleString()}</td>
+                  <td className="num muted">{row.dead.toLocaleString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+
+          <h2 style={{ marginTop: "2.5rem" }}>Queue</h2>
+          <div className="table-scroll"><table>
+            <thead>
+              <tr><th>Lane</th><th>Ready</th><th>Claimed</th><th>Dead</th><th>Oldest</th></tr>
+            </thead>
+            <tbody>
+              {health.lanes.map((lane) => (
+                <tr key={lane.lane}>
+                  <td>{lane.lane}</td>
+                  <td className="num">{lane.ready}</td>
+                  <td className="num">{lane.claimed}</td>
+                  {/* Dead letters are the only number here worth a colour: everything else is a reading. */}
+                  <td className="num" style={lane.dead ? { color: "var(--danger)" } : undefined}>{lane.dead}</td>
+                  <td className="num job-sub">
+                    {lane.oldest_ready_min ? `${Math.round(lane.oldest_ready_min)}m` : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
         </>
       )}
 
-      {tab === "settings" ? <>      {/* **What the operator owns.** Freshness and cadence stopped being user preferences on
-          2026-08-01: the product streams the newest postings, so both are properties of what it is
-          rather than choices. Per source, because sites differ in how fast they list. */}
-      {settings ? (
+      {/* One line a setting (owner, 2026-12-05: "simple one or two liners"). What a person writes with is under AI;
+          the support address, social links and legal details are in the code (`libs.settings`, `libs.legal`). */}
+      {tab === "settings" && settings ? (
         <div className="card" style={{ marginBottom: "1.5rem" }}>
-          <h2 style={{ marginTop: 0 }}>Platform settings</h2>
-
-
-          <label className="label" htmlFor="maxage" style={{ marginTop: "1.5rem" }}>
-            Job shelf life
-          </label>
-          <span className="hint">
-            How old a posting may be and still be scored and sent. The only age check between the
-            corpus and a feed — shorter means fresher cards and a thinner feed, longer means a
-            posting keeps its chance to be sent while the queue drains.
-          </span>
-          <select
-            id="maxage"
-            value={settings.job_max_age_hours}
-            disabled={saveMaxAge.busy}
-            onChange={(event) => void saveMaxAge.run(Number(event.target.value))}
-            style={{ maxWidth: "18rem" }}
-          >
-            {/* Whatever is set is offered, so a value chosen before these options still shows. */}
-            {[...new Set([6, 12, 24, 36, 48, 72, 96, 168, 336, 504, 720, settings.job_max_age_hours])]
-              .sort((a, b) => a - b).map((hours) => (
-              <option key={hours} value={hours}>
-                {hours < 48 ? `${hours} hours` : `${hours / 24} days`}
-              </option>
-            ))}
-          </select>
-          <Error>{saveMaxAge.error}</Error>
+          {PLATFORM.map(([key, label, hint, options, say]) => {
+            const value = settings[key as keyof typeof settings] as number;
+            return (
+              <Fragment key={key}>
+                <label className="label" htmlFor={key} style={{ marginTop: "1.2rem" }}>{label}</label>
+                <span className="hint">{hint}</span>
+                <select id={key} value={value} disabled={busy} style={{ maxWidth: "12rem" }}
+                        onChange={(event) => void save.run(key, Number(event.target.value))}>
+                  {choices(options, value).map((n) => <option key={n} value={n}>{say(n)}</option>)}
+                </select>
+              </Fragment>
+            );
+          })}
+          <Error>{save.error}</Error>
 
           <p className="label" style={{ marginTop: "1.5rem" }}>Per source</p>
           <span className="hint">
-            <strong>Keep</strong> is how long a posting from that source stays deliverable once
-            it is in the corpus, and it is the floor the global window cannot push below: at six
-            hours globally, fifteen of seventeen sources returned nothing at all, because a board
-            that publishes a few times a day has nothing posted in the last six.{" "}
-            <strong>Freshness</strong> is how recent a posting must be to qualify. LinkedIn lists
-            within minutes; a company board is reached whenever our token list gets there, so the
-            same window would keep 2% of it. No source is asked for a word: each is read whole.{" "}
-            <strong>Calls</strong> is for Adzuna alone, metered by the call: how many countries a run
-            reads, each at its newest.
+            Fresh: how new a job must be. Keep: the least time it is shown. Calls: Adzuna&apos;s countries a run.
           </span>
-          <Error>{saveFreshness.error ?? saveMinAge.error ?? saveQueries.error}</Error>
+          <Error>{saveSource.error}</Error>
           <div className="sources">
             <div className="source-row source-head">
               <span className="source-name">source</span>
@@ -373,24 +285,16 @@ export function AdminPage({ tab: asked }: { tab: string }) {
             {(sources ?? []).map((source) => (
               <div key={source.name} className="source-row">
                 <span className="source-name">{source.name}</span>
-                <select
-                  value={source.hours}
-                  disabled={saveFreshness.busy}
-                  aria-label={`${source.name} freshness`}
-                  onChange={(event) =>
-                    void saveFreshness.run(source.name, Number(event.target.value))}
-                >
+                <select value={source.hours} disabled={busy} aria-label={`${source.name} freshness`}
+                        onChange={(event) => void saveSource.run(
+                          "source_freshness_hours", "hours", source.name, Number(event.target.value))}>
                   {choices([1, 2, 4, 6, 12, 24, 48, 72, 168], source.hours).map((hours) => (
                     <option key={hours} value={hours}>{hours}h</option>
                   ))}
                 </select>
-                <select
-                  value={source.min_age_hours}
-                  disabled={saveMinAge.busy}
-                  aria-label={`${source.name} keep`}
-                  onChange={(event) =>
-                    void saveMinAge.run(source.name, Number(event.target.value))}
-                >
+                <select value={source.min_age_hours} disabled={busy} aria-label={`${source.name} keep`}
+                        onChange={(event) => void saveSource.run(
+                          "source_min_age_hours", "min_age_hours", source.name, Number(event.target.value))}>
                   {choices([1, 2, 4, 6, 12, 24, 48, 72, 168], source.min_age_hours).map((hours) => (
                     <option key={hours} value={hours}>{hours}h</option>
                   ))}
@@ -399,12 +303,9 @@ export function AdminPage({ tab: asked }: { tab: string }) {
                 {source.queries_per_cycle === null ? (
                   <span className="muted">—</span>
                 ) : (
-                  <select
-                    value={source.queries_per_cycle}
-                    disabled={saveQueries.busy}
-                    aria-label={`${source.name} calls a run`}
-                    onChange={(event) => void saveQueries.run(source.name, Number(event.target.value))}
-                  >
+                  <select value={source.queries_per_cycle} disabled={busy} aria-label={`${source.name} calls a run`}
+                          onChange={(event) => void saveSource.run(
+                            "source_queries_per_cycle", "queries_per_cycle", source.name, Number(event.target.value))}>
                     {choices([1, 2, 3, 4, 6, 8, 12], source.queries_per_cycle).map((n) => (
                       <option key={n} value={n}>{n}</option>
                     ))}
@@ -414,292 +315,78 @@ export function AdminPage({ tab: asked }: { tab: string }) {
               </div>
             ))}
           </div>
+        </div>
+      ) : null}
 
-          {/* The ATS ceiling, with the number it is a ceiling on. */}
-          {ats ? (
-            <>
-              <p className="label" style={{ marginTop: "1.5rem" }}>Company boards per cycle</p>
-              <span className="hint">
-                The ATS family polls one company board at a time. We hold{" "}
-                <strong>{ats.companies_held.toLocaleString()}</strong> company tokens, collected
-                automatically from apply links we have seen. A cycle that polls fewer than we hold
-                reaches the rest on later cycles; “Every company” polls them all on every cycle.
-              </span>
-              <div className="row" style={{ marginTop: "0.6rem", alignItems: "center" }}>
-                <select
-                  value={ats.companies_per_cycle}
-                  disabled={saveAtsCompanies.busy}
-                  aria-label="ATS company boards per cycle"
-                  onChange={(event) => void saveAtsCompanies.run(Number(event.target.value))}
-                  style={{ maxWidth: "10rem" }}
-                >
-                  {choices([0, 100, 200, 400, 800, 1500, 3000], ats.companies_per_cycle).map((n) => (
-                    <option key={n} value={n}>{n === 0 ? "Every company" : n.toLocaleString()}</option>
-                  ))}
-                </select>
-                <span className={ats.companies_per_cycle > 0 && ats.companies_held > ats.companies_per_cycle
-                  ? "small behind" : "small muted"}>
-                  of {ats.companies_held.toLocaleString()} held
-                </span>
-              </div>
-              <Error>{saveAtsCompanies.error}</Error>
-            </>
-          ) : null}
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Descriptions fetched per cycle</p>
-          <span className="hint">
-            For the boards other than LinkedIn: a job with no description has only its title to match.
-            LinkedIn&apos;s are fetched for the rest of each pass, as many at once as the proxy has
-            addresses (below).
-          </span>
-          <select
-            value={settings.describe_per_cycle}
-            disabled={savePlatform.busy}
-            aria-label="Descriptions fetched per cycle"
-            onChange={(event) =>
-              void savePlatform.run("describe_per_cycle", Number(event.target.value))}
-            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
-          >
-            {[50, 100, 200, 400, 800].map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Proxy addresses</p>
-          <span className="hint">
-            How many addresses the site proxy sends from. LinkedIn is read this many pages at once, one
-            from each address. Set it to what the proxy has: more gets pages refused, fewer leaves
-            addresses idle and LinkedIn&apos;s jobs waiting longer for their text.
-          </span>
-          <select
-            value={settings.proxy_exits}
-            disabled={savePlatform.busy}
-            aria-label="Proxy addresses"
-            onChange={(event) => void savePlatform.run("proxy_exits", Number(event.target.value))}
-            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
-          >
-            {[...new Set([1, 2, 3, 4, 5, 6, 7, 8, 10, 12, settings.proxy_exits])]
-              .sort((a, b) => a - b)
-              .map((n) => (
-                <option key={n} value={n}>{n}</option>
-              ))}
-          </select>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Jobs kept for</p>
-          <span className="hint">
-            How long a job stays before it is moved to the archive file, compressed. Keep it at least
-            the job shelf life above: a job archived sooner leaves everybody&apos;s list then. A job
-            somebody applied to, or wrote a cover letter for, stays in their Applied list whatever this
-            says.
-          </span>
-          <select
-            value={settings.corpus_retention_days}
-            disabled={savePlatform.busy}
-            aria-label="Jobs kept for"
-            onChange={(event) =>
-              void savePlatform.run("corpus_retention_days", Number(event.target.value))}
-            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
-          >
-            {/* Whatever is set is offered, so a value chosen before these options still shows. */}
-            {[...new Set([7, 10, 15, 21, 30, 60, 90, settings.corpus_retention_days])]
-              .sort((a, b) => a - b)
-              .map((n) => (
-                <option key={n} value={n}>{n} days</option>
-              ))}
-          </select>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Jobs archived per harvest run</p>
-          <span className="hint">
-            How many jobs past their keep each harvest run writes to the archive and takes out of the database. More
-            catches up sooner after the keep is shortened, and makes each run longer: 5,000 took about 35 seconds.
-          </span>
-          <select
-            value={settings.archive_batch}
-            disabled={savePlatform.busy}
-            aria-label="Jobs archived per harvest run"
-            onChange={(event) => void savePlatform.run("archive_batch", Number(event.target.value))}
-            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
-          >
-            {[...new Set([1000, 2000, 5000, 10000, 20000, settings.archive_batch])]
-              .sort((a, b) => a - b)
-              .map((n) => (
-                <option key={n} value={n}>{n.toLocaleString()}</option>
-              ))}
-          </select>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Deleted accounts listed for</p>
-          <span className="hint">
-            How long Accounts still lists an account after it is deleted (its address, plan and when it went),
-            before the database erases that too. The Privacy Policy says this number. A change counts for accounts
-            deleted after it.
-          </span>
-          <select
-            value={settings.deleted_account_keep_days}
-            disabled={savePlatform.busy}
-            aria-label="Deleted accounts listed for"
-            onChange={(event) =>
-              void savePlatform.run("deleted_account_keep_days", Number(event.target.value))}
-            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
-          >
-            {[...new Set([7, 14, 30, 60, 90, settings.deleted_account_keep_days])]
-              .sort((a, b) => a - b)
-              .map((n) => (
-                <option key={n} value={n}>{n} days</option>
-              ))}
-          </select>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Built documents kept for</p>
-          <span className="hint">
-            How long a CV or cover letter waits to be downloaded before it is deleted (D9). Longer
-            lets a person come back for it; shorter keeps less of anybody&apos;s CV on this server.
-          </span>
-          <select
-            value={settings.document_keep_hours}
-            disabled={savePlatform.busy}
-            aria-label="Built documents kept for"
-            onChange={(event) =>
-              void savePlatform.run("document_keep_hours", Number(event.target.value))}
-            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
-          >
-            {[1, 6, 24].map((n) => (
-              <option key={n} value={n}>{n === 1 ? "1 hour" : `${n} hours`}</option>
-            ))}
-          </select>
-          <Error>{savePlatform.error}</Error>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>AI models</p>
-          <span className="hint">
-            The model each provider writes with, on an API key or a sign-in: a CV, a cover letter, and the
-            help chat&apos;s answers. The prompts were measured on Claude Haiku and ChatGPT&apos;s Sol; other
-            models run them unmeasured. A name the provider does not know fails everything it writes.
-          </span>
+      {/* What a person's documents and the help chat are written with (owner, 2026-12-05: "the models that are
+          available as dropdowns, or how hard claude or gpt thinks"). */}
+      {tab === "ai" && settings && offered ? (
+        <div className="card" style={{ marginBottom: "1.5rem" }}>
+          <p className="label" style={{ marginTop: 0 }}>Models</p>
+          <span className="hint">The prompts are measured on Claude Haiku and ChatGPT&apos;s Sol.</span>
           <div className="table-scroll"><table>
             <thead>
               <tr>
-                <th>Provider</th>
-                {Object.keys(settings.document_models).map((kind) => (
-                  <th key={kind}>{WRITTEN_NAMES[kind] ?? kind}</th>
-                ))}
+                <th />
+                {Object.keys(settings.document_models).map((kind) => <th key={kind}>{WRITTEN_NAMES[kind] ?? kind}</th>)}
               </tr>
             </thead>
             <tbody>
-              {Object.keys(settings.document_models.cv ?? {}).map((provider) => (
+              {Object.entries(offered.models).map(([provider, names]) => (
                 <tr key={provider}>
                   <td>{PROVIDER_NAMES[provider] ?? provider}</td>
                   {Object.entries(settings.document_models).map(([kind, models]) => (
                     <td key={kind}>
-                      <input
-                        defaultValue={models[provider]}
-                        aria-label={`${PROVIDER_NAMES[provider] ?? provider}, ${WRITTEN_NAMES[kind] ?? kind}`}
-                        disabled={saveModel.busy}
-                        onBlur={(event) => void saveModel.run(kind, provider, event.target.value.trim())}
-                        style={{ maxWidth: "12rem" }}
-                      />
+                      <select value={models[provider]} disabled={busy}
+                              aria-label={`${PROVIDER_NAMES[provider] ?? provider}, ${WRITTEN_NAMES[kind] ?? kind}`}
+                              onChange={(event) => void save.run("document_models", {
+                                ...settings.document_models, [kind]: { ...models, [provider]: event.target.value } })}>
+                        {[...new Set([models[provider] ?? "", ...names])].map((name) => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
                     </td>
                   ))}
                 </tr>
               ))}
             </tbody>
           </table></div>
-          <Error>{saveModel.error}</Error>
 
-          <p className="label" style={{ marginTop: "1.5rem" }}>How hard Claude thinks</p>
-          <span className="hint">
-            Before it writes. Higher writes slower and uses more of the person&apos;s plan or key. ChatGPT,
-            OpenAI and Gemini think at their own setting.
-          </span>
-          {Object.entries(settings.claude_effort).map(([kind, level]) => (
-            <label key={kind} className="small" style={{ display: "block", marginTop: "0.5rem" }}>
-              {WRITTEN_NAMES[kind] ?? kind}{" "}
-              <select
-                value={level}
-                disabled={saveEffort.busy}
-                onChange={(event) => void saveEffort.run(kind, event.target.value)}
-                style={{ maxWidth: "10rem" }}
-              >
-                {efforts.map((each) => <option key={each} value={each}>{each}</option>)}
-              </select>
-            </label>
-          ))}
-          <Error>{saveEffort.error}</Error>
+          <p className="label" style={{ marginTop: "1.5rem" }}>How hard it thinks</p>
+          <span className="hint">Harder is slower and uses more of the person&apos;s plan.</span>
+          <div className="table-scroll"><table>
+            <thead>
+              <tr><th />{Object.keys(settings.claude_effort).map((kind) => <th key={kind}>{WRITTEN_NAMES[kind] ?? kind}</th>)}</tr>
+            </thead>
+            <tbody>
+              {([["claude_effort", "Claude", offered.efforts], ["gpt_effort", "ChatGPT", offered.gpt_efforts]] as const)
+                .map(([key, name, levels]) => (
+                  <tr key={key}>
+                    <td>{name}</td>
+                    {Object.entries(settings[key]).map(([kind, level]) => (
+                      <td key={kind}>
+                        <select value={level} disabled={busy} aria-label={`${name} thinks, ${WRITTEN_NAMES[kind] ?? kind}`}
+                                onChange={(event) => void save.run(key, { ...settings[key], [kind]: event.target.value })}>
+                          {levels.map((each) => <option key={each} value={each}>{each || "Its own"}</option>)}
+                        </select>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+            </tbody>
+          </table></div>
 
-          <p className="label" style={{ marginTop: "1.5rem" }}>Daily email goes out at</p>
-          <span className="hint">
-            The hour of each person&apos;s own day their email of new jobs is sent, for those who
-            turned it on.
-          </span>
-          <select
-            value={settings.email_digest_hour}
-            disabled={savePlatform.busy}
-            aria-label="Daily email goes out at"
-            onChange={(event) => void savePlatform.run("email_digest_hour", Number(event.target.value))}
-            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
-          >
-            {[6, 7, 8, 9, 10, 12, 18].map((n) => (
-              <option key={n} value={n}>{`${n}:00`}</option>
-            ))}
-          </select>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Support address</p>
-          <span className="hint">
-            Where the Help page&apos;s contact form is emailed. Each message is also kept under
-            Messages, sent or not, and a reply goes to the person&apos;s own address.
-          </span>
-          <input
-            type="email"
-            aria-label="Support address"
-            defaultValue={settings.support_email}
-            disabled={saveAddress.busy}
-            onBlur={(event) => void saveAddress.run(event.target.value.trim())}
-            style={{ maxWidth: "20rem", marginTop: "0.5rem" }}
-          />
-          <Error>{saveAddress.error}</Error>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Legal details</p>
-          <span className="hint">
-            Who runs the site, as the law requires the Terms, the Privacy Policy and the other legal pages to say
-            before anybody signs up or pays. One left empty shows there as not filled in yet.
-          </span>
-          {OPERATOR.map(([field, label]) => (
-            <Field key={field} label={label}>
-              <input defaultValue={settings.operator[field] ?? ""} maxLength={300} disabled={saveOperator.busy}
-                     onBlur={(event) => void saveOperator.run(field, event.target.value.trim())} />
-            </Field>
-          ))}
-          <Error>{saveOperator.error}</Error>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Help chat</p>
-          <span className="hint">
-            Answers questions on the Help page, with the help chat models above.
-          </span>
-          <select
-            value={settings.support_chat_enabled}
-            disabled={savePlatform.busy}
-            aria-label="Help chat"
-            onChange={(event) =>
-              void savePlatform.run("support_chat_enabled", Number(event.target.value))}
-            style={{ maxWidth: "10rem", marginTop: "0.5rem" }}
-          >
+          <label className="label" htmlFor="support_chat_enabled" style={{ marginTop: "1.5rem" }}>Help chat</label>
+          <span className="hint">Answers questions on the Help page.</span>
+          <select id="support_chat_enabled" value={settings.support_chat_enabled} disabled={busy}
+                  style={{ maxWidth: "12rem" }}
+                  onChange={(event) => void save.run("support_chat_enabled", Number(event.target.value))}>
             <option value={0}>Off</option>
             <option value={1}>On</option>
           </select>
-
-          <p className="label" style={{ marginTop: "1.5rem" }}>Social links</p>
-          <span className="hint">
-            Shown to everybody at the foot of the landing page. Discord also under its question, and in the app's
-            bar, Settings and Help. Empty hides one.
-          </span>
-          {Object.keys(settings.socials).map((network) => (
-            <input key={network} type="url" placeholder="https://" maxLength={300}
-                   aria-label={`${NETWORKS[network]?.name ?? network} link`}
-                   defaultValue={settings.socials[network]} disabled={saveSocial.busy}
-                   onBlur={(event) => void saveSocial.run(network, event.target.value.trim())}
-                   style={{ maxWidth: "26rem", marginTop: "0.5rem" }} />
-          ))}
-          <Error>{saveSocial.error}</Error>
+          <Error>{save.error}</Error>
         </div>
-      ) : null}</> : null}
-
+      ) : null}
 
       {tab === "corpus" ? <CorpusTab /> : null}
       {tab === "pipeline" ? <PipelineTab /> : null}
@@ -1290,17 +977,6 @@ function PipelineTab() {
         <span className={`pulse ${connected ? "on" : "off"}`}
               title={connected ? "live" : "reconnecting"} />
       </h2>
-      {/* Folded: read once, then in the way (owner, 2026-11-06). */}
-      <details className="fold-plain">
-        <summary>How to read this</summary>
-        <p className="hint" style={{ maxWidth: "62ch" }}>
-          One row per step, in the order a job goes through them, updating every second.{" "}
-          <strong>Waiting</strong> is how many sit at that step now; the next number is how many went
-          through it in the last {report.window_hours} hours. A step turns amber, then red, when the job
-          waiting longest has waited past its limits, the same ones the Latency tab judges by. A job too
-          old for anybody&apos;s Jobs page waits nowhere: it leaves the queue, and is counted as too old.
-        </p>
-      </details>
 
       <div className="pipeline">
         {report.stages.map((stage) => {
@@ -1315,16 +991,9 @@ function PipelineTab() {
                   <summary><strong>{stage.label}</strong></summary>
                   <span className="small muted">{stage.what}</span>
                 </details>
-                {stage.slow_after_min !== null ? (
-                  <span className="small muted">
-                    Fine under {minutes(stage.slow_after_min)}, slow to {minutes(stage.too_long_after_min)},
-                    too long past it.
-                  </span>
-                ) : null}
                 {stage.missed ? (
                   <span className="small behind">
-                    {stage.missed.toLocaleString()} too old before their text was read, in{" "}
-                    {report.window_hours}h: dropped, not waiting.
+                    {stage.missed.toLocaleString()} too old to read in {report.window_hours}h
                   </span>
                 ) : null}
                 {stage.note ? <span className="small muted">{stage.note}</span> : null}
@@ -1407,7 +1076,7 @@ function PipelineTab() {
       {/* The stages say where postings are; this says whether anything is turning the handle. */}
       <h3 style={{ marginTop: "1.6rem" }}>The queue, right now</h3>
       {lanes.length === 0 ? (
-        <p className="hint">Every lane is idle. Between ticks that is the normal state.</p>
+        <p className="hint">All idle.</p>
       ) : (
         <div className="lanes">
           {lanes.map((lane) => (
@@ -1426,9 +1095,7 @@ function PipelineTab() {
           used to mean a psql session against production. */}
       <h3 style={{ marginTop: "1.6rem" }}>Who it is running for</h3>
       {accounts.length === 0 ? (
-        <p className="hint">
-          No account has work in a lane right now. Nothing queued, nothing running, nothing dead.
-        </p>
+        <p className="hint">Nothing for anybody.</p>
       ) : (
         <div className="table-scroll"><table>
           <thead>
@@ -1511,11 +1178,7 @@ function LatencyTab() {
   return (
     <>
       <h2 style={{ marginTop: 0 }}>Where the time goes</h2>
-      <p className="hint">
-        A job arrives as a line in a list and leaves as an alert. Every row below is one step in
-        between, the same steps as the Pipeline tab, judged on the slowest tenth (p90) against the limits
-        beside it. Open a row for what that step is waiting on.
-      </p>
+      <p className="hint">Each step, judged on its slowest tenth. Open one for what it waits on.</p>
 
       <div className="row" style={{ margin: "1rem 0", alignItems: "center" }}>
         <span className="small muted">Window</span>
@@ -1599,12 +1262,6 @@ function LatencyTab() {
       ) : null}
 
 
-      {/* "Not enough data" is a real answer, not a failure. */}
-      <p className="hint" style={{ marginTop: "0.9rem" }}>
-        Every row is judged on its p90, not its median — half the jobs arriving promptly is not the
-        claim this product makes, and a median hides exactly the tail somebody loses a role in. A
-        row with too few completed examples says so rather than showing a colour.
-      </p>
     </>
   );
 }

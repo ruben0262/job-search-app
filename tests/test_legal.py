@@ -50,27 +50,25 @@ def test_every_page_is_whole_with_nothing_left_unfilled(api):
         assert "{" not in text and "}" not in text, f"{name}: a gap was left unfilled"
 
 
-def test_the_operators_details_set_in_admin_are_on_the_pages(api):
-    """Who runs the site, as the law wants it said before anybody signs up or pays: typed in Admin, never kept
-    in the code, and said where it belongs on the pages, or said to be missing."""
-    from libs.legal.documents import NOT_SET
+def test_the_operators_details_are_on_the_pages(api, monkeypatch):
+    """Who runs the site, as the law wants it said before anybody signs up or pays (`documents.OPERATOR`,
+    in the code since 2026-12-05): said where it belongs on the pages, or said to be missing."""
+    from libs.legal import documents
 
     http, _ = api
-    assert NOT_SET in http.get("/legal/terms").json()["markdown"], "an empty detail is said to be missing"
-
     details = {"name": "Example Kft.", "address": "1111 Budapest, Példa utca 1.",
                "registration": "01-09-123456", "tax_number": "12345678-2-42", "phone": "+36 1 234 5678",
                "hosting": "Example Hosting Zrt., 1111 Budapest, hosting@example.com"}
-    assert http.put("/admin/settings/operator", json={"value": details}).status_code == 200
+    monkeypatch.setattr(documents, "OPERATOR", details)
 
     terms = http.get("/legal/terms").json()["markdown"]
     for field, value in details.items():
         assert value in terms, field
-    assert NOT_SET not in terms
+    assert documents.NOT_SET not in terms
     assert details["name"] in http.get("/legal/privacy").json()["markdown"], "the controller is named"
 
-    for wrong in ({"name": "x", "ceo": "y"}, {"name": 5}, {"name": "x" * 301}, "Example Kft."):
-        assert http.put("/admin/settings/operator", json={"value": wrong}).status_code == 400, wrong
+    monkeypatch.setattr(documents, "OPERATOR", {**details, "phone": ""})
+    assert documents.NOT_SET in http.get("/legal/terms").json()["markdown"], "an empty detail is said missing"
 
 
 def test_the_cookie_policy_names_everything_the_site_keeps_on_a_device():

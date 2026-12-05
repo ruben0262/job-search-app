@@ -72,10 +72,7 @@ export function AdminStorage() {
   return (
     <>
       <h2>The jobs</h2>
-      <p className="hint">
-        Jobs stay in the database for {now.keep_days} days, then go to the archive: files on the server, kept for
-        good.
-      </p>
+      <p className="hint">In the database {now.keep_days} days, then archived for good.</p>
       <dl className="stats">
         <Tile value={recent.toLocaleString()}
               label={`jobs from the last ${now.keep_days} days, about ${size(perJob * recent)}`} />
@@ -182,12 +179,7 @@ function CopySection({ data, running, reload }: { data: Report; running: boolean
   return (
     <>
       <h2 style={{ marginTop: "2.5rem" }}>Archive copy</h2>
-      <p className="hint">
-        The archive copied to a Linux machine on your network over SSH. A copy sends the files the machine does not
-        have the same of, then checks every file there against the server&apos;s. The files are compressed (xz) and
-        copied as they are. Nothing is ever deleted, on the server or there, whether a copy went through or not.
-        Today&apos;s file is still being written, so it goes with the next copy.
-      </p>
+      <p className="hint">The archive copied over SSH and checked. Nothing is ever deleted.</p>
 
       <div className="admin-filters">
         <div className="filter-grid">

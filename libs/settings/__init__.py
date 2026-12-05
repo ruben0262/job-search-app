@@ -101,13 +101,6 @@ DEFAULT_SOURCE_RESULTS_PER_QUERY: dict[str, int] = {
     "jobicy": 100,
 }
 
-# How many company boards each ATS polls in one cycle, the rest on the next cycles in turn; 0 is every board,
-# every cycle (owner, 2026-11-23: over 3,000 companies, "we need to search all of them"). Measured that day,
-# every ATS at once with no ceiling: 626 boards in 71 s once their answers were known (519 unchanged), about
-# 8.8 a second, so 3,000 take about six of a run's eleven minutes. A number here again if the run's warning
-# says it nears its budget.
-DEFAULT_ATS_COMPANIES_PER_CYCLE = 0
-
 # How far back the cycle reads posting URLs looking for company boards it does not already poll,
 # and how many rows it will read. Both are guards rather than tuning: the pass is idempotent —
 # `add_tokens` ignores a token already enrolled — so the lookback only has to cover the gap since
@@ -115,10 +108,6 @@ DEFAULT_ATS_COMPANIES_PER_CYCLE = 0
 # cycle's cost bounded when a backfill lands a very large batch at once.
 ATS_DISCOVERY_LOOKBACK_HOURS = 48
 ATS_DISCOVERY_MAX_ROWS = 20_000
-
-# How many postings the shared cycle will fetch descriptions for in one pass: the boards', not LinkedIn's,
-# whose text is fetched for the rest of its pass, `proxy_exits` pages at a time.
-DEFAULT_DESCRIBE_PER_CYCLE = 200
 
 # How many addresses the site proxy (`HARVEST_PROXY`) sends from, each new connection from the next in
 # turn. LinkedIn is read that many pages at once (`services.harvester.linkedin`): its limit is a rate per
@@ -160,18 +149,10 @@ DEFAULT_ARCHIVE_COPY_EVERY_DAYS = 7
 # (`DeletedAccount`; owner, 2026-12-02: 30). The Privacy Policy states it (`libs.legal.documents`).
 DEFAULT_DELETED_ACCOUNT_KEEP_DAYS = 30
 
-# Where the Help page's contact form is emailed, with the person's own address to reply to. The
-# FlowSolutions inbox the owner's marketplace app already sends its support mail to.
-DEFAULT_SUPPORT_EMAIL = "hello@flow-solutions.xyz"
-
-# Who runs the site, as the law requires it be said before anybody signs up or pays (Hungary's e-commerce act,
-# the EU's consumer rights rules, the GDPR): every legal page names them (`libs.legal.documents`). The
-# operator's, in Admin → Settings, and never in the code (owner, 2026-11-17: their name off the site and the
-# project). Each is one line of text; empty until filled in, and a page then says so where it belongs.
-# `registration`: the company's or sole trader's registration number; `tax_number`: the tax or VAT number;
-# `hosting`: the hosting provider's name, address and email (Ekertv. 4. § h)).
-OPERATOR_FIELDS = ("name", "address", "registration", "tax_number", "phone", "hosting")
-DEFAULT_OPERATOR: dict[str, str] = dict.fromkeys(OPERATOR_FIELDS, "")
+# Where the Help page's contact form is emailed, with the person's own address to reply to, and the address
+# every legal page gives. The FlowSolutions inbox the owner's marketplace app already sends its support mail
+# to. Here, not in Admin, since 2026-12-05 (owner: "support address ... can be moved to a config").
+SUPPORT_EMAIL = "hello@flow-solutions.xyz"
 
 # The hour of a person's own day (their timezone) their daily email of new jobs goes out, at the
 # notifier's next sweep after it.
@@ -324,6 +305,21 @@ DEFAULT_DOCUMENT_MODELS: dict[str, dict[str, str]] = {kind: dict(_EACH_PROVIDER)
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 DEFAULT_CLAUDE_EFFORT: dict[str, str] = {"cv": "medium", "cover": "high"}
 
+# How hard ChatGPT is told to think, on a ChatGPT sign-in (`CliClient.codex_effort`): "" is not told, Codex's
+# own setting for its model, which every ChatGPT document was written at until this was a choice (owner,
+# 2026-12-05: "how hard claude or gpt thinks"). A change changes every ChatGPT user's documents (§3b).
+GPT_EFFORTS = ("", "low", "medium", "high")
+DEFAULT_GPT_EFFORT: dict[str, str] = {"cv": "", "cover": ""}
+
+# The models Admin offers for each provider, the defaults above first: Claude's current family, and the
+# ChatGPT models the bench has run (CHANGELOG). A name stored that is not here is offered too. Gemini is off
+# the site (owner, 2026-11-22), so none is offered; its row in `document_models` stays for the code kept.
+MODELS: dict[str, tuple[str, ...]] = {
+    "anthropic": ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"),
+    "codex": ("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6-luna"),
+    "openai": ("gpt-6-luna", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"),
+}
+
 # How long a built document waits to be downloaded before the docgen worker deletes it (D9:
 # generated documents are ephemeral). An hour covers "build, then download" with room to spare; a
 # person who comes back later builds it again.
@@ -471,10 +467,9 @@ DEFAULT_MEMBERS_CHANNEL_URL = ""
 # and ask the people who build it for what they want (owner, 2026-11-18: "users can join and share their
 # thoughts as well as their requests to the devs"): under the landing page's Ask and in the app. The others
 # are at the landing page's foot alone (owner, 2026-11-23: "they don't need to be mentioned anywhere else").
-# A link each, the operator's in Admin → Settings, the owner's to begin with; empty is not shown. A network's
-# name and picture are the site's (`web/src/socials.tsx`): another network is a line there and a name here.
-SOCIAL_NETWORKS = ("discord", "facebook", "tiktok", "instagram")
-DEFAULT_SOCIALS: dict[str, str] = {
+# A link each, here since 2026-12-05 (owner: "social links ... can be moved to a config"); empty is not shown.
+# A network's name and picture are the site's (`web/src/socials.tsx`): another is a line there and here.
+SOCIALS: dict[str, str] = {
     "discord": "https://discord.gg/UR3FNC4gyT",
     "facebook": "https://www.facebook.com/profile.php?id=61596985945304",
     "tiktok": "https://www.tiktok.com/@mahoraga.cc",
@@ -496,11 +491,10 @@ DEFAULTS: dict[str, object] = {
     "source_min_age_hours": SOURCE_MIN_AGE_HOURS,
     "source_queries_per_cycle": DEFAULT_SOURCE_QUERIES_PER_CYCLE,
     "source_results_per_query": DEFAULT_SOURCE_RESULTS_PER_QUERY,
-    "ats_companies_per_cycle": DEFAULT_ATS_COMPANIES_PER_CYCLE,
-    "describe_per_cycle": DEFAULT_DESCRIBE_PER_CYCLE,
     "proxy_exits": DEFAULT_PROXY_EXITS,
     "document_models": DEFAULT_DOCUMENT_MODELS,
     "claude_effort": DEFAULT_CLAUDE_EFFORT,
+    "gpt_effort": DEFAULT_GPT_EFFORT,
     "document_keep_hours": DEFAULT_DOCUMENT_KEEP_HOURS,
     "support_chat_enabled": DEFAULT_SUPPORT_CHAT_ENABLED,
     "corpus_retention_days": DEFAULT_CORPUS_RETENTION_DAYS,
@@ -508,8 +502,6 @@ DEFAULTS: dict[str, object] = {
     "archive_copy": DEFAULT_ARCHIVE_COPY,
     "archive_copy_every_days": DEFAULT_ARCHIVE_COPY_EVERY_DAYS,
     "deleted_account_keep_days": DEFAULT_DELETED_ACCOUNT_KEEP_DAYS,
-    "support_email": DEFAULT_SUPPORT_EMAIL,
-    "operator": DEFAULT_OPERATOR,
     "email_digest_hour": DEFAULT_EMAIL_DIGEST_HOUR,
     "trial_days": DEFAULT_TRIAL_DAYS,
     "free_delay_hours": DEFAULT_FREE_DELAY_HOURS,
@@ -518,7 +510,6 @@ DEFAULTS: dict[str, object] = {
     "pricing_lines": DEFAULT_PRICING_LINES,
     "price_was": DEFAULT_PRICE_WAS,
     "members_channel_url": DEFAULT_MEMBERS_CHANNEL_URL,
-    "socials": DEFAULT_SOCIALS,
 }
 
 
@@ -552,15 +543,9 @@ def all_settings(db: Database) -> dict[str, object]:
     values = {key: stored.get(key, default) for key, default in DEFAULTS.items()}
     models = {kind: {provider: document_model(stored, provider, kind) for provider in each}
               for kind, each in DEFAULT_DOCUMENT_MODELS.items()}
-    return values | {"socials": social_links(stored), "document_models": models,
-                     "claude_effort": {kind: claude_effort(stored, kind) for kind in DEFAULT_CLAUDE_EFFORT}}
-
-
-def social_links(db: Database | Snapshot) -> dict[str, str]:
-    """Each network's link (`SOCIAL_NETWORKS`): the operator's where they saved one, else the default. A
-    setting saved before a network was added holds no line for it, and the network shows all the same."""
-    stored = get(db, "socials") or {}
-    return {network: stored.get(network, DEFAULT_SOCIALS[network]) for network in SOCIAL_NETWORKS}
+    return values | {"document_models": models,
+                     "claude_effort": {kind: claude_effort(stored, kind) for kind in DEFAULT_CLAUDE_EFFORT},
+                     "gpt_effort": {kind: gpt_effort(stored, kind) for kind in DEFAULT_GPT_EFFORT}}
 
 
 def put(db: Database, key: str, value: object, *, by: str | None = None) -> None:
@@ -589,17 +574,6 @@ def results_per_query(db: Database | Snapshot, source: str) -> int | None:
     return DEFAULT_SOURCE_RESULTS_PER_QUERY.get(source)
 
 
-def ats_companies_per_cycle(db: Database | Snapshot) -> int:
-    """How many company boards each ATS polls in one cycle, 0 being every board. Read as stored: `... or the
-    default` read a stored 0 as 400, so every board was a value nobody could set."""
-    return int(get(db, "ats_companies_per_cycle"))
-
-
-def describe_per_cycle(db: Database) -> int:
-    """How many postings the shared cycle fetches descriptions for in one pass."""
-    return int(get(db, "describe_per_cycle") or DEFAULT_DESCRIBE_PER_CYCLE)
-
-
 def proxy_exits(db: Database) -> int:
     """How many addresses the site proxy sends from: how many LinkedIn pages are read at once."""
     return max(1, int(get(db, "proxy_exits")))
@@ -617,6 +591,11 @@ def document_model(db: Database | Snapshot, provider: str, kind: str) -> str:
 def claude_effort(db: Database | Snapshot, kind: str) -> str:
     """How hard Claude thinks before it writes a CV or a letter (`CLAUDE_EFFORTS`)."""
     return str((get(db, "claude_effort") or {}).get(kind) or DEFAULT_CLAUDE_EFFORT[kind])
+
+
+def gpt_effort(db: Database | Snapshot, kind: str) -> str:
+    """How hard ChatGPT is told to think before it writes a CV or a letter (`GPT_EFFORTS`); "" is not told."""
+    return str((get(db, "gpt_effort") or {}).get(kind, DEFAULT_GPT_EFFORT.get(kind, "")))
 
 
 def document_keep_hours(db: Database) -> int:

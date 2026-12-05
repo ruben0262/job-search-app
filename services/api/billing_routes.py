@@ -33,6 +33,7 @@ from libs.db import find, find_one, get, now
 from libs.db.models import User
 from libs.membership import MEMBER, ONGOING, PAID, STARTER, is_member, tier, trial_days
 from libs.notify import site_url
+from libs.notify.admins import MEMBER_LEFT, NEW_MEMBER, PAYMENT_FAILED, tell_admins
 from libs.obs import audit
 from services.api.deps import current_user, get_db, rate_limit
 
@@ -185,7 +186,22 @@ def sync(db: Database, user: User) -> User:
     if "subscription_status" in fields and fields["subscription_status"] != was.get("subscription_status"):
         audit(logger, "billing.status_changed", user=user.id, was=was.get("subscription_status"),
               now=fields["subscription_status"])
+        _tell_admins(db, user, was.get("subscription_status"), fields)
     return get(db, User, user.id)
+
+
+def _tell_admins(db: Database, user: User, was: str | None, fields: dict) -> None:
+    """A membership begun, paid for, failing or ended, told to the operators (`libs.notify.admins`)."""
+    status, plan = fields["subscription_status"], (fields.get("subscription_plan") or "member").title()
+    if status == "trialing":
+        tell_admins(db, NEW_MEMBER, f"{user.email}, {plan}, trial started")
+    elif status == "active":
+        paying = "trial ended, now paying" if was == "trialing" else "paying"
+        tell_admins(db, NEW_MEMBER, f"{user.email}, {plan}, {paying}")
+    elif status in ("past_due", "unpaid") and was in PAID:
+        tell_admins(db, PAYMENT_FAILED, f"{user.email}, {plan}")
+    elif status not in ONGOING and was in ONGOING:
+        tell_admins(db, MEMBER_LEFT, f"{user.email}, {plan}")
 
 
 def _discord(user: User) -> dict[str, str]:

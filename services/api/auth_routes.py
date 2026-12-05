@@ -41,6 +41,7 @@ from libs.mail import (
     verification_email,
 )
 from libs.notify import site_url
+from libs.notify.admins import NEW_ACCOUNT, tell_admins
 from libs.secrets import redacting
 from services.api.deps import get_db, get_mailer, rate_limit
 
@@ -186,6 +187,7 @@ def signup(body: SignupRequest, request: Request, background: BackgroundTasks,
     try:
         user_id = insert(db, User(email=email, password_hash=password_hash, status="pending_verification",
                                   processing_consent_at=now(), processing_consent_version=LEGAL_VERSION)).id
+        tell_admins(db, NEW_ACCOUNT, email)
     except DuplicateKeyError:
         # One write, so an address confirmed a moment ago is not given a new password by it.
         waiting = db[User.COLLECTION].find_one_and_update(

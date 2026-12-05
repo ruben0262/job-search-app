@@ -114,12 +114,8 @@ export function JobsByCountry() {
 
   return (
     <section style={{ marginBottom: "2.5rem" }}>
+      {/* Without its paragraphs (owner, 2026-12-05: "removing the text from jobs found by country"). */}
       <h2 style={{ marginTop: 0 }}>Jobs found by country</h2>
-      <p className="hint">
-        New jobs as they are stored, by the country each is in. &ldquo;Not known&rdquo; is remote or
-        worldwide. Pick the lines drawn under Countries, all countries together included, and the job
-        boards counted under Sources.
-      </p>
       <div className="chart-controls">
         {countries.length ? (
           <Dropdown label="Countries" value={`${lines.length} drawn`}>
@@ -243,9 +239,7 @@ export function JobsByCountry() {
       {chart ? (
         <div className={busy ? "trend busy" : "trend"} aria-busy={busy}>
           <p className="facts" style={{ marginTop: "1rem" }}>
-            LinkedIn jobs waiting for their text: <strong>{chart.waiting.toLocaleString()}</strong>. It
-            jumps when a run stores new jobs and falls while their text is read. Higher at the same time
-            each day means LinkedIn is read too slowly for the countries picked.
+            LinkedIn waiting for text: <strong>{chart.waiting.toLocaleString()}</strong>
           </p>
           {trimmed ? (
             <p className="facts">Counting began {when(chart.since!, 1)}: nothing before it was counted.</p>

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
 import os
 import pathlib
 import uuid
@@ -558,6 +559,33 @@ def test_a_cv_and_a_letter_are_each_written_with_the_model_and_effort_admin_set_
     assert _status(api, cv)["state"] == _status(api, letter)["state"] == "ready"
     assert written_cv and set(written_cv) == {("claude-for-cvs", "low")}
     assert asked and set(asked) == {("claude-for-letters", "high")}
+
+
+def test_a_chatgpt_sign_in_thinks_as_hard_as_admin_set_for_each_document(api, monkeypatch):
+    """Owner, 2026-12-05: "options ... for how hard claude or gpt thinks". Left at "" it thinks at Codex's own
+    setting, as every ChatGPT document was written before."""
+    from libs import settings
+    from libs.llm import cli
+
+    asked: list[str | None] = []
+
+    def complete_text(self, **_):
+        asked.append(self.codex_effort)
+        return WRITTEN
+
+    monkeypatch.setattr(cli.CliClient, "complete_text", complete_text)
+    _own(api, "codex_login", json.dumps({"auth.json": json.dumps({"token": "t"})}))
+    settings.put(api.db, "gpt_effort", {"cv": "", "cover": "high"})
+
+    cv = _ask(api).json()["id"]
+    _work(api)
+    written_cv, asked[:] = list(asked), []
+    letter = _ask(api, kind="cover").json()["id"]
+    _work(api)
+
+    assert _status(api, cv)["state"] == _status(api, letter)["state"] == "ready"
+    assert written_cv and set(written_cv) == {None}
+    assert asked and set(asked) == {"high"}
 
 
 def test_their_own_key_pays_and_is_never_counted_against_the_allowance(api, monkeypatch):

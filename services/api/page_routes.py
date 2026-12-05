@@ -3,7 +3,7 @@ names (`web/src/App.tsx`), and every page address is sent here (`guard.page_aske
 know is the address it was asked at, so this says it in the head, where a search engine reads it without
 running anything: the page's title, the address to keep for it (`canonical`), whether it is for an index at
 all, and what a link to it shows (Open Graph). The landing page also says who the site is (JSON-LD), with
-the profiles its footer links (`settings.social_links`), which is how an engine tells this Mahoraga from
+the profiles its footer links (`settings.SOCIALS`), which is how an engine tells this Mahoraga from
 the others. All of it was missing: one title, "Mahoraga", on every page, and every address a copy of the
 landing page (SEO audit, 2026-11-25).
 
@@ -169,11 +169,7 @@ def _preview(brand: str) -> dict[str, object]:
 
 def _who(db: Database, brand: str) -> str:
     """Who the site is, for an engine: its name, address and mark, and the profiles the footer links."""
-    try:
-        profiles = [link for link in settings.social_links(db).values() if link]
-    except PyMongoError:
-        logger.warning("pages: could not read the social links; the landing page names none", exc_info=True)
-        profiles = []
+    profiles = [link for link in settings.SOCIALS.values() if link]
     home = site_url("/")
     graph = [{"@type": "Organization", "@id": f"{home}#organization", "name": brand, "url": home,
               "logo": site_url(LOGO), **({"sameAs": profiles} if profiles else {})},

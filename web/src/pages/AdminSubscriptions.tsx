@@ -169,7 +169,7 @@ function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
       <span className="hint">
         {saved === "price_was" ? "Saved. " : ""}Crossed out on its card beside{" "}
         {of ? `${price(of)}, with ${saving(of.amount, settings.price_was[kind]) ?? 0}% off` : "Stripe's price"}.
-        Empty shows none. It must be a price people do pay, or will: a made-up one is against the law.
+        Empty shows none. It must be a real price.
       </span>
     </label>
   ) : null;
@@ -186,8 +186,7 @@ function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
           <span className="label">Starter</span>
           <strong>{starter ? price(starter) : "Not on offer"}</strong>
           <span className="hint">
-            {starter ? "Set at Stripe: STRIPE_STARTER_PRICE_ID." : "Give it a price at Stripe and set "
-              + "STRIPE_STARTER_PRICE_ID: its card and its checkout appear by themselves."}
+            {starter ? "Set at Stripe: STRIPE_STARTER_PRICE_ID." : "Set STRIPE_STARTER_PRICE_ID to offer it."}
           </span>
         </div>
         {was("member", plan)}
@@ -201,8 +200,7 @@ function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
                 {[0, 3, 7, 14, 30].map((n) => <option key={n} value={n}>{n ? `${n} days` : "None"}</option>)}
               </select>
               <span className="hint">
-                {saved === "trial_days" ? "Saved. " : ""}Free days before Stripe takes the first payment, on a
-                membership, for somebody who never had one. Starter has no trial: it is billed from the first day.
+                {saved === "trial_days" ? "Saved. " : ""}Free days before a first membership is paid for.
               </span>
             </label>
             {([["free", "free_delay_hours"], ["starter", "starter_delay_hours"]] as const).map(([plan, key]) => {
@@ -217,8 +215,8 @@ function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
                     ))}
                   </select>
                   <span className="hint">
-                    {saved === key ? "Saved. " : ""}How long after we find it a job reaches an account on {PLAN_NAMES[plan]}
-                    {plan === "starter" ? ", never longer than Free's" : ""}. Members see it at once. The cards say it.
+                    {saved === key ? "Saved. " : ""}How late {PLAN_NAMES[plan]} sees a job
+                    {plan === "starter" ? ", never later than Free" : ""}.
                   </span>
                 </label>
               );
@@ -232,8 +230,7 @@ function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
                        if (link !== settings.members_channel_url) void save.run("members_channel_url", link);
                      }} />
               <span className="hint">
-                {saved === "members_channel_url" ? "Saved. " : ""}The link to the chat you run for members, shown to them
-                on the Help page. The Member card promises it only while it is set; empty shows nothing.
+                {saved === "members_channel_url" ? "Saved. " : ""}The members' chat, on their Help page. Empty hides it.
               </span>
             </label>
           </>

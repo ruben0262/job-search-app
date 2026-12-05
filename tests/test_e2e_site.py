@@ -297,10 +297,10 @@ def test_the_discord_is_under_the_landing_pages_question_and_at_its_foot_and_in_
     and in its foot, and in the app in More and on the Help page, for every plan, Free too. Each opens in a
     tab of its own. The site's Facebook, TikTok and Instagram are in the foot and nowhere else (owner,
     2026-11-23: "they don't need to be mentioned anywhere else")."""
-    from libs.settings import DEFAULT_SOCIALS
+    from libs.settings import SOCIALS
 
     base, email, _ = site
-    discord = DEFAULT_SOCIALS["discord"]
+    discord = SOCIALS["discord"]
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
         page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}, has_touch=True,
@@ -308,7 +308,7 @@ def test_the_discord_is_under_the_landing_pages_question_and_at_its_foot_and_in_
         page.goto(f"{base}/")
         foot = page.get_by_role("contentinfo")
         for link, href in ((page.locator("#ask").get_by_role("link", name="Join our Discord"), discord),
-                           *((foot.get_by_role("link", name=name, exact=True), DEFAULT_SOCIALS[name.lower()])
+                           *((foot.get_by_role("link", name=name, exact=True), SOCIALS[name.lower()])
                              for name in ("Discord", "Facebook", "TikTok", "Instagram"))):
             expect(link).to_have_attribute("href", href)
             expect(link).to_have_attribute("target", "_blank")
@@ -493,20 +493,18 @@ def test_a_visitor_asks_a_person_a_question_from_the_foot_of_the_landing_page(si
 
 
 def test_the_legal_pages_are_plain_text_from_the_foot_and_say_who_runs_the_site(site):
-    """Terms, Privacy, Cookies and Data use, each a page of its own from the landing page's foot, the
-    operator's details as Admin has them. Plain documents (owner, 2026-11-18: "just really simple text on the
+    """Terms, Privacy, Cookies and Data use, each a page of its own from the landing page's foot, saying who
+    runs the site (`documents.OPERATOR`). Plain documents (owner, 2026-11-18: "just really simple text on the
     page"): no link to the other legal pages, no contents, no buttons, only the way back; and nothing off a
     phone's screen, tables included."""
-    from libs import settings
-    from libs.db import database
+    from libs.legal.documents import OPERATOR
 
-    settings.put(database(), "operator", {"name": "Example Kft.", "address": "1111 Budapest, Példa utca 1."})
     base, _email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
         for width, height in ((390, 844), (1280, 900)):
             page = browser.new_context(**STILL, viewport={"width": width, "height": height}).new_page()
-            for link, title, shown in (("Terms", "Terms of Service", "Name: Example Kft."),
+            for link, title, shown in (("Terms", "Terms of Service", f"Name: {OPERATOR['name']}"),
                                        ("Privacy", "Privacy Policy", "Cloudflare"),
                                        ("Cookies", "Cookie Policy", "install-later"),
                                        ("Data use", "Data Use Policy", "Your data is yours")):
@@ -895,7 +893,7 @@ def test_the_admin_charts_the_jobs_found_in_each_country(site, capsys):
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
         page = _admin_chart(browser, site, capsys)
 
-        expect(page.get_by_text("LinkedIn jobs waiting for their text: 8.")).to_be_visible()
+        expect(page.locator(".facts", has_text="LinkedIn").locator("strong")).to_have_text("8")
         chart = page.get_by_role("img", name="Jobs found: new jobs per hour")
         expect(chart).to_be_visible()
         legend = page.get_by_role("list", name="Lines drawn").get_by_role("listitem")
@@ -1021,8 +1019,9 @@ def test_the_admin_chart_counts_every_job_board_at_first_and_only_those_ticked(s
 def test_admin_shows_every_sources_controls_at_the_values_the_harvest_reads(site, capsys):
     """Every source has its row in Admin → Settings, each control at the value a run reads. The choices for
     pages went to 20 and no further, so Platsbanken's and No Fluff Jobs' 10 were shown as something the
-    harvest does not read (2026-11-23). No board is read a number of pages a run any more (2026-12-01)."""
-    from libs.settings import DEFAULT_SOURCE_FRESHNESS_HOURS
+    harvest does not read (2026-11-23). No board is read a number of pages a run any more (2026-12-01). And
+    the AI tab's dropdowns stand at the model and effort the docgen worker reads (2026-12-05)."""
+    from libs.settings import DEFAULT_DOCUMENT_MODELS, DEFAULT_SOURCE_FRESHNESS_HOURS
 
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -1032,10 +1031,10 @@ def test_admin_shows_every_sources_controls_at_the_values_the_harvest_reads(site
             expect(page.get_by_label(f"{name} freshness")).to_have_value(
                 str(DEFAULT_SOURCE_FRESHNESS_HOURS[name]))
         expect(page.get_by_label("reed pages per cycle")).to_have_count(0)
-        # Every company board, every run (owner, 2026-11-23), which the choices could not say.
-        boards = page.get_by_label("ATS company boards per cycle")
-        expect(boards).to_have_value("0")
-        expect(boards.locator("option:checked")).to_have_text("Every company")
+        page.get_by_role("button", name="AI", exact=True).click()
+        letters = DEFAULT_DOCUMENT_MODELS["cover"]["anthropic"]
+        expect(page.get_by_label("Claude, Cover letter")).to_have_value(letters)
+        expect(page.get_by_label("ChatGPT thinks, CV")).to_have_value("")
         browser.close()
 
 
@@ -1096,9 +1095,9 @@ def test_no_page_of_the_site_asks_for_anything_its_own_policy_refuses(site, caps
         database().users.update_one({"email": email}, {"$set": {"is_admin": True}})
         page.reload()
         for place in ("", "applied", "words", "alerts", "documents", "settings", "upgrade", "add",
-                      "bookmarks", "admin/health", "admin/settings", "admin/corpus", "admin/latency",
-                      "admin/accounts", "admin/subscriptions", "admin/outcomes", "admin/messages",
-                      "admin/pipeline"):
+                      "bookmarks", "admin/health", "admin/settings", "admin/ai", "admin/corpus",
+                      "admin/latency", "admin/accounts", "admin/subscriptions", "admin/outcomes",
+                      "admin/messages", "admin/pipeline"):
             page.goto(f"{base}/#/{place}")
             drawn(page)
         expect(page.get_by_text("Found and stored")).to_be_visible()

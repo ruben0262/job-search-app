@@ -101,15 +101,14 @@ def test_a_message_the_email_could_not_carry_is_still_kept_for_the_admin(api):
 
 
 @needs_db
-def test_the_support_address_is_the_operators_to_change(api):
+def test_a_message_goes_to_the_support_address_the_page_gives(api):
     from libs import settings
 
-    http, db, _user, inbox, _as_user = api
-    settings.put(db, "support_email", "support@example.org")
+    http, _db, _user, inbox, _as_user = api
 
-    assert http.get("/contact").json()["email"] == "support@example.org"
+    assert http.get("/contact").json()["email"] == settings.SUPPORT_EMAIL
     http.post("/contact", json={"subject": "Hello", "message": "Where does this one go?"})
-    assert inbox.sent[0]["to"] == "support@example.org"
+    assert inbox.sent[0]["to"] == settings.SUPPORT_EMAIL
 
 
 @needs_db

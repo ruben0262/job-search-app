@@ -78,15 +78,14 @@ def test_each_public_page_says_which_it_is_and_every_other_address_is_for_no_ind
         assert 'rel="canonical"' not in answer.text, elsewhere
 
 
-def test_the_landing_page_says_who_the_site_is_with_the_profiles_its_footer_links(http, db):
-    settings.put(db, "socials", {"discord": "https://discord.gg/abc", "facebook": "", "tiktok": "",
-                                 "instagram": "https://www.instagram.com/example/"})
+def test_the_landing_page_says_who_the_site_is_with_the_profiles_its_footer_links(http, db, monkeypatch):
+    monkeypatch.setattr(settings, "SOCIALS", {"discord": "https://discord.gg/abc", "facebook": "",
+                                              "instagram": "https://www.instagram.com/example/"})
 
     head = _head(http.get("/"))
     found = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', head, re.S).group(1))
     organization = next(node for node in found["@graph"] if node["@type"] == "Organization")
-    assert organization["sameAs"] == [link for link in settings.social_links(db).values() if link]
-    assert {"https://discord.gg/abc", "https://www.instagram.com/example/"} <= set(organization["sameAs"])
+    assert organization["sameAs"] == ["https://discord.gg/abc", "https://www.instagram.com/example/"]
     assert organization["url"] == site_url("/") and organization["name"] == "Mahoraga"
     website = next(node for node in found["@graph"] if node["@type"] == "WebSite")
     assert website["alternateName"] == urlparse(site_url("/")).hostname, "the site's own address"

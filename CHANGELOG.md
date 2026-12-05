@@ -14,6 +14,55 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-05 — Admin: a Health page at a glance, an AI tab, one-line settings, and the operators told
+
+The owner: "a notification system for admins, for when new subs arrive ... or the health of the application is
+critical, or any new users appear", "a proper page for health ... easy to understand", and every setting checked
+for whether it is live, with the support address, social links and legal details out of the settings.
+
+**Health** reads, beside its alerts (each with how long it has held): accounts with the active ones and the new
+in 24 hours, members paying and on trial (free access is Stripe's "active" and is not counted as paying), jobs
+with the new in 24 hours, when a job was last found, disk and database, the jobs by country without their
+paragraphs, the company boards held on each ATS, live and dead, and the queue (`libs.ops.health.overview`).
+
+**The operators are told** in their bell and on every browser they turned notifications on in, as a person is of
+a job (`libs.notify.admins`, one catalogue): a new account; a membership started, paid for after its trial,
+failing or ended (`billing.sync`, once a change however many of Stripe's events carry it); and each health alert
+when it opens (`libs.ops.announce`, from the 15-minute health check). An alert is told once while it holds, and
+again only after it has cleared: `open_alerts` keeps the ones holding. `announce` is out of `libs.ops`'s own
+imports, since the harvester's image has no `pywebpush`.
+
+**The AI tab**: the model each provider writes a CV, a letter and the help chat with, as dropdowns of the models
+offered (`settings.MODELS`, any name already stored offered too; Gemini none, being off the site), how hard Claude
+and ChatGPT think for each document, and the help chat. ChatGPT's effort is new (`gpt_effort`, read by the docgen
+worker into `CliClient.codex_effort`): "Its own", the default, is Codex's own setting, as every ChatGPT document
+has been written. A change to it changes what people get, so it is measured first (CLAUDE.md §3b).
+
+**Settings, each checked against what reads it:**
+
+- Removed, **Company boards per cycle** (`ats_companies_per_cycle`): 0 in production, "every company", since
+  2026-11-23; every board is read each run, longest unasked first, in the run's share of time. Its consumer
+  (`max_companies` in the ATS source) went with it. The boards held are on Health instead.
+- Removed, **Descriptions fetched per cycle** (`describe_per_cycle`): the board texts' pass is bounded by the
+  run's time left (`budget_seconds`), and the count only stopped a pass that still had time.
+- Moved to the code, **Support address** (`settings.SUPPORT_EMAIL`), **Social links** (`settings.SOCIALS`) and
+  **Legal details** (`libs.legal.documents.OPERATOR`): set once and written into the legal pages. The four legal
+  pages render as production's did.
+- Live and kept, each now one line: job shelf life, proxy addresses, jobs kept for, archived a run, deleted
+  accounts listed for, documents kept for, daily email hour, and per source fresh, keep, calls and results.
+- **Keep, per source, is live but does nothing now**: it is a floor under the shelf life, which is 21 days, while
+  the most Admin offers for a source's keep is 7. Left in place, raised to the owner.
+
+The Pipeline, Latency, Storage and Subscriptions tabs lost their paragraphs too.
+
+**Left in the database**: production's stored rows of `operator`, `describe_per_cycle` and
+`ats_companies_per_cycle`, and of `support_email` and `socials` if saved, are read by nothing.
+
+**Tests**: Health's counts and boards; every admin told of a new account and nobody else; a membership's start,
+payment, failure and end told once each; a health alert told once while it holds and again when it returns; a
+ChatGPT sign-in thinking as Admin set for each document; the AI tab's dropdowns at the values the worker reads.
+The first five fail on accbdfb in a scratch worktree.
+
 ## 2026-12-05 — A job whose page has given no answer for a day leaves the text queue
 
 The owner: "we still have jobs getting stuck for some reason, please make sure its fixed."

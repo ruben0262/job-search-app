@@ -26,10 +26,10 @@ from libs.corpus.repository import DESCRIBE_MAX_FAILURES, CorpusRepository
 from libs.db import delete_account, find, get, now
 from libs.db.models import (
     Alert,
-    AtsToken,
     BuiltDocument,
     CorpusJob,
     DeletedAccount,
+    OpenAlert,
     PushSubscription,
     QueueJob,
     User,
@@ -59,6 +59,7 @@ from libs.membership import (
 from libs.obs import audit
 from libs.ops import archive_copy, evaluate, platform_health
 from libs.ops.countries import RANGES_HOURS, by_country
+from libs.ops.health import overview
 from libs.ops.latency import stage_breakdown, stage_detail
 from libs.ops.pipeline import give_up, pipeline, read_next
 from libs.ops.pipeline import sources as found_by_source
@@ -66,19 +67,18 @@ from libs.settings import (
     CLAUDE_EFFORTS,
     DEFAULT_CLAUDE_EFFORT,
     DEFAULT_DOCUMENT_MODELS,
+    DEFAULT_GPT_EFFORT,
     DEFAULT_SOURCE_MIN_AGE_HOURS,
     DEFAULTS,
+    GPT_EFFORTS,
     HARVEST_SOURCES,
-    OPERATOR_FIELDS,
-    SOCIAL_NETWORKS,
+    MODELS,
     all_settings,
-    ats_companies_per_cycle,
     freshness_hours,
     put,
     queries_per_cycle,
     results_per_query,
     snapshot,
-    social_links,
     source_min_ages,
 )
 from libs.tenant import applications
@@ -123,6 +123,15 @@ class HealthAlert(BaseModel):
     text: str
     action: str
     user_email: str | None
+    # Since when it has held, as the health check first saw it (`libs.ops.announce`); none before it has.
+    since: datetime | None = None
+
+
+class BoardCount(BaseModel):
+    # One ATS, and the company boards held on it: read every run, and given up on.
+    ats: str
+    live: int
+    dead: int
 
 
 class Health(BaseModel):
@@ -135,6 +144,12 @@ class Health(BaseModel):
     disk_used_bytes: int
     disk_total_bytes: int
     alerts: list[HealthAlert]
+    accounts_new_day: int
+    paying: int
+    trialing: int
+    jobs_new_day: int
+    last_found_at: datetime | None
+    boards: list[BoardCount]
 
 
 @router.get("/health", response_model=Health)
@@ -144,7 +159,9 @@ def health(db: Database = Depends(get_db), admin: User = Depends(require_admin))
     state = platform_health(db)
     alerts = evaluate(state)
     audit(logger, "admin.health", user=admin.id, alerts=len(alerts))
-    return {**state.as_dict(), "alerts": [vars(alert) for alert in alerts]}
+    since = {row["_id"]: row["since"] for row in db[OpenAlert.COLLECTION].find({}, {"since": 1})}
+    return {**state.as_dict(), **overview(db),
+            "alerts": [{**vars(alert), "since": since.get(alert.key)} for alert in alerts]}
 
 
 class OutcomeRow(BaseModel):
@@ -527,8 +544,11 @@ PlatformSettings = create_model(
 
 class SettingsNow(BaseModel):
     settings: PlatformSettings
-    # What `claude_effort` may be set to, so Admin offers the server's list rather than a copy of it.
+    # What `claude_effort`, `gpt_effort` and each provider's model may be set to, so Admin offers the server's
+    # lists rather than a copy of them.
     efforts: list[str] = list(CLAUDE_EFFORTS)
+    gpt_efforts: list[str] = list(GPT_EFFORTS)
+    models: dict[str, list[str]] = {provider: list(names) for provider, names in MODELS.items()}
 
 
 @router.get("/settings")
@@ -561,29 +581,10 @@ def write_setting(key: str, body: SettingPatch, db: Database = Depends(get_db),
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
                 f"Starter would see jobs after Free does: {_span(hours[WAITS[STARTER]])} after we find them, "
                 f"against {_span(hours[WAITS[FREE]])}. Keep Starter's wait no longer than Free's."))
-    if key == "socials":
-        # The site's places on social networks (`SOCIAL_NETWORKS`): a web address each, or empty for none.
-        links = body.value if isinstance(body.value, dict) else None
-        if links is None or set(links) - set(SOCIAL_NETWORKS) or any(
-                not isinstance(link, str) or len(link) > 300 or (link.strip() and not link.strip().startswith(
-                    "https://")) for link in links.values()):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
-                "A social link must be a web address starting with https://, or empty."))
-        # A network not named keeps its link: only "" hides one.
-        now = social_links(db)
-        body.value = {network: links.get(network, now[network]).strip() for network in SOCIAL_NETWORKS}
     if key == "members_channel_url" and body.value and not str(body.value).startswith("https://"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
                             detail="The members' chat link must be a web address starting with https://")
-    if key == "operator":
-        # Who runs the site, as every legal page names them (`libs.legal.documents`): a line of text each.
-        if not isinstance(body.value, dict) or set(body.value) - set(OPERATOR_FIELDS) or any(
-                not isinstance(text, str) or len(text) > 300 for text in body.value.values()):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
-                f"The legal details are {', '.join(OPERATOR_FIELDS)}: a line of text each, 300 characters at "
-                "most."))
-        body.value = {field: body.value.get(field, "").strip() for field in OPERATOR_FIELDS}
-    if key in ("document_models", "claude_effort", *STORAGE_SETTINGS):
+    if key in ("document_models", "claude_effort", "gpt_effort", *STORAGE_SETTINGS):
         body.value = _writers(key, body.value)
     try:
         # What the setting holds, or nothing is stored: text kept for a number was read back by the harvester
@@ -631,6 +632,12 @@ def _writers(key: str, value: object) -> object:
                 level not in CLAUDE_EFFORTS for level in value.values()):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
                 f"Claude's effort is one of {', '.join(CLAUDE_EFFORTS)}, for a CV or a cover letter."))
+        return value
+    if key == "gpt_effort":
+        if not isinstance(value, dict) or set(value) - set(DEFAULT_GPT_EFFORT) or any(
+                level not in GPT_EFFORTS for level in value.values()):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
+                f"ChatGPT's effort is its own or one of {', '.join(GPT_EFFORTS[1:])}, for a CV or a letter."))
         return value
     if not isinstance(value, dict) or set(value) - set(DEFAULT_DOCUMENT_MODELS) or any(
             not isinstance(each, dict) or set(each) - set(DEFAULT_DOCUMENT_MODELS[kind]) or any(
@@ -725,14 +732,8 @@ class SourceRow(BaseModel):
     results_per_query: int | None
 
 
-class AtsCeiling(BaseModel):
-    companies_per_cycle: int
-    companies_held: int
-
-
 class SourceList(BaseModel):
     sources: list[SourceRow]
-    ats: AtsCeiling
 
 
 @router.get("/sources", response_model=SourceList)
@@ -756,11 +757,6 @@ def sources(db: Database = Depends(get_db), admin: User = Depends(require_admin)
                      # `None` where the source has no result cap to set at all.
                      "results_per_query": results_per_query(stored, name)}
                     for name in HARVEST_SOURCES],
-        # The ATS ceiling, with the number it is a ceiling on.
-        "ats": {
-            "companies_per_cycle": ats_companies_per_cycle(stored),
-            "companies_held": db[AtsToken.COLLECTION].count_documents({}),
-        },
     }
 
 

@@ -52,17 +52,15 @@ class ContactAddress(BaseModel):
 
 
 class SocialLink(BaseModel):
-    # One of `libs.settings.SOCIAL_NETWORKS`, whose name and picture the site draws.
+    # One of `libs.settings.SOCIALS`, whose name and picture the site draws.
     network: str
     url: str
 
 
 @router.get("/socials")
-def socials(db: Database = Depends(get_db)) -> list[SocialLink]:
-    """The site's places on social networks that have a link, for anybody, signed in or not (`socials`)."""
-    links = settings.social_links(db)
-    return [SocialLink(network=network, url=links[network]) for network in settings.SOCIAL_NETWORKS
-            if links.get(network)]
+def socials() -> list[SocialLink]:
+    """The site's places on social networks that have a link, for anybody, signed in or not (`SOCIALS`)."""
+    return [SocialLink(network=network, url=url) for network, url in settings.SOCIALS.items() if url]
 
 
 @router.get("/contact")
@@ -71,7 +69,7 @@ def contact_address(db: Database = Depends(get_db),
     """Where the form's messages go, for anyone who would rather use their own email app, and the members'
     chat, for whoever has it."""
     channel = settings.get(db, "members_channel_url")
-    return ContactAddress(email=settings.get(db, "support_email"),
+    return ContactAddress(email=settings.SUPPORT_EMAIL,
                           channel=channel if channel and has(db, user_id, "team_access") else None)
 
 
@@ -96,7 +94,7 @@ def contact(body: ContactRequest, request: Request, db: Database = Depends(get_d
     # Anybody can type any address, so the inbox is told this one was not checked by a sign-in.
     sender = email if user_id else f"{email} (not signed in, so not checked)"
     try:
-        send_within_cap(db, mailer, settings.get(db, "support_email"),
+        send_within_cap(db, mailer, settings.SUPPORT_EMAIL,
                         f"[Mahoraga {reference}] {message.subject}",
                         f"From: {sender}\nReference: {reference}\n\n{message.message}",
                         purpose="contact", reply_to=email)

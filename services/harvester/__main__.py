@@ -15,8 +15,6 @@ from libs.secrets import install
 from libs.settings import (
     HARVEST_SOURCES,
     TERMS_BUDGET_SECONDS,
-    ats_companies_per_cycle,
-    describe_per_cycle,
     freshness_hours,
     queries_per_cycle,
     results_per_query,
@@ -47,8 +45,7 @@ def source_configs_for(db) -> dict[str, dict]:
         results={name: results_per_query(stored, name) for name in HARVEST_SOURCES
                  if results_per_query(stored, name)},
         # Adzuna's calls a run, the one source metered by the call.
-        queries={name: calls for name in HARVEST_SOURCES if (calls := queries_per_cycle(stored, name))},
-        ats_companies=ats_companies_per_cycle(stored))
+        queries={name: calls for name in HARVEST_SOURCES if (calls := queries_per_cycle(stored, name))})
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -82,7 +79,7 @@ def _run_shared() -> int:
         db = database()
         source_configs = source_configs_for(db)
         logger.info("harvest: %d sources enabled", len(source_configs))
-        report = run_cycle(db, source_configs=source_configs, describe_limit=describe_per_cycle(db))
+        report = run_cycle(db, source_configs=source_configs)
     except Exception:
         logger.exception("harvest cycle failed")
         return 1

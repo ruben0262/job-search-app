@@ -57,3 +57,17 @@ class ArchiveCopy(Document):
     # The files whose copy there is missing or differs, by name, after the check.
     differ: list[str] = field(default_factory=list)
     error: str | None = None
+
+
+@dataclass(kw_only=True)
+class OpenAlert(Document):
+    """A health alert that holds now (`libs.ops.alerts`), kept from the check that first saw it until one that
+    does not: so the operators are told of it once, when it starts (`libs.ops.announce`)."""
+
+    COLLECTION = "open_alerts"
+    OWNER = None
+
+    id: str  # the alert's key
+    severity: str
+    text: str
+    since: datetime = field(default_factory=now)

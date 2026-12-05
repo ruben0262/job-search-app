@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from libs.db import database
 from libs.mail import sender_from_env
 from libs.obs import audit, configure
-from libs.ops import evaluate, platform_health, render
+from libs.ops import Alert, evaluate, platform_health, render
+from libs.ops.announce import announce
 
 logger = logging.getLogger("health")
 
@@ -85,8 +86,12 @@ def main(argv: list[str] | None = None) -> int:
     if absent:
         # A missing timer pages.
         paging.append(f"timers not enabled: {', '.join(absent)}")
+    # Each new one in the admins' bells and browsers (`libs.notify.admins`), once, a missing timer too.
+    timers = [Alert("page", "timers", f"Timers not enabled: {', '.join(absent)}.",
+                    "Run sudo deploy/install-units.sh on the server.")] if absent else []
+    told = announce(db, alerts + timers)
     audit(logger, "health.checked", alerts=len(alerts), paging=len(paging),
-          corpus=state.corpus_rows, timers_missing=len(absent))
+          corpus=state.corpus_rows, timers_missing=len(absent), told=told)
 
     threshold_met = (args.email_on == "warn" and alerts) or (args.email_on == "page" and paging)
     if threshold_met and args.to:

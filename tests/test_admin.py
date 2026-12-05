@@ -430,7 +430,6 @@ def test_the_source_list_shows_each_setting_as_it_is_set_from_one_read_of_them(a
     # Adzuna's calls a run, and a value left stored for a source removed since (2026-11-06).
     settings.put(db, "source_queries_per_cycle", {"adzuna": 3, "hiringcafe": 3})
     settings.put(db, "source_min_age_hours", {"jobicy": 11})
-    settings.put(db, "ats_companies_per_cycle", 123)
 
     class Count(monitoring.CommandListener):
         reads = 0
@@ -461,7 +460,7 @@ def test_the_source_list_shows_each_setting_as_it_is_set_from_one_read_of_them(a
     assert "hiringcafe" not in rows
     assert {name for name, row in rows.items() if row["queries_per_cycle"] is not None} == {"adzuna"}, (
         "only the source metered by the call has calls to set: no board is asked for a word")
-    assert rows["jobicy"]["min_age_hours"] == 11 and body["ats"]["companies_per_cycle"] == 123
+    assert rows["jobicy"]["min_age_hours"] == 11
     for name, row in rows.items():
         assert row["hours"] == settings.freshness_hours(db, name)
         assert row["queries_per_cycle"] == settings.queries_per_cycle(db, name)
@@ -1052,21 +1051,22 @@ def test_a_setting_is_stored_only_as_what_it_holds(api):
 
     http, db, operator, _, sign_in = api
     sign_in(http, operator)
-    before = settings.describe_per_cycle(db)
+    before = settings.proxy_exits(db)
 
-    for key, wrong in (("describe_per_cycle", "many"), ("source_freshness_hours", {"linkedin": "soon"}),
-                       ("support_email", 5), ("document_models", ["gpt"]),
+    for key, wrong in (("proxy_exits", "many"), ("source_freshness_hours", {"linkedin": "soon"}),
+                       ("members_channel_url", 5), ("document_models", ["gpt"]),
                        ("document_models", {"cover": {"anthropic": 5}}), ("document_models", {"letter": {}}),
-                       ("claude_effort", {"cover": "extreme"}), ("claude_effort", {"chat": "high"})):
+                       ("claude_effort", {"cover": "extreme"}), ("claude_effort", {"chat": "high"}),
+                       ("gpt_effort", {"cv": "extreme"}), ("support_email", "a@example.org")):
         refused = http.put(f"/admin/settings/{key}", json={"value": wrong})
         assert refused.status_code == 400, (key, refused.text)
-    assert settings.describe_per_cycle(db) == before
+    assert settings.proxy_exits(db) == before
     assert settings.freshness_hours(db, "linkedin") == settings.DEFAULT_SOURCE_FRESHNESS_HOURS["linkedin"]
 
-    kept = http.put("/admin/settings/describe_per_cycle", json={"value": str(before + 5)})
-    assert kept.status_code == 200 and kept.json()["settings"]["describe_per_cycle"] == before + 5
-    assert settings.describe_per_cycle(db) == before + 5
-    assert http.get("/admin/settings").json()["settings"]["describe_per_cycle"] == before + 5
+    kept = http.put("/admin/settings/proxy_exits", json={"value": str(before + 2)})
+    assert kept.status_code == 200 and kept.json()["settings"]["proxy_exits"] == before + 2
+    assert settings.proxy_exits(db) == before + 2
+    assert http.get("/admin/settings").json()["settings"]["proxy_exits"] == before + 2
 
 
 def test_admin_sets_a_model_for_each_thing_written_and_claudes_effort_for_each_document(api):
@@ -1211,3 +1211,69 @@ def test_the_corpus_browser_finds_any_job_by_its_words_number_link_or_filters(ap
     assert titles(workplace="hybrid") == {"Nurse"}
     assert [titles(text=state) for state in ("read", "waiting", "given_up", "closed")] == [
         {"Welder"}, {"Tester"}, {"Nurse"}, {"Baker"}]
+
+
+# ── 2026-12-05: Health shows the platform at a glance, and the operators are told ───────────────────────────
+
+def test_health_counts_the_new_accounts_the_members_the_new_jobs_and_the_company_boards(api):
+    """Owner, 2026-12-05: "a proper page for health where we have most of the information displayed", and the
+    company boards registered so far shown there instead of a setting nobody changed."""
+    from libs.db.models import AtsToken, CorpusJob
+
+    http, db, operator, ordinary, sign_in = api
+    sign_in(http, operator)
+    _change(db, ordinary, subscription_status="trialing")
+    paying = {"password_hash": "x", "status": "active", "subscription_status": "active"}
+    insert(db, User(email="old@example.com", created_at=now() - timedelta(days=3), **paying))
+    insert(db, User(email="given@example.com", free_access_at=now(), **paying))
+    insert(db, CorpusJob(url="https://acme.example/1", source="greenhouse", title="Welder"))
+    insert(db, CorpusJob(url="https://acme.example/2", source="greenhouse", title="Baker",
+                         first_seen_at=now() - timedelta(days=2)))
+    for ats, token, dead in (("greenhouse", "acme", None), ("greenhouse", "gone", now()),
+                             ("lever", "bolt", None)):
+        insert(db, AtsToken(ats=ats, token=token, dead_at=dead))
+
+    body = http.get("/admin/health").json()
+
+    assert (body["accounts_new_day"], body["paying"], body["trialing"], body["jobs_new_day"]) == (3, 2, 1, 1)
+    assert body["last_found_at"] is not None
+    assert body["boards"] == [{"ats": "greenhouse", "live": 1, "dead": 1},
+                              {"ats": "lever", "live": 1, "dead": 0}]
+
+
+def test_every_operator_is_told_of_a_new_account_and_nobody_else_is(api):
+    """Owner, 2026-12-05: "a notification system for admins, for when ... any new users appear"."""
+    from libs.db.models import UserNotification
+    from libs.legal import LEGAL_VERSION
+
+    http, db, operator, ordinary, _ = api
+    second = insert(db, User(email="second@example.com", password_hash="x", status="active", is_admin=True))
+    email = f"{uuid.uuid4().hex[:10]}@example.com"
+
+    answered = http.post("/auth/signup", json={"email": email, "password": "a-long-Passw0rd-here!",
+                                               "consent_version": LEGAL_VERSION})
+
+    assert answered.status_code < 300, answered.text
+    told = {row["user_id"]: (row["event"], row["body"]) for row in db[UserNotification.COLLECTION].find()}
+    assert told == {operator.id: ("admin.new_account", email), second.id: ("admin.new_account", email)}
+    assert ordinary.id not in told
+
+
+def test_a_health_alert_is_told_once_while_it_holds_and_again_when_it_comes_back(db, monkeypatch):
+    """The health check runs every 15 minutes; an operator told the same thing every quarter of an hour stops
+    reading. Told when an alert opens, and again only after it has cleared and opened again."""
+    from libs.db.models import UserNotification
+    from libs.ops import Alert as Problem
+    from libs.ops.announce import announce
+
+    monkeypatch.setenv("ADMIN_EMAILS", ADMIN)
+    insert(db, User(email=ADMIN, password_hash="x", status="active"))
+    full = Problem("page", "disk", "The disk is 97% full.", "Free some space.")
+    slow = Problem("warn", "slow", "Pages are slow.", "Look at Latency.")
+
+    told = [announce(db, [full]), announce(db, [full, slow]), announce(db, [full]), announce(db, []),
+            announce(db, [full])]
+
+    assert told == [1, 1, 0, 0, 1]
+    events = [row["event"] for row in db[UserNotification.COLLECTION].find().sort("created_at", 1)]
+    assert events == ["admin.health_page", "admin.health_warn", "admin.health_page"]

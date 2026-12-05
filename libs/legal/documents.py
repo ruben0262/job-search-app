@@ -1,7 +1,6 @@
 """The four legal pages — `terms.md`, `privacy.md`, `cookies.md` and `data.md` beside this file — with every
-name, period and limit filled in from where it is decided: the operator's details and the site's settings in
-Admin, and the constants the code keeps. So no page can state a period the code does not keep, or a name
-nobody set.
+name, period and limit filled in from where it is decided: who runs the site (`OPERATOR`), the site's settings
+in Admin, and the constants the code keeps. So no page can state a period the code does not keep.
 
 The files are Markdown with `{name}` gaps (`facts`); a gap this module does not fill fails `render`, and
 `tests/test_legal.py` renders every page. A lawyer edits the files; the numbers stay the code's."""
@@ -31,6 +30,19 @@ DATABASE_COPY_MONTHS = 12
 # What a detail the operator has not filled in yet reads as, where the law wants it said.
 NOT_SET = "[not filled in yet]"
 
+# Who runs the site, as the law requires it be said before anybody signs up or pays (Hungary's e-commerce
+# act, the EU's consumer rights rules, the GDPR): the Terms and the Privacy Policy name them. Here since
+# 2026-12-05, as Admin had them (owner: "we can actually write the legal details into the files"); one left
+# empty reads as `NOT_SET`. `hosting` is the hosting provider's name, address and email (Ekertv. 4. § h)).
+OPERATOR: dict[str, str] = {
+    "name": "FlowSolutions",
+    "address": "",
+    "registration": "",
+    "tax_number": "",
+    "phone": "",
+    "hosting": "FlowSolutions, 60 Southend Road, hello@flow-solutions.xyz",
+}
+
 
 def render(db: Database, name: str) -> dict:
     """One page, filled in: `name` is a key of `DOCUMENTS`."""
@@ -44,16 +56,14 @@ def render(db: Database, name: str) -> dict:
 def facts(db: Database) -> dict[str, str]:
     """Every gap the pages may hold, by name."""
     stored = settings.snapshot(db)
-    operator = {**settings.DEFAULT_OPERATOR, **(settings.get(stored, "operator") or {})}
     updated = date.fromisoformat(LEGAL_VERSION)
 
     def hours(key: str) -> str:
         return span(timedelta(hours=int(settings.get(stored, key))))
 
     return {
-        **{f"operator_{field}": str(operator.get(field) or "").strip() or NOT_SET
-           for field in settings.OPERATOR_FIELDS},
-        "email": str(settings.get(stored, "support_email")),
+        **{f"operator_{field}": value.strip() or NOT_SET for field, value in OPERATOR.items()},
+        "email": settings.SUPPORT_EMAIL,
         "site": site_url(),
         "version": LEGAL_VERSION,
         "updated": f"{updated.day} {updated:%B %Y}",

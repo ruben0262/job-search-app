@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from pymongo.database import Database
 
 from libs.corpus.archive import overdue
-from libs.db.models import CorpusJob, QueueJob, User
+from libs.db.models import AtsToken, CorpusJob, QueueJob, User
 from libs.db.models.queue import LANES
 
 # What a lane's oldest waiting job is *expected* to be, in minutes.
@@ -118,3 +118,23 @@ def platform_health(db: Database, *, include_users: bool = True) -> PlatformHeal
         disk_total_bytes=int(size.get("fsTotalSize", 0)),
         users=user_health(db) if include_users else [],
     )
+
+
+def overview(db: Database) -> dict:
+    """What Admin's Health page shows beside the alerts (owner, 2026-12-05: "a proper page for health"): the
+    accounts, the members, the jobs of the last day, when a job was last found, and the company boards held
+    on each ATS, live and dead (which Settings' "Company boards per cycle" stood for until then)."""
+    day = datetime.now(UTC) - timedelta(days=1)
+    users = db[User.COLLECTION]
+    newest = db[CorpusJob.COLLECTION].find_one({}, {"first_seen_at": 1}, sort=[("first_seen_at", -1)])
+    boards = db[AtsToken.COLLECTION].aggregate([{"$group": {
+        "_id": "$ats", "live": {"$sum": {"$cond": [{"$ifNull": ["$dead_at", False]}, 0, 1]}},
+        "dead": {"$sum": {"$cond": [{"$ifNull": ["$dead_at", False]}, 1, 0]}}}},
+        {"$sort": {"live": -1, "_id": 1}}])
+    return {"accounts_new_day": users.count_documents({"created_at": {"$gte": day}}),
+            # Free access keeps Stripe's "active" while it pays nothing.
+            "paying": users.count_documents({"subscription_status": "active", "free_access_at": None}),
+            "trialing": users.count_documents({"subscription_status": "trialing"}),
+            "jobs_new_day": db[CorpusJob.COLLECTION].count_documents({"first_seen_at": {"$gte": day}}),
+            "last_found_at": newest["first_seen_at"] if newest else None,
+            "boards": [{"ats": row["_id"], "live": row["live"], "dead": row["dead"]} for row in boards]}
