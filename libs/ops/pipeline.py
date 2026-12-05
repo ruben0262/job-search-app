@@ -74,19 +74,21 @@ def _limits(key: str) -> dict:
 
 
 def stuck(windows, at: datetime) -> list[dict]:
-    """The jobs in the text queue past its too-long limit (`steps.THRESHOLDS`), which turns its row red, and
-    not yet asked to be read next. Newest first, the queue reads them only when a pass has room to spare, so
-    while jobs keep coming one can wait out its whole shelf life (owner, 2026-12-02: "jobs that are older will
-    get stuck there without any text being read")."""
+    """The jobs in the text queue past its too-long limit (`steps.THRESHOLDS`), which turns its row red.
+    Newest first, the queue reads them only when a pass has room to spare, so while jobs keep coming one can
+    wait out its whole shelf life (owner, 2026-12-02: "jobs that are older will get stuck there without any
+    text being read"). One asked to be read next and still unread is stuck all the same: left out, six behind
+    a bot wall counted as none and could not be given up (2026-12-05)."""
     return [*text_queue(windows), {"first_seen_at": {"$lt": at - timedelta(minutes=THRESHOLDS[
-        "found_to_described"][1])}}, {"read_next_at": None}]
+        "found_to_described"][1])}}]
 
 
 def read_next(db: Database) -> int:
-    """Every stuck job read before the newest by each text pass (`CorpusRepository.awaiting_description`),
-    in the order they were asked. How many."""
-    moved = db[CorpusJob.COLLECTION].update_many({"$and": stuck(platform_windows(db), clock())},
-                                                 {"$set": {"read_next_at": clock()}}).modified_count
+    """Every stuck job not yet asked, read before the newest by each text pass
+    (`CorpusRepository.awaiting_description`), in the order they were asked. How many."""
+    moved = db[CorpusJob.COLLECTION].update_many(
+        {"$and": [*stuck(platform_windows(db), clock()), {"read_next_at": None}]},
+        {"$set": {"read_next_at": clock()}}).modified_count
     logger.warning("pipeline: %d stuck job(s) asked to be read next", moved)
     return moved
 

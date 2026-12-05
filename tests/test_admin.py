@@ -1143,7 +1143,9 @@ def test_accounts_open_on_the_current_ones_and_a_deleted_one_stays_listed_until_
 def test_jobs_stuck_waiting_for_their_text_are_read_next_or_given_up(api):
     """The text passes read the newest first, so a job that waited could wait out its whole shelf life while
     newer ones kept coming (owner, 2026-12-02: "a way to flush jobs stuck in text read"). Past the step's
-    too-long limit it is stuck: read before the newest, or taken out of the queue for good."""
+    too-long limit it is stuck: read before the newest, or taken out of the queue for good. Asked to be read
+    next and still unread, it is still stuck, and can still be given up (six behind a bot wall,
+    2026-12-05)."""
     from libs.corpus.repository import CorpusRepository
     from libs.db.models import CorpusJob
 
@@ -1167,11 +1169,12 @@ def test_jobs_stuck_waiting_for_their_text_are_read_next_or_given_up(api):
 
     assert http.post("/admin/pipeline/text/read-next").json() == {"moved": 2}
     assert set(queue(2)) == {waited.id, also.id} and queue(3)[2] == fresh.id
-    assert stuck() == 0
+    assert stuck() == 2, "asked for, and still waiting"
+    assert http.post("/admin/pipeline/text/read-next").json() == {"moved": 0}, "asked once"
 
     late = job("late", 100)
-    assert http.post("/admin/pipeline/text/give-up").json() == {"moved": 1}
-    assert set(queue(0)) == {waited.id, also.id, fresh.id}, "given up on, and so never read"
+    assert http.post("/admin/pipeline/text/give-up").json() == {"moved": 3}
+    assert queue(0) == [fresh.id], "given up on, and so never read"
     assert http.post("/admin/pipeline/text/give-up").json() == {"moved": 0}
     assert db[CorpusJob.COLLECTION].find_one({"_id": late.id})["described_at"] is None
 

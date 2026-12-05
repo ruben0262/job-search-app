@@ -9,7 +9,8 @@ from time import monotonic
 
 from libs.corpus.freshness import PlatformWindows
 from libs.corpus.postings import Posting, ProxyUnusable, fetch_job
-from libs.corpus.repository import DESCRIBE_MAX_FAILURES, CorpusRepository
+from libs.corpus.repository import DESCRIBE_MAX_FAILURES, UNANSWERED_FOR, CorpusRepository
+from libs.db import now
 from libs.db.models import CorpusJob
 from libs.obs import audit
 
@@ -136,7 +137,10 @@ def _store(corpus: CorpusRepository, job: CorpusJob, posting: Posting, report: D
     if posting.get("throttled"):
         # Every try was refused or failed in transit: that says nothing about the posting, so it
         # is not counted against it. Counting it abandoned live jobs whenever LinkedIn was busy.
+        # Until a day has gone by with none (`UNANSWERED_FOR`).
         report.throttled += 1
+        if job.first_seen_at < now() - UNANSWERED_FOR:
+            _failed(corpus, job, report)
         return
 
     # Metadata is worth keeping even when the description came back thin: the card and filter read it.
@@ -159,8 +163,13 @@ def _store(corpus: CorpusRepository, job: CorpusJob, posting: Posting, report: D
         return
     # The page gave us nothing better than we already had. Counted on the row, because a
     # describer with no memory asks the same dead posting again every pass, forever.
-    failures = corpus.record_describe_failure(job.id)
     report.still_thin += 1
+    _failed(corpus, job, report)
+
+
+def _failed(corpus: CorpusRepository, job: CorpusJob, report: DescribeReport) -> None:
+    """One more failed read, and the job given up on at `DESCRIBE_MAX_FAILURES`."""
+    failures = corpus.record_describe_failure(job.id)
     if failures >= DESCRIBE_MAX_FAILURES:
         report.abandoned += 1
         logger.warning("describe: giving up on %s after %d failed reads — it will not be "

@@ -400,7 +400,8 @@ def test_a_board_posting_that_says_it_is_closed_is_marked_closed(repo):
 def test_a_board_that_did_not_answer_is_asked_again_however_often(repo, answer):
     """A refusal, a server's failure or no answer at all counted as a page with no text, and two gave a live
     job up for good: 1,398 of server_db's 2,417 Workday jobs, whose pages all read whole when asked again
-    (2026-12-01). None of them says anything about the posting; nor does one board's stop the rest."""
+    (2026-12-01). None of them says anything about the posting, for a day; nor does one board's stop the
+    rest."""
     import httpx
 
     corpus, session = repo
@@ -420,6 +421,24 @@ def test_a_board_that_did_not_answer_is_asked_again_however_often(repo, answer):
         assert len(client.requested) == 2, "one board's refusal did not stop the pass"
     assert {job.id for job in corpus.awaiting_description(linkedin=False)} == {job_id, other}
     assert get(session, CorpusJob, job_id).describe_failures in (None, 0)
+
+
+def test_a_page_that_gave_no_answer_for_a_day_is_given_up_on(repo):
+    """A page behind a bot wall a day after its job was found stays behind it: six Workday jobs waited from
+    2026-12-03 on, asked every run and refused every time. From then on no answer counts as a failed read."""
+    from datetime import timedelta
+
+    from libs.db import now
+
+    corpus, session = repo
+    walled, fresh = _board(corpus), _board(corpus)
+    found = now() - timedelta(days=2)
+    session[CorpusJob.COLLECTION].update_one({"_id": walled}, {"$set": {"first_seen_at": found}})
+
+    for _ in range(2):
+        describe_pending(corpus, FakeClient("", 429), linkedin=False)
+
+    assert [job.id for job in corpus.awaiting_description(linkedin=False)] == [fresh]
 
 
 def test_a_board_refusing_us_is_not_a_posting_ending(repo):

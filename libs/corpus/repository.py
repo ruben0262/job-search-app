@@ -4,7 +4,7 @@ from __future__ import annotations
 import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from pymongo import ReturnDocument, UpdateOne
 from pymongo.database import Database
@@ -46,6 +46,12 @@ LINK = "link"
 # A constant rather than a platform setting on purpose — the owner asked for one simple rule. If
 # an operator ever needs it different it belongs in `libs.limits` with the rest.
 DESCRIBE_MAX_FAILURES = 2
+
+# How long a job's page may give no answer at all (refused, a bot wall, a server down) before each such read
+# counts against it as a failed one. No answer says nothing of the posting, and counted from the first it gave
+# up on 1,398 live Workday jobs (2026-12-01); never counted, a job behind a bot wall waited for ever, six of
+# them since 2026-12-03. Of 119,750 board texts read in four days, 6 came after a day (server_db, 2026-12-05).
+UNANSWERED_FOR = timedelta(days=1)
 
 
 def awaiting_description_conditions(windows: PlatformWindows | None = None) -> list[dict]:

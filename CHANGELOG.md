@@ -14,6 +14,34 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-05 — A job whose page has given no answer for a day leaves the text queue
+
+The owner: "we still have jobs getting stuck for some reason, please make sure its fixed."
+
+**LinkedIn is not where they stick now.** On server_db, since the describer began reading beside the sweep (19:30
+on 2026-12-04), no minute went by with none read while jobs waited; it read the evening's 16,600 by 22:00 (9,998
+and 9,434 an hour) and every hour's jobs since. At 09:30, 834 waited, the oldest from 09:25, none stuck.
+
+**The six that stick are company-board jobs behind a bot wall.** Five Workday jobs and one Recruitee job had
+waited since 2026-12-03, asked to be read next and read every run. Their pages, and Workday's own job API, answer
+429 with Cloudflare's "Security Check" for some companies (Bayer, Motorola, Accenture, Metsä, Flex), from the
+server and the laptop alike, while Circle K's answer. No answer was never counted against a job, since two in a
+row gave up on 1,398 live Workday jobs (2026-12-01), so these waited for ever, and kept Text read's oldest
+waiting at two days. A bot wall is not to be got round (owner, 2026-11-14).
+
+- **No answer counts against a job once it has waited a day** (`UNANSWERED_FOR`, beside `DESCRIBE_MAX_FAILURES`
+  in `libs.corpus.repository`; `describe._failed`): two more such reads and it leaves the queue, as a page with
+  no text does. Of 119,750 board texts read in four days, 29 came after 12 hours and 6 after a day.
+- **Stuck counts a job asked to be read next and still unread** (`pipeline.stuck`). Left out, the six counted as
+  none, and "Give up" could not reach a job once "Read them next" had been pressed. "Read them next" asks only
+  those not yet asked.
+
+**Tests**: a board job refused twice a day after it was found leaves the queue, and one found now stays; jobs
+asked to be read next stay stuck and are given up. Both fail on bec91a9 in a scratch worktree.
+
+Gates, `scripts/gates.sh`: every gate ok, contracts 2 kept, 71 of 93 test files reached, 1,490 passed, none
+skipped.
+
 ## 2026-12-04, night — LinkedIn's texts are read while a sweep lists, not after it
 
 The owner: "Text Read in admin pipeline keeps stacking up, some jobs are not getting their text fetched and I have
