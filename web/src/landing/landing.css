@@ -1183,15 +1183,9 @@
   font-size: 13px;
 }
 
-/* A card on the phone, as narrow as a small phone's: a little less room round its insides, so an answer and
-   "Not this time" share a row as they do in the app. */
+/* A card on the phone, as narrow as a small phone's: a little less room round its insides, as there. */
 .landing .phone .job-card {
   padding-inline: 16px;
-}
-
-/* A card's foot on the phone, as on a phone: the way to the job's site on a row of its own. */
-.landing .phone .job-bar > .apply {
-  flex-basis: 100%;
 }
 
 /* A page of the phone coming in as its tab is tapped (`Phone`). */

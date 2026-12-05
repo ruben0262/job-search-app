@@ -14,6 +14,39 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-05, afternoon — The cards again: Apply first, the rest after it; Applied moved on by its track
+
+The owner, of the morning's cards: "worse than we had it before, its still too overcroweded and its a lot of one
+screen, save doesn't need to have the word save next to it nor does it need a container", and how to get there:
+"if we apply we usually make the cv or the cover letter, so we can mark that job as applied ... after we click on
+the apply on ... offer to make the cv or cover and mark it as applied, because than 3 buttons can be removed";
+on Applied, the download "without download word", the make-again symbol kept, "open job or did not apply can be
+only seen when we click the job", and the answers "without saying those words but there are arrows".
+
+**A job's card** (Jobs, Saved, an alert's list, the landing page's phone): the bookmark back in the corner, a
+picture alone ("Save for later" to a screen reader), and the landing page says "Tap the bookmark" again
+(owner); under one line, "Apply on …" and Skip, nothing else. Apply
+opens the posting and turns the card to what applying takes: its CV and cover letter, then "Did you apply?" with
+"I applied" and "Not yet". The job opened whole has all of them at once.
+
+**A document** is a small button of its name: a plus on a dashed edge to make it ("+ CV"), its colour once made
+with the tray of its download ("↓ CV"), the circling arrow that makes it again joined to it. Named in full for a
+screen reader and in its hint ("Make my CV", "Download CV", "Make my CV again").
+
+**An application's card**: the title, the track, and its CV and cover letter. The track is how it moves on: the
+next step an arrow in the purple, tapped when it happens ("I got an interview" in its hint); apart at the end a
+cross, "Ended", for a no or no answer; the arrow back that undoes the last tap in the card's corner. "Open the
+job" and "I did not apply" are in the job opened. The questions ("Heard back?") and the notes under the track
+("Not this time. On to the next one.") went with the words they asked for; `NEXT` keeps only the step and its
+answer. One `Track` draws it on Applied and on the landing page's phone, which drew its own copy.
+
+Measured on a phone's screenshots (390 × 844, the same jobs): a job's card was about 410 px tall before today, 370
+after the morning's redraw, and is 265; an application one step on, 525, then 410, and is 255.
+
+Tests: the walk applies as a person does, Apply first (`_applying`: the posting's tab opened and closed, then the
+card asks); the track test taps the next step, the end and Undo, and takes the job off from the job opened. Gates: contracts 2 kept, ruff clean, the API's
+contract current, affected 11 of 93 test files, 179 passed, 0 skipped.
+
 ## 2026-12-05 — One window for every board, and the rows of removed settings deleted by the deploy
 
 The owner, of the per-source "Keep" raised in the Admin entry below: "I'd still keep jobs around, but we can remove it

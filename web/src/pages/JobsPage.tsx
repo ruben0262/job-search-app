@@ -61,9 +61,11 @@ const ORDERS = [
 ] as const;
 
 /** The other pictures the job lists use: the sliders on the button that opens the filters, the arrow back of an
- * Undo, the tray of a download and the circling arrow of making it again. Applied has them too. */
+ * Undo, the plus of making a document, the tray of its download and the circling arrow of making it again.
+ * Applied has them too. */
 export const MORE_PICTURES = {
   filters: SLIDERS,
+  make: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13" /></svg>,
   undo: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4.5 9.5 9 5M4.5 9.5H15a4.5 4.5 0 010 9h-3" /></svg>,
   download: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" /></svg>,
   again: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5v4.2h-4.2" /></svg>,
@@ -603,11 +605,12 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   const cv = useBuild(job.id, "cv");
   const cover = useBuild(job.id, "cover");
   const [open, setOpen] = useState(false);
-  // Its posting opened to apply there: back here, the card asks whether they did (2026-12-04), so nobody has to
-  // remember to find "I applied".
+  // Its posting opened to apply there: the card turns to what applying takes (owner, 2026-12-05: "after we click
+  // on the apply on ... offer to make the cv or cover and mark it as applied"), so nobody has to remember to find
+  // "I applied".
   const [away, setAway] = useState(false);
-  // In the card's corner (owner, 2026-11-15), and in words since 2026-12-05 ("they know exactly what the buttons
-  // do, when saving a post for later"): tapped, the job is kept under Saved too.
+  // In the card's corner (owner, 2026-11-15), its picture alone (owner, 2026-12-05: "save doesn't need to have the
+  // word save next to it nor does it need a container"): tapped, the job is kept under Saved too.
   const [saved, setSaved] = useState(() => bookmarked(job));
   const save = () => {
     setSaved(!saved);
@@ -642,33 +645,42 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
       <MakeDocument doc={cover} kind="cover" existing={existing.cover} />
     </div>
   );
-  // Nobody applies here: the job opens where it was posted, and they apply there, then say so here
-  // (owner, 2026-11-06). In that order along the card's foot: "Apply on …", the card's one main button (owner,
-  // 2026-12-05: people should know "when to apply to a job and click the link"), "I applied", said as they would
-  // say it, and Skip, the way out, apart at the far end. Once the posting is opened, the question in their place.
-  const marks = away ? (
-    <div className="job-bar asked" role="group" aria-label="Did you apply?">
-      <span className="asked-what">Did you apply?</span>
-      <button type="button" className="small" onClick={() => onMark(job, "applied", true)}>
-        {PICTURES.applied}Yes, I applied
-      </button>
-      <button type="button" className="secondary small" onClick={() => setAway(false)}>Not yet</button>
+  // Nobody applies here: the job opens where it was posted, and they apply there, then say so here (owner,
+  // 2026-11-06). The card has two buttons (owner, 2026-12-05: "keeping save or bookmark, apply on ... and skip"):
+  // "Apply on …", its one main button, and Skip, apart at the far end. Once the posting is opened, in their place
+  // its CV and cover letter, and whether they applied. The whole job, opened here, has all of them.
+  const apply = (
+    <a className="button small apply" href={job.url} target="_blank" rel="noreferrer" onClick={() => setAway(true)}>
+      Apply on {job.apply_on}{PICTURES.apply}
+    </a>
+  );
+  const skip = (
+    <button type="button" className="bar-action skip" onClick={() => onMark(job, "hidden", true)}>
+      {PICTURES.skip}Skip
+    </button>
+  );
+  const applied = (main: boolean) => (
+    <button type="button" className={main ? "small" : "secondary small"} onClick={() => onMark(job, "applied", true)}>
+      {PICTURES.applied}I applied
+    </button>
+  );
+  const foot = away ? (
+    <div className="job-actions" role="group" aria-label="Did you apply?">
+      {documents}
+      <div className="job-bar">
+        <span className="asked-what">Did you apply?</span>
+        <span className="answers">
+          {applied(true)}
+          <button type="button" className="secondary small" onClick={() => setAway(false)}>Not yet</button>
+        </span>
+      </div>
     </div>
   ) : (
-    <div className="job-bar">
-      <a className="button small apply" href={job.url} target="_blank" rel="noreferrer" onClick={() => setAway(true)}>
-        Apply on {job.apply_on}{PICTURES.apply}
-      </a>
-      <button type="button" className="secondary small" onClick={() => onMark(job, "applied", true)}>
-        {PICTURES.applied}I applied
-      </button>
-      <button type="button" className="bar-action skip" onClick={() => onMark(job, "hidden", true)}>
-        {PICTURES.skip}Skip
-      </button>
-    </div>
+    <div className="job-actions"><div className="job-bar">{apply}{skip}</div></div>
   );
-  // Everything that can be done with the job, under one line: its documents, then where it goes next.
-  const actions = <div className="job-actions">{documents}{marks}</div>;
+  const everything = (
+    <div className="job-actions">{documents}<div className="job-bar">{apply}{applied(false)}{skip}</div></div>
+  );
   // Who, where and when, then what is worth a glance, each in a tag: how well it fits, whether it is new, the
   // pay.
   const head = (
@@ -705,38 +717,43 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
     <article onClick={opener} onPointerEnter={() => textsAhead([job.id])}
              className={["job-card", focus && "focus", made.has("cv") && "made-cv", made.has("cover") && "made-cover"]
                .filter(Boolean).join(" ")}>
-      <button type="button" className={saved ? "save on" : "save"} aria-pressed={saved} onClick={save}>
-        {PICTURES.bookmark}{saved ? "Saved" : "Save"}
+      <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved} onClick={save}
+              aria-label={saved ? "Remove from Saved" : "Save for later"} title={saved ? "Saved" : "Save for later"}>
+        {PICTURES.bookmark}
       </button>
       <h3>
         <button type="button" className="title" onClick={() => setOpen(true)}>{job.title}</button>
       </h3>
       {head}
       {why}
-      {actions}
+      {foot}
       {open ? (
         <JobView id={job.id} title={job.title} onClose={() => setOpen(false)}>
           {head}
           {why}
-          {actions}
+          {everything}
         </JobView>
       ) : null}
     </article>
   );
 }
 
-/** One document for one job: a small button, then the words while it is made, then the download, in its colour
- * (the card's edge says the same), with "Make again" joined to it, in words (owner, 2026-12-05: "overcrowded"; a
- * CV and a letter made were four lines on a phone, and are two). The download straight away for one made before and kept. On Jobs and on Applied alike. */
+/** One document for one job, a small button of its name (owner, 2026-12-05: "without download word ... same with
+ * make again symbol ... making a cv or cover in a simply manner"): a plus to make it, the words while it is made,
+ * then the download in its colour (the card's edge says the same), with the circling arrow that makes it again
+ * joined to it. Each named in full for a screen reader and in its hint. The download straight away for one made
+ * before and kept. On Jobs and on Applied alike. */
 export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" | "cover"; existing?: Made }) {
   const { build, making, start, error } = doc;
   const name = kind === "cv" ? "CV" : "cover letter";
+  const label = kind === "cv" ? "CV" : "Cover letter";
   const ready = build?.state === "ready" && build.download_url ? build.download_url : null;
   if (ready || (!build && existing)) {
     return (
       <span className={`make made ${kind}`}>
-        <a className="button secondary small" href={ready ?? existing!.download_url} download>
-          {MORE_PICTURES.download}Download {name}
+        <a className="button secondary small" href={ready ?? existing!.download_url} download
+           aria-label={`Download ${name}`} title={`Download ${name}`}>
+          {MORE_PICTURES.download}{label}
         </a>
         {build?.saved === false ? (
           <span className="small muted">
@@ -744,9 +761,9 @@ export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" |
             <button type="button" className="secondary small" onClick={() => go("/documents")}>Make room</button>
           </span>
         ) : (
-          <button type="button" className="secondary small again" aria-label={`Make again: ${name}`}
-                  onClick={() => void start()}>
-            {MORE_PICTURES.again}Make again
+          <button type="button" className="secondary small again" aria-label={`Make my ${name} again`}
+                  title={`Make my ${name} again`} onClick={() => void start()}>
+            {MORE_PICTURES.again}
           </button>
         )}
       </span>
@@ -754,10 +771,14 @@ export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" |
   }
   return (
     <span className="make">
-      <button type="button" disabled={making} onClick={() => void start()}
-              className={making ? "secondary small making" : "secondary small"}>
-        {making ? `Making your ${name}…` : `Make my ${name}`}
-      </button>
+      {making ? (
+        <button type="button" disabled className="secondary small making">Making your {name}…</button>
+      ) : (
+        <button type="button" className="secondary small to-make" aria-label={`Make my ${name}`}
+                title={`Make my ${name}`} onClick={() => void start()}>
+          {MORE_PICTURES.make}{label}
+        </button>
+      )}
       <Error>{error}</Error>
     </span>
   );

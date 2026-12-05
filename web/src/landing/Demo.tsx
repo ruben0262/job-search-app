@@ -1,10 +1,11 @@
-/** The Jobs page's card, working, on a made-up job: it writes a CV or a cover letter in front of you, says
- * where you would apply, and offers an Undo after "I applied" or a Skip. The app's own
+/** The Jobs page's card, working, on a made-up job: Apply says where you would apply and turns the card to what
+ * applying takes, a CV or a cover letter written in front of you, then "I applied", with an Undo after it or a
+ * Skip. The app's own
  * classes and pictures, so it looks as the real one does. Fictional, as every example on the landing page
  * is: never real pipeline output. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
-import { NEXT, STEPS } from "../pages/AppliedPage";
+import { Track } from "../pages/AppliedPage";
 import { MORE_PICTURES, PICTURES } from "../pages/JobsPage";
 import { MORE_ICON, PLACES, TABS } from "../places";
 import { Mark } from "../wheel";
@@ -40,6 +41,7 @@ const LINES: Record<Kind, Line[]> = {
 };
 
 const NAME: Record<Kind, string> = { cv: "CV", cover: "cover letter" };
+const LABEL: Record<Kind, string> = { cv: "CV", cover: "Cover letter" };
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** `auto`: the phone's tour taps "Make my CV" each time it goes up. */
@@ -50,6 +52,8 @@ export function Demo({ auto = 0 }: { auto?: number }) {
   const [written, setWritten] = useState(0);
   const [mark, setMark] = useState<"applied" | "skipped" | null>(null);
   const [saved, setSaved] = useState(false);
+  // Apply tapped: a made-up job has nowhere to open, so it says where a real one does, and the card turns to what
+  // applying takes, as the app's does.
   const [told, setTold] = useState(false);
   // Said at the card's foot, which the phone may have scrolled out of sight: brought into it.
   const note = useRef<HTMLParagraphElement>(null);
@@ -106,7 +110,9 @@ export function Demo({ auto = 0 }: { auto?: number }) {
   const slot = (kind: Kind) => made.has(kind) && making !== kind ? (
     <span className={`make made ${kind}`}>
       {/* Theirs to download once they have an account. */}
-      <a className="button secondary small" href="/signup">{MORE_PICTURES.download}Download {NAME[kind]}</a>
+      <a className="button secondary small" href="/signup" aria-label={`Download ${NAME[kind]}`}>
+        {MORE_PICTURES.download}{LABEL[kind]}
+      </a>
       <button type="button" className="secondary small again" disabled={making !== null} onClick={() => make(kind)}
               aria-label={`Make my ${NAME[kind]} again`} title={`Make my ${NAME[kind]} again`}>
         {MORE_PICTURES.again}
@@ -114,18 +120,21 @@ export function Demo({ auto = 0 }: { auto?: number }) {
     </span>
   ) : (
     <span className="make">
-      <button type="button" disabled={making !== null} onClick={() => make(kind)}
-              className={making === kind ? "secondary small making" : "secondary small"}>
-        {making === kind ? `Making your ${NAME[kind]}…` : `Make my ${NAME[kind]}`}
-      </button>
+      {making === kind ? <button type="button" disabled className="secondary small making">Making your {NAME[kind]}…</button> : (
+        <button type="button" className="secondary small to-make" disabled={making !== null} onClick={() => make(kind)}
+                aria-label={`Make my ${NAME[kind]}`}>
+          {MORE_PICTURES.make}{LABEL[kind]}
+        </button>
+      )}
     </span>
   );
 
   return (
     <article className={["job-card demo-card", made.has("cv") && "made-cv", made.has("cover") && "made-cover"]
       .filter(Boolean).join(" ")}>
-      <button type="button" className={saved ? "save on" : "save"} aria-pressed={saved} onClick={() => setSaved(!saved)}>
-        {PICTURES.bookmark}{saved ? "Saved" : "Save"}
+      <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved}
+              aria-label={saved ? "Remove from Saved" : "Save for later"} onClick={() => setSaved(!saved)}>
+        {PICTURES.bookmark}
       </button>
       <h3>{TITLE}</h3>
       <p className="job-meta">
@@ -141,30 +150,38 @@ export function Demo({ auto = 0 }: { auto?: number }) {
       <p className="why">
         Your words: <span className="word green">warehouse</span> <span className="word green">team leader</span>
       </p>
-      <div className="job-actions">
-        <div className="job-docs">
-          {slot("cv")}
-          {slot("cover")}
-        </div>
-        {shown ? <Paper lines={LINES[shown]} written={written} /> : null}
-        <div className="job-bar">
-          {/* A made-up job has nowhere to open, so it says where a real one does. */}
-          <button type="button" className="small apply" onClick={() => setTold(true)}>
-            Apply on LinkedIn{PICTURES.apply}
-          </button>
-          <button type="button" className="secondary small applied" onClick={() => setMark("applied")}>
-            {PICTURES.applied}I applied
-          </button>
-          <button type="button" className="bar-action skip" onClick={() => setMark("skipped")}>
-            {PICTURES.skip}Skip
-          </button>
-        </div>
-      </div>
       {told ? (
-        <p ref={note} className="small muted">
-          On a real job, this opens it on LinkedIn, and you apply there with the CV you made here.
-        </p>
-      ) : null}
+        <div className="job-actions">
+          <div className="job-docs">
+            {slot("cv")}
+            {slot("cover")}
+          </div>
+          {shown ? <Paper lines={LINES[shown]} written={written} /> : null}
+          <div className="job-bar">
+            <span className="asked-what">Did you apply?</span>
+            <span className="answers">
+              <button type="button" className="small applied" onClick={() => setMark("applied")}>
+                {PICTURES.applied}I applied
+              </button>
+              <button type="button" className="secondary small" onClick={() => setTold(false)}>Not yet</button>
+            </span>
+          </div>
+          <p ref={note} className="small muted">
+            On a real job, Apply opens it on LinkedIn, and you apply there with the CV you make here.
+          </p>
+        </div>
+      ) : (
+        <div className="job-actions">
+          <div className="job-bar">
+            <button type="button" className="small apply" onClick={() => setTold(true)}>
+              Apply on LinkedIn{PICTURES.apply}
+            </button>
+            <button type="button" className="bar-action skip" onClick={() => setMark("skipped")}>
+              {PICTURES.skip}Skip
+            </button>
+          </div>
+        </div>
+      )}
     </article>
   );
 }
@@ -201,8 +218,8 @@ function pause(ms: number, timers: number[]): Promise<void> {
 }
 
 /** The app on a phone, as it draws itself: its bar, a page, and the tab bar. While it is on the screen it goes
- * through the site by itself (owner, 2026-11-12), as somebody uses it: it makes a CV for a job, bookmarks it,
- * marks it applied, then on Applied hears back and the job moves along its track, then shows My search, a touch
+ * through the site by itself (owner, 2026-11-12), as somebody uses it: it saves a job, opens it to apply, makes
+ * its CV, marks it applied, then on Applied hears back and the job moves along its track, then shows My search, a touch
  * where each tap lands, and round again (owner, 2026-11-17: "more animations to it ... so users understand the
  * app more"). The first touch of the visitor's own ends the tour, and the phone is theirs: the card works, the
  * questions answer and the tabs change the page. Still for reduced motion. */
@@ -262,6 +279,11 @@ export function Phone() {
       while (!stopped) {
         await ready();
         await pause(1500, timers);
+        // Kept for later, then opened to apply, its CV made, and marked applied: the card says it moved to Applied.
+        await tap(".demo-card .bookmark", true);
+        await pause(900, timers);
+        await tap(".demo-card .apply", true);
+        await pause(1200, timers);
         await tap(".demo-card .make button");
         if (stopped) return;
         setAuto((n) => n + 1);
@@ -269,9 +291,6 @@ export function Phone() {
         const paper = phone.querySelector<HTMLElement>(".paper");
         if (paper && body.current) body.current.scrollTo({ top: paper.offsetTop - 120, behavior: "smooth" });
         await pause(2800, timers);
-        // Kept for later, then applied to on its own site and marked so: the card says it moved to Applied.
-        await tap(".demo-card .save", true);
-        await pause(900, timers);
         await tap(".demo-card .job-bar .applied", true);
         await pause(1600, timers);
         if (stopped) return;
@@ -287,7 +306,7 @@ export function Phone() {
           // Applied: heard back, and the first application moves along its track.
           if (to === "applied") {
             await pause(1400, timers);
-            await tap(".progress-answers button", true);
+            await tap(".progress li.next .dot", true);
           }
           await pause(3200, timers);
         }
@@ -380,18 +399,17 @@ function AppliedScreen() {
   );
 }
 
-/** One application: its track, and the question that moves it on, with Undo for a tap made by mistake. */
+/** One application: its track, which moves on when tapped, as Applied's does, with Undo for a tap made by
+ * mistake. */
 function Application({ title, company, from }: { title: string; company: string; from: number }) {
   // Each answer as [how far it had got, whether it had ended], so Undo puts back the one before.
   const [answers, setAnswers] = useState<[number, boolean][]>([]);
   const [reached, setReached] = useState(from);
   const [ended, setEnded] = useState(false);
-  const stage = STEPS[reached]?.[0] ?? "applied";
-  const next = ended ? undefined : NEXT[stage];
-  const answer = (forward: boolean) => {
+  const move = (to: string) => {
     setAnswers([...answers, [reached, ended]]);
-    if (forward) setReached(reached + 1);
-    else setEnded(true);
+    if (to === "rejected") setEnded(true);
+    else setReached(reached + 1);
   };
   const undo = () => {
     const [was, end] = answers.at(-1) ?? [from, false];
@@ -403,39 +421,7 @@ function Application({ title, company, from }: { title: string; company: string;
     <article className="job-card">
       <h3>{title}</h3>
       <p className="job-meta"><strong className="company">{company}</strong>Applied this week</p>
-      <div className={ended ? "progress ended" : "progress"}>
-        <ol style={{ "--done": reached / (STEPS.length - 1) } as CSSProperties}>
-          {STEPS.map(([key, label], index) => (
-            <li key={key} className={index <= reached ? "done" : undefined}>
-              <span className="dot">
-                {index <= reached ? <svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6-6.3" /></svg> : null}
-              </span>
-              {label}
-            </li>
-          ))}
-        </ol>
-        <div className="progress-next">
-          {ended ? <p className="progress-note no">Not this time. On to the next one.</p>
-            : stage === "hired" ? <p className="progress-note yes">You got the job. Congratulations!</p>
-              : next ? (
-                <>
-                  <p className="progress-ask">{next[0]}</p>
-                  <div className="progress-answers">
-                    <button type="button" className="small" onClick={() => answer(true)}>{next[2]}</button>
-                    <button type="button" className="secondary small" onClick={() => answer(false)}>Not this time</button>
-                  </div>
-                </>
-              ) : null}
-          {answers.length ? (
-            <button type="button" className="secondary small undo" onClick={undo}>{MORE_PICTURES.undo}Undo</button>
-          ) : null}
-        </div>
-      </div>
-      <div className="job-actions">
-        <div className="job-bar">
-          <span className="button secondary small">Open the job{PICTURES.apply}</span>
-        </div>
-      </div>
+      <Track reached={reached} ended={ended} onMove={move} onUndo={answers.length ? undo : undefined} />
     </article>
   );
 }

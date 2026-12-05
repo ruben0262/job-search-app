@@ -139,9 +139,10 @@ def test_a_new_person_goes_from_sign_up_to_their_jobs(site, capsys):
             expect(card.locator(".why")).to_have_text("Your words: backend engineer")
         expect(page.get_by_text(TITLES[2])).to_have_count(0)
 
-        # No AI account of their own yet: the buttons are there all the same (owner, 2026-11-10), and one asks
-        # for an account there and then.
-        expect(page.get_by_role("button", name="Make my CV")).to_have_count(2)
+        # No AI account of their own yet: the buttons are there all the same (owner, 2026-11-10), once its
+        # posting is opened (owner, 2026-12-05), and one asks for an account there and then.
+        _applying(page, cards.first)
+        expect(cards.first.get_by_role("button", name="Make my CV")).to_be_visible()
         _the_account_asked_for_at_its_button(page, cards.first)
 
         _bookmarks(page)
@@ -1516,8 +1517,9 @@ def test_a_made_cv_is_still_there_after_a_refresh_in_applied_and_in_my_documents
                                          saved=True, created_at=now()))
 
         page.reload()
-        expect(card().get_by_role("link", name="Download CV")).to_be_visible()
         expect(card()).to_have_class(re.compile(r"\bmade-cv\b"))
+        _applying(page, card())
+        expect(card().get_by_role("link", name="Download CV")).to_be_visible()
         expect(card().get_by_role("link", name="Download cover letter")).to_have_count(0)
 
         _mark_applied(page, card())
@@ -1573,6 +1575,7 @@ def test_a_cv_being_made_is_said_on_every_page_after_a_refresh_and_on_applied_un
         expect(making).to_have_text(f"Making your CV for {TITLES[0]}…")
         card = page.locator("article.job-card").filter(
             has=page.get_by_role("button", name=TITLES[0], exact=True))
+        _applying(page, card)
         expect(card.get_by_role("button", name="Making your CV…")).to_be_disabled()
 
         _mark_applied(page, card)
@@ -1594,7 +1597,7 @@ def test_a_cv_being_made_is_said_on_every_page_after_a_refresh_and_on_applied_un
 
         expect(making).to_have_count(0)
         expect(applied.get_by_role("link", name="Download CV")).to_be_visible()
-        expect(applied.get_by_role("button", name="Make again: CV")).to_be_enabled()
+        expect(applied.get_by_role("button", name="Make my CV again")).to_be_enabled()
         notice = page.locator(".toast")
         expect(notice).to_contain_text(f"Your CV for {TITLES[0]} is ready.")
         expect(notice).to_contain_text("ChatGPT 5-hour limit: 37% used")
@@ -1842,6 +1845,7 @@ def test_an_ai_account_linked_in_settings_is_what_the_make_buttons_were_missing(
 
 def _linked_where_it_was_missing(page, card, key: str) -> None:
     """Make my CV with no AI account: one asked for there, a key added in the sheet, and the CV begun."""
+    _applying(page, card)
     card.get_by_role("button", name="Make my CV").click()
     asked = page.get_by_role("dialog", name="Link your AI account first")
     asked.get_by_text("Use an API key instead").click()
@@ -1854,6 +1858,7 @@ def _linked_where_it_was_missing(page, card, key: str) -> None:
 def _the_letter_asked_for_at_its_button(page, card) -> None:
     """Make my cover letter with no letter of theirs: the letter asked for there, in a sheet, and the document
     begun once it is in, with nothing said in a toast."""
+    _applying(page, card)
     card.get_by_role("button", name="Make my cover letter").click()
     asked = page.get_by_role("dialog", name="Upload a cover letter first")
     asked.locator("label.drop").locator("input").set_input_files(
@@ -2052,8 +2057,8 @@ def test_saved_jobs_have_a_search_of_their_own(site, capsys):
         for title in TITLES[:2]:
             card = page.locator("article.job-card").filter(
                 has=page.get_by_role("button", name=title, exact=True))
-            card.get_by_role("button", name="Save", exact=True).click()
-            expect(card.get_by_role("button", name="Saved", exact=True)).to_be_visible()
+            card.get_by_role("button", name="Save for later").click()
+            expect(card.get_by_role("button", name="Remove from Saved")).to_be_visible()
         page.locator(".menu").get_by_role("link", name="Saved").click()
         cards = page.locator("article.job-card h3")
         expect(cards).to_have_count(2)
@@ -2319,10 +2324,10 @@ def _the_way_up(page, late: str, button: str) -> None:
 
 
 def test_the_buttons_of_jobs_side_by_side_sit_along_one_line(site, capsys):
-    """Two columns on a laptop, each card as tall as the tallest in its row: its CV and cover letter buttons
-    and its foot sit at its bottom, so a row reads straight across however much each card says (owner,
-    2026-11-22: "larger containers with jobs might be bigger and in terms of design it looks weird"). The
-    first card is given a title over several lines here, and the second card's buttons go down with it."""
+    """Two columns on a laptop, each card as tall as the tallest in its row: its buttons sit at its bottom,
+    so a row reads straight across however much each card says (owner, 2026-11-22: "larger containers with
+    jobs might be bigger and in terms of design it looks weird"). The first card is given a title over several
+    lines here, and the second card's buttons go down with it."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -2331,16 +2336,15 @@ def test_the_buttons_of_jobs_side_by_side_sit_along_one_line(site, capsys):
         _onboard(page)
         cards = page.locator(".jobs > article.job-card")
         expect(cards).to_have_count(2)
-        before = cards.nth(1).locator(".job-docs").bounding_box()
+        before = cards.nth(1).locator(".job-bar").bounding_box()
         cards.first.locator("h3 .title").evaluate(
             "(title) => { title.textContent += ', ' + 'with a far longer title than the other '.repeat(6); }")
         long, short = (cards.nth(index).bounding_box() for index in (0, 1))
         assert abs(long["y"] - short["y"]) < 1, "one row"
         assert abs(long["height"] - short["height"]) < 1, "as tall as each other"
-        for part in (".job-docs", ".job-bar"):
-            tops = [cards.nth(index).locator(part).bounding_box()["y"] for index in (0, 1)]
-            assert abs(tops[0] - tops[1]) < 1, f"{part}: along one line, not under the shorter card's text"
-        assert cards.nth(1).locator(".job-docs").bounding_box()["y"] > before["y"] + 40, "down with the row"
+        tops = [cards.nth(index).locator(".job-bar").bounding_box()["y"] for index in (0, 1)]
+        assert abs(tops[0] - tops[1]) < 1, "along one line, not under the shorter card's text"
+        assert cards.nth(1).locator(".job-bar").bounding_box()["y"] > before["y"] + 40, "down with the row"
         browser.close()
 
 
@@ -2516,32 +2520,35 @@ def _where_and_when(page, card) -> None:
 
 
 def _how_far_it_got(page) -> None:
-    """On Applied, each job says how far it got, in the person's words (owner, 2026-11-03): one question
-    and two answers at a time, the steps lit as far as it went, and Undo for a mistaken tap."""
+    """On Applied, each job says how far it got (owner, 2026-11-03), and moves on by its track (owner,
+    2026-12-05): the next step tapped when it happens, the end when it stopped, the steps lit as far as it
+    went, and Undo for a mistaken tap. Taken off from the job opened, and only once they say so."""
     card = page.locator("article.job-card").first
     steps = card.get_by_role("list", name="Where this application stands")
     expect(steps.locator("li.done")).to_have_text(["Applied"])
-    expect(card.get_by_text("Heard back?")).to_be_visible()
 
     card.get_by_role("button", name="I got an interview").click()
     expect(steps.locator("li.done")).to_have_text(["Applied", "Interview"])
     card.get_by_role("button", name="Not this time").click()
-    expect(card.get_by_text("Not this time. On to the next one.")).to_be_visible()
+    expect(steps.locator("li.done")).to_have_text(["Applied", "Interview", "Ended"])
     expect(card.get_by_role("button", name="I got an offer")).to_have_count(0)
 
     card.get_by_role("button", name="Undo").click()
     expect(card.get_by_role("button", name="I got an offer")).to_be_visible()
     page.reload()  # and it is kept on the server
     expect(steps.locator("li.done")).to_have_text(["Applied", "Interview"])
+    expect(card.get_by_role("button", name="I did not apply")).to_have_count(0)
 
     # Taken off Applied only once they say so (owner, 2026-11-16), and then back among their jobs.
+    title = card.locator("h3").inner_text()
+    card.get_by_role("button", name=title, exact=True).click()
+    view = page.get_by_role("dialog", name=title)
     asked = page.get_by_role("dialog", name="Take this off Applied?")
-    card.get_by_role("button", name="I did not apply").click()
+    view.get_by_role("button", name="I did not apply").click()
     asked.get_by_role("button", name="Keep it").click()
     expect(asked).to_have_count(0)
     expect(steps.locator("li.done")).to_have_text(["Applied", "Interview"])
-    title = card.locator("h3").inner_text()
-    card.get_by_role("button", name="I did not apply").click()
+    view.get_by_role("button", name="I did not apply").click()
     asked.get_by_role("button", name="Take it off").click()
     expect(page.get_by_role("heading", name="You applied to 0 jobs")).to_be_visible()
     page.locator(".menu .place").filter(has_text="Jobs").click()
@@ -2725,6 +2732,7 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
         expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
         _the_way_up(page, "7 days", "Become a member")
         expect(page.get_by_label("Posted").locator("option")).to_have_text(["Any time", "Last 2 weeks"])
+        _applying(page, page.locator("article.job-card").first)
         page.get_by_role("button", name="Make my CV").click()
         notice = page.locator(".toast").filter(has_text="CVs and cover letters comes with a membership.")
         expect(notice).to_be_visible()
@@ -2956,8 +2964,8 @@ def _bookmarks(page) -> None:
     expect(page.locator(".menu .place[aria-current=page]")).to_have_text("Saved", use_inner_text=True)
     menu.get_by_role("link", name="Jobs").click()
 
-    card(TITLES[0]).get_by_role("button", name="Save", exact=True).click()
-    on = card(TITLES[0]).get_by_role("button", name="Saved", exact=True)
+    card(TITLES[0]).get_by_role("button", name="Save for later").click()
+    on = card(TITLES[0]).get_by_role("button", name="Remove from Saved")
     expect(on).to_have_attribute("aria-pressed", "true")
     expect(page.get_by_role("dialog")).to_have_count(0)
     expect(page.locator("article.job-card")).to_have_count(2)
@@ -2965,15 +2973,15 @@ def _bookmarks(page) -> None:
     menu.get_by_role("link", name="Saved").click()
     expect(page.get_by_role("heading", name="1 saved job")).to_be_visible()
     expect(card(TITLES[0]).locator(".why")).to_have_text("Your words: backend engineer")
-    expect(card(TITLES[0]).get_by_role("button", name="Make my CV")).to_be_visible()
-    card(TITLES[0]).get_by_role("button", name="Saved", exact=True).click()
-    card(TITLES[0]).get_by_role("button", name="Save", exact=True).click()
+    expect(card(TITLES[0]).get_by_role("link", name="Apply on Test")).to_be_visible()
+    card(TITLES[0]).get_by_role("button", name="Remove from Saved").click()
+    card(TITLES[0]).get_by_role("button", name="Save for later").click()
     page.reload()
     expect(page.get_by_role("heading", name="1 saved job")).to_be_visible()
 
-    card(TITLES[0]).get_by_role("button", name="Saved", exact=True).click()
+    card(TITLES[0]).get_by_role("button", name="Remove from Saved").click()
     menu.get_by_role("link", name="Jobs").click()
-    expect(card(TITLES[0]).get_by_role("button", name="Save", exact=True)).to_be_visible()
+    expect(card(TITLES[0]).get_by_role("button", name="Save for later")).to_be_visible()
     menu.get_by_role("link", name="Saved").click()
     expect(page.get_by_role("heading", name="No saved jobs yet")).to_be_visible()
     menu.get_by_role("link", name="Jobs").click()
@@ -2982,8 +2990,8 @@ def _bookmarks(page) -> None:
 
 def _marks(page) -> None:
     """Nobody applies here: a job opens on the site it was posted on, in a tab of its own (owner,
-    2026-11-06), and back here its card asks whether they applied (2026-12-04): Not yet puts its buttons back,
-    Yes is "I applied", which takes the job away with an Undo, and is counted; "Skip" takes it away with
+    2026-11-06), and its card then asks whether they applied (2026-12-04): Not yet puts its buttons back,
+    "I applied" takes the job away with an Undo, and is counted; "Skip" takes it away with
     an Undo too, where it asked first (owner, 2026-12-04). A job applied to stays away after a refresh; one
     taken back, from Skip or from Applied, stays."""
     def card(title):
@@ -2993,14 +3001,14 @@ def _marks(page) -> None:
     expect(apply).to_have_attribute("href", re.compile(r"^https://jobs\.example\.com/"))
     page.context.route("https://jobs.example.com/**", lambda route: route.fulfill(body="The posting"))
     asked = card(TITLES[0]).get_by_role("group", name="Did you apply?")
-    for answer in ("Not yet", "Yes, I applied"):
+    for answer in ("Not yet", "I applied"):
         with page.expect_popup() as posting:
             apply.click()
         posting.value.close()
         if answer == "Not yet":
             asked.get_by_role("button", name=answer).click()
             expect(asked).to_have_count(0)
-    _mark_applied(page, card(TITLES[0]), "Yes, I applied")
+    _mark_applied(page, card(TITLES[0]))
     expect(page.get_by_text(f"Moved to Applied: {TITLES[0]}")).to_be_visible()
     expect(page.locator(".menu .place-count")).to_have_text("1")
     expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
@@ -3553,14 +3561,29 @@ def _applied_sent(response) -> bool:
     return response.request.method == "PUT" and _path(response.url).endswith("/applied")
 
 
-def _mark_applied(page, card, button: str = "I applied") -> None:
-    """A job marked as applied once its list is at rest, and back when the server has the mark. Two things a
-    click used to hide by waiting a second for the screen to stop moving (2026-11-27): a list still being read
-    is drawn again when its answer comes, and the "Moved to Applied" line goes with the old drawing, its Undo
-    with it; and Applied reads its list once, so a mark still on its way is not on it."""
+def _applying(page, card) -> None:
+    """A job's posting opened from its card, as a person goes to apply, in a tab of its own closed at once:
+    the card then offers its CV and cover letter, and "I applied" (owner, 2026-12-05). A card already asking
+    stays."""
+    asked = card.get_by_role("group", name="Did you apply?")
+    if asked.count():
+        return
+    with page.expect_popup() as posting:
+        card.get_by_role("link", name=re.compile(r"^Apply on ")).click()
+    posting.value.close()
+    expect(asked).to_be_visible()
+
+
+def _mark_applied(page, card) -> None:
+    """A job marked as applied, as a person does it, once its list is at rest, and back when the server has
+    the mark. Two things a click used to hide by waiting a second for the screen to stop moving
+    (2026-11-27): a list still being read is drawn again when its answer comes, and the "Moved to Applied"
+    line goes with the old drawing, its Undo with it; and Applied reads its list once, so a mark still on
+    its way is not on it."""
     expect(page.locator("div.jobs")).not_to_have_attribute("aria-busy", "true")
+    _applying(page, card)
     with page.expect_response(_applied_sent):
-        card.get_by_role("button", name=button).click()
+        card.get_by_role("button", name="I applied").click()
 
 
 def _skip(page, title: str) -> None:
@@ -3977,7 +4000,7 @@ def test_a_job_opens_with_its_whole_text_at_once_on_jobs_bookmarks_and_applied(s
 
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)
-        _card(page, TITLES[0]).get_by_role("button", name="Save", exact=True).click()
+        _card(page, TITLES[0]).get_by_role("button", name="Save for later").click()
         _mark_applied(page, _card(page, TITLES[1]))
 
         for place, title in (("", TITLES[0]), ("bookmarks", TITLES[0]), ("applied", TITLES[1])):

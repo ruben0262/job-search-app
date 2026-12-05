@@ -4226,8 +4226,12 @@ work, or opening and closing sessions faster, would help):
     "Save" in words, the actions under one line, a made document one small button with "Make again" joined to it;
     Applied's question out of its box. Gone: "Jobs stay here for …", "older ones gone", Applied's tally,
     "Checked for new jobs" (no "Live" mark instead: it could not say the checker had stopped; owner, same day).
-    The landing says "Tap Save". Not seen on a phone since "Make again" got its words: a made cover letter's
-    download and "Make again" may take two lines on a narrow screen.
+    The landing says "Tap Save".
+    **Afternoon, redrawn again** (owner: "worse than we had it before ... too overcroweded"): a job's card is the
+    bookmark, "Apply on …" and Skip; Apply turns it to its CV, cover letter and "Did you apply?". A document is
+    "+ CV" / "↓ CV" with the make-again arrow joined. Applied: the track is tapped to move on (an arrow on the
+    next step, a cross "Ended"), Undo in the corner, "Open the job" and "I did not apply" in the job opened.
+    The landing's "Save jobs for later" says "Tap the bookmark" again (owner).
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

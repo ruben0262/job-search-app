@@ -24,14 +24,14 @@ type Applied = Schema<"AppliedJob">;
 type Step = Schema<"Step">;
 type Stage = Step["stage"];
 
-/** The way forward, in order; "rejected" ends it from wherever it stands. The landing page's phone draws it too. */
-export const STEPS: [Stage | "applied", string][] = [["applied", "Applied"], ["interview", "Interview"],
+/** The way forward, in order; "rejected" ends it from wherever it stands. */
+const STEPS: [Stage | "applied", string][] = [["applied", "Applied"], ["interview", "Interview"],
                                               ["offer", "Offer"], ["hired", "Got the job"]];
-/** At each stage: the question, and the answer that moves it on. The landing page's phone asks them too. */
-export const NEXT: Partial<Record<Stage | "applied", [string, Stage, string]>> = {
-  applied: ["Heard back?", "interview", "I got an interview"],
-  interview: ["How did it go?", "offer", "I got an offer"],
-  offer: ["Did it work out?", "hired", "I got the job"],
+/** At each stage: the step that moves it on, and what it says, the hint of the arrow tapped for it. */
+const NEXT: Partial<Record<Stage | "applied", [Stage, string]>> = {
+  applied: ["interview", "I got an interview"],
+  interview: ["offer", "I got an offer"],
+  offer: ["hired", "I got the job"],
 };
 
 /** How far an application got: the furthest step forward it reached. */
@@ -334,9 +334,10 @@ function Calendar({ id, dates, day, onDay }: {
 }
 
 /** One application, as a job card is drawn on Jobs (owner, 2026-11-16: "lots of buttons shoved together"; and
- * 2026-12-05: "overwhelmingly big ... especially when we made a cv or a cover"): who and where, how far it got
- * and the one question that moves it on, then under one line the documents made for it, the way back to the
- * job's own site and, set apart, the way to take it off. */
+ * 2026-12-05: "overwhelmingly big ... especially when we made a cv or a cover"): who and where, the track that is
+ * also how it moves on, and under one line its CV and cover letter. Opened (owner, 2026-12-05: "open job or did
+ * not apply can be only seen when we click the job"), the way back to the job's own site and, set apart, the way
+ * to take it off. */
 function AppliedCard({ job, busy, onUndo, onProgress }: {
   job: Applied;
   busy: boolean;
@@ -364,19 +365,6 @@ function AppliedCard({ job, busy, onUndo, onProgress }: {
       <MakeDocument doc={cover} kind="cover" existing={made.cover} />
     </div>
   );
-  const actions = (
-    <div className="job-actions">
-      {documents}
-      <div className="job-bar">
-        <a className="button secondary small" href={job.url} target="_blank" rel="noreferrer">
-          Open the job{PICTURES.apply}
-        </a>
-        <button type="button" className="bar-action skip" disabled={busy} onClick={() => setAsking(true)}>
-          {CROSS}I did not apply
-        </button>
-      </div>
-    </div>
-  );
   // Anywhere on the card but its buttons and links opens the whole job, as on Jobs; a click in a box it opened
   // is that box's own.
   const opener = (event: MouseEvent) => {
@@ -389,11 +377,21 @@ function AppliedCard({ job, busy, onUndo, onProgress }: {
       </h3>
       {meta}
       <Progress job={job} onChange={onProgress} />
-      {actions}
+      <div className="job-actions">{documents}</div>
       {open ? (
         <JobView id={job.id} title={job.title} onClose={() => setOpen(false)}>
           {meta}
-          {actions}
+          <div className="job-actions">
+            {documents}
+            <div className="job-bar">
+              <a className="button secondary small" href={job.url} target="_blank" rel="noreferrer">
+                Open the job{PICTURES.apply}
+              </a>
+              <button type="button" className="bar-action skip" disabled={busy} onClick={() => setAsking(true)}>
+                {CROSS}I did not apply
+              </button>
+            </div>
+          </div>
         </JobView>
       ) : null}
       {asking ? (
@@ -419,54 +417,71 @@ function AppliedCard({ job, busy, onUndo, onProgress }: {
 /** A cross: "I did not apply". */
 const CROSS = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>;
 
-/** Where the application stands, as a row of steps on one track filled as far as it got, and under it in a line
- * the one question that moves it on: two answers, the good one first, and an Undo for a tap made by mistake, a
- * button like the answers, never a link (owner, 2026-11-16). */
+/** An application's track, kept on the server: each tap sent, the steps it answers with drawn. */
 function Progress({ job, onChange }: { job: Applied; onChange: (progress: Step[]) => void }) {
-  const stage = job.progress.at(-1)?.stage ?? "applied";
-  const reached = furthest(job.progress);
   const answer = useAction(async (next: Stage) => onChange(await api.put<Step[]>(`/jobs/${job.id}/progress`, { stage: next })));
   const back = useAction(async () => onChange(await api.del<Step[]>(`/jobs/${job.id}/progress`)));
-  const next = NEXT[stage];
-  const busy = answer.busy || back.busy;
   return (
-    <div className={stage === "rejected" ? "progress ended" : "progress"}>
+    <>
+      <Track reached={furthest(job.progress)} ended={job.progress.at(-1)?.stage === "rejected"}
+             busy={answer.busy || back.busy} onMove={(next) => void answer.run(next)}
+             onUndo={job.progress.length ? () => void back.run() : undefined} />
+      <Error>{answer.error ?? back.error}</Error>
+    </>
+  );
+}
+
+/** A tick, in a step reached. */
+const TICK = <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l2.9 2.9 6-6.3" /></svg>;
+/** An arrow on, in the step to tap next. */
+const ON = <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8.5 4l4 4-4 4" /></svg>;
+
+/** Where an application stands, a track of its steps that is also how it moves on (owner, 2026-12-05: "without
+ * saying those words but there are arrows or some indications that if users interact with a button they move
+ * along the application timeline or they stop because they didn't get a reply"). The steps it reached ticked, the
+ * next one an arrow to tap when it happens, and apart at the end a cross that stops it, for a no or no answer;
+ * each named by its answer for a screen reader and in its hint. The arrow back at the far end undoes the last
+ * tap. The landing page's phone draws it too. */
+export function Track({ reached, ended, busy = false, onMove, onUndo }: {
+  reached: number;
+  ended: boolean;
+  busy?: boolean;
+  onMove: (next: Stage) => void;
+  onUndo?: () => void;
+}) {
+  const next = ended ? undefined : NEXT[STEPS[reached]?.[0] ?? "applied"];
+  return (
+    <div className={ended ? "progress ended" : "progress"}>
       <ol aria-label="Where this application stands"
           style={{ "--done": reached / (STEPS.length - 1) } as CSSProperties}>
         {STEPS.map(([key, label], index) => (
-          <li key={key} className={index <= reached ? "done" : undefined}
-              aria-current={index === reached && stage !== "rejected" ? "step" : undefined}>
-            <span className="dot" aria-hidden="true">
-              {index <= reached ? <svg viewBox="0 0 16 16"><path d="M3.5 8.4l2.9 2.9 6-6.3" /></svg> : null}
-            </span>
+          <li key={key} className={index <= reached ? "done" : next?.[0] === key ? "next" : undefined}
+              aria-current={index === reached && !ended ? "step" : undefined}>
+            {next?.[0] === key ? (
+              <button type="button" className="dot" disabled={busy} aria-label={next[1]} title={next[1]}
+                      onClick={() => onMove(next[0])}>
+                {ON}
+              </button>
+            ) : (
+              <span className="dot">{index <= reached ? TICK : null}</span>
+            )}
             {label}
           </li>
         ))}
-      </ol>
-      <div className="progress-next">
-        {stage === "rejected" ? <p className="progress-note no">Not this time. On to the next one.</p>
-          : stage === "hired" ? <p className="progress-note yes">You got the job. Congratulations!</p>
-            : next ? (
-              <>
-                <p className="progress-ask">{next[0]}</p>
-                <div className="progress-answers">
-                  <button type="button" className="small" disabled={busy} onClick={() => void answer.run(next[1])}>
-                    {next[2]}
-                  </button>
-                  <button type="button" className="secondary small" disabled={busy}
-                          onClick={() => void answer.run("rejected")}>
-                    Not this time
-                  </button>
-                </div>
-              </>
-            ) : null}
-        {job.progress.length ? (
-          <button type="button" className="secondary small undo" disabled={busy} onClick={() => void back.run()}>
-            {MORE_PICTURES.undo}Undo
+        <li className={ended ? "stop done" : "stop"}>
+          <button type="button" className="dot" disabled={busy || ended || !next} aria-label="Not this time"
+                  title="Not this time: a no, or no answer" onClick={() => onMove("rejected")}>
+            {CROSS}
           </button>
-        ) : null}
-      </div>
-      <Error>{answer.error ?? back.error}</Error>
+          Ended
+        </li>
+      </ol>
+      {onUndo ? (
+        <button type="button" className="secondary small undo" disabled={busy} aria-label="Undo"
+                title="Undo the last step" onClick={onUndo}>
+          {MORE_PICTURES.undo}
+        </button>
+      ) : null}
     </div>
   );
 }

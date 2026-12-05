@@ -2113,7 +2113,7 @@ td.num {
 /* Taps, not clicks. Admin is a laptop tool and keeps its dense controls. A link inside a sentence is a
    word of it: a thumb's height there pushed its line away from the one above ("Read it all"). A round
    one is out of it, or it is drawn an oval; a sheet's Close reaches a thumb by its `::before` instead. */
-.app main:not(.admin) :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, .calendar-day),
+.app main:not(.admin) :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, .calendar-day, .dot),
 .wizard :is(button, .button):not(.theme-toggle, .swatch, .sheet .close) {
   min-height: var(--control);
 }
@@ -2175,53 +2175,44 @@ button.main {
   letter-spacing: -0.025em;
 }
 
-/* Save, in the card's corner (owner, 2026-11-15), its picture and its word (owner, 2026-12-05: people should know
-   what saving a job for later is): "Save", then "Saved" in the purple's ink, the picture filled. Out of the flow,
-   so the title only makes room beside it. */
+/* The bookmark, a little mark in the card's corner (owner, 2026-11-15; and 2026-12-05: "save doesn't need to have
+   the word save next to it nor does it need a container"): an outline, filled once tapped. Big enough for a
+   thumb, and out of the flow, so the title starts where it always did and only makes room beside it. */
 .job-card:not(.gone) {
   position: relative;
 }
 
-.job-card:has(> .save) h3 {
-  padding-right: 5.75rem;
+.job-card:has(> .bookmark) h3 {
+  padding-right: 2rem;
 }
 
-/* Its middle on the middle of the title's first line, the card's padding over it and half of a line (1.3) down. */
-.job-card .save {
+.job-card .bookmark {
   position: absolute;
-  top: calc(var(--card-pad) - 0.25rem + 0.65 * var(--text-lg) - var(--control) / 2);
-  right: 0.6rem;
-  gap: 0.35rem;
-  padding: 0.3rem 0.75rem;
-  border-color: var(--hairline);
-  border-radius: 999px;
+  top: 0.5rem;
+  right: 0.55rem;
+  padding: 0.6rem;
+  border: none;
   background: none;
-  color: var(--muted);
-  font-size: var(--text-sm);
+  color: var(--dim);
+  line-height: 0;
 }
 
-.job-card .save:hover:not([disabled]) {
-  background: rgba(var(--ink-rgb), 0.06);
-  color: var(--ink);
+.job-card .bookmark:hover,
+.job-card .bookmark.on {
+  color: var(--accent-text);
   transform: none;
 }
 
-.job-card .save.on {
-  border-color: rgba(var(--accent-rgb), 0.45);
-  background: rgba(var(--accent-rgb), 0.08);
-  color: var(--accent-text);
-}
-
-.job-card .save svg {
-  width: 1.05rem;
-  height: 1.05rem;
+.job-card .bookmark svg {
+  width: 1.3rem;
+  height: 1.3rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.7;
   stroke-linejoin: round;
 }
 
-.job-card .save.on svg {
+.job-card .bookmark.on svg {
   fill: currentColor;
 }
 
@@ -2400,8 +2391,8 @@ button.main {
   color: var(--accent-text);
 }
 
-/* Everything that can be done with a job, under one line (owner, 2026-12-05: "overcrowded, not simplistic"): its
-   documents in a row, then where it goes next. */
+/* What can be done with a job, under one line (owner, 2026-12-05: "overcrowded, not simplistic"): on Jobs, Apply
+   and Skip, and once the posting is opened its documents and whether they applied; on Applied, its documents. */
 .job-actions {
   display: grid;
   gap: 0.6rem;
@@ -2410,16 +2401,34 @@ button.main {
   border-top: 1px solid var(--hairline);
 }
 
-/* A CV and a cover letter, small buttons side by side, one under the other only where they do not fit. */
+/* A CV and a cover letter, small buttons of their names side by side, lower than the rest, so two of them are
+   one quiet row: a plus on a dashed edge to make one, its colour once it is made. */
 .job-docs {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.job-docs :is(button, .button) {
-  gap: 0.45rem;
-  padding-inline: 0.85rem;
+.job-docs .make :is(button, .button) {
+  gap: 0.4rem;
+  padding: 0.3rem 0.8rem;
+}
+
+.app .job-docs .make :is(button, .button) {
+  min-height: 2.25rem;
+}
+
+.job-docs .to-make {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.job-docs .to-make svg {
+  color: var(--accent-text);
+}
+
+.job-docs .to-make:hover:not([disabled]) {
+  color: var(--ink);
 }
 
 /* A document's button, the way to make it again joined to it once it is made, and under them why it could not
@@ -2438,7 +2447,7 @@ button.main {
 }
 
 /* Made: its download in the document's colour, the one on the card's edge (green a CV, blue a cover letter), and
-   joined to it the circling arrow that makes it again. */
+   joined to it the circling arrow that makes it again, a picture alone. */
 .make.made.cv {
   --made: var(--made-cv);
 }
@@ -2463,7 +2472,7 @@ button.main {
 
 .make.made > .again {
   margin-left: -1px;
-  padding-inline: 0.75rem;
+  padding-inline: 0.6rem;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
   color: var(--muted);
@@ -2474,8 +2483,8 @@ button.main {
   transform: none;
 }
 
-/* Where a job goes next: applied on the site it was posted on, the card's one main button; said here; or skipped,
-   apart at the far end, quiet. */
+/* Where a job goes next: applied on the site it was posted on, the card's one main button, or skipped, apart at
+   the far end, quiet. Once the posting is opened: whether they applied, the answer one tap. */
 .job-bar {
   display: flex;
   flex-wrap: wrap;
@@ -2521,27 +2530,16 @@ button.main {
   stroke-linejoin: round;
 }
 
-/* Back from the posting: whether they applied, asked in the place of its buttons, the answer one tap. The question
-   a line of its own, the answers under it. */
-
 .asked-what {
-  flex-basis: 100%;
+  margin-right: auto;
   font-size: var(--text-sm);
   font-weight: 600;
 }
 
-@media (max-width: 520px) {
-  .job-bar.asked button {
-    flex: 1;
-  }
-}
-
-/* On a phone, the way to the job's site has the foot's first row to itself, so a long board name never pushes
-   the others apart. */
-@media (max-width: 520px) {
-  .job-bar > .apply {
-    flex-basis: 100%;
-  }
+/* Its two answers stay together, under it where the line is too short for all three. */
+.job-bar .answers {
+  display: flex;
+  gap: 0.5rem;
 }
 
 /* Being made: the words say what, a light passing over the button says it has not stopped. */
@@ -6422,16 +6420,20 @@ button.toggle[aria-pressed="true"]::before {
 
 /* ── how far an application got (Applied) ───────────────────────────────────────────────────── */
 
-/* Four steps in four equal columns, each dot at its column's centre, on one track drawn from the first dot's
-   centre to the last's (12.5% in from each side), filled in green as far as it got (`--done`, 0 to 1). A
-   tick in each step reached, a ring of light around where it stands now, and the steps ahead hollow, in the
+.progress {
+  margin: 0.9rem 0 0;
+}
+
+/* Four steps and the end apart from them, in five equal columns, each dot at its column's centre; the track drawn
+   from the first step's centre to the fourth's (10% and 70% in), filled in green as far as it got (`--done`, 0 to
+   1). A tick in each step reached, a ring of light around where it stands now, the steps ahead hollow, in the
    card's own colour so the track does not show through them. */
 .progress ol {
-  --dot: 1.25rem;
+  --dot: 1.5rem;
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0.9rem 0 0.7rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -6441,18 +6443,18 @@ button.toggle[aria-pressed="true"]::before {
   content: "";
   position: absolute;
   top: calc(var(--dot) / 2 - 1.5px);
-  left: 12.5%;
+  left: 10%;
   height: 3px;
   border-radius: 3px;
 }
 
 .progress ol::before {
-  right: 12.5%;
+  right: 30%;
   background: var(--faint);
 }
 
 .progress ol::after {
-  width: calc(75% * var(--done, 0));
+  width: calc(60% * var(--done, 0));
   background: var(--score);
 }
 
@@ -6466,6 +6468,7 @@ button.toggle[aria-pressed="true"]::before {
   font-size: var(--text-meta);
   line-height: 1.25;
   text-align: center;
+  white-space: nowrap;
 }
 
 .progress .dot {
@@ -6473,19 +6476,98 @@ button.toggle[aria-pressed="true"]::before {
   place-items: center;
   width: var(--dot);
   height: var(--dot);
+  padding: 0;
   border: 2px solid var(--faint);
   border-radius: 50%;
   background: var(--bg-raised);
 }
 
 .progress .dot svg {
-  width: 0.7rem;
-  height: 0.7rem;
+  width: 0.8rem;
+  height: 0.8rem;
   fill: none;
   stroke: var(--bg);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* The two that are buttons, the next step and the end: a thumb's reach round the dot, drawn by `::before`. */
+.progress button.dot {
+  position: relative;
+}
+
+.progress button.dot::before {
+  content: "";
+  position: absolute;
+  inset: -0.6rem;
+}
+
+/* The next step: an arrow in the purple, its name too, a ring breathing round it, the one to tap. */
+.progress li.next {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.progress li.next .dot {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.14);
+  animation: next-step 2.4s ease-in-out infinite;
+}
+
+.progress li.next .dot svg {
+  stroke: var(--accent-text);
+}
+
+@keyframes next-step {
+  50% { box-shadow: 0 0 0 5px rgba(var(--accent-rgb), 0.18); }
+}
+
+/* The end, apart: a cross, in red once it ended there. */
+.progress li.stop .dot svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  stroke: var(--dim);
+  stroke-width: 2.2;
+}
+
+.progress li.stop .dot:hover:not([disabled]) {
+  border-color: var(--danger);
+}
+
+.progress li.stop.done {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.progress li.stop.done .dot {
+  border-color: var(--danger);
+  background: var(--danger);
+  opacity: 1;
+}
+
+.progress li.stop.done .dot svg {
+  stroke: var(--bg);
+}
+
+/* The arrow back that undoes the last tap, in the card's corner as the bookmark is on Jobs, quiet: the track
+   keeps the card's whole width. */
+.job-card:has(.progress > .undo) h3 {
+  padding-right: 2rem;
+}
+
+.progress > .undo {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.55rem;
+  padding: 0.6rem;
+  border: none;
+  background: none;
+  color: var(--dim);
+}
+
+.progress > .undo:hover:not([disabled]) {
+  color: var(--ink);
 }
 
 .progress li.done {
@@ -6505,53 +6587,9 @@ button.toggle[aria-pressed="true"]::before {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--score) 22%, transparent);
 }
 
-/* Ended without the job: the steps it never reached fade, and the note says so in red. */
+/* Ended without the job: the steps it never reached fade, the end in red. */
 .progress.ended li:not(.done) {
   opacity: 0.45;
-}
-
-/* The one question that moves it on, under the track with no box of its own (owner, 2026-12-05: "overwhelmingly
-   big"): the question, Undo at the far end of its line, a button like the answers, and the two answers under
-   them. */
-.progress-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 0.5rem;
-}
-
-.progress-ask {
-  flex: 1;
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.progress-answers {
-  display: flex;
-  flex-basis: 100%;
-  flex-wrap: wrap;
-  order: 1;
-  gap: 0.5rem;
-}
-
-.progress-next .undo {
-  margin-left: auto;
-}
-
-.progress-note {
-  flex: 1;
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 550;
-}
-
-.progress-note.yes {
-  color: var(--score);
-}
-
-.progress-note.no {
-  color: var(--danger);
 }
 
 /* How a CV and a cover letter look (`templates.tsx`). A picture is the look's own page, 794 × 1123 px (A4
