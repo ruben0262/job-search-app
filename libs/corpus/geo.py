@@ -360,9 +360,10 @@ def _trailing_code(location: str | None) -> str | None:
 # ("Białystok", "Greater Bologna Metropolitan Area") and would pass every country filter unread (owner,
 # 2026-11-02). And every posting's town is kept (owner, 2026-11-24: "keep a tab on all the countries more
 # importantly all the cities as well from all the jobs"), where before it was one of `CITIES` or none: half
-# the jobs had none. `places.tsv.gz` is GeoNames' towns of 5,000 people and more, and every country's name,
-# built by `scripts/build_places.py`; `countries.tsv` every country's continent and name. Read for postings
-# only: in a CV or a search word, "Nice", "Split" and "Mobile" are words, not places.
+# the jobs had none. `places.tsv.gz` is GeoNames' towns of 1,000 people and more (5,000 until 2026-12-05),
+# and every country's name, built by `scripts/build_places.py`; `countries.tsv` every country's continent
+# and name. Read for postings only: in a CV or a search word, "Nice", "Split" and "Mobile" are words, not
+# places.
 PLACES_FILE = Path(__file__).with_name("places.tsv.gz")
 COUNTRIES_FILE = Path(__file__).with_name("countries.tsv")
 
@@ -385,7 +386,7 @@ def _fold(text: str) -> str:
 @cache
 def _file() -> tuple[bytes, array]:
     """`places.tsv.gz` as it is written, a place a line in the order of their names, and where each line
-    starts, read once, the first time a posting needs it: 2.8 MB, in 0.1 s. Kept so, not as a table of names,
+    starts, read once, the first time a posting needs it: 5.5 MB, in 0.04 s. Kept so, not as a table of names,
     which held 26 MB in every process that stores postings, the harvester among them (owner, 2026-11-24: "we
     don't consume too much memory"); a posting is read in 60 µs where the table took 20."""
     with gzip.open(PLACES_FILE, "rb") as handle:
@@ -444,9 +445,10 @@ def _parts(location: str | None) -> list[str]:
 def _named(part: str) -> tuple[tuple[str, str], ...]:
     """The places one part of a place can be, as written first, then as a board shortens or wraps its name:
     "St. Helier" is Saint Helier as well as a district of London, "St. Gallen" Sankt Gallen, LinkedIn's
-    "Moscow City" Moscow (2026-11-24)."""
+    "Moscow City" Moscow (2026-11-24), Reed's "Bury St. Edmunds" GeoNames' "Bury St Edmunds" (2026-12-05: 36
+    of the dev copy's open jobs, none placed wrongly)."""
     names = (part, *(re.sub(r"^st\.?\s+", saint, part) for saint in ("saint ", "sankt ")),
-             re.sub(r"\s+city$", "", part))
+             re.sub(r"\s+city$", "", part), part.replace(".", ""))
     return tuple(dict.fromkeys(place for name in dict.fromkeys(names) for place in _places(name)))
 
 

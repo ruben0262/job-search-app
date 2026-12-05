@@ -1,6 +1,6 @@
-/** The live map (owner, 2026-12-05: "a world map, where we can select continents and countries too by hovering,
- * and we can see where all the jobs are listed around the world ... a digital intel board where we can constantly
- * see jobs moving and being plotted"). A laptop's and a tablet's is the whole page, with the search, the live
+/** The map (owner, 2026-12-05: "a world map, where we can select continents and countries too by hovering, and
+ * we can see where all the jobs are listed around the world ... a digital intel board where we can constantly see
+ * jobs moving and being plotted"; that evening, every job a Jobs page can show, each at its town). A laptop's and a tablet's is the whole page, with the search, the live
  * count, the pipeline and the place's jobs floating over the map; a phone's is the map on top and the list
  * under it (owner, the same day). A tap goes in a level, the world to a continent to a country, and a tap on the
  * sea or the crumbs comes back out. The list follows the person's plan, as their Jobs page does. */
@@ -11,7 +11,6 @@ import { JobView } from "../jobview";
 import { Credit, IntelMap, called, type Inset, type MapHandle } from "../map/IntelMap";
 import { useLive, type Ping } from "../map/live";
 import { Pipeline, type PipeHandle } from "../map/Pipeline";
-import { Rain } from "../map/Rain";
 import { useWorld, type Box, type Country, type World } from "../map/world";
 import { bookmark, bookmarked } from "../marks";
 import { MemberLock } from "../membership";
@@ -128,7 +127,7 @@ export function MapPage({ starter }: { starter: boolean }) {
   const [open, setOpen] = useState<MapJob | null>(null);
   const [log, setLog] = useState<Ping[]>([]);
   const now = useNow();
-  const view = useLive(q, shown, (ping) => pipe.current?.add(ping));
+  const { view, asking } = useLive(q, shown, (ping) => pipe.current?.add(ping));
 
   // What is typed is asked for once they stop typing.
   useEffect(() => {
@@ -163,16 +162,15 @@ export function MapPage({ starter }: { starter: boolean }) {
   return (
     <div className="map-page" ref={page}>
       <div className="map-board">
-        <Rain awake={shown} />
         {world && here ? (
           <IntelMap world={world} view={view} aim={here.box} inset={inset} awake={shown} named handle={map}
                     country={here.country?.id ?? null} continent={continent?.code ?? null} onPick={pick} />
         ) : null}
         <div className="map-hud" data-panel>
           <p className="map-live"><i />Live <Clock /></p>
-          <p className="map-total">
+          <p className="map-total" aria-busy={asking}>
             <strong>{view ? view.total.toLocaleString() : "—"}</strong>
-            <span>new jobs · {view?.hours ?? "—"} h</span>
+            <span>{asking ? "searching…" : "jobs"}</span>
           </p>
         </div>
         <div className="map-ops" data-panel>
@@ -210,7 +208,7 @@ export function MapPage({ starter }: { starter: boolean }) {
         <header>
           {/* Keyed by the place, so its name comes in again, glitching, at each new one. */}
           <h2 key={here?.name} id="map-place">{here?.name ?? "The world"}</h2>
-          <p><strong>{jobsHere === null ? "—" : jobsHere.toLocaleString()}</strong> new in the last {view?.hours ?? "—"} hours</p>
+          <p><strong>{jobsHere === null ? "—" : jobsHere.toLocaleString()}</strong> {asking ? "searching…" : "jobs"}</p>
           <p className="map-hint">Tap a place on the map to see its jobs.</p>
         </header>
         {jobs?.waiting ? (

@@ -1,9 +1,9 @@
 /** The map on the intel board (owner, 2026-12-05: "like in a spy movie or in a secret army facility ... use the
  * purple as the outlines of the map, countries, continents and labels"): the countries outlined in the purple on
- * a board that is always dark, each filled by how many of the day's jobs it has, the towns they are in as
+ * a board that is always dark, each filled by how many of the jobs it has, the towns they are in as
  * lights, and each new job arriving as a ring with its words scrambling into place, flown in from the pipeline
  * where it has one. One canvas: what stays put is drawn into a layer of its own only when it changes (the
- * camera, the day's counts, the country under the pointer), and each frame lays that layer down and draws what
+ * camera, the counts, the country under the pointer), and each frame lays that layer down and draws what
  * moves over it. Asleep, it draws nothing. */
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 
@@ -215,13 +215,14 @@ class Board {
       s.stroke(country.shape);
     }
 
-    // The towns, as lights: a glow, a body and a core, each one path for all of them.
+    // The towns, as lights: a glow, a body and a core, each one path for all of them. Two thirds of the size
+    // they were (owner, 2026-12-05: "make the dots a little smaller"), every town now drawn.
     const spots = view?.spots ?? [];
     s.globalCompositeOperation = "lighter";
-    for (const [colour, grow] of [[`rgba(${PURPLE}, 0.2)`, 2.3], [`rgba(${LINE}, 0.55)`, 1], [`rgba(${HOT}, 0.9)`, 0.32]] as const) {
+    for (const [colour, grow] of [[`rgba(${PURPLE}, 0.2)`, 2], [`rgba(${LINE}, 0.55)`, 1], [`rgba(${HOT}, 0.9)`, 0.32]] as const) {
       s.beginPath();
       for (const [x, y, jobs] of spots) {
-        const r = Math.max(0.8 * px, Math.min(13, 1.1 + 1.6 * Math.log2(1 + jobs)) * px * grow);
+        const r = Math.max(0.6 * px, Math.min(8, 0.8 + Math.log2(1 + jobs)) * px * grow);
         s.moveTo(x + r, y);
         s.arc(x, y, r, 0, Math.PI * 2);
       }
@@ -271,8 +272,7 @@ class Board {
       }
       taken.push(box);
       write(text, x, y, named ? `rgba(${HOT}, 0.98)` : `rgba(${LINE}, 0.7)`);
-      if (named) write(`${(counts[country.id] ?? 0).toLocaleString()} JOBS · ${view?.hours ?? ""}H`, x, y + 14,
-                       `rgba(${LINE}, 0.9)`);
+      if (named) write(`${(counts[country.id] ?? 0).toLocaleString()} JOBS`, x, y + 14, `rgba(${LINE}, 0.9)`);
     }
     s.letterSpacing = "0px";
   }
@@ -538,7 +538,7 @@ export function IntelMap(props: Props) {
     it.dirty = true;
   }, [aimed]);
 
-  // The day, the world and what is picked change what stays put.
+  // The counts, the world and what is picked change what stays put.
   const { view, world, country, continent, named } = props;
   useEffect(() => {
     if (board.current) board.current.dirty = true;

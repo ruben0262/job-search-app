@@ -11,8 +11,8 @@ export const PLACES: [key: string, label: string, icon: ReactNode, short: string
   ["jobs", "Jobs", <path key="i" d="M5.5 7.5h13a2 2 0 012 2v8a2 2 0 01-2 2h-13a2 2 0 01-2-2v-8a2 2 0 012-2zM9 7.5v-2a1 1 0 011-1h4a1 1 0 011 1v2M3.5 12.5h17" />, "Jobs"],
   ["bookmarks", "Saved", <path key="i" d="M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z" />, "Saved"],
   ["applied", "Applied", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM8.3 12.3l2.6 2.6 4.9-5.1" />, "Applied"],
-  // A globe: the jobs where they are, live (owner, 2026-12-05).
-  ["map", "Live map", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM3.5 12h17M12 3.5c2.3 2.3 3.5 5.1 3.5 8.5s-1.2 6.2-3.5 8.5c-2.3-2.3-3.5-5.1-3.5-8.5s1.2-6.2 3.5-8.5z" />, "Map"],
+  // A globe: the jobs where they are (owner, 2026-12-05: "call it Map everywhere").
+  ["map", "Map", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM3.5 12h17M12 3.5c2.3 2.3 3.5 5.1 3.5 8.5s-1.2 6.2-3.5 8.5c-2.3-2.3-3.5-5.1-3.5-8.5s1.2-6.2 3.5-8.5z" />, "Map"],
   ["words", "My search", <path key="i" d="M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.3 15.3L20 20" />, "Search"],
   ["documents", "My documents", <path key="i" d="M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18M9.8 12.5h5M9.8 16h5" />, "Docs"],
   // Waves going out, not a bell: the bell is the notifications' own, at the top (owner, 2026-12-03).

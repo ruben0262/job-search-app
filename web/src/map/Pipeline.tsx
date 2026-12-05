@@ -35,7 +35,7 @@ const MOVES: Keyframe[] = [
   { offset: AT[AT.length - 1]!, opacity: 1, translate: "100% 0" },
   { offset: 1, opacity: 0, translate: "100% 0" },
 ];
-/** The most on the line at once: as many as a run holds at the quickest the day hands them on (`live.ts`). */
+/** The most on the line at once: as many as a run holds at the quickest the harvests hand them on (`live.ts`). */
 const ON_LINE = 15;
 
 /** A job on the line: a light, moved along it, and done at its end. Gone from the line first (more came than

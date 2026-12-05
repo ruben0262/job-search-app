@@ -1323,7 +1323,7 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         places = menu.locator(".menu-places .place-name")
         # My documents before Alerts: the owner's order (2026-11-22). Saved, its own place (2026-12-04).
         expect(places).to_have_text(
-            ["Jobs", "Saved", "Applied", "Live map", "My search", "My documents", "Alerts"])
+            ["Jobs", "Saved", "Applied", "Map", "My search", "My documents", "Alerts"])
         expect(menu.locator(".menu-foot .place-name")).to_have_text(
             ["Help and support", "Discord", "Settings", "Dark mode"])
 
@@ -1352,7 +1352,7 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         database().users.update_one({"email": email}, {"$set": {"is_admin": True}})
         page.reload()
         expect(places).to_have_text(
-            ["Jobs", "Saved", "Applied", "Live map", "My search", "My documents", "Alerts", "Admin"])
+            ["Jobs", "Saved", "Applied", "Map", "My search", "My documents", "Alerts", "Admin"])
         menu.get_by_role("link", name="Admin").click()
         page.get_by_role("button", name="Messages").click()
         expect(page.get_by_text("My CV shows the wrong city")).to_be_visible()
@@ -4024,7 +4024,7 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
     the same words are where the page's own data is read from; and an address from before, in an email or a
     bookmark, lands on the page it meant."""
     base, _, _ = site
-    places = {"Applied": "/applied", "Live map": "/map", "My search": "/words", "Alerts": "/alerts",
+    places = {"Applied": "/applied", "Map": "/map", "My search": "/words", "Alerts": "/alerts",
               "My documents": "/documents", "Settings": "/settings", "Jobs": "/jobs"}
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)
@@ -4049,8 +4049,8 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
         browser.close()
 
 
-def test_the_map_draws_the_days_jobs_and_lists_a_places(site, capsys):
-    """The live map (owner, 2026-12-05): the world drawn from its outlines, the day's jobs counted, Europe's
+def test_the_map_draws_every_job_and_lists_a_places(site, capsys):
+    """The map (owner, 2026-12-05): the world drawn from its outlines, every job counted, Europe's
     listed beside it as the map opens, a search narrowing them, a job opened with its way to apply, and the
     crumbs out to the whole world."""
     base, _, _ = site

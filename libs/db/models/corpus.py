@@ -175,6 +175,24 @@ class CountryCount(Document):
 
 
 @dataclass(kw_only=True)
+class CountedMap(Document):
+    """The world map without a search, counted (`services.api.map_routes`): every job a Jobs page can show, by
+    country, and by town as [x, y, jobs]. Counted again once it is a harvest run old (`PLATFORM_TICK_MIN`),
+    not at every look: a count reads every open job of the shelf life, 1.5 s at 690,000 (2026-12-05), and the
+    landing page asks for it for every visitor. Kept in the database, not in a process: every process of the
+    API reads the one count."""
+
+    COLLECTION = "counted_maps"
+    OWNER = None
+    BACKED_UP = False
+
+    id: str  # "all": the one count, of every job
+    counted_at: datetime
+    countries: dict[str, int]
+    spots: list[list[float]]
+
+
+@dataclass(kw_only=True)
 class SweptPlace(Document):
     """When the LinkedIn pass last read a place's new jobs to the end (`services.harvester.linkedin`), so
     the next sweep of it reaches back to there."""

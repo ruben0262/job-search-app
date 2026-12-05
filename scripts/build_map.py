@@ -1,4 +1,4 @@
-"""Build the world map's data: `libs/corpus/world.json` and `libs/corpus/towns.tsv.gz`.
+"""Build the world map's outlines: `libs/corpus/world.json`.
 
     .venv/bin/python scripts/build_map.py
 
@@ -11,33 +11,26 @@ The views a continent zooms to are boxes of latitude and longitude (`VIEWS`), ea
 gives it (`geo.CONTINENTS`): Russia's whole outline would make Europe a corner of its own view. The lines of
 latitude and longitude every 15 degrees are the map's grid.
 
-`towns.tsv.gz` is where each town a posting can be in lies (`country<TAB>town<TAB>lat<TAB>lon`, in byte
-order, for `worldmap.where` to halve): GeoNames' towns of 5,000 people and more (geonames.org, CC BY 4.0),
-the largest of a name in its country, and each town of `CITIES` under the name the site gives it, as
-`scripts/build_places.py` names it in `places.tsv.gz`.
+Where each town lies is `towns.tsv.gz`, written by `scripts/build_places.py` with the towns' names.
 
-Run again only to take newer data; the files it writes are committed.
+Run again only to take newer data; the file it writes is committed.
 """
 from __future__ import annotations
 
-import gzip
-import io
 import itertools
 import json
 import sys
-import zipfile
 from pathlib import Path
 
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from libs.corpus.geo import CITIES, CONTINENTS, _countries, _fold
-from libs.corpus.worldmap import HEIGHT, TOWNS_FILE, WIDTH, WORLD_FILE, project
+from libs.corpus.geo import CONTINENTS, _countries
+from libs.corpus.worldmap import HEIGHT, WIDTH, WORLD_FILE, project
 
 SHAPES = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/"
           "ne_50m_admin_0_countries.geojson")
-TOWNS = "https://download.geonames.org/export/dump/cities5000.zip"
 # How close an outline is drawn, in units of the map: 0.2 is a pixel and a half at Europe's view on a laptop.
 TOLERANCE = 0.2
 # What a continent's button zooms to: south, west, north, east. Every continent of `geo.CONTINENTS` with jobs.
@@ -148,29 +141,7 @@ def main() -> None:
                       "y": [project(lat, 0)[1] for lat in range(-45, 85, 15)]},
              "countries": sorted(joined.values(), key=lambda country: country["id"])}
     WORLD_FILE.write_text(json.dumps(world, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
-
-    best: dict[tuple[str, str], tuple[int, float, float]] = {}
-    named: dict[tuple[str, str], tuple[int, float, float]] = {}
-    with zipfile.ZipFile(io.BytesIO(fetch(TOWNS))) as archive:
-        for line in archive.read("cities5000.txt").decode().splitlines():
-            row = line.split("\t")
-            code, people, lat, lon = row[8], int(row[14] or 0), float(row[4]), float(row[5])
-            if best.get((code, row[1]), (-1,))[0] < people:
-                best[(code, row[1])] = (people, lat, lon)
-            for name in {row[1], row[2], *row[3].split(",")}:
-                if name and named.get((code, _fold(name)), (-1,))[0] < people:
-                    named[(code, _fold(name))] = (people, lat, lon)
-    for place in CITIES.values():
-        (code,) = place.countries
-        found = named.get((code, _fold(place.label)))
-        if found is None:
-            raise SystemExit(f"{place.label} is not a town of {code} in cities5000")
-        best[(code, place.label)] = found
-    lines = sorted((f"{code}\t{town}\t{lat:.2f}\t{lon:.2f}\n".encode() for (code, town), (_, lat, lon) in
-                    best.items() if "\t" not in town))
-    TOWNS_FILE.write_bytes(gzip.compress(b"".join(lines), compresslevel=9, mtime=0))
     print(f"{len(world['countries'])} countries, {WORLD_FILE.stat().st_size:,} bytes -> {WORLD_FILE}")
-    print(f"{len(lines):,} towns, {TOWNS_FILE.stat().st_size:,} bytes -> {TOWNS_FILE}")
 
 
 if __name__ == "__main__":

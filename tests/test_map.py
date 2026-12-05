@@ -1,7 +1,8 @@
-"""The world map (owner, 2026-12-05): the last day's jobs where they are, for anybody, the newest as they
-come, and beside it the list a person's plan shows."""
+"""The world map (owner, 2026-12-05): every job a Jobs page can show, where it is, for anybody, the newest as
+they come, and beside it the list a person's plan shows."""
 from __future__ import annotations
 
+import gzip
 import json
 import uuid
 from datetime import timedelta
@@ -9,16 +10,18 @@ from datetime import timedelta
 import pytest
 
 from libs.corpus import worldmap
-from libs.corpus.geo import CITIES
+from libs.corpus.geo import CITIES, PLACES_FILE
 from libs.db import insert, now
-from libs.db.models import CorpusJob, User
+from libs.db.models import CorpusJob, CountedMap, User
+from libs.settings import PLATFORM_TICK_MIN
 from tests.conftest import access_cookie, agreed
 
 pytest.importorskip("fastapi")
 
 
-def _job(db, title: str, country: str | None, city: str | None, hours: float = 1.0, **more) -> CorpusJob:
-    return insert(db, CorpusJob(url=f"https://example.com/{uuid.uuid4()}", source="linkedin", title=title,
+def _job(db, title: str, country: str | None, city: str | None, hours: float = 1.0, *,
+         source: str = "linkedin", **more) -> CorpusJob:
+    return insert(db, CorpusJob(url=f"https://example.com/{uuid.uuid4()}", source=source, title=title,
                                 company="Acme", country=country, city=city,
                                 described_at=now() - timedelta(hours=hours), **more))
 
@@ -30,10 +33,12 @@ def jobs(db, monkeypatch):
     _job(db, "Backend Engineer", "DE", "Munich", hours=2)
     _job(db, "Nurse", "FR", "Paris", hours=3)
     _job(db, "Welder", "PL", None, hours=4)
-    # Not the day's: read yesterday, a week ago, or closed.
     _job(db, "Nurse", "DE", "Berlin", hours=30)
     _job(db, "Night Nurse", "DE", "Hamburg", hours=24 * 8)
+    # On no Jobs page: closed, found before the shelf life, or added by somebody for themselves.
     _job(db, "Nurse", "DE", "Berlin", closed_at=now())
+    _job(db, "Nurse", "DE", "Berlin", hours=24 * 40, first_seen_at=now() - timedelta(days=40))
+    _job(db, "Nurse", "DE", "Berlin", source="typed")
 
 
 def _signed_in(running, db, **plan) -> None:
@@ -43,18 +48,39 @@ def _signed_in(running, db, **plan) -> None:
     running.cookies.set("access_token", access_cookie(db, user.id), path="/")
 
 
-def test_the_day_is_counted_where_it_is_for_anybody_without_a_company(running, jobs):
-    running.cookies.clear()
-    body = running.get("/map", headers={"Accept": "application/json"}).json()
-    assert body["countries"] == {"DE": 2, "FR": 1, "PL": 1}
-    assert [*worldmap.where("DE", "Berlin"), 1] in body["spots"]
-    assert [*worldmap.where("PL", None), 1] in body["spots"], "a job with no town is at its country"
-    assert [ping["title"] for ping in body["pings"]] == [
-        "Welder", "Nurse", "Backend Engineer", "Registered Nurse"]
-    assert {"company", "url"}.isdisjoint(body["pings"][0]), "a visitor sees no company and no address"
+def _map(running, **params) -> dict:
+    return running.get("/map", params=params, headers={"Accept": "application/json"}).json()
 
-    narrowed = running.get("/map", params={"q": "nurse"}, headers={"Accept": "application/json"}).json()
-    assert narrowed["countries"] == {"DE": 1, "FR": 1}
+
+def test_every_job_a_jobs_page_shows_is_counted_where_it_is_for_anybody(running, jobs):
+    """Every job, not the last day's (owner, 2026-12-05: "all the jobs ... from the corpus"), each at its
+    town; one that names no town is counted in its country and is no light: a light marks where a job is."""
+    running.cookies.clear()
+    body = _map(running)
+    assert (body["total"], body["countries"]) == (6, {"DE": 4, "FR": 1, "PL": 1})
+    towns = [("DE", "Berlin", 2), ("DE", "Munich", 1), ("DE", "Hamburg", 1), ("FR", "Paris", 1)]
+    assert sorted(body["spots"]) == sorted([*worldmap.where(code, town), jobs] for code, town, jobs in towns)
+    assert [ping["title"] for ping in body["pings"]] == [
+        "Night Nurse", "Nurse", "Welder", "Nurse", "Backend Engineer", "Registered Nurse"]
+    assert {"company", "url"}.isdisjoint(body["pings"][0]), "a visitor sees no company and no address"
+    welder = next(ping for ping in body["pings"] if ping["title"] == "Welder")
+    assert (welder["x"], welder["y"]) == worldmap.centre("PL"), "shown arriving where its country is named"
+
+    assert _map(running, q="nurse")["countries"] == {"DE": 3, "FR": 1}
+
+
+def test_the_count_is_kept_for_a_harvest_run_and_a_new_job_is_shown_arriving_meanwhile(running, db, jobs):
+    """Every open job is counted at most once a harvest run, not at every look: over the shelf life a count is
+    1.5 s at 690,000 jobs, and the landing page asks for it for every visitor (2026-12-05)."""
+    running.cookies.clear()
+    assert _map(running)["total"] == 6
+    _job(db, "Electrician", "ES", "Madrid", hours=-0.01)
+    body = _map(running)
+    assert (body["total"], body["pings"][-1]["title"]) == (6, "Electrician")
+    a_run_ago = now() - timedelta(minutes=PLATFORM_TICK_MIN + 1)
+    db[CountedMap.COLLECTION].update_one({}, {"$set": {"counted_at": a_run_ago}})
+    assert _map(running)["countries"] == {"DE": 4, "ES": 1, "FR": 1, "PL": 1}
+    assert _map(running, q="electrician")["total"] == 1, "a search is counted as it is asked"
 
 
 def test_the_map_page_asks_for_the_outlines_and_gets_them(running):
@@ -74,30 +100,44 @@ def test_a_job_read_since_the_last_look_comes_next(running, db, jobs):
 
 
 def test_the_list_beside_the_map_follows_the_plan(running, db, jobs):
-    """A member's list is the day's; a free account's the newest it can see, and how many wait."""
+    """A member's list is every job the map shows; a free account's the newest it can see, and how many
+    wait."""
     _signed_in(running, db, subscription_status="active")
     member = running.get("/map/jobs", params={"country": "DE"}).json()
     assert ([job["title"] for job in member["jobs"]], member["waiting"]) == (
-        ["Registered Nurse", "Backend Engineer"], 0)
+        ["Registered Nurse", "Backend Engineer", "Nurse", "Night Nurse"], 0)
     assert member["jobs"][0]["apply_on"] == "LinkedIn"
     assert not member["jobs"][0]["bookmarked"]
     assert running.put(f"/jobs/{member['jobs'][0]['id']}/bookmarked").status_code < 300
     assert running.get("/map/jobs", params={"country": "DE"}).json()["jobs"][0]["bookmarked"], \
         "a job saved from the map shows saved there"
     europe = running.get("/map/jobs", params={"continent": "EU", "q": "nurse"}).json()
-    assert [job["title"] for job in europe["jobs"]] == ["Registered Nurse", "Nurse"]
+    assert [job["title"] for job in europe["jobs"]] == ["Registered Nurse", "Nurse", "Nurse", "Night Nurse"]
 
     _signed_in(running, db)
     free = running.get("/map/jobs", params={"country": "DE"}).json()
-    assert ([job["title"] for job in free["jobs"]], free["waiting"]) == (["Night Nurse"], 2)
+    assert ([job["title"] for job in free["jobs"]], free["waiting"]) == (["Night Nurse"], 3)
 
     running.cookies.clear()
     assert running.get("/map/jobs").status_code == 401
 
 
+def test_every_town_a_posting_can_be_given_has_its_point_on_the_map():
+    """A posting's town is read by its name in `places.tsv.gz`, and put on the map by its name in
+    `towns.tsv.gz` (`scripts/build_places.py`): a town in the first and not in the second is a job with no
+    light."""
+    def towns(path, columns: slice) -> set[tuple[str, ...]]:
+        lines = gzip.decompress(path.read_bytes()).decode().splitlines()
+        return {tuple(line.split("\t")[columns]) for line in lines}
+
+    named = {(code, town) for code, town in towns(PLACES_FILE, slice(1, 3)) if town}
+    assert len(named) > 150_000 and not named - towns(worldmap.TOWNS_FILE, slice(0, 2))
+    assert worldmap.where("HU", "Környe") is not None, "a town of 1,000 people"
+
+
 def test_every_town_the_site_names_lies_in_its_country_on_the_map():
-    """The towns' points and the countries' outlines are two files from two sources (`scripts/build_map.py`):
-    each town of `CITIES` inside the box its country's tap zooms to."""
+    """The towns' points and the countries' outlines are two files from two sources (GeoNames and Natural
+    Earth): each town of `CITIES` inside the box its country's tap zooms to."""
     boxes = {country["id"]: country["box"] for country in
              json.loads(worldmap.WORLD_FILE.read_text(encoding="utf-8"))["countries"]}
     outside = []

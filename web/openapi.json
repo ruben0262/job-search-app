@@ -4253,7 +4253,7 @@
         "type": "object"
       },
       "MapJobs": {
-        "description": "The newest jobs of a place that the person's plan shows, and how many of the last day it shows them\nlater (none for a member).",
+        "description": "The newest jobs of a place that the person's plan shows, and how many it shows them later (none for a\nmember).",
         "properties": {
           "jobs": {
             "items": {
@@ -4275,7 +4275,7 @@
         "type": "object"
       },
       "MapView": {
-        "description": "The last day on the map: its jobs in all and by country, the towns they are in as [x, y, jobs], busiest\nfirst, and the newest, oldest first. `as_of` is what the next look asks from (`/map/pings`); `hours` how\nlong the day is, which the page says rather than knows.",
+        "description": "Every job a Jobs page can show, in all and by country, the towns they are in as [x, y, jobs], busiest\nfirst, and the newest, oldest first. A job that names no town is counted in its country and is on no\ntown. `as_of` is what the next look asks from (`/map/pings`). Without a search, counted at most a harvest\nrun ago (`CountedMap`).",
         "properties": {
           "as_of": {
             "format": "date-time",
@@ -4288,10 +4288,6 @@
             },
             "title": "Countries",
             "type": "object"
-          },
-          "hours": {
-            "title": "Hours",
-            "type": "integer"
           },
           "pings": {
             "items": {
@@ -4327,7 +4323,6 @@
         },
         "required": [
           "as_of",
-          "hours",
           "total",
           "countries",
           "spots",
@@ -4895,7 +4890,7 @@
         "type": "object"
       },
       "Ping": {
-        "description": "A job as the map shows it arriving: where on the map, when, and what; no company and no address.",
+        "description": "A job as the map shows it arriving: where on the map, when, and what; no company and no address. Where\nis its town, or where its country's name is written for a job that names no town.",
         "properties": {
           "at": {
             "format": "date-time",
@@ -12407,7 +12402,7 @@
     },
     "/map": {
       "get": {
-        "description": "The last day's jobs with these words in their title, by country and by town, and the newest of them.",
+        "description": "Every job a Jobs page can show with these words in its title, by country and town, and the newest.",
         "operationId": "live_map_map_get",
         "parameters": [
           {
@@ -12458,7 +12453,7 @@
     },
     "/map/jobs": {
       "get": {
-        "description": "The newest jobs of a country or a continent with these words in their title, as the person's plan shows\nthem: a member's are the day's, a waiting account's the newest it can see (`jobs_as_of`), with how many of\nthe day's wait for it.",
+        "description": "The newest jobs of a country or a continent with these words in their title, as the person's plan shows\nthem: a member's are every one the map shows, a waiting account's the newest it can see (`jobs_as_of`),\nwith how many wait for it.",
         "operationId": "map_jobs_map_jobs_get",
         "parameters": [
           {

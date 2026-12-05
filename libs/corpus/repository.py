@@ -5,15 +5,17 @@ import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from hashlib import sha256
+from pathlib import Path
 
 from pymongo import ReturnDocument, UpdateOne
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
 from libs import fit
-from libs.corpus import langfilter, pay, workfilter
+from libs.corpus import geo, langfilter, pay, workfilter
 from libs.corpus.freshness import DATE_ONLY, PlatformWindows, showable
-from libs.corpus.geo import posting_place
+from libs.corpus.geo import PLACES_FILE, posting_place
 from libs.corpus.keys import canonical_url, content_key
 from libs.corpus.texts import store, texts, with_texts
 from libs.corpus.words import terms_of
@@ -380,16 +382,23 @@ def canonical_once(db: Database) -> int:
     return changed + (corpus.bulk_write(writes, ordered=False).modified_count if writes else 0)
 
 
-def read_places_once(db: Database) -> int:
-    """Every stored posting's country and town read again by `posting_place`, once ever (its counter,
-    `next_ids`, says so after), and how many changed. Before 2026-11-24 a posting's town was one of 43 cities
-    or none, so 23,146 of 44,006 open jobs on the dev copy had none, and a town of 5,000 to 15,000 people
-    gave no country either: 20,860 had a town before, 37,094 after, and 119 more a country (2026-11-24)."""
-    if next_ids(db, "corpus.read_places_once")[0] != 1:
+def read_places(db: Database) -> int:
+    """Every stored posting's country and town read again by `posting_place`, once for each reader: once ever
+    until the file it reads by (`places.tsv.gz`) or its code (`geo.py`) changes (a counter of `next_ids` for
+    each), and how many changed. A place is read as a posting is stored, so a better reader reached only the
+    postings stored after it, and for the shelf life the map and the filters read two readers at once.
+
+    Before 2026-11-24 a posting's town was one of 43 cities or none, so 23,146 of 44,006 open jobs on the dev
+    copy had none, and a town of 5,000 to 15,000 people gave no country either: 20,860 had a town before,
+    37,094 after, and 119 more a country. On 2026-12-05 towns of 1,000 people: 882 more of 43,429 open jobs
+    had their town. Read again in the country it was stored in, as the country a board listed it in
+    (`within`): a sweep of Serbia's "Nis Metropolitan Area" is Niš, and stays so. 73,556 postings in 1.1 s."""
+    reader = sha256(PLACES_FILE.read_bytes() + Path(geo.__file__).read_bytes()).hexdigest()[:16]
+    if next_ids(db, f"corpus.read_places.{reader}")[0] != 1:
         return 0
     corpus, writes, changed = db[CorpusJob.COLLECTION], [], 0
     for row in corpus.find({}, {"location": 1, "title": 1, "country": 1, "city": 1}):
-        place = posting_place(row.get("location"), title=row.get("title"))
+        place = posting_place(row.get("location"), title=row.get("title"), within=row.get("country"))
         if place != (row.get("country"), row.get("city")):
             writes.append(UpdateOne({"_id": row["_id"]}, {"$set": {"country": place[0], "city": place[1]}}))
         if len(writes) == 1_000:

@@ -883,22 +883,33 @@ def test_filters_saved_before_places_were_lists_open_as_they_were_left(api):
     assert (opened["source"], opened["country"], opened["city"]) == ([], [], [])
 
 
-def test_every_stored_posting_is_given_its_town_once_by_the_reader_of_every_town(api):
-    """Before 2026-11-24 a posting's town was one of 43 cities or none, so half the jobs had none. The deploy
-    reads every stored posting's place again, once ever (`python -m libs.db`)."""
-    from libs.corpus.repository import read_places_once
+def test_every_stored_posting_is_read_again_by_each_new_reader_of_places(api, monkeypatch, tmp_path):
+    """A posting's place is read as it is stored. The deploy reads every stored posting's place again, once
+    for each reader (`python -m libs.db`), so a better one reaches the postings stored before it: before
+    2026-11-24 half had no town, and towns of 1,000 people placed 882 more of 43,429 open jobs (2026-12-05).
+    In the country it was stored in, where its place names a town there: Serbia's sweep's "Nis" is Niš."""
+    from libs.corpus import repository
 
     _http, db, _user, jobs = api
     db[CorpusJob.COLLECTION].update_many({}, {"$set": {"country": None, "city": None}})
-    db[CorpusJob.COLLECTION].update_one({"_id": jobs[0].id}, {"$set": {"location": "Debrecen, Hungary"}})
-    db[CorpusJob.COLLECTION].update_one({"_id": jobs[1].id}, {"$set": {"location": "Wernau (Neckar), DE"}})
+    for job, location in zip(jobs, ["Debrecen, Hungary", "Környe, Hungary", "Nis Metropolitan Area"],
+                             strict=True):
+        db[CorpusJob.COLLECTION].update_one({"_id": job.id}, {"$set": {"location": location}})
+    db[CorpusJob.COLLECTION].update_one({"_id": jobs[2].id}, {"$set": {"country": "RS"}})
 
-    assert read_places_once(db) == 2
-    placed = {row["_id"]: (row["country"], row["city"]) for row in db[CorpusJob.COLLECTION].find(
-        {"_id": {"$in": [job.id for job in jobs]}})}
-    assert placed == {jobs[0].id: ("HU", "Debrecen"), jobs[1].id: ("DE", "Wernau"), jobs[2].id: (None, None)}
+    def placed() -> list[tuple[str, str]]:
+        return [(row["country"], row["city"]) for row in db[CorpusJob.COLLECTION].find(
+            {"_id": {"$in": [job.id for job in jobs]}}).sort("_id", 1)]
+
+    assert repository.read_places(db) == 3
+    assert placed() == [("HU", "Debrecen"), ("HU", "Környe"), ("RS", "Niš")]
     db[CorpusJob.COLLECTION].update_many({}, {"$set": {"city": None}})
-    assert read_places_once(db) == 0, "once ever"
+    assert repository.read_places(db) == 0, "once for a reader"
+    newer = tmp_path / "places.tsv.gz"
+    newer.write_bytes(repository.PLACES_FILE.read_bytes() + b"\n")
+    monkeypatch.setattr(repository, "PLACES_FILE", newer)
+    assert repository.read_places(db) == 3, "and again for a new one"
+    assert placed() == [("HU", "Debrecen"), ("HU", "Környe"), ("RS", "Niš")]
 
 
 # ── the landing page ──────────────────────────────────────────────────────────────────────────

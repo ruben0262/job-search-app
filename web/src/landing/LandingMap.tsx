@@ -1,4 +1,4 @@
-/** The live map on the landing page (owner, 2026-12-05: "below the hero section we have this map after we scroll
+/** The map on the landing page (owner, 2026-12-05: "below the hero section we have this map after we scroll
  * down, and it comes out from the background ... as we scroll down more away from the map section it moves back
  * in to the background. Or it can end when we leave the section"; picked that day: faint behind the hero, risen
  * in its own section, gone after it). For a visitor, what anybody may see: the lights, the count, and each new
@@ -10,7 +10,6 @@ import { useEffect, useRef, useState } from "react";
 import { Credit, IntelMap, called, type MapHandle } from "../map/IntelMap";
 import { useLive, type Ping } from "../map/live";
 import { Pipeline, type PipeHandle } from "../map/Pipeline";
-import { Rain } from "../map/Rain";
 import { useWorld } from "../map/world";
 import "../map/map.css";
 
@@ -28,7 +27,7 @@ export default function LandingMap() {
   const [log, setLog] = useState<Ping[]>([]);
   const awake = shown && visible;
   // Behind the hero a new job is a ring alone; risen, it runs along the pipeline first and is named.
-  const view = useLive("", awake, (ping) => (risen ? pipe.current?.add(ping) : map.current?.plot(ping)));
+  const { view } = useLive("", awake, (ping) => (risen ? pipe.current?.add(ping) : map.current?.plot(ping)));
 
   useEffect(() => {
     const element = section.current!;
@@ -65,7 +64,6 @@ export default function LandingMap() {
   return (
     <section id="map" className="lp-map" ref={section} aria-labelledby="map-title">
       <div className="lp-board" aria-hidden="true">
-        <Rain awake={awake && risen} />
         {world ? (
           <IntelMap world={world} view={view} aim={europe?.box ?? [0, 0, world.width, world.height]} awake={awake}
                     named={risen} fps={risen ? 60 : 30} handle={map} />
@@ -79,8 +77,7 @@ export default function LandingMap() {
           <h2 id="map-title">Every new job, the moment it lands.</h2>
           {view ? (
             <p className="lp-map-count">
-              <strong>{view.total.toLocaleString()}</strong> new jobs in the last {view.hours} hours, on the map as
-              they're found.
+              <strong>{view.total.toLocaleString()}</strong> jobs on the map, and every new one as it's found.
             </p>
           ) : null}
         </div>

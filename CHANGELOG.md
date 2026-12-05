@@ -14,6 +14,78 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-05, night — The map: every job, each at its town; "Map" everywhere, no letters falling, smaller lights
+
+The owner: "yes call it Map everywhere, can we make sure that all the jobs are located on the map in each country
+so we can see them all from the corpus. also I would like to remove the matrix stuff ... make the dots a little
+smaller that mark the exact location of the jobs. But lets make sure we get an accurate depiction of location not
+just country wise but also town wise, because for example in hungary we have a bunch of places not plotted".
+
+**Why Hungary's towns were missing.** Measured on the dev copy (43,429 open jobs, every place read again as the
+deploy's re-read would): every town a job was given had its point, so none was lost in the lookup. Three things
+hid them. (1) Only the busiest 400 towns were sent (`SPOTS`): of the 131 Hungarian towns in a day's jobs, 27 were
+drawn. (2) Only the last 24 hours were counted. (3) A job with no town was a light at its country's name, where it
+is not; and 1,187 of the 4,415 open jobs in Hungary had none, because Profession.hu's hybrid and remote ads give
+their JobPosting only "Magyarország" and their town in the page's microdata ("Hibrid • Budapest").
+
+**Every job a Jobs page can show** (`services/api/map_routes.py`). The map's jobs are `candidate_conditions` with
+nobody's own filters: open, read, inside the shelf life, not added by a person for themselves; the Jobs page's own
+rule, not a copy of it. `LIVE_HOURS`, `SPOTS` and `MapView.hours` are gone: every town is sent, and the page says
+"jobs" where it said "new jobs · 24 h". A job that names no town counts in its country (its fill, its number) and
+is no light; one arriving still rings, where its country's name is written (`worldmap.centre`), never kept there.
+`/map/jobs` lists every job the map shows, the newest 40, a free account's as its plan delays them.
+
+**The count is kept a harvest run** (`CountedMap`, `counted_maps`). Measured over 735,560 lean rows copied from
+the dev copy (production finds some 70,000 jobs a day, so a 21-day shelf holds hundreds of thousands): the count is
+1,551 ms, the same for everybody, and the landing page asks for it for every visitor. An index does not answer it
+(`closed_at: None` makes MongoDB read every row: 1,103 ms with one built for it, so none was added). So the map
+without a search is counted at most once a run (`PLATFORM_TICK_MIN`, the one clock) and kept as one row in the
+database, read by every process of the API: 2 to 3 ms a look after it, and the test fixture empties it as it does
+every row, which a count kept in a process would not. A new job rings on arrival and is in the counts from the
+next one; the browser no longer adds them up itself (`counted` went from `live.ts`). A search is counted as it is
+asked, 2.7 s at that size: the page says "searching…" until it is in (`useLive`'s `asking`).
+
+**Towns of 1,000 people, the names and the points from one read** (`scripts/build_places.py`). The towns' points
+(`towns.tsv.gz`) are written with their names (`places.tsv.gz`), from one download of GeoNames' `cities1000`, and
+`build_map.py` keeps the outlines alone. Built apart, the two had already drifted: 6 towns a posting could be given
+had no point ("Ust-Kamenogorsk", "Vadul lui Vodă"); a test now checks every one has (`test_map.py`). Old file
+against new over the 43,429 jobs: 882 more had their town (32,997 to 33,879: "Föhren", "Környe", "Nagyigmánd",
+"Winnersh"), 67 more a country, and some 7 are now wrong: a "Lucerne" with no country is a village in the US
+(Switzerland's is "Luzern", 3 jobs), "Middle East - Doha" a place in the US (2), "Duran, EC" one in the Philippines,
+"Hilton" a town in Britain. Towns of 500 and more would have placed 84 more again; not taken. The cost: the places
+held by each process that stores postings 2.6 to 5.5 MB, the towns in the API 2.0 to 4.8 MB, both read in 0.04 s;
+1.6 MB more in the repository.
+
+**Read as written, two ways measured, one kept** (`geo._named`). "St." with or without its dot ("Bury St. Edmunds",
+"St. Albans" are GeoNames' "Bury St Edmunds", "St Albans"): 36 jobs, none wrong, kept. Reed's "North London",
+"South East London" read as London: 143 jobs that already counted in Britain, but "North America" became a Dutch
+village called America and "West Virginia" a Virginia in Minnesota; not kept.
+
+**The page's town where its JSON-LD names none** (`postings.jsonld_posting`): the schema.org microdata
+`addressLocality` on the page. The Profession.hu page fetched to look reads "Budapest" where it read "". Only for
+jobs read from now on: those stored say "Hungary" until they leave the shelf.
+
+**Stored places read again for each new reader** (`repository.read_places`, was `read_places_once`). A place is
+read as a posting is stored, so a better reader reached only the jobs stored after it. The deploy's schema step now
+reads every stored posting's place again once for each reader: a counter per fingerprint of `places.tsv.gz` and
+`geo.py`. In the country it was stored in, where its place names a town there (`within`), so Serbia's sweep's
+"Nis" stays Niš. 73,556 postings in 1.1 s; the next deploy runs it once.
+
+**"Map" everywhere**: the menu, the landing page's dock, the tests. **No letters falling**: `Rain.tsx` and its two
+rules deleted. **The lights two thirds of the size** (`IntelMap.paint`): a town's body at most 8 pixels, not 13,
+from 1.8 for one job, the glow twice it, not 2.3 times. The landing page's line is "{n} jobs on the map, and every
+new one as it's found." (was "new jobs in the last 24 hours"). Every job, not the day's, as asked; the line is the
+owner's to change.
+
+Tests: `test_map.py` (every job counted where it is, a job with no town on no light, past the shelf, closed and
+typed ones not; the count kept a run and a new job shown meanwhile; the list by plan over every job; every town a
+posting can be given has its point), the microdata town (`test_harvester_sources.py`), the re-read for a new reader
+and the stored country kept (`test_dashboard.py`), a town of 1,000 people in `test_geo.py`'s table. Each new one
+failed on the commit before, on its own assertion (4 jobs counted of 6, 66,680 towns, `''` for Győr, no
+`read_places`). Gates: affected 92 of 94 test files, 2,059 passed, 5 skipped (the live Stripe tests: no test key
+here), contracts 2 kept. `test_sign_up_confirm_sign_in_and_reset_the_password` failed once of two full runs, its
+alerts page left on "Loading…", and passed alone: flaky, not this change's.
+
 ## 2026-12-05, evening — The live map: the jobs where they are, as they come, in the app and on the landing page
 
 The owner: "a world map, where we can select continents and countries too by hovering, and we can see where all

@@ -21,7 +21,7 @@ import { Arrow, PriceCards, type Pricing } from "./pricecards";
 import { Reviews } from "./Reviews";
 import "./landing.css";
 
-// The live map comes after the page, in a file of its own: the page is drawn the moment it is here (`App.tsx`).
+// The map comes after the page, in a file of its own: the page is drawn the moment it is here (`App.tsx`).
 const LandingMap = lazy(() => import("./LandingMap"));
 
 type Reach = Schema<"Reach">;
@@ -37,7 +37,7 @@ const after = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
  * its promise leads the hero, and what it did for people is How it works. */
 const SECTIONS: [id: string, name: string, short: string, icon: ReactNode][] = [
   ["top", "Mahoraga", "Top", null],
-  ["map", "Live map", "Map", PLACES.find(([key]) => key === "map")?.[2]],
+  ["map", "Map", "Map", PLACES.find(([key]) => key === "map")?.[2]],
   ["what", "What it is", "What", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM12 11v5.3M12 7.9h.01" />],
   ["how", "How it works", "How", <path key="i" d="M6 20.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM18 8.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM8.2 18h7.3a3 3 0 000-6h-7a3 3 0 010-6h7.3" />],
   ["live", "See it working", "See", PLACES.find(([key]) => key === "jobs")?.[2]],

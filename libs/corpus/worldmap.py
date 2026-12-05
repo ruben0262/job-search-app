@@ -37,8 +37,9 @@ def project(lat: float, lon: float) -> tuple[float, float]:
 
 @cache
 def _towns() -> tuple[bytes, array]:
-    """`towns.tsv.gz` as it is written, a town a line in the order of `country<TAB>town`, and where each line
-    starts: kept so, as `geo._file` keeps the place names, and not as a table of 68,000 towns in the API."""
+    """`towns.tsv.gz` as it is written (`scripts/build_places.py`), a town a line in the order of
+    `country<TAB>town`, and where each line starts: kept so, as `geo._file` keeps the place names, and not as
+    a table of 158,000 towns in the API: 4.8 MB, in 0.03 s."""
     with gzip.open(TOWNS_FILE, "rb") as handle:
         text = handle.read()
     return text, array("I", [0, *(found.end() for found in re.finditer(b"\n", text))][:-1])
@@ -46,26 +47,31 @@ def _towns() -> tuple[bytes, array]:
 
 @cache
 def _centres() -> dict[str, tuple[float, float]]:
-    """Where each country's name is written on the map, its point for a job that names no town."""
     world = json.loads(WORLD_FILE.read_text(encoding="utf-8"))
     return {country["id"]: tuple(country["label"]) for country in world["countries"] if country["id"]}
 
 
+def centre(country: str | None) -> tuple[float, float] | None:
+    """Where a country's name is written on the map: where a new job that names no town is shown arriving.
+    Never a job's place: it is not where the job is (owner, 2026-12-05: "the dots ... that mark the exact
+    location of the jobs")."""
+    return _centres().get(country or "")
+
+
 @lru_cache(maxsize=16384)
 def where(country: str | None, town: str | None) -> tuple[float, float] | None:
-    """A job's point: its town's, or its country's where the town is not one GeoNames lists, or None for a job
-    in no country."""
-    if not country:
+    """A town's point on the map, or None for a town GeoNames does not list under that name in that country,
+    or none given. Every town `geo.posting_place` gives a posting is one (`tests/test_map.py`)."""
+    if not (country and town):
         return None
-    if town:
-        text, starts = _towns()
-        wanted = f"{country}\t{town}\t".encode()
+    text, starts = _towns()
+    wanted = f"{country}\t{town}\t".encode()
 
-        def key(line: int) -> bytes:
-            return text[starts[line]:starts[line] + len(wanted)]
+    def key(line: int) -> bytes:
+        return text[starts[line]:starts[line] + len(wanted)]
 
-        line = bisect_left(range(len(starts)), wanted, key=key)
-        if line < len(starts) and key(line) == wanted:
-            _, _, lat, lon = text[starts[line]:text.index(b"\n", starts[line])].decode().split("\t")
-            return project(float(lat), float(lon))
-    return _centres().get(country)
+    line = bisect_left(range(len(starts)), wanted, key=key)
+    if line < len(starts) and key(line) == wanted:
+        _, _, lat, lon = text[starts[line]:text.index(b"\n", starts[line])].decode().split("\t")
+        return project(float(lat), float(lon))
+    return None

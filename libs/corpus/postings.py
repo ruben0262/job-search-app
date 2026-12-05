@@ -159,22 +159,28 @@ def jsonld_description(html_text: str) -> str | None:
     return None
 
 
+# A town in a page's schema.org microdata, beside its JSON-LD.
+_LOCALITY = re.compile(r'itemprop="addressLocality"[^>]*>\s*([^<]+?)\s*<')
+
+
 def jsonld_posting(html_text: str) -> dict | None:
-    """Title, company, location, description and when it went up from a page's JSON-LD, or None if absent."""
+    """Title, company, location, description and when it went up from a page's JSON-LD, or None if absent. Its
+    town from the page's microdata where the JSON-LD names none: Profession.hu's hybrid and remote ads give it
+    only their country, and "Hibrid • Budapest" on the page, in microdata; 1,187 of the dev copy's 4,415 open
+    jobs in Hungary were in no town (2026-12-05)."""
     for obj in _jsonld_objects(html_text):
         org = obj.get("hiringOrganization") or {}
         company = org.get("name") if isinstance(org, dict) else (org if isinstance(org, str) else "")
         location = obj.get("jobLocation")
         if isinstance(location, list):
             location = location[0] if location else {}
-        place = ""
-        if isinstance(location, dict):
-            address = location.get("address") or {}
-            if isinstance(address, dict):
-                place = (address.get("addressLocality") or address.get("addressRegion")
-                         or address.get("addressCountry") or "")
-                if isinstance(place, dict):
-                    place = place.get("name", "")
+        address = location.get("address") if isinstance(location, dict) else None
+        address = address if isinstance(address, dict) else {}
+        town = _LOCALITY.search(html_text)
+        place = (address.get("addressLocality") or (town and html.unescape(town.group(1)))
+                 or address.get("addressRegion") or address.get("addressCountry") or "")
+        if isinstance(place, dict):
+            place = place.get("name", "")
         return {"title": (obj.get("title") or "").strip(),
                 "company": (company or "").strip(),
                 "location": (place or "").strip(),

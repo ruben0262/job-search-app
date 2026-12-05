@@ -1743,7 +1743,7 @@ export interface paths {
         };
         /**
          * Live Map
-         * @description The last day's jobs with these words in their title, by country and by town, and the newest of them.
+         * @description Every job a Jobs page can show with these words in its title, by country and town, and the newest.
          */
         get: operations["live_map_map_get"];
         put?: never;
@@ -1764,8 +1764,8 @@ export interface paths {
         /**
          * Map Jobs
          * @description The newest jobs of a country or a continent with these words in their title, as the person's plan shows
-         *     them: a member's are the day's, a waiting account's the newest it can see (`jobs_as_of`), with how many of
-         *     the day's wait for it.
+         *     them: a member's are every one the map shows, a waiting account's the newest it can see (`jobs_as_of`),
+         *     with how many wait for it.
          */
         get: operations["map_jobs_map_jobs_get"];
         put?: never;
@@ -3802,8 +3802,8 @@ export interface components {
         };
         /**
          * MapJobs
-         * @description The newest jobs of a place that the person's plan shows, and how many of the last day it shows them
-         *     later (none for a member).
+         * @description The newest jobs of a place that the person's plan shows, and how many it shows them later (none for a
+         *     member).
          */
         MapJobs: {
             /** Jobs */
@@ -3813,9 +3813,10 @@ export interface components {
         };
         /**
          * MapView
-         * @description The last day on the map: its jobs in all and by country, the towns they are in as [x, y, jobs], busiest
-         *     first, and the newest, oldest first. `as_of` is what the next look asks from (`/map/pings`); `hours` how
-         *     long the day is, which the page says rather than knows.
+         * @description Every job a Jobs page can show, in all and by country, the towns they are in as [x, y, jobs], busiest
+         *     first, and the newest, oldest first. A job that names no town is counted in its country and is on no
+         *     town. `as_of` is what the next look asks from (`/map/pings`). Without a search, counted at most a harvest
+         *     run ago (`CountedMap`).
          */
         MapView: {
             /**
@@ -3827,8 +3828,6 @@ export interface components {
             countries: {
                 [key: string]: number;
             };
-            /** Hours */
-            hours: number;
             /** Pings */
             pings: components["schemas"]["Ping"][];
             /** Spots */
@@ -4019,7 +4018,8 @@ export interface components {
         };
         /**
          * Ping
-         * @description A job as the map shows it arriving: where on the map, when, and what; no company and no address.
+         * @description A job as the map shows it arriving: where on the map, when, and what; no company and no address. Where
+         *     is its town, or where its country's name is written for a job that names no town.
          */
         Ping: {
             /**

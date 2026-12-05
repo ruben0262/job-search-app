@@ -1,10 +1,10 @@
-"""Build `libs/corpus/places.tsv.gz` and `libs/corpus/countries.tsv` from GeoNames.
+"""Build `libs/corpus/places.tsv.gz`, `towns.tsv.gz` and `countries.tsv` from GeoNames.
 
     .venv/bin/python scripts/build_places.py
 
 `places.tsv.gz` is every place name a posting may give, each with every place it can be, best first: a line
 `name<TAB>country<TAB>town`, the town empty where the name is the country's own. From GeoNames
-(geonames.org, CC BY 4.0): the towns of 5,000 people and more by their own name and its ASCII spelling, the
+(geonames.org, CC BY 4.0): the towns of 1,000 people and more by their own name and its ASCII spelling, the
 other names of Europe's towns of 100,000 and more and of the world's of a million ("Warszawa", "New York"),
 and every country's name. Of the places one name can be, a European one comes first, then the larger, then
 one called by its own name: a posting that names no country is in the first ("Hanover" is Hannover's, not a
@@ -12,6 +12,16 @@ town in the US), and one that does is in the first in its country (`libs.corpus.
 "Porto, Portugal" is Porto although Bordeaux, larger, is called "Porto" too. A town of `CITIES` is named as
 `CITIES` names it ("Cologne", not "Köln"), so an alert for it and a posting in it say the same. Names under
 three letters are left out.
+
+`towns.tsv.gz` is where each of those towns lies, for the world map (`libs.corpus.worldmap.where`): a line
+`country<TAB>town<TAB>lat<TAB>lon` in byte order, under the name `places.tsv.gz` gives the town, and of the
+towns of one name in a country the largest, as a posting gives only the name. Written here, from the same read
+of the same file, so a town a posting is given is a town the map can place (`tests/test_map.py`); built apart
+until 2026-12-05, from a later download, they could disagree.
+
+Towns of 1,000 people and more since 2026-12-05, of 5,000 before: of the dev copy's 43,429 open jobs, 769 more
+were given their town ("Föhren", "Környe", "Pazin") and 60 a country they had none of, five of them wrongly (a
+"Lucerne" with no country is a village in the US: Switzerland's is "Luzern"). Of 500 and more, 84 more again.
 
 `countries.tsv` is every country's code, continent and name (`code<TAB>continent<TAB>name`). The countries
 that lie in Europe and Asia both are counted in Europe, as the site's own list of places counts them.
@@ -32,9 +42,10 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from libs.corpus.geo import CITIES, COUNTRIES_FILE, PLACES_FILE, _fold
+from libs.corpus.worldmap import TOWNS_FILE
 
 SOURCE = "https://download.geonames.org/export/dump/"
-TOWNS = "cities5000"
+TOWNS = "cities1000"
 # Other names are taken for the towns this large: in Europe, and anywhere.
 OTHER_NAMES_EUROPE = 100_000
 OTHER_NAMES_ANYWHERE = 1_000_000
@@ -59,6 +70,8 @@ def main() -> None:
     continent = {row[0]: "EU" if row[0] in EUROPE_TOO else row[8] for row in countries}
     # Each name's places, and how good a reading each is: (in Europe, people, its own name).
     found: dict[str, dict[tuple[str, str], tuple[bool, int, bool]]] = {}
+    # Where each town lies, the largest of its name in its country: (people, latitude, longitude).
+    points: dict[tuple[str, str], tuple[int, float, float]] = {}
 
     def offer(name: str, code: str, town: str, rank: tuple[bool, int, bool]) -> None:
         key = _fold(name)
@@ -75,6 +88,8 @@ def main() -> None:
             if code not in continent:
                 continue
             european = continent[code] == "EU"
+            if points.get((code, row[1]), (-1,))[0] < people:
+                points[(code, row[1])] = (people, float(row[4]), float(row[5]))
             other = set()
             if people >= (OTHER_NAMES_EUROPE if european else OTHER_NAMES_ANYWHERE):
                 other = {name for name in row[3].split(",") if name and _latin(name)} - own
@@ -97,10 +112,14 @@ def main() -> None:
         for (code, town), _ in sorted(found[key].items(), key=lambda item: item[1], reverse=True):
             lines.append(f"{key}\t{code}\t{renamed.get((code, town), town)}\n")
     PLACES_FILE.write_bytes(gzip.compress("".join(lines).encode(), compresslevel=9, mtime=0))
+    towns = sorted(f"{code}\t{renamed.get((code, town), town)}\t{lat:.2f}\t{lon:.2f}\n".encode()
+                   for (code, town), (_, lat, lon) in points.items() if "\t" not in town)
+    TOWNS_FILE.write_bytes(gzip.compress(b"".join(towns), compresslevel=9, mtime=0))
     COUNTRIES_FILE.write_text("".join(f"{row[0]}\t{continent[row[0]]}\t{row[4]}\n"
                                       for row in sorted(countries)), encoding="utf-8")
     size = PLACES_FILE.stat().st_size
     print(f"{len(found):,} names, {len(lines):,} places, {size:,} bytes -> {PLACES_FILE}")
+    print(f"{len(towns):,} towns, {TOWNS_FILE.stat().st_size:,} bytes -> {TOWNS_FILE}")
     print(f"{len(countries)} countries -> {COUNTRIES_FILE}")
 
 

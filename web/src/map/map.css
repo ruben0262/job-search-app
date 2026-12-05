@@ -1,4 +1,4 @@
-/* The live map (`pages/MapPage.tsx`, `IntelMap.tsx`, owner 2026-12-05): an intel board, dark whatever the theme,
+/* The map (`pages/MapPage.tsx`, `IntelMap.tsx`, owner 2026-12-05): an intel board, dark whatever the theme,
  * the purple for every line, label and light on it, and a faint grid of dots behind. A phone's is the board on
  * top and the list under it; from a tablet up, the board is the whole page and the panels float over it. */
 
@@ -65,10 +65,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-}
-
-.intel-rain {
-  opacity: 0.32;
 }
 
 /* A phone's page scrolls up and down over the map: a finger across it moves the map, a pinch zooms. */
@@ -689,10 +685,6 @@
   background:
     radial-gradient(rgba(var(--accent-rgb), 0.22) 1px, transparent 1.4px) 0 0 / 16px 16px,
     radial-gradient(120% 90% at 50% 0%, #140b29 0%, var(--m-ground) 62%);
-}
-
-.landing .lp-board .intel-rain {
-  opacity: calc(var(--rise) * 0.3);
 }
 
 .landing .lp-board .intel-map {

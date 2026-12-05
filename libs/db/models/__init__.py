@@ -8,7 +8,16 @@ from libs.db.models.auth import MAIL_PURPOSES, TOKEN_PURPOSES, AuthToken, MailSe
 from libs.db.models.built import BuiltDocument
 from libs.db.models.company import Company
 from libs.db.models.contact import ContactMessage
-from libs.db.models.corpus import WORKPLACES, CorpusFit, CorpusJob, CorpusText, CountryCount, SweptPlace, Word
+from libs.db.models.corpus import (
+    WORKPLACES,
+    CorpusFit,
+    CorpusJob,
+    CorpusText,
+    CountedMap,
+    CountryCount,
+    SweptPlace,
+    Word,
+)
 from libs.db.models.document import DOCUMENT_KINDS, UploadedFile, UserDocument
 from libs.db.models.fit import FitScore
 from libs.db.models.notification import PushSubscription, UserNotification, VapidKey
@@ -43,7 +52,7 @@ MODELS = (User, UserConfig, UserSecret, UserSession, AuthToken, MailSend, Corpus
           UserDocument, UserProfileFile, PlatformSetting, AiRequest, AtsToken, AtsEtag,
           BuiltDocument, LanePause, Lock, ContactMessage, Word, SweptPlace,
           CountryCount, CompanyLookup, UploadedFile, FitScore, Alert, AlertCursor, VapidKey, RateCount,
-          DrawnPage, Company, DeletedAccount, StorageDay, ArchiveCopy, OpenAlert)
+          DrawnPage, Company, DeletedAccount, StorageDay, ArchiveCopy, OpenAlert, CountedMap)
 
 __all__ = [
     "CHANNELS", "CLAIM_TIMEOUT_MIN", "DEFAULT_TITLE", "DOCUMENT_KINDS", "JOB_STATES", "LANES",
@@ -54,7 +63,8 @@ __all__ = [
     "Company",
     "CompanyLookup",
     "ContactMessage",
-    "CorpusFit", "CorpusJob", "CorpusText", "CountryCount", "DeletedAccount", "DrawnPage", "FitScore",
+    "CorpusFit", "CorpusJob", "CorpusText", "CountedMap", "CountryCount", "DeletedAccount", "DrawnPage",
+    "FitScore",
     "LanePause", "Lock",
     "MailSend", "OpenAlert", "PlatformSetting", "PushSubscription", "QueueJob", "RateCount",
     "SetupConversation", "SetupMessage", "StorageDay", "SweptPlace", "UploadedFile", "User", "UserConfig",

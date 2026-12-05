@@ -66,11 +66,13 @@ def test_a_city_picked_before_cities_were_retired_reads_as_its_country():
     ("Debrecen, Hungary", ("HU", "Debrecen")),
     ("Obernai, Grand Est, France", ("FR", "Obernai")),
     ("Wernau (Neckar), DE", ("DE", "Wernau")),
-    ("Vörstetten, Baden-Württemberg, Germany", ("DE", None)),
+    # A town of 1,000 people and more since 2026-12-05, of 5,000 before; a village under that is none.
+    ("Vörstetten, Baden-Württemberg, Germany", ("DE", "Vörstetten")),
+    ("Meuspath, Germany", ("DE", None)),
     ("Remote", (None, None)),
 ])
 def test_a_postings_town_is_read_the_way_boards_write_it(location, place):
-    """Every town of 5,000 people and more (owner, 2026-11-24: "keep a tab on ... all the cities as well
+    """Every town of 1,000 people and more (owner, 2026-11-24: "keep a tab on ... all the cities as well
     from all the jobs"), where before a town was one of 43 cities or none."""
     assert posting_place(location) == place
 

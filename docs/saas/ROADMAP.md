@@ -4233,13 +4233,22 @@ work, or opening and closing sessions faster, would help):
     next step, a cross "Ended"), Undo in the corner, "Open the job" and "I did not apply" in the job opened.
     The landing's "Save jobs for later" says "Tap the bookmark" again (owner).
 
-64. **The live map** (owner, 2026-12-05: "a world map ... where all the jobs are listed around the world ... like
-    a digital intel board"). **Built 2026-12-05** (CHANGELOG), committed, not pushed: "Live map" in the app (the
-    whole page with panels over it, a phone's map on top and its list under it, "Map" a tab of its own on a phone's
-    bar), and on the landing page behind the hero, risen in its own section and gone after it; a made-up
-    pipeline, the purple on a dark board. For the owner:
-    - **The landing page's two new lines** ("Every new job, the moment it lands.") are yours to change.
-    - **`/map` has no limit per visitor** (some 50 ms a call). A `rate_limit` on it if traffic grows.
+64. **The map** (owner, 2026-12-05: "a world map ... where all the jobs are listed around the world ... like
+    a digital intel board"). **Built 2026-12-05** (CHANGELOG), the first part committed (e1132b4), neither pushed:
+    "Map" in the app (the whole page with panels over it, a phone's map on top and its list under it, a tab of its
+    own on a phone's bar), and on the landing page behind the hero, risen in its own section and gone after it; a
+    made-up pipeline, the purple on a dark board. That night: every job a Jobs page can show, each at its town of
+    1,000 people and more, the count kept a harvest run, no letters falling, smaller lights. For the owner:
+    - **The landing page's lines** ("Every new job, the moment it lands." and "{n} jobs on the map, and every new
+      one as it's found.") are yours to change.
+    - **A search on the map has no limit per visitor** and is counted as asked, some 2.7 s over 700,000 jobs. The
+      map without one is a stored row (2 to 3 ms). A `rate_limit` on `?q=` if it is used much.
+    - **What still has no town**: 7,165 of the dev copy's 43,429 open jobs name a country and no town: "Hungary"
+      alone (Profession.hu's stored before the microdata fix, gone with the shelf), counties and regions ("Pest
+      megye", "Essex", "Gotland"), Swedish municipalities ("Botkyrka"), London's quarters ("North London"); and
+      2,385 name no country ("Remote", "Europe", "2 Locations"). A county's middle as its light was not done: it is
+      not where the job is.
+    - **About 7 jobs in 43,429 placed wrongly** by the towns of 1,000 ("Lucerne" in the US, "Middle East - Doha").
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

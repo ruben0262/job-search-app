@@ -1189,6 +1189,27 @@ def test_a_page_with_its_jobposting_in_a_graph_is_read():
     assert jsonld_description(PROFESSION_AD).startswith("Főbb feladatok")
 
 
+def test_a_page_whose_json_ld_names_no_town_is_in_the_town_its_microdata_names():
+    """Profession.hu's hybrid and remote ads give their JobPosting only a country, and their town in the
+    page's microdata: 1,187 of the dev copy's 4,415 open jobs in Hungary were in no town (2026-12-05)."""
+    from libs.corpus.postings import jsonld_posting
+
+    hybrid = """<html><head><script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "JobPosting", "title": "German Technical Support Agent",
+ "hiringOrganization": {"@type": "Organization", "name": "Karrier Hungária Kft."},
+ "jobLocationType": "TELECOMMUTE",
+ "applicantLocationRequirements": [{"@type": "Country", "name": "Magyarország"}],
+ "description": "<p>Support our customers in German.</p>"}</script></head><body>
+<div class="my-auto font-size-16 address-data">Hibrid <span class="location-separator">•</span>
+<span itemprop="jobLocation" itemscope="itemscope" itemtype="https://schema.org/Place">
+<span itemprop="addressLocality">
+Gy&#337;r
+</span></span></div></body></html>"""
+
+    assert jsonld_posting(hybrid)["location"] == "Győr"
+    assert jsonld_posting(PROFESSION_AD)["location"] == "Nyírtelek", "where the JSON-LD names one, that one"
+
+
 def _himalayas(monkeypatch, *, old_from_page: int = 99,
                titles=("Python Developer", "Registered Nurse", "Sales Manager", "Welder")) -> list:
     """Himalayas' list, newest first, 20 a page, every job posted an hour ago until `old_from_page`."""
