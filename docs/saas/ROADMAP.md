@@ -4221,6 +4221,13 @@ work, or opening and closing sessions faster, would help):
       asks for it at the button. Still true, so left.
     - **Onboarding's pages carry a `title` and a `detail` nothing reads** (`libs/onboarding/state.py`), the client's
       bar names its own two steps. Before this change too. Remove them from the API, or show them.
+    **2026-12-05** (CHANGELOG): the cards of Jobs, Saved and Applied (owner: "a cleaner layout ... they know
+    exactly what the buttons do"; Applied "overwhelmingly big"). "Apply on …" the one main button, "I applied",
+    "Save" in words, the actions under one line, a made document one small button with "Make again" joined to it;
+    Applied's question out of its box. Gone: "Jobs stay here for …", "older ones gone", Applied's tally,
+    "Checked for new jobs" (no "Live" mark instead: it could not say the checker had stopped; owner, same day).
+    The landing says "Tap Save". Not seen on a phone since "Make again" got its words: a made cover letter's
+    download and "Make again" may take two lines on a narrow screen.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

@@ -15,7 +15,7 @@ export const BOOKMARKED = "/jobs/bookmarked";
 const FILTERS = `${BOOKMARKED}/filters`;
 
 export function BookmarksPage({ onChanged }: {
-  /** "Mark as applied" changed the count the dashboard keeps. */
+  /** "I applied" changed the count the dashboard keeps. */
   onChanged: () => void;
 }) {
   const [narrow, setNarrow] = useState<Narrow>(() => peek<Narrow>(FILTERS) ?? { q: "", ...WIDE });
@@ -41,7 +41,7 @@ export function BookmarksPage({ onChanged }: {
             : count ? jobsSaid(count) : "No saved jobs yet"}
       </h1>
       {jobs && !count && !filtered ? (
-        <p className="lede">Tap the bookmark in the corner of a job, and it is kept here for you.</p>
+        <p className="lede">Tap “Save” on a job, and it is kept here for you.</p>
       ) : null}
       {count || filtered ? (
         <>

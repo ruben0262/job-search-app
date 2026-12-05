@@ -14,6 +14,7 @@ import { FilterSheet, Finder, FiltersOn, type Narrow, SitesSection, WhereSection
 import { textsAhead } from "../jobtext";
 import { JobView } from "../jobview";
 import { keep, peek, useKept } from "../kept";
+import { go } from "../route";
 import { ago, useNow } from "../time";
 import { Error, Prompt, useAction } from "../ui";
 import { MakeDocument, MORE_PICTURES, PICTURES, latest } from "./JobsPage";
@@ -36,16 +37,6 @@ export const NEXT: Partial<Record<Stage | "applied", [string, Stage, string]>> =
 /** How far an application got: the furthest step forward it reached. */
 function furthest(progress: Step[]): number {
   return Math.max(0, ...progress.map((step) => STEPS.findIndex(([key]) => key === step.stage)));
-}
-
-/** "2 interviews · 1 offer": what the list adds up to, or nothing before anybody heard back. */
-function tally(jobs: Applied[]): string {
-  const reached = (index: number) => jobs.filter((job) => furthest(job.progress) >= index).length;
-  const ended = jobs.filter((job) => job.progress.at(-1)?.stage === "rejected").length;
-  const parts: [number, string, string][] = [[reached(1), "interview", "interviews"], [reached(2), "offer", "offers"],
-                                             [reached(3), "job", "jobs"], [ended, "not this time", "not this time"]];
-  return parts.filter(([count]) => count > 0)
-    .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`).join(" · ");
 }
 
 /** The applications, as `kept.ts` keeps them. */
@@ -139,7 +130,6 @@ export function AppliedPage() {
   const filtered = picks.q.trim() !== "" || on.length > 0;
   const clear = () => setPicks(NONE);
   const total = shown?.total ?? 0;
-  const summary = jobs ? tally(jobs) : "";
   const applications = (n: number) => `${n} ${n === 1 ? "application" : "applications"}`;
 
   return (
@@ -149,13 +139,12 @@ export function AppliedPage() {
           : filtered ? `${jobs.length} of your ${applications(total)}`
             : `You applied to ${total} ${total === 1 ? "job" : "jobs"}`}
       </h1>
-      {summary ? <p className="lede">{summary}</p> : null}
       {failed ? <p className="error">Your applications did not load. Refresh the page to try again.</p> : null}
       {shown?.total === 0 ? (
-        <p className="muted">
-          Nothing here yet. When you have applied to a job, tap “Mark as applied” on it in{" "}
-          <a href="/jobs">Jobs</a>, and it is kept here.
-        </p>
+        <>
+          <p className="lede">When you have applied to a job, tap “I applied” on it, and it is kept here.</p>
+          <button type="button" className="main" onClick={() => go("/jobs")}>See your jobs</button>
+        </>
       ) : null}
       {shown && shown.total > 0 ? (
         <>
@@ -344,9 +333,10 @@ function Calendar({ id, dates, day, onDay }: {
   );
 }
 
-/** One application, as a job card is drawn on Jobs (owner, 2026-11-16: "lots of buttons shoved together"): who
- * and where, how far it got, the one question that moves it on, the documents made for it, and along its foot
- * the way back to the job's own site and, set apart, the way to take it off. */
+/** One application, as a job card is drawn on Jobs (owner, 2026-11-16: "lots of buttons shoved together"; and
+ * 2026-12-05: "overwhelmingly big ... especially when we made a cv or a cover"): who and where, how far it got
+ * and the one question that moves it on, then under one line the documents made for it, the way back to the
+ * job's own site and, set apart, the way to take it off. */
 function AppliedCard({ job, busy, onUndo, onProgress }: {
   job: Applied;
   busy: boolean;
@@ -374,14 +364,17 @@ function AppliedCard({ job, busy, onUndo, onProgress }: {
       <MakeDocument doc={cover} kind="cover" existing={made.cover} />
     </div>
   );
-  const marks = (
-    <div className="job-bar">
-      <a className="bar-action apply" href={job.url} target="_blank" rel="noreferrer">
-        Open the job{PICTURES.apply}
-      </a>
-      <button type="button" className="bar-action skip" disabled={busy} onClick={() => setAsking(true)}>
-        {CROSS}I did not apply
-      </button>
+  const actions = (
+    <div className="job-actions">
+      {documents}
+      <div className="job-bar">
+        <a className="button secondary small" href={job.url} target="_blank" rel="noreferrer">
+          Open the job{PICTURES.apply}
+        </a>
+        <button type="button" className="bar-action skip" disabled={busy} onClick={() => setAsking(true)}>
+          {CROSS}I did not apply
+        </button>
+      </div>
     </div>
   );
   // Anywhere on the card but its buttons and links opens the whole job, as on Jobs; a click in a box it opened
@@ -396,13 +389,11 @@ function AppliedCard({ job, busy, onUndo, onProgress }: {
       </h3>
       {meta}
       <Progress job={job} onChange={onProgress} />
-      {documents}
-      {marks}
+      {actions}
       {open ? (
         <JobView id={job.id} title={job.title} onClose={() => setOpen(false)}>
           {meta}
-          {documents}
-          {marks}
+          {actions}
         </JobView>
       ) : null}
       {asking ? (
@@ -428,9 +419,9 @@ function AppliedCard({ job, busy, onUndo, onProgress }: {
 /** A cross: "I did not apply". */
 const CROSS = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>;
 
-/** Where the application stands, as a row of steps on one track filled as far as it got, and under it the one
- * question that moves it on: two answers, the good one first, and an Undo for a tap made by mistake, a button
- * like the answers, never a link (owner, 2026-11-16). */
+/** Where the application stands, as a row of steps on one track filled as far as it got, and under it in a line
+ * the one question that moves it on: two answers, the good one first, and an Undo for a tap made by mistake, a
+ * button like the answers, never a link (owner, 2026-11-16). */
 function Progress({ job, onChange }: { job: Applied; onChange: (progress: Step[]) => void }) {
   const stage = job.progress.at(-1)?.stage ?? "applied";
   const reached = furthest(job.progress);

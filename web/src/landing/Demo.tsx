@@ -1,5 +1,5 @@
 /** The Jobs page's card, working, on a made-up job: it writes a CV or a cover letter in front of you, says
- * where you would apply, and offers an Undo after "Mark as applied" or a Skip. The app's own
+ * where you would apply, and offers an Undo after "I applied" or a Skip. The app's own
  * classes and pictures, so it looks as the real one does. Fictional, as every example on the landing page
  * is: never real pipeline output. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
@@ -104,19 +104,18 @@ export function Demo({ auto = 0 }: { auto?: number }) {
   }
 
   const slot = (kind: Kind) => made.has(kind) && making !== kind ? (
-    <span className="make">
+    <span className={`make made ${kind}`}>
       {/* Theirs to download once they have an account. */}
-      <a className={kind === "cover" ? "button secondary" : "button"} href="/signup">
-        {MORE_PICTURES.download}Download {NAME[kind]}
-      </a>
-      <button type="button" className="again" disabled={making !== null} onClick={() => make(kind)}>
-        {MORE_PICTURES.again}Make it again
+      <a className="button secondary small" href="/signup">{MORE_PICTURES.download}Download {NAME[kind]}</a>
+      <button type="button" className="secondary small again" disabled={making !== null} onClick={() => make(kind)}
+              aria-label={`Make my ${NAME[kind]} again`} title={`Make my ${NAME[kind]} again`}>
+        {MORE_PICTURES.again}
       </button>
     </span>
   ) : (
     <span className="make">
       <button type="button" disabled={making !== null} onClick={() => make(kind)}
-              className={[making === kind && "making", kind === "cover" && "secondary"].filter(Boolean).join(" ")}>
+              className={making === kind ? "secondary small making" : "secondary small"}>
         {making === kind ? `Making your ${NAME[kind]}…` : `Make my ${NAME[kind]}`}
       </button>
     </span>
@@ -125,10 +124,8 @@ export function Demo({ auto = 0 }: { auto?: number }) {
   return (
     <article className={["job-card demo-card", made.has("cv") && "made-cv", made.has("cover") && "made-cover"]
       .filter(Boolean).join(" ")}>
-      <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved}
-              aria-label={saved ? "Remove bookmark" : "Bookmark this job"}
-              onClick={() => setSaved(!saved)}>
-        {PICTURES.bookmark}
+      <button type="button" className={saved ? "save on" : "save"} aria-pressed={saved} onClick={() => setSaved(!saved)}>
+        {PICTURES.bookmark}{saved ? "Saved" : "Save"}
       </button>
       <h3>{TITLE}</h3>
       <p className="job-meta">
@@ -144,22 +141,24 @@ export function Demo({ auto = 0 }: { auto?: number }) {
       <p className="why">
         Your words: <span className="word green">warehouse</span> <span className="word green">team leader</span>
       </p>
-      <div className="job-docs">
-        {slot("cv")}
-        {slot("cover")}
-      </div>
-      {shown ? <Paper lines={LINES[shown]} written={written} /> : null}
-      <div className="job-bar">
-        {/* A made-up job has nowhere to open, so it says where a real one does. */}
-        <button type="button" className="bar-action apply" onClick={() => setTold(true)}>
-          Apply on LinkedIn{PICTURES.apply}
-        </button>
-        <button type="button" className="bar-action" onClick={() => setMark("applied")}>
-          {PICTURES.applied}Mark as applied
-        </button>
-        <button type="button" className="bar-action skip" onClick={() => setMark("skipped")}>
-          {PICTURES.skip}Skip
-        </button>
+      <div className="job-actions">
+        <div className="job-docs">
+          {slot("cv")}
+          {slot("cover")}
+        </div>
+        {shown ? <Paper lines={LINES[shown]} written={written} /> : null}
+        <div className="job-bar">
+          {/* A made-up job has nowhere to open, so it says where a real one does. */}
+          <button type="button" className="small apply" onClick={() => setTold(true)}>
+            Apply on LinkedIn{PICTURES.apply}
+          </button>
+          <button type="button" className="secondary small applied" onClick={() => setMark("applied")}>
+            {PICTURES.applied}I applied
+          </button>
+          <button type="button" className="bar-action skip" onClick={() => setMark("skipped")}>
+            {PICTURES.skip}Skip
+          </button>
+        </div>
       </div>
       {told ? (
         <p ref={note} className="small muted">
@@ -271,9 +270,9 @@ export function Phone() {
         if (paper && body.current) body.current.scrollTo({ top: paper.offsetTop - 120, behavior: "smooth" });
         await pause(2800, timers);
         // Kept for later, then applied to on its own site and marked so: the card says it moved to Applied.
-        await tap(".demo-card .bookmark", true);
+        await tap(".demo-card .save", true);
         await pause(900, timers);
-        await tap(".demo-card .job-bar .bar-action:not(.apply):not(.skip)", true);
+        await tap(".demo-card .job-bar .applied", true);
         await pause(1600, timers);
         if (stopped) return;
         // My search is under More, as in the app.
@@ -432,8 +431,10 @@ function Application({ title, company, from }: { title: string; company: string;
           ) : null}
         </div>
       </div>
-      <div className="job-bar">
-        <span className="bar-action apply">Open the job{PICTURES.apply}</span>
+      <div className="job-actions">
+        <div className="job-bar">
+          <span className="button secondary small">Open the job{PICTURES.apply}</span>
+        </div>
       </div>
     </article>
   );

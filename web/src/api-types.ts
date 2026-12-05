@@ -3143,8 +3143,6 @@ export interface components {
              * @default false
              */
             match_scores: boolean;
-            /** Shelf Hours */
-            shelf_hours: number;
             /** Shelf Longest Hours */
             shelf_longest_hours: number;
             /** Sources */

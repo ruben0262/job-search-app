@@ -1,4 +1,4 @@
-/** "Skip", "Mark as applied" and a bookmark, kept in this browser until the server has them: a lost
+/** "Skip", "I applied" and a bookmark, kept in this browser until the server has them: a lost
  * connection, a refresh or a phone switched off loses none, and a job skipped or applied to is never
  * shown again. */
 import { ApiError, api } from "./api";

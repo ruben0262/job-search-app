@@ -61,7 +61,7 @@ const ORDERS = [
 ] as const;
 
 /** The other pictures the job lists use: the sliders on the button that opens the filters, the arrow back of an
- * Undo, the tray of a download and the circling arrow of "Make it again". Applied has them too. */
+ * Undo, the tray of a download and the circling arrow of making it again. Applied has them too. */
 export const MORE_PICTURES = {
   filters: SLIDERS,
   undo: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4.5 9.5 9 5M4.5 9.5H15a4.5 4.5 0 010 9h-3" /></svg>,
@@ -171,7 +171,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   dashboard: Ready;
   /** The job an alert's link names, if they arrived from one. */
   focus: number | null;
-  /** "Mark as applied" changed the count the dashboard keeps. */
+  /** "I applied" changed the count the dashboard keeps. */
   onChanged: () => void;
   /** The list has its first answer, or could not get one: what waited behind it may go. */
   onRead: () => void;
@@ -195,12 +195,12 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   // it (the My search walk, under another suite's load, 2026-12-02).
   const [busy, setBusy] = useState(true);
   // Skipped or applied here, by what: still counted in `feed.total`, so the heading subtracts them.
-  // A skip and "Mark as applied" each keep an Undo for a moment (owner, 2026-12-04: Skip asked first).
+  // A skip and "I applied" each keep an Undo for a moment (owner, 2026-12-04: Skip asked first).
   const [marked, setMarked] = useState<Map<number, Mark>>(new Map());
   const [gone, setGone] = useState<Set<number>>(new Set());
   // How many jobs reached the list since it was read and how long the list is now, and when the one
   // before it was read: what the "new jobs" button says, and which cards it marks new.
-  const [news, setNews] = useState({ arrived: 0, total: 0 });
+  const [news, setNews] = useState(0);
   const [seenUntil, setSeenUntil] = useState<string | null>(null);
   const shown = (id: number) => !gone.has(id);
   // Their plan has match scores and they have documents to compare with: the filter by it is offered.
@@ -265,7 +265,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       setFeed(body);
       setMarked(new Map());
       setGone(unsent());
-      setNews({ arrived: 0, total: 0 });
+      setNews(0);
       setFailed(false);
     }).catch(() => {
       if (mine === newest.current) setFailed(true);
@@ -291,7 +291,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
     if (!asOf) return;
     const look = () => {
       if (document.visibilityState === "visible") {
-        read(0, asOf).then((body) => setNews({ arrived: body.arrived ?? 0, total: body.total })).catch(() => undefined);
+        read(0, asOf).then((body) => setNews(body.arrived ?? 0)).catch(() => undefined);
       }
     };
     const timer = window.setInterval(look, POLL_MS);
@@ -353,10 +353,9 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   // What "Posted" is set to, in a sentence: "the last 24 hours".
   const posted = within
     ? (POSTED.find(([, hours]) => hours === within)?.[0] ?? `Last ${span(within)}`).toLowerCase() : null;
-  // The new ones, and the older ones that left meanwhile, past their shelf life: the list a refresh brings
-  // is this one, plus the first, less the second.
-  const fresh = news.arrived;
-  const left = Math.max(0, total + fresh - news.total);
+  // The jobs that reached their list since it was read. Not the ones that left meanwhile (owner, 2026-12-05: the
+  // button "should not show how many jobs have disappeared").
+  const fresh = news;
   const card = (job: Job, isFocus = false) => (
     <JobCard key={job.id} job={job} focus={isFocus} done={marked.get(job.id)} onMark={onMark}
              fresh={seenUntil !== null && job.described_at !== null && job.described_at > seenUntil} />
@@ -373,8 +372,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
 
       {fresh > 0 ? (
         <button type="button" className="fresh-jobs" onClick={showNew}>
-          {fresh} new {fresh === 1 ? "job" : "jobs"}
-          {left ? ` · ${left} older ${left === 1 ? "one" : "ones"} gone` : ""} · Show {fresh === 1 ? "it" : "them"}
+          {fresh} new {fresh === 1 ? "job" : "jobs"} · Show {fresh === 1 ? "it" : "them"}
         </button>
       ) : null}
 
@@ -389,15 +387,6 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
         </h1>
         <button type="button" className="secondary small" onClick={() => go("/add")}>+ Add a job</button>
       </div>
-      {/* How long a job stays here, as Admin sets it: a job leaving is then no surprise (owner, 2026-11-06). */}
-      {feed ? (
-        <p className="small muted">
-          {delay ? `You see new jobs after ${span(delay)}. ` : ""}Jobs stay here for {span(feed.shelf_hours)}
-          {feed.shelf_longest_hours > feed.shelf_hours
-            ? `, or ${span(feed.shelf_longest_hours)} from slower boards` : ""}.
-          {feed.cut ? " More match your words than the page reads at once, so these are the newest." : ""}
-        </p>
-      ) : null}
 
       {/* The search and how far back, at hand; every other filter behind one button, and each one that is on
           said under them as a chip that takes it off (owner, 2026-11-16: "simplify it ... not clunky"). */}
@@ -615,9 +604,10 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   const cover = useBuild(job.id, "cover");
   const [open, setOpen] = useState(false);
   // Its posting opened to apply there: back here, the card asks whether they did (2026-12-04), so nobody has to
-  // remember to find "Mark as applied".
+  // remember to find "I applied".
   const [away, setAway] = useState(false);
-  // A little mark in the card's corner (owner, 2026-11-15): tapped on, the job is under Bookmarks too.
+  // In the card's corner (owner, 2026-11-15), and in words since 2026-12-05 ("they know exactly what the buttons
+  // do, when saving a post for later"): tapped, the job is kept under Saved too.
   const [saved, setSaved] = useState(() => bookmarked(job));
   const save = () => {
     setSaved(!saved);
@@ -653,9 +643,9 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
     </div>
   );
   // Nobody applies here: the job opens where it was posted, and they apply there, then say so here
-  // (owner, 2026-11-06). In that order along the card's foot, each its picture and its words, quieter than the
-  // documents above them, and Skip, the way out, apart at the far end (owner, 2026-11-16: what every button
-  // does is read off it "just by scrolling through"). Once the posting is opened, the question in their place.
+  // (owner, 2026-11-06). In that order along the card's foot: "Apply on …", the card's one main button (owner,
+  // 2026-12-05: people should know "when to apply to a job and click the link"), "I applied", said as they would
+  // say it, and Skip, the way out, apart at the far end. Once the posting is opened, the question in their place.
   const marks = away ? (
     <div className="job-bar asked" role="group" aria-label="Did you apply?">
       <span className="asked-what">Did you apply?</span>
@@ -666,17 +656,19 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
     </div>
   ) : (
     <div className="job-bar">
-      <a className="bar-action apply" href={job.url} target="_blank" rel="noreferrer" onClick={() => setAway(true)}>
+      <a className="button small apply" href={job.url} target="_blank" rel="noreferrer" onClick={() => setAway(true)}>
         Apply on {job.apply_on}{PICTURES.apply}
       </a>
-      <button type="button" className="bar-action" onClick={() => onMark(job, "applied", true)}>
-        {PICTURES.applied}Mark as applied
+      <button type="button" className="secondary small" onClick={() => onMark(job, "applied", true)}>
+        {PICTURES.applied}I applied
       </button>
       <button type="button" className="bar-action skip" onClick={() => onMark(job, "hidden", true)}>
         {PICTURES.skip}Skip
       </button>
     </div>
   );
+  // Everything that can be done with the job, under one line: its documents, then where it goes next.
+  const actions = <div className="job-actions">{documents}{marks}</div>;
   // Who, where and when, then what is worth a glance, each in a tag: how well it fits, whether it is new, the
   // pay.
   const head = (
@@ -713,40 +705,37 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
     <article onClick={opener} onPointerEnter={() => textsAhead([job.id])}
              className={["job-card", focus && "focus", made.has("cv") && "made-cv", made.has("cover") && "made-cover"]
                .filter(Boolean).join(" ")}>
-      <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved} onClick={save}
-              aria-label={saved ? "Remove bookmark" : "Bookmark this job"}>
-        {PICTURES.bookmark}
+      <button type="button" className={saved ? "save on" : "save"} aria-pressed={saved} onClick={save}>
+        {PICTURES.bookmark}{saved ? "Saved" : "Save"}
       </button>
       <h3>
         <button type="button" className="title" onClick={() => setOpen(true)}>{job.title}</button>
       </h3>
       {head}
       {why}
-      {documents}
-      {marks}
+      {actions}
       {open ? (
         <JobView id={job.id} title={job.title} onClose={() => setOpen(false)}>
           {head}
           {why}
-          {documents}
-          {marks}
+          {actions}
         </JobView>
       ) : null}
     </article>
   );
 }
 
-/** One document for one job: a button, then the words while it is made, then the download — and
- * the download straight away for one made before and kept. On Jobs and on Applied alike. */
+/** One document for one job: a small button, then the words while it is made, then the download, in its colour
+ * (the card's edge says the same), with "Make again" joined to it, in words (owner, 2026-12-05: "overcrowded"; a
+ * CV and a letter made were four lines on a phone, and are two). The download straight away for one made before and kept. On Jobs and on Applied alike. */
 export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" | "cover"; existing?: Made }) {
   const { build, making, start, error } = doc;
   const name = kind === "cv" ? "CV" : "cover letter";
   const ready = build?.state === "ready" && build.download_url ? build.download_url : null;
-  // The CV is the one most people need, so the cover letter is the quieter of the two, made or not.
   if (ready || (!build && existing)) {
     return (
-      <span className="make">
-        <a className={kind === "cover" ? "button secondary" : "button"} href={ready ?? existing!.download_url} download>
+      <span className={`make made ${kind}`}>
+        <a className="button secondary small" href={ready ?? existing!.download_url} download>
           {MORE_PICTURES.download}Download {name}
         </a>
         {build?.saved === false ? (
@@ -755,7 +744,10 @@ export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" |
             <button type="button" className="secondary small" onClick={() => go("/documents")}>Make room</button>
           </span>
         ) : (
-          <button type="button" className="again" onClick={() => void start()}>{MORE_PICTURES.again}Make it again</button>
+          <button type="button" className="secondary small again" aria-label={`Make again: ${name}`}
+                  onClick={() => void start()}>
+            {MORE_PICTURES.again}Make again
+          </button>
         )}
       </span>
     );
@@ -763,7 +755,7 @@ export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" |
   return (
     <span className="make">
       <button type="button" disabled={making} onClick={() => void start()}
-              className={[making && "making", kind === "cover" && "secondary"].filter(Boolean).join(" ")}>
+              className={making ? "secondary small making" : "secondary small"}>
         {making ? `Making your ${name}…` : `Make my ${name}`}
       </button>
       <Error>{error}</Error>

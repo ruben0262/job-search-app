@@ -2575,10 +2575,6 @@
             "title": "Match Scores",
             "type": "boolean"
           },
-          "shelf_hours": {
-            "title": "Shelf Hours",
-            "type": "integer"
-          },
           "shelf_longest_hours": {
             "title": "Shelf Longest Hours",
             "type": "integer"
@@ -2611,7 +2607,6 @@
           "jobs",
           "words",
           "as_of",
-          "shelf_hours",
           "shelf_longest_hours",
           "cut"
         ],

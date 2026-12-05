@@ -14,6 +14,46 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-05 — The cards of Jobs, Saved and Applied: one main button, every button in words, half the lines
+
+The owner: "a cleaner layout, where it feels natural for users to use the site, they know exactly what the buttons
+do, when saving a post for later, or when to apply to a job and click the link or what mark as applied means", and
+"Applied containers also look overwhelmingly big, with lots of things on them, especially when we made a cv or a
+cover". Every function kept.
+
+**A job's card** (Jobs, Saved, an alert's list, and the landing page's phone, which draws the same card):
+
+- **"Apply on …" is the card's one main button.** It was a purple link at the foot, under a filled "Make my CV".
+- **"Mark as applied" is "I applied"**, said as the person would say it, and as the help chat's prompt already
+  called it (`libs/prompts/support.md`, unchanged). The help page says it too.
+- **The bookmark in the corner says "Save"**, and "Saved" once tapped (`aria-pressed`).
+- **What can be done with the job is under one line**: the CV and the cover letter as small buttons in a row,
+  then Apply, I applied, and Skip apart at the far end.
+- **A made document is one small button**: its download in the colour of the card's edge (green a CV, blue a
+  letter), with "Make again" joined to it.
+
+**An application's card**: the question that moves it on has no box of its own, Undo is at the end of its line,
+the track's dots are smaller, and under one line are the same documents, "Open the job" and "I did not apply".
+
+**Removed, as asked:**
+
+- **The line under the Jobs heading** ("You see new jobs after 7 days. Jobs stay here for 30 days ..."). The plan
+  bar says the wait, and the heading's "+" says a list was cut short. `Feed.shelf_hours` had no other reader and
+  left `/feed`; `freshness.shelf_life` now gives only the longest, what "Any time" reads back to, which is all its
+  four callers used.
+- **"· 1 older one gone" on the new-jobs button**: it counts the jobs that came, `Feed.arrived`, and nothing else.
+- **Applied's tally** ("1 interview · 1 not this time"); its filters still count each step.
+- **Alerts' "Checked for new jobs just now"**: when the alerts last looked is the switch's hint. A "Live" mark in
+  its place was built and left out (owner): it could not say the checker had stopped.
+
+The landing page says "Tap Save", as the card does. Applied's empty page had the app's last text link ("in Jobs"): a "See your jobs" button now.
+
+Tests: the walk's buttons by their new names; the new-jobs button counts only the one that came, where a job also
+left (fails on the old page, which said "1 older one gone"); the shelf-life tests read the longest only. Nothing
+pinned to wording was added. Gates on 7ea417c with only this change: contracts 2 kept, ruff clean, the API's
+contract current, affected 73 of 93 test files, 1,496 passed, 0 skipped. The last three changes ("Make again" in
+words, "Live" left out, "Tap Save") were built (`npm run build`) and not tested, on the owner's word.
+
 ## 2026-12-05 — Admin: a Health page at a glance, an AI tab, one-line settings, and the operators told
 
 The owner: "a notification system for admins, for when new subs arrive ... or the health of the application is

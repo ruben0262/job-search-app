@@ -363,7 +363,7 @@ def fill(db: Database, user_id: _uuid.UUID) -> None:
         user = User.from_doc(db[User.COLLECTION].find_one({"_id": user_id}))
         made = None if user is None else profile(db, user)
         skipped, applied = marks(db, user_id)
-        _, longest = shelf_life(platform_windows(db))
+        longest = shelf_life(platform_windows(db))
         read = None if made is None else _read(db, user, scan=scan_for(longest), skip=skipped | set(applied))
         if read is None:
             return

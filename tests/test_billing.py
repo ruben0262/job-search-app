@@ -486,7 +486,7 @@ def test_a_free_account_sees_each_job_a_week_late_until_it_leaves_everybodys_lis
 
     sign_in(http, searching(db, subscription_status="active"))
     body = http.get("/feed").json()
-    assert (body["delay_hours"], body["shelf_hours"]) == (0, 720)
+    assert (body["delay_hours"], body["shelf_longest_hours"]) == (0, 720)
     assert {new, week_old, month_old} <= listed(http) and gone not in listed(http)
 
     sign_in(http, searching(db))

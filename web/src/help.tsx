@@ -26,7 +26,7 @@ const ANSWERS: [string, string][] = [
   // Nobody applies through the site (owner, 2026-11-06): it says so where people look first.
   ["Can I apply to jobs here?",
    "No, you apply on the job's own site, and we make that quick. Tap “Apply on …” " +
-   "under the job: it opens on the site it was posted on, and you apply there. Then tap “Mark as applied”."],
+   "under the job: it opens on the site it was posted on, and you apply there. Then tap “I applied”."],
   ["How do I get new jobs on my phone?",
    "Alerts come with a paid plan. On the Alerts page, make an alert for the words, companies or places you " +
    "want, then turn on notifications on this phone or connect Telegram. An alert can also send one email each " +
@@ -36,7 +36,7 @@ const ANSWERS: [string, string][] = [
    "Tap “Skip”. It leaves your Jobs page and does not come back, even after a refresh. Tapped it by mistake? " +
    "Tap “Undo” on the line it leaves behind."],
   ["Where are the jobs I applied to?",
-   "Tap “Mark as applied” on a job. It leaves your Jobs page and is kept in Applied, even after it stops " +
+   "Tap “I applied” on a job. It leaves your Jobs page and is kept in Applied, even after it stops " +
    "matching your search."],
   ["I forgot my password.",
    "Sign out, then tap “Forgot your password?” on the sign-in page. We email you a link to set a new one."],

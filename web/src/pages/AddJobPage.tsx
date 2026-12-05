@@ -19,7 +19,7 @@ type Answer = Schema<"LinkAnswer">;
 type Draft = Schema<"Draft">;
 
 export function AddJobPage({ onChanged, can, starter }: {
-  /** "Mark as applied" changed the count the dashboard keeps. */
+  /** "I applied" changed the count the dashboard keeps. */
   onChanged: () => void;
   /** Their plan has Add a job (`libs.membership.AREAS`): a membership's, since 2026-11-16 (owner). */
   can: boolean;

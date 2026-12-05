@@ -78,14 +78,13 @@ def showable(windows: PlatformWindows, *, now: datetime | None = None) -> dict:
     return {"$and": [{"first_seen_at": {"$gte": since}}, {"$expr": {"$gte": [clock, cutoff]}}]}
 
 
-def shelf_life(windows: PlatformWindows) -> tuple[int, int]:
-    """How long a job stays on Jobs pages, in hours, by `showable`'s rule: the shortest, the operator's job
-    shelf life (Admin → Settings), and the longest, a board that posts less often. What the Jobs page says,
-    so changing the setting changes what it says (owner, 2026-11-06)."""
+def shelf_life(windows: PlatformWindows) -> int:
+    """The longest a job stays on a Jobs page, in hours, by `showable`'s rule: the operator's job shelf life
+    (Admin → Settings), or longer for a board that posts less often. What "Any time" reads back to. The
+    shortest went with the line that said it (owner, 2026-12-05)."""
     floors = dict(windows.source_min_ages) or SOURCE_MIN_AGE_HOURS
-    hours = [max(floors.get(source, DEFAULT_SOURCE_MIN_AGE_HOURS), windows.max_age_hours)
-             for source in HARVEST_SOURCES]
-    return min(hours), max(hours)
+    return max(max(floors.get(source, DEFAULT_SOURCE_MIN_AGE_HOURS), windows.max_age_hours)
+               for source in HARVEST_SOURCES)
 
 
 def candidate_since(max_age_hours: int, source_min_ages, *, now: datetime) -> datetime:

@@ -175,7 +175,7 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
   3. **A match score on every job.** Every job is scored out of 10 for how well it fits you. Filter by
      score, country, remote or job site, in one tap. *(picture: the filters on, and the jobs with their
      scores, the one under 7 leaving)*
-  4. **Save jobs for later.** Not ready yet? Tap the bookmark and the job waits for you, every detail
+  4. **Save jobs for later.** Not ready yet? Tap Save and the job waits for you, every detail
      kept, until you apply or it closes. *(picture: a job's bookmark filling)*
   5. **A CV made for each job, in seconds.** One tap: a CV and a cover letter for that job, from your own
      CV. Nothing made up, nothing to rewrite. **99% passed all official ATS checks.** (Served by `/stats`

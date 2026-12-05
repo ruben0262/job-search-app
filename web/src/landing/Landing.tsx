@@ -53,7 +53,7 @@ const perks = (ats: Reach["ats"] | undefined): [string, ReactNode, ReactNode][] 
     know the moment one is posted.</>, <AlertArt />],
   ["A match score on every job", <>Every job is scored out of 10 for how well it fits you. Filter by score,
     country, remote or job site, in one tap.</>, <ScoreArt />],
-  ["Save jobs for later", <>Not ready yet? Tap the bookmark and the job waits for you, every detail kept, until
+  ["Save jobs for later", <>Not ready yet? Tap Save and the job waits for you, every detail kept, until
     you apply or it closes.</>, <BookmarkArt />],
   // The figure is our own tests', and only for the CV wording it was measured on (`/stats`): without it the
   // page claims no rate. Said alone (owner, 2026-11-17 night: no count of checks, nothing on where it is

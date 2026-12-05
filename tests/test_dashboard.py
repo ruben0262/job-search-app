@@ -391,11 +391,10 @@ def test_the_minutes_count_of_new_jobs_brings_the_numbers_and_no_job(api, monkey
     assert (poll["sources"], poll["words"], poll["countries"]) == ([], [], [])
 
 
-def test_the_page_says_how_long_a_job_stays_and_shows_exactly_that(api):
-    """A job leaving the list is no surprise when the page says how long jobs stay (owner, 2026-11-06). The
-    numbers are Admin's job shelf life, thirty days unless Admin says otherwise (owner, 2026-11-12), and the
-    longest a slower board keeps its jobs, and the jobs shown are the ones they describe: LinkedIn's for
-    the shelf life, Workday's for a week at least."""
+def test_a_job_stays_as_long_as_admin_says_and_a_slower_boards_longer(api):
+    """Admin's job shelf life, thirty days unless Admin says otherwise (owner, 2026-11-12), and the longest a
+    slower board keeps its jobs, which is how far back "Any time" reads: LinkedIn's for the shelf life,
+    Workday's for a week at least. The page no longer says either (owner, 2026-12-05)."""
     from libs import settings
 
     http, db, _, _ = api
@@ -405,17 +404,16 @@ def test_the_page_says_how_long_a_job_stays_and_shows_exactly_that(api):
         for source, hours in (("linkedin", 23), ("linkedin", 25), ("workday", 160), ("workday", 170),
                               ("linkedin", 47), ("linkedin", 700), ("linkedin", 730))}
 
-    def shown() -> tuple[tuple[int, int], set]:
+    def shown() -> tuple[int, set]:
         body = http.get("/feed").json()
-        return (body["shelf_hours"], body["shelf_longest_hours"]), {
-            key for key, job_id in found.items() if job_id in _ids(body)}
+        return body["shelf_longest_hours"], {key for key, job_id in found.items() if job_id in _ids(body)}
 
-    assert shown() == ((720, 720), {("linkedin", 23), ("linkedin", 25), ("linkedin", 47), ("workday", 160),
-                                    ("workday", 170), ("linkedin", 700)})
+    assert shown() == (720, {("linkedin", 23), ("linkedin", 25), ("linkedin", 47), ("workday", 160),
+                             ("workday", 170), ("linkedin", 700)})
     settings.put(db, "job_max_age_hours", 24)
-    assert shown() == ((24, 168), {("linkedin", 23), ("workday", 160)})
+    assert shown() == (168, {("linkedin", 23), ("workday", 160)})
     settings.put(db, "job_max_age_hours", 48)
-    assert shown() == ((48, 168), {("linkedin", 23), ("linkedin", 25), ("linkedin", 47), ("workday", 160)})
+    assert shown() == (168, {("linkedin", 23), ("linkedin", 25), ("linkedin", 47), ("workday", 160)})
 
 
 def test_a_longer_time_reads_further_back_and_a_list_cut_short_says_so(api, monkeypatch):

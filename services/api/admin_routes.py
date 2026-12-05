@@ -466,7 +466,7 @@ def _usage(db: Database, user: User) -> AdminUsage:
     # Their list at "Any time", read as far back as the Jobs page reads it (`scan_for`) and counted where
     # it counts its own: by the database (`libs.matching.page`), the one job it must hand back unread. Every
     # match was brought here to be counted, 5,884 postings and 675 ms for one account (2026-11-20).
-    jobs = page(db, user, since=None, scan=scan_for(shelf_life(platform_windows(db))[1]), wanted={},
+    jobs = page(db, user, since=None, scan=scan_for(shelf_life(platform_windows(db))), wanted={},
                 order="best", offset=0, limit=1, found_after=user.last_active_at)
     words, places = dict(jobs.words), dict(jobs.countries)
     config = migrate_config(TenantRepository(db).get_config(user.id) or {})

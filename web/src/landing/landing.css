@@ -1189,12 +1189,8 @@
   padding-inline: 16px;
 }
 
-.landing .phone .progress-next {
-  padding: 10px 11px;
-}
-
 /* A card's foot on the phone, as on a phone: the way to the job's site on a row of its own. */
-.landing .phone .job-bar:has(> :nth-child(3)) .bar-action.apply {
+.landing .phone .job-bar > .apply {
   flex-basis: 100%;
 }
 

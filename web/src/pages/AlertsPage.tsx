@@ -65,7 +65,6 @@ export function AlertsPage({ onChanged, query }: { onChanged: () => void; query:
           <button type="button" className="main" disabled={full} onClick={() => setEditing("new")}>New alert</button>
           {full ? <p className="small muted">You have {page.most} alerts, the most you can have. Delete one to make another.</p>
             : null}
-          {page.checked_at ? <p className="small muted">Checked for new jobs {ago(page.checked_at)}.</p> : null}
           <ul className="alert-list">
             {page.alerts.map((alert) => (
               <AlertCard key={alert.id} alert={alert} page={page} phone={phone} onEdit={() => setEditing(alert)}
@@ -125,7 +124,9 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
     <li className={`card alert-card${on ? "" : " off"}`}>
       <div className="alert-head">
         <strong className="alert-name">{alert.name}</strong>
-        <label className="switch">
+        {/* When the alerts last looked is under a pointer held on the switch: a "Live" mark could not say they had
+            stopped, and was left out (owner, 2026-12-05). */}
+        <label className="switch" title={on && page.checked_at ? `Checked for new jobs ${ago(page.checked_at)}` : undefined}>
           <input type="checkbox" role="switch" checked={on} aria-label={`${alert.name} on`}
                  onChange={(event) => void flip.run(event.target.checked)} />
           {on ? "On" : "Off"}

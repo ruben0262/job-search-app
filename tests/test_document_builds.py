@@ -199,7 +199,7 @@ def test_the_colour_picked_in_my_documents_is_the_colour_the_next_document_is_ma
         assert templates.find(kind, "meridian").accents[0] not in api.rendered[-1]
 
 def test_making_a_document_is_not_applying(ready):
-    """Only "Mark as applied" on the jobs page records an application."""
+    """Only "I applied" on the jobs page records an application."""
     from libs.db import find_one
     from libs.db.models import UserJobState
 

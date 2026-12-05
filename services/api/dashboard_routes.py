@@ -253,12 +253,11 @@ class Feed(Offers):
     words: list[FeedWord]
     # When this list was read: jobs found after it are the new ones (`found_after`).
     as_of: datetime
-    # Of `total`, how many reached the list after `found_after`; `None` when it was not asked. With `total`
-    # beside it, the page tells the jobs that came from the ones that left meanwhile.
+    # Of `total`, how many reached the list after `found_after`; `None` when it was not asked. What the page's
+    # new-jobs button counts.
     arrived: int | None = None
-    # How long a job stays on the page, in hours: the job shelf life set in Admin, and the longest a board
-    # that posts less often keeps its jobs there (`freshness.shelf_life`). Said on the page.
-    shelf_hours: int
+    # The longest a job stays on the page, in hours (`freshness.shelf_life`): what "Posted" offers no time
+    # longer than.
     shelf_longest_hours: int
     # How long after it is found a job reaches this list, in hours, as their plan waits
     # (`libs.membership.delay_hours`): none for a member. "Posted" offers only the times longer than it.
@@ -433,7 +432,7 @@ def feed(*, db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
         since_hours = None
     as_of = behind or now()
     windows = platform_windows(db)
-    shortest, longest = shelf_life(windows)
+    longest = shelf_life(windows)
     cutoff = now() - timedelta(hours=since_hours) if since_hours else None
     # Made by the database, the page and the counts beside the filters alike (`libs.matching.page`): only the
     # page leaves it. Reading the whole list here took 1,025 ms at 15,554 jobs and grew with the list
@@ -474,7 +473,7 @@ def feed(*, db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
                 jobs=[feed_row(match, text.get(match.job.id), documents.get(match.job.id, []),
                                bookmarked=match.job.id in kept) for match in found.matches],
                 words=[FeedWord(name=name, jobs=count) for name, count in found.words],
-                as_of=as_of, shelf_hours=shortest, shelf_longest_hours=longest, delay_hours=delay,
+                as_of=as_of, shelf_longest_hours=longest, delay_hours=delay,
                 cut=found.cut, match_scores=mine is not None)
 
 
@@ -495,7 +494,7 @@ def waiting(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
     if not delay:
         return Waiting(jobs=0)
     windows = platform_windows(db)
-    found = page(db, user, since=None, scan=scan_for(shelf_life(windows)[1]), wanted={}, order="best",
+    found = page(db, user, since=None, scan=scan_for(shelf_life(windows)), wanted={}, order="best",
                  offset=0, limit=0, found_after=jobs_as_of(db, user, delay), counts=True, delay=0,
                  windows=windows)
     return Waiting(jobs=found.arrived or 0)
