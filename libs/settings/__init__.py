@@ -199,76 +199,6 @@ HARVEST_CYCLE_WARN_FRACTION = 0.75
 # The Jobs page opens on the last 24 hours, and "Posted" reaches back the rest.
 DEFAULT_JOB_MAX_AGE_HOURS = 720
 
-# The floor a source's delivery window may not go below, because below it that source stops
-# existing rather than getting stricter.
-#
-# Measured 2026-08-09 against the live corpus, counting open postings inside each window. At the
-# operator's setting of 6 hours, **fifteen of seventeen sources returned nothing at all** — not
-# because their jobs were poor but because a board that publishes a few times a day has nothing
-# posted in the last six hours. `arbeitnow` is the extreme: 2,691 open jobs and zero inside 72
-# hours, harvested every cycle and discarded in full.
-#
-# So one global window does not mean "fresher jobs", it means "LinkedIn only". These numbers are
-# the smallest window at which each source still answers with a useful count rather than a token
-# one or two — remeasured against the live corpus on 2026-08-10, and **the direction is worth
-# stating because it is the opposite of the intuition**: a smaller number here is *stricter* and
-# yields fewer jobs, not fresher ones. There is nothing to gain by lowering one below what its
-# source can serve, and `hiringcafe` is what that costs — it sat at 12 hours, where the corpus
-# holds one open posting, while at 168 it holds 526 (it was removed on 2026-11-06, unreadable).
-#
-# A floor below the harvest window (`source_freshness_hours`) discards rows the cycle just paid to
-# fetch, so the two are set together in the admin panel.
-SOURCE_MIN_AGE_HOURS: dict[str, int] = {
-    # Live aggregators: they publish continuously, so an hour is a real window and not an outage.
-    "linkedin": 1,          # 152 open postings inside 60 minutes
-    # A few times an hour.
-    "himalayas": 6,         # 1 at 1h, 42 at 6h
-    "justjoinit": 6,        # 4 at 1h, 20 at 6h
-    "profession": 12,       # 6 at 6h, 23 at 12h
-    # The board APIs.
-    "nofluffjobs": 48,      # 17 at 6h, 87 at 48h
-    # Bounded by our own sweep rather than by the board: see the note in the harvest windows above.
-    # A floor below the harvest window discards what the cycle just paid to fetch.
-    "adzuna": 48,
-    # Company boards, reached when the token list gets to them rather than when they publish, so
-    # the whole family keeps the window it is polled over. A floor below that is not "fresher": it
-    # is the describe and embed spend for rows that are dropped before anybody sees them, and
-    # `recruitee` was the worst of it at 168 hours fetched against 24 delivered.
-    "greenhouse": 72,       # 7 at 6h, 21 at 72h
-    "lever": 72,            # 7 at 6h, 16 at 72h
-    "ashby": 72,            # 30 at 6h, 152 at 72h
-    "smartrecruiters": 72,  # 118 at 6h, 257 at 72h
-    "recruitee": 72,        # 10 at 6h, 16 at 72h
-    "personio": 72,
-    "teamtailor": 72,
-    # Weekly batches and slow boards. A tighter window here is not stricter, it is off.
-    "workday": 168,         # 6 at 24h, 133 at 168h
-    "breezy": 168,          # 4 at 6h, 21 at 168h
-    "jobicy": 168,          # 3 at 12h, 13 at 168h
-    "workingnomads": 168,   # nothing inside 72h, 14 at 168h
-    "workable": 168,
-    "findwork": 168,        # a developer board, and a thin one
-}
-
-# A source nobody measured gets the global window and nothing else.
-DEFAULT_SOURCE_MIN_AGE_HOURS = 24
-
-
-def source_min_ages(db: Database | Snapshot) -> dict[str, int]:
-    """The delivery floor per source, with the operator's overrides applied over the measured map.
-
-    The twin of `freshness_hours`, and it needed to become one. That setting says how far back a
-    source is *asked*; this says how long what it returned stays a candidate. Both are per-source
-    hour maps on adjacent halves of one pipeline, but only the first had a control — so an operator
-    could widen a source's harvest window in the panel, watch the corpus fill with rows, and never
-    learn that a floor they could not see was discarding them. Now they are set in the same place.
-    """
-    stored = get(db, "source_min_age_hours") or {}
-    merged = dict(SOURCE_MIN_AGE_HOURS)
-    merged.update({str(name).lower(): int(hours) for name, hours in stored.items()})
-    return merged
-
-
 # The model each provider writes each thing with, until the operator says otherwise: a CV, a cover letter, and
 # the help chat's answers (`WRITES`). One model a provider for all three until 2026-11-30, when the owner
 # asked for "models for both the cv and the cover to switch if needed": a letter could not go to a bigger
@@ -488,7 +418,6 @@ DEFAULTS: dict[str, object] = {
     # Its twin, and deliberately adjacent: one says how far back a source is asked, the
     # other how long what it returned stays deliverable. Kept in one place so an operator
     # cannot widen the first while an invisible second discards the result.
-    "source_min_age_hours": SOURCE_MIN_AGE_HOURS,
     "source_queries_per_cycle": DEFAULT_SOURCE_QUERIES_PER_CYCLE,
     "source_results_per_query": DEFAULT_SOURCE_RESULTS_PER_QUERY,
     "proxy_exits": DEFAULT_PROXY_EXITS,
@@ -554,6 +483,18 @@ def put(db: Database, key: str, value: object, *, by: str | None = None) -> None
         raise KeyError(f"unknown platform setting {key!r}; known: {sorted(DEFAULTS)}")
     db[PlatformSetting.COLLECTION].update_one(
         {"_id": key}, {"$set": {"value": value, "updated_by": by, "updated_at": now()}}, upsert=True)
+
+
+def drop_removed(db: Database) -> list[str]:
+    """Delete the stored rows of settings that are gone, and say which. `put` takes only a key `DEFAULTS`
+    names, so a row of any other key is a setting removed since, read by nothing (owner, 2026-12-05:
+    "removed settings can be deleted nothing reads them"). The deploy's schema step runs it, from the image
+    being deployed, so a service still on the code before cannot lose a row it reads."""
+    rows = db[PlatformSetting.COLLECTION]
+    gone = sorted(rows.distinct("_id", {"_id": {"$nin": sorted(DEFAULTS)}}))
+    if gone:
+        rows.delete_many({"_id": {"$in": gone}})
+    return gone
 
 
 

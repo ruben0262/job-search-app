@@ -232,7 +232,7 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
         return
     now = datetime.now(UTC)
     windows = platform_windows(db)
-    oldest = candidate_since(windows.max_age_hours, windows.source_min_ages, now=now)
+    oldest = candidate_since(windows.max_age_hours, now=now)
     marks = {row["_id"]: row["swept_at"]
              for row in db[SweptPlace.COLLECTION].find({"_id": {"$in": [s.key for s in shared]}})}
     storing = threading.Lock()

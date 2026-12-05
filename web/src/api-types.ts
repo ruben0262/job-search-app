@@ -4050,10 +4050,6 @@ export interface components {
             source_freshness_hours: {
                 [key: string]: number;
             };
-            /** Source Min Age Hours */
-            source_min_age_hours: {
-                [key: string]: number;
-            };
             /** Source Queries Per Cycle */
             source_queries_per_cycle: {
                 [key: string]: number;
@@ -4508,8 +4504,6 @@ export interface components {
         SourceRow: {
             /** Hours */
             hours: number;
-            /** Min Age Hours */
-            min_age_hours: number;
             /** Name */
             name: string;
             /** Queries Per Cycle */

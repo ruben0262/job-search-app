@@ -71,8 +71,7 @@ def freeze() -> None:
             continue
         cfg = config(spec)
         words = green_words(cfg)
-        filters = UserFilters.from_config(cfg, max_age_hours=windows.max_age_hours,
-                                          source_min_ages=windows.source_min_ages)
+        filters = UserFilters.from_config(cfg, max_age_hours=windows.max_age_hours)
         rows = list(db.corpus.find({"$and": [*candidate_conditions(filters), has_any(words)]},
                                    dict.fromkeys(FIELDS, 1), sort=[("_id", 1)]))
         strata: dict[str, list[dict]] = {"title": [], "text": []}

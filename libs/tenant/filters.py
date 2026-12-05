@@ -41,15 +41,10 @@ class UserFilters:
     # The ways of working they switched on: remote, hybrid, onsite. All three is anything.
     workplaces: frozenset[str] = frozenset(WORKPLACES)
     languages: frozenset[str] = field(default_factory=frozenset)
-    # How long a posting from each source stays deliverable. The operator's, via platform
-    # settings, with the measured map as the default — `filters_for` resolves it. Held here rather
-    # than read inside `candidate_conditions` so the SQL builder stays free of a session.
-    source_min_ages: tuple[tuple[str, int], ...] = ()
 
     @classmethod
     def from_config(cls, config: dict | None, *, max_age_hours: int,
-                    applicant_cap: int | None = CATALOGUE_APPLICANT_CAP,
-                    source_min_ages: tuple[tuple[str, int], ...] = ()) -> UserFilters:
+                    applicant_cap: int | None = CATALOGUE_APPLICANT_CAP) -> UserFilters:
         """Build from a stored `user_config.config`."""
         config = migrate_config(config or {}) if config else {}
         sections = config.get("sections") or []
@@ -72,7 +67,6 @@ class UserFilters:
             # another admits that one too (`langfilter.READ_AS`).
             languages=frozenset(read for code in config.get("languages") or []
                                 for read in (str(code).lower(), *READ_AS.get(str(code).lower(), ()))),
-            source_min_ages=source_min_ages,
         )
 
 
@@ -103,8 +97,7 @@ def filters_for(session, user, *, windows: PlatformWindows | None = None,
     return UserFilters.from_config(
         TenantRepository(session).get_config(user.id) if config is _UNREAD else config,
         max_age_hours=windows.max_age_hours,
-        applicant_cap=None if cap is None else int(cap),
-        source_min_ages=windows.source_min_ages)
+        applicant_cap=None if cap is None else int(cap))
 
 
 def candidate_conditions(filters: UserFilters, *, now: datetime | None = None) -> list[dict]:
@@ -112,7 +105,7 @@ def candidate_conditions(filters: UserFilters, *, now: datetime | None = None) -
     return [
         # Nothing to apply for.
         {"closed_at": None},
-        showable(PlatformWindows(filters.max_age_hours, filters.source_min_ages), now=now),
+        showable(PlatformWindows(filters.max_age_hours), now=now),
         # Their countries, or a posting that names no readable place (`None` is both a null and no field).
         # Asked as one `$in`, which the words index reads country by country (`open_terms_newest`).
         {} if not filters.countries else {"country": {"$in": [None, *sorted(filters.countries)]}},

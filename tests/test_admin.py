@@ -429,7 +429,6 @@ def test_the_source_list_shows_each_setting_as_it_is_set_from_one_read_of_them(a
     settings.put(db, "source_freshness_hours", {"himalayas": 7})
     # Adzuna's calls a run, and a value left stored for a source removed since (2026-11-06).
     settings.put(db, "source_queries_per_cycle", {"adzuna": 3, "hiringcafe": 3})
-    settings.put(db, "source_min_age_hours", {"jobicy": 11})
 
     class Count(monitoring.CommandListener):
         reads = 0
@@ -460,7 +459,6 @@ def test_the_source_list_shows_each_setting_as_it_is_set_from_one_read_of_them(a
     assert "hiringcafe" not in rows
     assert {name for name, row in rows.items() if row["queries_per_cycle"] is not None} == {"adzuna"}, (
         "only the source metered by the call has calls to set: no board is asked for a word")
-    assert rows["jobicy"]["min_age_hours"] == 11
     for name, row in rows.items():
         assert row["hours"] == settings.freshness_hours(db, name)
         assert row["queries_per_cycle"] == settings.queries_per_cycle(db, name)
@@ -1277,3 +1275,27 @@ def test_a_health_alert_is_told_once_while_it_holds_and_again_when_it_comes_back
     assert told == [1, 1, 0, 0, 1]
     events = [row["event"] for row in db[UserNotification.COLLECTION].find().sort("created_at", 1)]
     assert events == ["admin.health_page", "admin.health_warn", "admin.health_page"]
+
+
+def test_the_deploy_deletes_the_rows_of_settings_removed_since_and_keeps_the_rest(db, monkeypatch):
+    """Owner, 2026-12-05: "removed settings can be deleted nothing reads them". The deploy's schema step
+    does it (`--prune`), from the image being deployed; a service starting does not."""
+    import sys
+
+    from libs import settings
+    from libs.db.__main__ import main
+    from libs.db.models import PlatformSetting
+
+    rows = db[PlatformSetting.COLLECTION]
+    settings.put(db, "proxy_exits", 4)
+    for gone in ("describe_per_cycle", "operator"):
+        rows.update_one({"_id": gone}, {"$set": {"value": 1, "updated_by": None, "updated_at": now()}},
+                        upsert=True)
+
+    monkeypatch.setattr(sys, "argv", ["libs.db"])
+    main()
+    assert set(rows.distinct("_id")) == {"proxy_exits", "describe_per_cycle", "operator"}, "only with --prune"
+    monkeypatch.setattr(sys, "argv", ["libs.db", "--prune"])
+    main()
+    assert set(rows.distinct("_id")) == {"proxy_exits"}
+    assert settings.proxy_exits(db) == 4

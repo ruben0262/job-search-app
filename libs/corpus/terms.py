@@ -82,7 +82,7 @@ def catch_up(db: Database, *, budget_seconds: float = TERMS_BUDGET_SECONDS) -> C
     report.new_words = len(new)
     report.searched = _unsearched(db, sorted(vocabulary), deadline=deadline)
     windows = platform_windows(db)
-    since = candidate_since(windows.max_age_hours, windows.source_min_ages, now=started)
+    since = candidate_since(windows.max_age_hours, now=started)
     for word, row in sorted(vocabulary.items()):
         if row.get("indexed_at") is None:
             report.backfilled += _backfill(db, word, since=since, upto=row.get("searched_to"),

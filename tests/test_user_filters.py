@@ -29,7 +29,7 @@ def _kept(db, filters: UserFilters, title: str, company: str | None) -> bool:
 
 def test_a_short_exclusion_matches_the_word_and_not_the_inside_of_another(db):
     """**The live defect.** `"sr"` is a reasonable thing to type and a disastrous substring."""
-    filters = UserFilters(exclude=("sr",))
+    filters = UserFilters(exclude=("sr",), max_age_hours=WINDOW)
 
     assert not _kept(db, filters, "Sr Backend Engineer", "Acme")
     assert not _kept(db, filters, "Engineer", "Sr. Consulting")
@@ -40,7 +40,7 @@ def test_a_short_exclusion_matches_the_word_and_not_the_inside_of_another(db):
 
 def test_a_multi_word_exclusion_still_works(db):
     """Word boundaries must not break the ordinary case — a recruiter's name is several words."""
-    filters = UserFilters(exclude=("quick hire staffing", "jack & jill"))
+    filters = UserFilters(exclude=("quick hire staffing", "jack & jill"), max_age_hours=WINDOW)
 
     assert not _kept(db, filters, "Engineer", "Quick Hire Staffing")
     assert not _kept(db, filters, "Engineer", "Jack & Jill Ltd")
@@ -50,7 +50,7 @@ def test_a_multi_word_exclusion_still_works(db):
 def test_a_word_is_excluded_however_it_is_capitalised_and_in_any_alphabet(db):
     """The database compares as Python did: without regard to case, and a letter with an accent is a
     letter, so a word ends where the word ends."""
-    filters = UserFilters(exclude=("senior", "főnök"))
+    filters = UserFilters(exclude=("senior", "főnök"), max_age_hours=WINDOW)
 
     assert not _kept(db, filters, "SENIOR Engineer", None)
     assert not _kept(db, filters, "Engineer", "Főnök Kft")
@@ -59,7 +59,7 @@ def test_a_word_is_excluded_however_it_is_capitalised_and_in_any_alphabet(db):
 
 def test_only_the_title_and_company_are_searched(db):
     """Never the description."""
-    filters = UserFilters(exclude=("agency",))
+    filters = UserFilters(exclude=("agency",), max_age_hours=WINDOW)
     row = _row(db, title="Backend Engineer", company="Acme", description="We are not an agency. " * 20)
     assert row.id in _survivors(db, filters)
 
@@ -246,36 +246,6 @@ def _filters_for_account_without_a_proxy(db):
 
 # ── freshness, per source and per timestamp quality ───────────────────────────────────────────
 
-def test_a_slow_source_is_not_silenced_by_a_tight_global_window(db):
-    """A window below what a source can serve switches it off rather than raising the bar.
-
-    Measured on the live corpus 2026-08-09 with the operator's window at six hours: fifteen of
-    seventeen sources returned nothing at all. `arbeitnow` held 2,691 open jobs and none inside 72
-    hours — harvested every cycle and discarded in full. Arbeitnow is gone (2026-08-04); Working Nomads,
-    read today, posts as seldom and has the same week's floor.
-    """
-
-    now = datetime.now(UTC)
-    slow = _row(db, source="workingnomads", posted_at=now - timedelta(hours=100))
-    fast = _row(db, source="linkedin", posted_at=now - timedelta(hours=100))
-
-    kept = _survivors(db, built(config(), max_age_hours=6))
-
-    assert slow.id in kept, "workingnomads' floor is a week; six hours must not delete it"
-    assert fast.id not in kept, "linkedin sustains an hour, so 100 hours is genuinely stale"
-
-
-def test_the_operator_can_widen_a_window_but_not_narrow_it_past_the_floor(db):
-    """The global setting applies on top of each source's floor, never underneath it."""
-
-    now = datetime.now(UTC)
-    recent_linkedin = _row(db, source="linkedin", posted_at=now - timedelta(hours=100))
-
-    # A generous global admits it; a tight one does not, because linkedin's own floor is 1h.
-    assert recent_linkedin.id in _survivors(db, built(config(), max_age_hours=168))
-    assert recent_linkedin.id not in _survivors(db, built(config(), max_age_hours=1))
-
-
 def test_a_date_only_posting_is_judged_on_when_we_found_it(db):
     """Some sources report a date rather than a time, so every posting reads as midnight.
 
@@ -315,37 +285,27 @@ def test_a_real_timestamp_is_still_judged_on_the_posting_time(db):
     )
 
 
-def test_the_delivery_floor_is_the_operator_s_to_change(db):
-    """It was a constant, beside a platform setting answering the adjacent question.
-
-    `source_freshness_hours` says how far back a source is *asked* and has a panel control;
-    `SOURCE_MIN_AGE_HOURS` said how long what it returned stays deliverable and had none. So an
-    operator could widen a source's harvest window, watch rows arrive, and never learn that a floor
-    they could not see was discarding them. Both are now set in the same place.
-    """
-
+def test_the_job_shelf_life_is_the_one_window_for_every_board(db):
+    """Each board had a floor of its own under the shelf life until 2026-12-05: greenhouse's 72 hours showed
+    a 50-hour-old job at a day's shelf life. Under the shelf life of weeks the site runs at, no floor reached
+    past it, so they went (owner: "we can remove it if its useless"): what Admin sets is what is shown."""
     from libs import settings
     from libs.db import insert
     from libs.db.models import User
     from libs.tenant.filters import filters_for
     from libs.tenant.repository import TenantRepository
 
-    old = _row(db, source="greenhouse",
-               posted_at=datetime.now(UTC) - timedelta(hours=100), first_seen_at=datetime.now(UTC))
-
+    found = datetime.now(UTC)
+    old = _row(db, source="greenhouse", posted_at=found - timedelta(hours=50), first_seen_at=found)
+    new = _row(db, source="greenhouse", posted_at=found - timedelta(hours=20), first_seen_at=found)
     user = insert(db, User(email=f"{uuid_hex()}@example.test", password_hash="x", status="active",
                            active=True))
     TenantRepository(db).save_config(user.id, config())
 
-    # With a day's job shelf life (a week is the default since 2026-11-07), greenhouse's own floor decides:
-    # 72 hours measured, so a 100-hour-old posting is out.
     settings.put(db, "job_max_age_hours", 24)
-    assert old.id not in _survivors(db, filters_for(db, user))
-
-    settings.put(db, "source_min_age_hours", {"greenhouse": 168})
-
-    assert old.id in _survivors(db, filters_for(db, user)), (
-        "raising the floor in the panel must change what is actually delivered")
+    assert _survivors(db, filters_for(db, user)) & {old.id, new.id} == {new.id}
+    settings.put(db, "job_max_age_hours", 72)
+    assert _survivors(db, filters_for(db, user)) & {old.id, new.id} == {old.id, new.id}
 
 
 def uuid_hex() -> str:

@@ -382,7 +382,7 @@ def test_after_a_stoppage_a_country_is_read_back_to_its_last_full_read_as_far_as
 
     seconds = [int(asked["f_TPR"][1:]) for asked in linkedin_site.asked]
     windows = platform_windows(db)
-    shelf = much_later - candidate_since(windows.max_age_hours, windows.source_min_ages, now=much_later)
+    shelf = much_later - candidate_since(windows.max_age_hours, now=much_later)
     assert 0 < seconds[1] - (10 * 60 + PLATFORM_TICK_MIN) * 60 < 120, "ten hours back, and one run more"
     assert 0 < seconds[2] - shelf.total_seconds() < 120, "no further back than a job can still be shown"
 

@@ -271,14 +271,13 @@ export function AdminPage({ tab: asked }: { tab: string }) {
 
           <p className="label" style={{ marginTop: "1.5rem" }}>Per source</p>
           <span className="hint">
-            Fresh: how new a job must be. Keep: the least time it is shown. Calls: Adzuna&apos;s countries a run.
+            Fresh: how new a job must be. Calls: Adzuna&apos;s countries a run.
           </span>
           <Error>{saveSource.error}</Error>
           <div className="sources">
             <div className="source-row source-head">
               <span className="source-name">source</span>
               <span>fresh</span>
-              <span>keep</span>
               <span>calls</span>
               <span>results</span>
             </div>
@@ -289,13 +288,6 @@ export function AdminPage({ tab: asked }: { tab: string }) {
                         onChange={(event) => void saveSource.run(
                           "source_freshness_hours", "hours", source.name, Number(event.target.value))}>
                   {choices([1, 2, 4, 6, 12, 24, 48, 72, 168], source.hours).map((hours) => (
-                    <option key={hours} value={hours}>{hours}h</option>
-                  ))}
-                </select>
-                <select value={source.min_age_hours} disabled={busy} aria-label={`${source.name} keep`}
-                        onChange={(event) => void saveSource.run(
-                          "source_min_age_hours", "min_age_hours", source.name, Number(event.target.value))}>
-                  {choices([1, 2, 4, 6, 12, 24, 48, 72, 168], source.min_age_hours).map((hours) => (
                     <option key={hours} value={hours}>{hours}h</option>
                   ))}
                 </select>

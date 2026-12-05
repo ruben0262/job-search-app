@@ -5193,13 +5193,6 @@
             "title": "Source Freshness Hours",
             "type": "object"
           },
-          "source_min_age_hours": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Source Min Age Hours",
-            "type": "object"
-          },
           "source_queries_per_cycle": {
             "additionalProperties": {
               "type": "integer"
@@ -5230,7 +5223,6 @@
         "required": [
           "job_max_age_hours",
           "source_freshness_hours",
-          "source_min_age_hours",
           "source_queries_per_cycle",
           "source_results_per_query",
           "proxy_exits",
@@ -6377,10 +6369,6 @@
             "title": "Hours",
             "type": "integer"
           },
-          "min_age_hours": {
-            "title": "Min Age Hours",
-            "type": "integer"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -6411,7 +6399,6 @@
         "required": [
           "name",
           "hours",
-          "min_age_hours",
           "queries_per_cycle",
           "results_per_query"
         ],

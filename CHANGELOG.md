@@ -14,6 +14,26 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-05 — One window for every board, and the rows of removed settings deleted by the deploy
+
+The owner, of the per-source "Keep" raised in the Admin entry below: "I'd still keep jobs around, but we can remove it
+if its useless", and "removed settings can be deleted nothing reads them".
+
+- **"Keep" is gone** (`source_min_age_hours`, `SOURCE_MIN_AGE_HOURS`): a floor under the job shelf life for each
+  board, at most a week, for when the shelf life was hours (at six, 15 of 17 boards showed nothing, 2026-08-09).
+  At the shelf life of weeks the site runs at (21 days in production, 30 by default) no floor reached past it,
+  so nothing shown changes. Every board is now shown for the shelf life, the one number in Admin
+  (`freshness.showable`, a plain cutoff in place of a branch for each board; `candidate_since` reads the shelf
+  life alone). A shelf life set under a week would again leave slow boards with little to show.
+- **The deploy deletes the stored rows of removed settings** (`settings.drop_removed`, from `python -m libs.db
+  --prune`): `put` takes only a key `DEFAULTS` names, so a row of any other key is one nothing reads. The next
+  deploy removes `operator`, `describe_per_cycle`, `ats_companies_per_cycle`, `source_min_age_hours`, and
+  `support_email` and `socials` if they were saved, and says so in its output.
+
+**Tests**: at a day's shelf life a 50-hour-old greenhouse job is not shown, and at three days it is; the
+deploy's prune deletes the rows of removed settings and keeps the rest, and the schema step without `--prune`
+deletes nothing. Both fail on 7ea417c in a scratch worktree.
+
 ## 2026-12-05 — The cards of Jobs, Saved and Applied: one main button, every button in words, half the lines
 
 The owner: "a cleaner layout, where it feels natural for users to use the site, they know exactly what the buttons

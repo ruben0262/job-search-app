@@ -73,32 +73,13 @@ def test_a_rotated_source_is_asked_for_a_window_its_sweep_can_cover():
 
 
 def test_the_delivery_window_does_not_discard_what_the_harvest_just_paid_for():
-    """Two windows, one pipeline: fetching further back than we will deliver is spend for nothing.
+    """Two windows, one pipeline: fetching further back than we will deliver is spend for nothing. Every
+    board is shown for the job shelf life since 2026-12-05, so it covers how far back each one is asked."""
+    from libs.settings import DEFAULT_JOB_MAX_AGE_HOURS, DEFAULT_SOURCE_FRESHNESS_HOURS
 
-    The floor is not the window. `libs.tenant.filters._fresh_enough` takes
-    `max(floor, job_max_age_hours)`, so a floor of 1 means "an hour at least, or the operator's
-    window if that is wider" — it exists to stop a tight global setting switching a source off,
-    not to cap it. LinkedIn is the case that makes the difference concrete: harvested at four
-    hours with a floor of one, and delivered on twenty-four, because the global window is wider
-    than the floor.
-
-    What must hold is that the *effective* window covers the harvest, and that is what this
-    asserts, against the shipped global setting.
-    """
-    from libs.settings import (
-        DEFAULT_JOB_MAX_AGE_HOURS,
-        DEFAULT_SOURCE_FRESHNESS_HOURS,
-        SOURCE_MIN_AGE_HOURS,
-    )
-
-    for source, harvested in DEFAULT_SOURCE_FRESHNESS_HOURS.items():
-        floor = SOURCE_MIN_AGE_HOURS.get(source)
-        if floor is None:
-            continue
-        effective = max(floor, DEFAULT_JOB_MAX_AGE_HOURS)
-        assert effective >= harvested, (
-            f"{source}: harvested at {harvested}h but deliverable for only {effective}h — the "
-            "cycle pays to fetch rows the pre-score filter then drops")
+    asked_longer = {source: hours for source, hours in DEFAULT_SOURCE_FRESHNESS_HOURS.items()
+                    if hours > DEFAULT_JOB_MAX_AGE_HOURS}
+    assert not asked_longer, f"asked further back than shown, the cycle pays for nothing: {asked_longer}"
 
 
 def test_every_per_source_setting_names_a_source_the_harvest_reads():
@@ -110,7 +91,6 @@ def test_every_per_source_setting_names_a_source_the_harvest_reads():
     from services.harvester.source_config import PLATFORM_DEFAULTS
 
     maps = {"DEFAULT_SOURCE_FRESHNESS_HOURS": settings.DEFAULT_SOURCE_FRESHNESS_HOURS,
-            "SOURCE_MIN_AGE_HOURS": settings.SOURCE_MIN_AGE_HOURS,
             "DEFAULT_SOURCE_QUERIES_PER_CYCLE": settings.DEFAULT_SOURCE_QUERIES_PER_CYCLE,
             "DEFAULT_SOURCE_RESULTS_PER_QUERY": settings.DEFAULT_SOURCE_RESULTS_PER_QUERY,
             "PLATFORM_DEFAULTS": PLATFORM_DEFAULTS}

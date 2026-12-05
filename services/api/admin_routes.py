@@ -68,7 +68,6 @@ from libs.settings import (
     DEFAULT_CLAUDE_EFFORT,
     DEFAULT_DOCUMENT_MODELS,
     DEFAULT_GPT_EFFORT,
-    DEFAULT_SOURCE_MIN_AGE_HOURS,
     DEFAULTS,
     GPT_EFFORTS,
     HARVEST_SOURCES,
@@ -79,7 +78,6 @@ from libs.settings import (
     queries_per_cycle,
     results_per_query,
     snapshot,
-    source_min_ages,
 )
 from libs.tenant import applications
 from libs.tenant.repository import TenantRepository
@@ -727,7 +725,6 @@ def delete_user(user_id: _uuid.UUID, body: DeleteConfirmation, db: Database = De
 class SourceRow(BaseModel):
     name: str
     hours: int
-    min_age_hours: int
     queries_per_cycle: int | None
     results_per_query: int | None
 
@@ -742,16 +739,9 @@ def sources(db: Database = Depends(get_db), admin: User = Depends(require_admin)
     asked for a word (owner, 2026-11-04): each is read whole for its window."""
     # Every setting below, from one read of them (`settings.snapshot`).
     stored = snapshot(db)
-    floors = source_min_ages(stored)
     return {
         "sources": [{"name": name,
                      "hours": freshness_hours(stored, name),
-                     # Its twin, shown beside it: `hours` is how far back the source is asked,
-                     # this is how long what it returned stays deliverable. They were set in two
-                     # different places, and only this one had no control at all — so widening a
-                     # source's harvest window did nothing an operator could see if the floor
-                     # below was discarding the result.
-                     "min_age_hours": floors.get(name, DEFAULT_SOURCE_MIN_AGE_HOURS),
                      # Calls a run, for the one source metered by the call (Adzuna); `None` elsewhere.
                      "queries_per_cycle": queries_per_cycle(stored, name),
                      # `None` where the source has no result cap to set at all.

@@ -16,7 +16,8 @@ the pause having gone. And every company board given up before a failed poll was
 asked again, once ever (`libs.corpus.ats.revive_all_once`). And every stored posting's country and town is
 read again, once ever, by the reader that knows every town of 5,000 people (`libs.corpus.repository
 .read_places_once`). And every stored Profession.hu and Reed posting's canonical address made its number, once
-ever (`libs.corpus.repository.canonical_once`).
+ever (`libs.corpus.repository.canonical_once`). And with `--prune`, the stored rows of settings removed since
+(`libs.settings.drop_removed`).
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ from libs.db.models import MODELS
 from libs.llm.accounts import settle
 from libs.membership import free_for_existing
 from libs.ops.countries import split_by_source
+from libs.settings import drop_removed
 
 
 def main() -> int:
@@ -49,7 +51,10 @@ def main() -> int:
         print(f"corpus: {placed} posting(s) given their town, or their country, by the reader of every town")
     if canonical := canonical_once(db):
         print(f"corpus: {canonical} Profession.hu and Reed posting(s) known by their number")
-    ensure_schema(db, prune="--prune" in sys.argv[1:])
+    prune = "--prune" in sys.argv[1:]
+    ensure_schema(db, prune=prune)
+    if prune and (gone := drop_removed(db)):
+        print(f"platform_settings: the rows of {', '.join(gone)}, settings no longer kept, removed")
     for model in MODELS:
         indexes = len(list(db[model.COLLECTION].list_indexes()))
         print(f"{model.COLLECTION:22} {db[model.COLLECTION].estimated_document_count():>8} documents, "

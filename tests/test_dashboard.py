@@ -370,7 +370,7 @@ def test_a_page_asks_for_the_account_its_plan_and_the_platforms_windows_once_eac
         counted.client.close()
 
     assert feed["corpus"] > 0, "the premise: the counter sees the page's questions"
-    assert (feed["users"], feed["platform_settings"]) == (3, 2)
+    assert (feed["users"], feed["platform_settings"]) == (3, 1)
     assert front["users"] == 3
 
 
@@ -391,10 +391,10 @@ def test_the_minutes_count_of_new_jobs_brings_the_numbers_and_no_job(api, monkey
     assert (poll["sources"], poll["words"], poll["countries"]) == ([], [], [])
 
 
-def test_a_job_stays_as_long_as_admin_says_and_a_slower_boards_longer(api):
-    """Admin's job shelf life, thirty days unless Admin says otherwise (owner, 2026-11-12), and the longest a
-    slower board keeps its jobs, which is how far back "Any time" reads: LinkedIn's for the shelf life,
-    Workday's for a week at least. The page no longer says either (owner, 2026-12-05)."""
+def test_a_job_stays_as_long_as_admin_says_on_every_board(api):
+    """Admin's job shelf life, thirty days unless Admin says otherwise (owner, 2026-11-12), for every board
+    alike since 2026-12-05 (Workday's kept a week at least until then), which is how far back "Any time"
+    reads. The page no longer says it (owner, 2026-12-05)."""
     from libs import settings
 
     http, db, _, _ = api
@@ -411,9 +411,9 @@ def test_a_job_stays_as_long_as_admin_says_and_a_slower_boards_longer(api):
     assert shown() == (720, {("linkedin", 23), ("linkedin", 25), ("linkedin", 47), ("workday", 160),
                              ("workday", 170), ("linkedin", 700)})
     settings.put(db, "job_max_age_hours", 24)
-    assert shown() == (168, {("linkedin", 23), ("workday", 160)})
+    assert shown() == (24, {("linkedin", 23)})
     settings.put(db, "job_max_age_hours", 48)
-    assert shown() == (168, {("linkedin", 23), ("linkedin", 25), ("linkedin", 47), ("workday", 160)})
+    assert shown() == (48, {("linkedin", 23), ("linkedin", 25), ("linkedin", 47)})
 
 
 def test_a_longer_time_reads_further_back_and_a_list_cut_short_says_so(api, monkeypatch):

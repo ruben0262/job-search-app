@@ -263,7 +263,7 @@ def _swept(db, corpus: CorpusRepository, report: LinkedInReport, *, now: datetim
         logger.warning("linkedin: nobody active has picked a country, so no place was read")
         return
     most, windows = freshness_hours(db, "linkedin"), platform_windows(db)
-    oldest = candidate_since(windows.max_age_hours, windows.source_min_ages, now=now)
+    oldest = candidate_since(windows.max_age_hours, now=now)
     last = {row["_id"]: row["swept_at"] for row in db[SweptPlace.COLLECTION].find({"_id": {"$in": places}})}
     try:
         sweeps = sweep({place: sweep_window(last.get(place), now=now, most=most, oldest=oldest)

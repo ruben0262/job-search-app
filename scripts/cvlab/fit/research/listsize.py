@@ -24,9 +24,7 @@ def main(specs: dict) -> None:
     for name, spec in specs.items():
         cfg = config(spec)
         words = green_words(cfg)
-        filters = UserFilters.from_config(
-            cfg, max_age_hours=windows.max_age_hours, source_min_ages=windows.source_min_ages
-        )
+        filters = UserFilters.from_config(cfg, max_age_hours=windows.max_age_hours)
         rows = list(
             db.corpus.find(
                 {"$and": [*candidate_conditions(filters), has_any(words)]},
