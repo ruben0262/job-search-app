@@ -59,17 +59,184 @@
   background: radial-gradient(120% 100% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55));
 }
 
-.map-board canvas,
-.lp-board canvas {
+/* The map (`IntelMap.tsx`): the painted map, the scan, the new jobs and the crosshairs, one over the other. A
+   phone's page scrolls up and down over it: a finger across it moves the map, a pinch zooms. */
+.intel-map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  touch-action: pan-y;
+}
+
+/* Moved after the camera by the compositor while it glides, from its top left corner (`IntelMap.tsx`). */
+.intel-map canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  transform-origin: 0 0;
 }
 
-/* A phone's page scrolls up and down over the map: a finger across it moves the map, a pinch zooms. */
-.intel-map {
-  touch-action: pan-y;
+/* The scan, a line with a trail going down the board, moved by the compositor alone. */
+.map-scan {
+  position: absolute;
+  top: -101px;
+  left: 0;
+  right: 0;
+  height: 101px;
+  background: linear-gradient(rgba(var(--accent-rgb), 0), rgba(var(--accent-rgb), 0.09) 100px,
+                              rgba(var(--m-line), 0.25) 100px);
+  animation: map-scan 7s linear infinite;
+}
+
+@keyframes map-scan {
+  from {
+    transform: translateY(-19px);
+  }
+
+  to {
+    transform: translateY(calc(100cqh + 101px));
+  }
+}
+
+/* A new job (`IntelMap.tsx`), at its town: flown in as a light with a trail, then a ring going out twice, a core
+   fading, and its words. Every part is moved and faded by the compositor; the map below is not drawn again. */
+.map-new,
+.map-cross {
+  pointer-events: none;
+}
+
+.map-new {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.map-new > i {
+  position: absolute;
+  top: -1.5px;
+  left: -1.5px;
+  width: 3px;
+  height: 3px;
+  background: rgb(var(--m-hot));
+}
+
+.map-new > b {
+  position: absolute;
+  top: -2.8px;
+  left: -2.8px;
+  width: 5.6px;
+  height: 5.6px;
+  border-radius: 50%;
+  background: rgb(var(--m-hot));
+  animation: map-out 2.4s linear both;
+}
+
+.map-new.on::before,
+.map-new.on::after {
+  content: "";
+  position: absolute;
+  top: -29px;
+  left: -29px;
+  width: 58px;
+  height: 58px;
+  box-sizing: border-box;
+  border: 1.3px solid rgba(var(--m-hot), 0.9);
+  border-radius: 50%;
+  animation: map-ring 1.5s cubic-bezier(0.33, 1, 0.68, 1) both, map-out 1.5s linear both;
+}
+
+.map-new.on::after {
+  animation-delay: 0.42s;
+}
+
+@keyframes map-ring {
+  from {
+    transform: scale(0.1);
+  }
+}
+
+@keyframes map-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Its words, in a box by it, and a line from the light to the box. */
+.map-words {
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: map-words 4.2s linear both;
+}
+
+.map-words::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: var(--from);
+  width: var(--lead);
+  height: 1px;
+  background: rgba(var(--m-line), 0.8);
+  transform: rotate(var(--tilt));
+  transform-origin: 0 0;
+}
+
+.map-words span {
+  position: absolute;
+  top: -23px;
+  left: var(--x);
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid rgba(var(--accent-rgb), 0.9);
+  background: rgba(7, 5, 16, 0.88);
+  color: rgb(var(--m-hot));
+  font: 600 10px / 16px var(--font-mono);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+@keyframes map-words {
+  0% {
+    opacity: 0;
+  }
+
+  3%,
+  86% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+/* The crosshairs on the pointer, and where it is. */
+.map-cross i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: rgba(var(--m-line), 0.14);
+}
+
+.map-cross i:first-child {
+  right: 0;
+  height: 1px;
+}
+
+.map-cross i:last-of-type {
+  bottom: 0;
+  width: 1px;
+}
+
+.map-cross span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: rgba(var(--m-line), 0.8);
+  font: 500 10px / 1 var(--font-mono);
+  white-space: nowrap;
 }
 
 /* What is said on the board: in capitals, in the code's letters, as a terminal says it. */
@@ -77,8 +244,7 @@
 .map-crumbs,
 .pipeline,
 .map-log,
-.map-list header p,
-.lp-map-live {
+.map-list header p {
   font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -111,8 +277,7 @@
 }
 
 /* Live: a light, and a ring going out from it. */
-.map-live i,
-.lp-map-live i {
+.map-live i {
   position: relative;
   display: inline-block;
   width: 7px;
@@ -123,8 +288,7 @@
   vertical-align: 0.05em;
 }
 
-.map-live i::after,
-.lp-map-live i::after {
+.map-live i::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -617,8 +781,12 @@
     width: min(38rem, calc(100% - 22rem - 4rem));
   }
 
+  /* Five lines high from the start, as many as `MapPage.tsx` keeps: a panel that grew with each of the first
+     five jobs fitted the map again each time, a glide and a paint (2026-12-06). */
   .map-log {
     display: block;
+    box-sizing: content-box;
+    height: calc(5 * 1.75em);
   }
 }
 
@@ -650,10 +818,13 @@
 /* For somebody who asked for less motion: nothing loops, nothing glitches. */
 @media (prefers-reduced-motion: reduce) {
   .map-live i::after,
-  .lp-map-live i::after,
   .map-list h2,
   .map-log li:first-child {
     animation: none;
+  }
+
+  .map-scan {
+    display: none;
   }
 }
 
@@ -688,15 +859,18 @@
 }
 
 .landing .lp-board .intel-map {
-  opacity: calc(0.22 + 0.78 * var(--rise));
   transform: scale(calc(1.06 - 0.06 * var(--rise)));
+}
+
+/* Each part of it faded on its own, not the map whole: a group faded is drawn apart first, again every frame
+   anything in it moves (2026-12-06). */
+.landing .lp-board .intel-map > * {
+  opacity: calc(0.22 + 0.78 * var(--rise));
 }
 
 .landing .lp-map-stage {
   position: sticky;
   top: 0;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
   height: 100svh;
   padding: calc(var(--bar) + 1.5rem + env(safe-area-inset-top)) var(--pad) calc(1.25rem + env(safe-area-inset-bottom));
   opacity: var(--rise);
@@ -704,61 +878,9 @@
   pointer-events: none;
 }
 
-.landing .lp-map-copy {
-  display: grid;
-  gap: 0.6rem;
-  max-width: 34rem;
-  text-shadow: 0 2px 12px #000;
-}
-
-.landing .lp-map-live {
-  color: rgb(var(--m-line));
-  font-size: var(--text-2xs);
-  font-weight: 600;
-}
-
 .landing .lp-map h2 {
+  max-width: 34rem;
   font: 700 clamp(2rem, 6vw, 3.5rem) / 1.05 var(--font-display);
   letter-spacing: -0.03em;
-}
-
-.landing .lp-map-count {
-  color: rgba(245, 246, 248, 0.75);
-}
-
-.landing .lp-map-count strong {
-  color: rgb(var(--m-hot));
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.landing .lp-map-ops {
-  grid-row: 3;
-  width: min(40rem, 100%);
-  padding: 0.9rem 0.6rem 0.75rem;
-  border: 1px solid rgba(var(--accent-rgb), 0.4);
-  border-radius: 4px;
-  background: rgba(9, 6, 18, 0.82);
-}
-
-.landing .lp-map-ops .map-log {
-  display: block;
-}
-
-/* The stage lets the page's clicks through; its credit's links are the one thing on it to tap. */
-.landing .lp-map-ops .map-credit {
-  pointer-events: auto;
-}
-
-/* Below a laptop the page's sections are a bar at the foot of the screen (`landing.css`): clear of it. */
-@media (max-width: 1023px) {
-  .landing .lp-map-stage {
-    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
-  }
-}
-
-@media (max-width: 599px) {
-  .landing .lp-map-ops .map-log {
-    display: none;
-  }
+  text-shadow: 0 2px 12px #000;
 }

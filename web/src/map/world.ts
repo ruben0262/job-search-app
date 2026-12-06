@@ -53,15 +53,16 @@ export function readWorld(): Promise<World> {
   return reading;
 }
 
-/** The world, once it is here. */
-export function useWorld(): World | null {
+/** The world, once it is here, asked for once it is `wanted`. */
+export function useWorld(wanted = true): World | null {
   const [world, setWorld] = useState<World | null>(null);
   useEffect(() => {
+    if (!wanted) return;
     let live = true;
     readWorld().then((read) => live && setWorld(read), () => undefined);
     return () => {
       live = false;
     };
-  }, []);
+  }, [wanted]);
   return world;
 }

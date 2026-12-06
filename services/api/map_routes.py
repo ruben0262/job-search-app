@@ -30,8 +30,10 @@ from services.api.deps import current_user, get_db
 
 router = APIRouter(tags=["map"])
 
-# The newest jobs sent at a look, and the jobs listed beside the map.
-PINGS, LISTED = 60, 40
+# The newest jobs sent at a look, and the jobs listed beside the map. The map shows each sent arriving, spread
+# over the time to the next look (`live.ts`): 60 were the map's first fifteen seconds at four a second, half a
+# slowed phone's main thread in their words alone; twelve are some seven seconds (2026-12-06).
+PINGS, LISTED = 12, 40
 # The words of a search looked for in a title, at most: each is a scan of every open job's title.
 SEARCH_WORDS = 4
 _SHOWN = {"title": 1, "country": 1, "city": 1, "described_at": 1}

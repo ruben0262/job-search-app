@@ -1,34 +1,59 @@
 /** The map on the landing page (owner, 2026-12-05: "below the hero section we have this map after we scroll
  * down, and it comes out from the background ... as we scroll down more away from the map section it moves back
  * in to the background. Or it can end when we leave the section"; picked that day: faint behind the hero, risen
- * in its own section, gone after it). For a visitor, what anybody may see: the lights, the count, and each new
- * job's title and town (owner: "dots, counts, title and city"). The scroll is written onto the section as
- * `--rise` (how far the board has come forward) and `--shown` (how much of it is left), and `map.css` does the
- * rest. Loaded after the page, in a file of its own (`Landing.tsx`). */
+ * in its own section, gone after it). A picture, not the jobs (owner, 2026-12-06: "not including the backend jobs
+ * being displayed its just a simple animation"): the outlines, and lights landing on them once it has risen, none
+ * of them a job's, so it asks the server for nothing but the outlines. The jobs themselves are the app's map. The
+ * scroll is written onto the section as `--rise` (how far the board has come forward) and `--shown` (how much of
+ * it is left), and `map.css` does the rest. Loaded after the page, in a file of its own (`Landing.tsx`), and
+ * started once the page has been drawn and the browser has nothing else to do: its outlines and its first
+ * painting are the most work the page has, and nobody is looking at a faint map while the page opens. */
 import { useEffect, useRef, useState } from "react";
 
-import { count, t } from "../i18n";
-import { Credit, IntelMap, called, type MapHandle } from "../map/IntelMap";
-import { useLive, type Ping } from "../map/live";
-import { Pipeline, type PipeHandle } from "../map/Pipeline";
+import { t } from "../i18n";
+import { IntelMap, type MapHandle } from "../map/IntelMap";
 import { useWorld } from "../map/world";
 import "../map/map.css";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
+/** How often a light lands on the risen map, in ms. */
+const PULSE = 1000;
+
+/** Whether the page has opened and the browser is idle: at the latest `IDLE` ms on, and where a browser cannot say
+ * (Safari), that long. */
+const IDLE = 1500;
+function useIdle(): boolean {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    const go = () => setIdle(true);
+    if (!("requestIdleCallback" in window)) {
+      const wait = setTimeout(go, IDLE);
+      return () => clearTimeout(wait);
+    }
+    const wait = requestIdleCallback(go, { timeout: IDLE });
+    return () => cancelIdleCallback(wait);
+  }, []);
+  return idle;
+}
 
 export default function LandingMap() {
-  const world = useWorld();
+  const idle = useIdle();
+  const world = useWorld(idle);
   const section = useRef<HTMLElement>(null);
   const map = useRef<MapHandle>(null);
-  const pipe = useRef<PipeHandle>(null);
   // Whether any of the board is left on the screen, whether it has come forward, and whether the tab is shown.
   const [shown, setShown] = useState(true);
   const [risen, setRisen] = useState(false);
   const [visible, setVisible] = useState(() => document.visibilityState === "visible");
-  const [log, setLog] = useState<Ping[]>([]);
-  const awake = shown && visible;
-  // Behind the hero a new job is a ring alone; risen, it runs along the pipeline first and is named.
-  const { view } = useLive("", awake, (ping) => (risen ? pipe.current?.add(ping) : map.current?.plot(ping)));
+  const awake = idle && shown && visible;
+
+  // Risen, lights land on it. Behind the hero it stands still: faint there, a ring on it was the most work the
+  // page did while it is read (2026-12-06).
+  useEffect(() => {
+    if (!awake || !risen) return;
+    const pulse = window.setInterval(() => map.current?.pulse(), PULSE);
+    return () => clearInterval(pulse);
+  }, [awake, risen]);
 
   useEffect(() => {
     const element = section.current!;
@@ -66,28 +91,14 @@ export default function LandingMap() {
     <section id="map" className="lp-map" ref={section} aria-labelledby="map-title">
       <div className="lp-board" aria-hidden="true">
         {world ? (
-          <IntelMap world={world} view={view} aim={europe?.box ?? [0, 0, world.width, world.height]} awake={awake}
-                    named={risen} fps={risen ? 60 : 30} handle={map} />
+          <IntelMap world={world} view={null} aim={europe?.box ?? [0, 0, world.width, world.height]}
+                    continent={europe?.id} awake={awake} named={risen} handle={map} />
         ) : null}
       </div>
       <div className="lp-map-stage">
         {/* The words are flagged to the owner (2026-12-05) and in `docs/saas/MESSAGING.md`'s voice: what they
             get, in a line. */}
-        <div className="lp-map-copy">
-          <p className="lp-map-live"><i />{t.map.live}</p>
-          <h2 id="map-title">{t.landing.map.title}</h2>
-          {view ? <p className="lp-map-count">{t.landing.map.count(count(view.total))}</p> : null}
-        </div>
-        <div className="lp-map-ops">
-          <Pipeline handle={pipe} onPlot={(ping, from) => {
-            map.current?.plot(ping, from);
-            setLog((last) => [ping, ...last].slice(0, 4));
-          }} />
-          <ol className="map-log">
-            {log.map((ping) => <li key={ping.id}><time>{ping.at.slice(11, 16)}</time> {called(ping)}</li>)}
-          </ol>
-          <Credit />
-        </div>
+        <h2 id="map-title">{t.landing.map.title}</h2>
       </div>
     </section>
   );

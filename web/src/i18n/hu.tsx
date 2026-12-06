@@ -1176,8 +1176,6 @@ export const hu: Messages = {
     },
     map: {
       title: "Minden új állás, abban a percben, amikor megjelenik.",
-      count: (total: ReactNode) => <><strong>{total}</strong> állás a térképen, és minden új, amint
-        megtaláljuk.</>,
     },
   },
 

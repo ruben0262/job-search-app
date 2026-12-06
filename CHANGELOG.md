@@ -14,6 +14,129 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-06 — The landing page's map a picture; the app's as many lights as the board has room for
+
+The owner, the same day: "how about we improve the landing page one by not including the backend jobs being
+disaplyed its just a simple animation that we see on the landing page. then we can see the same in the app, but we
+can page it, or do something to stop the lag. make sure its cleaner, faster, for phones, laptops as well or
+tablets".
+
+**The landing page's map shows no job** (`landing/LandingMap.tsx`). It is the outlines, Europe lit as a picked
+continent is in the app, and, once it has risen, a light landing on Europe's land once a second
+(`MapHandle.pulse`: a point of the box the map is aimed at, kept where it falls in a country of its continent).
+It asks the server for the outlines alone: not `/map` (every town's count) for every visitor, nor `/map/pings`
+every 8 s. Gone with the jobs: the pipeline, the list of the last found, the "Live" mark, the "{n} jobs on the
+map" line (`t.landing.map.count`, both languages) and the GeoNames credit, which was there for the towns. The
+map's `fps` prop, there for the landing's 30 frames a second behind the hero, is gone too: the map asks for
+frames only while its camera moves.
+
+**The app's map** (`map/IntelMap.tsx`, `pages/MapPage.tsx`, `map.css`, `services/api/map_routes.py`):
+- The towns in one 4-pixel square of the board are one light: the busiest's, where it is, at its own size (the
+  server sends them busiest first). A paint costs what the board has room for, not how many towns have jobs:
+  the test's 6,000 towns in Europe are some 1,500 lights on a phone, and 50,000 would be some 2,600 (simulated
+  over the towns file). Adding up a square's jobs into its light was tried and dropped: the lights grew, and the
+  middle of Europe was one white mass.
+- `PINGS`, the newest jobs sent at a look, 60 → 12. The map shows each arriving, spread over the eight seconds to
+  the next look: the 60 it opened with were its first fifteen seconds at four a second, each some 55 changes of
+  text (five stages and its words decrypting), half a slowed phone's main thread with nothing else moving
+  (1,036–1,091 changes of text in 3 s → 206–251). A sweep that reads hundreds at once is shown as its newest 12
+  a look; all of them are in the counts.
+- A wide screen's list of the last found is five lines high from the start. Growing with each of the first five
+  jobs, it fitted the map again each time, a glide and a paint.
+- The words of a new job are handed to `plot` by whoever plots it, so a light can land with none.
+
+**Measured** as before (a phone: 390x844 at 3x, touch, CPU slowed 4x; a laptop: 1440x900 at 2x; 20,000 jobs over
+6,000 towns, a new one a second): the previous build sending 60 a look against this one sending 12, run
+alternately three times each; medians of the main thread (ms busy a second), frames a second and blocking (ms of
+tasks past 50 ms).
+
+| | main | fps | blocking |
+|---|---|---|---|
+| phone, landing opening | 416 → 332 | 46 → 50 | 567 → 314 |
+| phone, landing behind the hero | 136 → 108 | 60 → 60 | 0 → 0 |
+| phone, scrolling through the map | 167 → 149 | 60 → 60 | 0 → 0 |
+| phone, the risen map | 552 → 162 | 60 → 60 | 0 → 0 |
+| phone, map page opening | 515 → 438 | 53 → 52 | 305 → 270 |
+| phone, map page, its first seconds | 721 → 367 | 60 → 60 | 0 → 0 |
+| phone, a glide to a country and back | 820 → 679 | 36 → 42 | 1,141 → 798 |
+| laptop, landing opening | 155 → 132 | 56 → 58 | 131 → 72 |
+| laptop, scrolling through the map | 282 → 242 | 48 → 50 | 111 → 48 |
+| laptop, the risen map | 132 → 46 | 47 → 51 | 0 → 0 |
+| laptop, map page, its first seconds | 245 → 144 | 60 → 60 | 0 → 0 |
+| laptop, a glide to a country and back | 412 → 310 | 52 → 54 | 205 → 115 |
+
+What did not move, or moved the wrong way: the first paint (LCP: phone 500 → 508 ms, laptop 248 → 252); the
+laptop's compositor on the risen landing (914 → 959 ms a second), near full both ways in this machine's headless
+renderer, which has no GPU. Lights landing every 0.6 s took the laptop's risen landing from 47 to 41–46 frames a
+second there, so they land once a second. A glide on the slowed phone is 42 frames a second and not 60: its
+paints are still its long tasks (798 ms of blocking a glide). Tried and dropped: containing the pipeline's and the words' boxes (`contain:
+strict`), no change (646–648 ms a second against 657–702).
+
+`test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_for_no_job` (it was
+`..._and_somebody_signed_in_is_not`, which it still asks) now also asks that a visitor's landing map asks for its
+outlines and for neither `/map` nor `/map/pings`: it fails on the last commit and passes now. Which lights are
+merged has no test: the map test asks that the map draws, and the merge was checked in screenshots against the
+previous build's.
+
+## 2026-12-06 — The map made light: painted once, moved by the compositor, still behind the hero
+
+The owner, the same day: "The map slows the site down a lot and on laptop and mobile its a lot more slower than
+desktop, lets make sure its smooth on the landing page for all devices ... and that the scroll and loading is also
+fast ... inside the app we aliso need to make it light so it loads and the animations are not lagging or stopping".
+
+**What it cost.** Traced in Chrome (a phone: 390x844 at 3x, touch, CPU slowed 4x; a laptop: 1440x900 at 2x) with
+20,000 jobs over 6,000 towns and a new one a second. The map drew every frame whether anything moved or not: the
+whole painted map copied onto its canvas and the canvas handed to the compositor again, most of a phone's main
+thread. A glide painted the whole map again every frame, some 280 ms each on the slowed phone, so it ran at 4 to 5
+frames a second. Most of a paint was the towns' lights, three circles each.
+
+**What changed** (`web/src/map/IntelMap.tsx`, `map.css`, `landing/LandingMap.tsx`):
+- The map is a canvas painted only when what it shows changes. While the camera glides, is dragged or zoomed, the
+  painted map is moved and scaled by the compositor, and painted again once it settles, or sooner where it no longer
+  covers the board or is more than 1.5 times the size it was painted at (at most every 120 ms; a glide out is
+  painted where it is going, so it stays covered). Frames are asked for only while the camera moves.
+- A new job's flight from the pipeline, its rings, core and words, and the pointer's crosshairs are elements of
+  their own, animated by the compositor and removed when their last animation ends: nothing paints the map again
+  for them. The scan down the board is a CSS animation. Their timings are `map.css`'s alone.
+- A light is copied from a sheet drawn once, not drawn as circles. Each layer of light is put together on its own
+  and laid over the map once, as the one path a layer was, so the lights look as they did (a crop of the old and
+  the new: mean colour within 2/255); a body and its core are one copy, so a town is two.
+- The landing page starts the map once the page has opened and the browser is idle (`requestIdleCallback`, at the
+  latest 1.5 s; Safari, which has none, after 1.5 s). Behind the hero the map stands still: no rings, no scan; they
+  start when it has risen. Each part of it is faded on its own and not the map whole: a faded group is drawn apart
+  first, again every frame anything in it moves.
+- `cover`, a prop nothing set since e1132b4, is gone. The pipeline and the map share one `tell` (the decrypting
+  words).
+
+**Measured**: the last commit's build and this one, run alternately three times each; medians of the main thread
+and the compositor (ms busy a second), frames a second and blocking (ms of tasks past 50 ms).
+
+| | main | compositor | fps | blocking |
+|---|---|---|---|---|
+| phone, landing behind the hero | 403 → 137 | 200 → 157 | 60 → 60 | 0 → 0 |
+| phone, scrolling through the map | 434 → 178 | 193 → 161 | 60 → 60 | 0 → 0 |
+| phone, landing opening | 615 → 430 | 171 → 152 | 46 → 46 | 615 → 592 |
+| phone, the risen map | 854 → 581 | 348 → 535 | 60 → 60 | 0 → 0 |
+| phone, map page open | 670 → 504 | 89 → 90 | 50 → 51 | 434 → 397 |
+| phone, map page idle | 812 → 690 | 109 → 126 | 60 → 60 | 0 → 0 |
+| phone, a glide to a country and back | 1,046 → 876 | 86 → 112 | 5 → 35 | 3,374 → 1,245 |
+| laptop, landing behind the hero | 216 → 42 | 586 → 539 | 60 → 60 | 0 → 0 |
+| laptop, scrolling through the map | 381 → 283 | 767 → 767 | 52 → 49 | 120 → 106 |
+| laptop, the risen map | 347 → 131 | 967 → 923 | 46 → 46 | 0 → 0 |
+| laptop, map page idle | 434 → 257 | 477 → 510 | 60 → 60 | 0 → 0 |
+| laptop, a glide to a country and back | 756 → 409 | 432 → 473 | 36 → 54 | 483 → 195 |
+
+What did not move, or moved the wrong way: the compositor on the phone's risen map (348 → 535 ms a second, at 60
+frames either way), now doing the rings and the scan that the main thread did; the laptop's risen map, at 46 frames
+both ways, its compositor near full in this machine's headless renderer, which has no GPU (real GPUs were not
+measured); the phone's first paint (LCP 520 → 532 ms). A paint is still some 300 ms on the slowed phone and 80 on
+the laptop, most of it some 10,000 copies; the paints in a glide are why the phone's is 35 frames and not 60. Tried
+and dropped: the sheet as an `ImageBitmap` (185 ms of copies against 191), the scan behind the hero (most of the
+compositor's work there, barely seen at 22%).
+
+`test_the_map_draws_every_job_and_lists_a_places` now also asks that the drawn map, with nothing on it moving, asks
+the browser for no more frames: it fails on the last commit (the frames never stop) and passes now.
+
 ## 2026-12-06 — The site speaks to the reader informally: Hungarian "te"
 
 The owner, the same day: "lets make it informal instead, that sounds much better". Every Hungarian word the site

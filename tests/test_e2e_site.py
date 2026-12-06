@@ -4089,10 +4089,21 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
 def test_the_map_draws_every_job_and_lists_a_places(site, capsys):
     """The map (owner, 2026-12-05): the world drawn from its outlines, every job counted, Europe's
     listed beside it as the map opens, a search narrowing them, a job opened with its way to apply, and the
-    crumbs out to the whole world."""
+    crumbs out to the whole world. Drawn, with nothing on it moving, it asks the browser for no more frames:
+    it drew every frame whatever, most of a phone's main thread (2026-12-06)."""
     base, _, _ = site
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)
+        page.add_init_script("""{
+            const ask = requestAnimationFrame.bind(window), drop = cancelAnimationFrame.bind(window);
+            const waiting = window.__waiting = new Set();
+            window.requestAnimationFrame = (run) => {
+                const id = ask((now) => { waiting.delete(id); run(now); });
+                waiting.add(id);
+                return id;
+            };
+            window.cancelAnimationFrame = (id) => { waiting.delete(id); drop(id); };
+        }""")
         page.goto(f"{base}/map")
         europe = page.get_by_role("region", name="Europe")
         listed = europe.locator(".map-job strong")
@@ -4100,12 +4111,13 @@ def test_the_map_draws_every_job_and_lists_a_places(site, capsys):
         expect(page.locator(".map-total strong")).to_have_text(str(len(TITLES)))
         # The outlines came as the map's data, not as the page, and were drawn.
         page.wait_for_function("""() => {
-            const map = document.querySelector(".intel-map");
+            const map = document.querySelector(".intel-map canvas");
             if (!map?.width) return false;
             const pixels = map.getContext("2d").getImageData(0, 0, map.width, map.height).data;
             for (let at = 3; at < pixels.length; at += 4) if (pixels[at]) return true;
             return false;
         }""")
+        page.wait_for_function("() => window.__waiting.size === 0", polling=100, timeout=5000)
 
         page.get_by_label("Search job titles").fill("nurse")
         expect(listed).to_have_text(["Registered Nurse"])
@@ -4147,11 +4159,12 @@ def test_the_token_in_an_emailed_link_is_never_part_of_a_request(site, capsys):
         browser.close()
 
 
-def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_somebody_signed_in_is_not(site, capsys):
+def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_for_no_job(site, capsys):
     """The landing page came in the one file everybody downloads (owner, 2026-11-21: "we can make the landing
     page its own file"). A visitor's browser asks for it from the page itself, before the site's script has
     run, so it costs no round trip (measured: 3.04 s either way on a slow connection); somebody signed in is
-    never sent it."""
+    never sent it. Its map is a picture (owner, 2026-12-06: "not including the backend jobs being displayed"):
+    drawn from the outlines, it asks for no job and no count, which it did for every visitor."""
     base, _, _ = site
 
     def scripts(page) -> list[str]:
@@ -4174,6 +4187,9 @@ def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_somebody_signe
         named = visitor.locator('meta[name="landing"]').get_attribute("content")
         assert named and asked.index(named) < asked.index("/dashboard"), "asked before the site's script ran"
         assert asked.count(named) == 1
+        expect(visitor.locator(".lp-board .intel-map")).to_be_attached()
+        assert "/map/world" in asked, "the premise: the map's outlines were asked for"
+        assert not {"/map", "/map/pings"} & set(asked)
         browser.close()
 
 

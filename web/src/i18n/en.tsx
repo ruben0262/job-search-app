@@ -991,7 +991,6 @@ export const en = {
     },
     map: {
       title: "Every new job, the moment it lands.",
-      count: (total: ReactNode) => <><strong>{total}</strong> jobs on the map, and every new one as it's found.</>,
     },
   },
 

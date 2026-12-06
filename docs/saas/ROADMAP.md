@@ -4238,9 +4238,24 @@ work, or opening and closing sessions faster, would help):
     "Map" in the app (the whole page with panels over it, a phone's map on top and its list under it, a tab of its
     own on a phone's bar), and on the landing page behind the hero, risen in its own section and gone after it; a
     made-up pipeline, the purple on a dark board. That night: every job a Jobs page can show, each at its town of
-    1,000 people and more, the count kept a harvest run, no letters falling, smaller lights. For the owner:
-    - **The landing page's lines** ("Every new job, the moment it lands." and "{n} jobs on the map, and every new
-      one as it's found.") are yours to change.
+    1,000 people and more, the count kept a harvest run, no letters falling, smaller lights. 2026-12-06, made light
+    (owner: "smooth on the landing page for all devices ... inside the app we aliso need to make it light"; CHANGELOG):
+    painted only when it changes, moved by the compositor while it glides, new jobs as elements of their own; a glide
+    on a slowed phone 5 → 35 frames a second. Then (owner: "not including the backend jobs being disaplyed its just a
+    simple animation ... page it, or do something to stop the lag"; CHANGELOG): the landing page's map a picture that
+    asks for no job, the app's towns one light a 4-pixel square, 12 jobs a look; a glide on the slowed phone 42 frames
+    a second, the risen landing a third of the main thread it was. For the owner:
+    - **Behind the hero the map now stands still** (no rings, no scan; they start once it has risen): faint there,
+      they were most of the work the page did while the hero is read. Yours to put back.
+    - **A glide on a slow phone is 42 frames a second, not 60**: its paints are still its long tasks.
+      Painting it off the main thread (a worker's `OffscreenCanvas`) would take that away, at the cost of a second
+      copy of the outlines and a message for every change; not done without your say.
+    - **The landing page's line** ("Every new job, the moment it lands.") is yours to change; the count under it
+      went with the jobs. The lights landing under it are made up, and nothing beside them says so: the page names
+      no number and no job by them.
+    - **The map's data is still open to anybody**: `/map` and `/map/pings` (every town's count, the newest jobs'
+      titles and towns) answer without a sign-in, and only the app's map, signed in, reads them now. Signed-in only
+      would close them to anybody copying them; not done without your say.
     - **A search on the map has no limit per visitor** and is counted as asked, some 2.7 s over 700,000 jobs. The
       map without one is a stored row (2 to 3 ms). A `rate_limit` on `?q=` if it is used much.
     - **What still has no town**: 7,165 of the dev copy's 43,429 open jobs name a country and no town: "Hungary"

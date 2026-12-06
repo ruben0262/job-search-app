@@ -176,7 +176,7 @@ export function MapPage({ starter }: { starter: boolean }) {
         </div>
         <div className="map-ops" data-panel>
           <Pipeline handle={pipe} onPlot={(ping, from) => {
-            map.current?.plot(ping, from);
+            map.current?.plot(ping, called(ping), from);
             setLog((last) => [ping, ...last].slice(0, 5));
           }} />
           <ol className="map-log" aria-label={t.map.justFound}>

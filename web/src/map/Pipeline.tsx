@@ -5,7 +5,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
 import { t } from "../i18n";
-import { scramble } from "./IntelMap";
+import { tell } from "./IntelMap";
 import type { Ping } from "./live";
 
 export type PipeHandle = { add: (ping: Ping) => void };
@@ -74,19 +74,6 @@ export function Pipeline({ handle, onPlot }: {
     return () => all.forEach((timer) => clearTimeout(timer));
   }, []);
   const end = () => stages.current[STAGES.length - 1]?.getBoundingClientRect() ?? new DOMRect();
-  /** Words into a stage's line, in random letters settling as they are decrypted. */
-  const tell = (where: HTMLElement, text: string) => {
-    const start = performance.now();
-    const timer = window.setInterval(() => {
-      const done = (performance.now() - start) / 420;
-      where.textContent = scramble(text, done);
-      if (done >= 1) {
-        clearInterval(timer);
-        timers.current.delete(timer);
-      }
-    }, 50);
-    timers.current.add(timer);
-  };
 
   useImperativeHandle(handle, () => ({
     add(ping) {
@@ -103,7 +90,7 @@ export function Pipeline({ handle, onPlot }: {
           stages.current[at]?.animate([{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(2.6)" }],
                                       { duration: 700, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
           const where = said.current[at];
-          if (where) tell(where, says(ping));
+          if (where) tell(where, says(ping), timers.current);
         }, AT[at]! * RUN);
         timers.current.add(timer);
       });
