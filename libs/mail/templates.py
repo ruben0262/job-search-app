@@ -13,10 +13,6 @@ from datetime import timedelta
 from html import escape
 from itertools import groupby
 
-VERIFY_SUBJECT = "Confirm your email"
-RESET_SUBJECT = "Reset your password"
-EXISTING_SUBJECT = "You already have an account"
-
 BRAND = "Mahoraga"
 # The site's purple (`web/src/styles.css`, `--accent`), white on it 5:1.
 ACCENT = "#8b3dff"
@@ -26,12 +22,102 @@ LINE = "#e7e7ec"
 EMAIL_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 _FOOTER = f"{BRAND} · The job search that runs itself"
 
+# The emails that sign a person up, in the language of the page they asked from (owner, 2026-12-05: everything
+# else the platform writes to people stays English), formal as the site is. Each language has every word.
+_SAID: dict[str, dict[str, str]] = {
+    "en": {
+        "hi": "Hi,",
+        "or_open": "Or open this link:",
+        "footer": _FOOTER,
+        "verify_subject": "Confirm your email",
+        "verify_text": "Confirm this address to finish setting up your {brand} account:",
+        "verify_preview": "One tap to finish setting up your {brand} account.",
+        "verify_body": ("Tap the button to confirm this address and finish setting up your {brand} "
+                        "account."),
+        "verify_button": "Confirm my email",
+        "once": "The link works once and expires in {lasts}.",
+        "verify_not_you": ("If you did not sign up, ignore this — nothing was created that you need to "
+                           "undo."),
+        "verify_small": ("The link works once and expires in {lasts}. If you didn't sign up, ignore this "
+                         "email: nothing was created that you need to undo."),
+        "reset_subject": "Reset your password",
+        "reset_text": "Someone asked to reset the password for this account:",
+        "reset_not_you": ("If that was not you, ignore this. Your password has not changed, and nobody "
+                          "can change it without\nthis link."),
+        "reset_preview": "Choose a new password for your account.",
+        "reset_body": ("Someone asked to reset the password for your {brand} account. If it was you, "
+                       "choose a new one:"),
+        "reset_button": "Choose a new password",
+        "reset_small": ("The link works once and expires in {lasts}. If it wasn't you, ignore this email: "
+                        "your password hasn't changed, and nobody can change it without this link."),
+        "existing_subject": "You already have an account",
+        "existing_text": ("Someone asked to sign up with this address, and it already has a {brand} "
+                          "account. Sign in here:"),
+        "existing_forgot_text": ("Forgot your password? Choose a new one (the link works once and expires "
+                                 "in {lasts}):"),
+        "existing_not_you": "If that was not you, ignore this. Nothing has changed.",
+        "existing_preview": "This address already has a {brand} account. Sign in.",
+        "existing_body": ("Someone asked to sign up with this address, and it already has a {brand} "
+                          "account. Sign in with your password:"),
+        "existing_button": "Sign in",
+        "existing_forgot": 'Forgot your password? <a href="{reset}">Choose a new one</a>.',
+        "existing_small": ("The password link works once and expires in {lasts}. If it wasn't you, ignore "
+                           "this email: nothing has changed."),
+    },
+    "hu": {
+        "hi": "Üdvözöljük!",
+        "or_open": "Vagy nyissa meg ezt a linket:",
+        "footer": f"{BRAND} · Az álláskeresés, amely magától működik",
+        "verify_subject": "Erősítse meg e-mail-címét",
+        "verify_text": "Erősítse meg ezt a címet, hogy befejezze {brand}-fiókja beállítását:",
+        "verify_preview": "Egy koppintással befejezheti {brand}-fiókja beállítását.",
+        "verify_body": ("Koppintson a gombra, hogy megerősítse ezt a címet, és befejezze {brand}-fiókja "
+                        "beállítását."),
+        "verify_button": "E-mail-cím megerősítése",
+        "once": "A link egyszer használható, és {lasts} múlva lejár.",
+        "verify_not_you": ("Ha nem Ön regisztrált, hagyja figyelmen kívül ezt az e-mailt: semmi olyan nem "
+                           "jött létre, amit vissza kellene vonnia."),
+        "verify_small": ("A link egyszer használható, és {lasts} múlva lejár. Ha nem Ön regisztrált, "
+                         "hagyja figyelmen kívül ezt az e-mailt: semmi olyan nem jött létre, amit vissza "
+                         "kellene vonnia."),
+        "reset_subject": "Új jelszó beállítása",
+        "reset_text": "Valaki új jelszót kért ehhez a fiókhoz:",
+        "reset_not_you": ("Ha nem Ön kérte, hagyja figyelmen kívül ezt az e-mailt. Jelszava nem "
+                          "változott, és e link nélkül\nsenki sem változtathatja meg."),
+        "reset_preview": "Válasszon új jelszót a fiókjához.",
+        "reset_body": "Valaki új jelszót kért {brand}-fiókjához. Ha Ön volt, válasszon újat:",
+        "reset_button": "Új jelszó választása",
+        "reset_small": ("A link egyszer használható, és {lasts} múlva lejár. Ha nem Ön kérte, hagyja "
+                        "figyelmen kívül ezt az e-mailt: jelszava nem változott, és e link nélkül senki "
+                        "sem változtathatja meg."),
+        "existing_subject": "Már van fiókja",
+        "existing_text": ("Valaki ezzel a címmel próbált regisztrálni, de ehhez már tartozik "
+                          "{brand}-fiók. Itt jelentkezhet be:"),
+        "existing_forgot_text": ("Elfelejtette jelszavát? Válasszon újat (a link egyszer használható, és "
+                                 "{lasts} múlva lejár):"),
+        "existing_not_you": "Ha nem Ön volt, hagyja figyelmen kívül ezt az e-mailt. Semmi sem változott.",
+        "existing_preview": "Ehhez a címhez már tartozik {brand}-fiók. Jelentkezzen be.",
+        "existing_body": ("Valaki ezzel a címmel próbált regisztrálni, de ehhez már tartozik "
+                          "{brand}-fiók. Jelentkezzen be jelszavával:"),
+        "existing_button": "Bejelentkezés",
+        "existing_forgot": 'Elfelejtette jelszavát? <a href="{reset}">Válasszon újat</a>.',
+        "existing_small": ("A jelszóhoz tartozó link egyszer használható, és {lasts} múlva lejár. Ha nem "
+                           "Ön volt, hagyja figyelmen kívül ezt az e-mailt: semmi sem változott."),
+    },
+}
 
-def _lasts(ttl: timedelta) -> str:
+
+def _words(language: str) -> dict[str, str]:
+    return _SAID.get(language, _SAID["en"])
+
+
+def _lasts(ttl: timedelta, language: str = "en") -> str:
     """"24 hours", "an hour": how long a link works, from the token's own lifetime (`libs.auth.tokens`), which
     the caller passes: imported here, `libs.auth` brought its password hashing into the notifier's image,
     which sends the daily email and does not install it."""
     hours = round(ttl.total_seconds() / 3600)
+    if language == "hu":
+        return "egy óra" if hours == 1 else f"{hours} óra"
     return "an hour" if hours == 1 else f"{hours} hours"
 
 
@@ -45,8 +131,8 @@ def _button(label: str, url: str) -> str:
             f"</td></tr></table>")
 
 
-def _link_in_full(url: str) -> str:
-    return (f'<p style="margin:16px 0 0;color:{MUTED};font:13px/1.5 {EMAIL_FONT}">Or open this link:<br>'
+def _link_in_full(url: str, said: str = "Or open this link:") -> str:
+    return (f'<p style="margin:16px 0 0;color:{MUTED};font:13px/1.5 {EMAIL_FONT}">{escape(said)}<br>'
             f'<a href="{escape(url)}" style="color:{ACCENT};word-break:break-all">{escape(url)}</a></p>')
 
 
@@ -59,7 +145,7 @@ def _small(text: str) -> str:
             f'font:13px/1.6 {EMAIL_FONT}">{text}</p>')
 
 
-def _page(*, preview: str, heading: str, body: str, footer: str) -> str:
+def _page(*, preview: str, heading: str, body: str, footer: str, language: str = "en") -> str:
     """One email: the name at the top, a white card with the heading and what it says, a small footer."""
     dot = (f'<span style="display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:50%;'
            f'background:{ACCENT}"></span>')
@@ -68,7 +154,7 @@ def _page(*, preview: str, heading: str, body: str, footer: str) -> str:
     foot = f'style="padding:20px 8px 0;color:{MUTED};font:12px/1.6 {EMAIL_FONT};text-align:center"'
     return f"""\
 <!doctype html>
-<html lang="en">
+<html lang="{language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -96,87 +182,82 @@ def _page(*, preview: str, heading: str, body: str, footer: str) -> str:
 
 # ── the emails ──────────────────────────────────────────────────────────────────────────────────
 
-def verification_email(url: str, ttl: timedelta) -> tuple[str, str, str]:
+def verification_email(url: str, ttl: timedelta, language: str = "en") -> tuple[str, str, str]:
     """Subject, text and HTML of the email that confirms a new account's address, its link working `ttl`."""
-    lasts = _lasts(ttl)
+    w, lasts = _words(language), _lasts(ttl, language)
     text = f"""\
-Hi,
+{w["hi"]}
 
-Confirm this address to finish setting up your {BRAND} account:
+{w["verify_text"].format(brand=BRAND)}
 
   {url}
 
-The link works once and expires in {lasts}.
+{w["once"].format(lasts=lasts)}
 
-If you did not sign up, ignore this — nothing was created that you need to undo.
+{w["verify_not_you"]}
 """
     html = _page(
-        preview=f"One tap to finish setting up your {BRAND} account.",
-        heading="Confirm your email",
-        body=(_para(f"Tap the button to confirm this address and finish setting up your {BRAND} account.")
-              + _button("Confirm my email", url) + _link_in_full(url)
-              + _small(f"The link works once and expires in {lasts}. If you didn't sign up, ignore this "
-                       "email: nothing was created that you need to undo.")),
-        footer=_FOOTER)
-    return VERIFY_SUBJECT, text, html
+        preview=w["verify_preview"].format(brand=BRAND),
+        heading=w["verify_subject"],
+        body=(_para(w["verify_body"].format(brand=BRAND))
+              + _button(w["verify_button"], url) + _link_in_full(url, w["or_open"])
+              + _small(w["verify_small"].format(lasts=lasts))),
+        footer=w["footer"], language=language)
+    return w["verify_subject"], text, html
 
 
-def reset_email(url: str, ttl: timedelta) -> tuple[str, str, str]:
+def reset_email(url: str, ttl: timedelta, language: str = "en") -> tuple[str, str, str]:
     """Subject, text and HTML of the email that resets a password, its link working `ttl`."""
-    lasts = _lasts(ttl)
+    w, lasts = _words(language), _lasts(ttl, language)
     text = f"""\
-Hi,
+{w["hi"]}
 
-Someone asked to reset the password for this account:
+{w["reset_text"]}
 
   {url}
 
-The link works once and expires in {lasts}.
+{w["once"].format(lasts=lasts)}
 
-If that was not you, ignore this. Your password has not changed, and nobody can change it without
-this link.
+{w["reset_not_you"]}
 """
     html = _page(
-        preview="Choose a new password for your account.",
-        heading="Reset your password",
-        body=(_para(f"Someone asked to reset the password for your {BRAND} account. If it was you, "
-                    "choose a new one:")
-              + _button("Choose a new password", url) + _link_in_full(url)
-              + _small(f"The link works once and expires in {lasts}. If it wasn't you, ignore this "
-                       "email: your password hasn't changed, and nobody can change it without this link.")),
-        footer=_FOOTER)
-    return RESET_SUBJECT, text, html
+        preview=w["reset_preview"],
+        heading=w["reset_subject"],
+        body=(_para(w["reset_body"].format(brand=BRAND))
+              + _button(w["reset_button"], url) + _link_in_full(url, w["or_open"])
+              + _small(w["reset_small"].format(lasts=lasts))),
+        footer=w["footer"], language=language)
+    return w["reset_subject"], text, html
 
 
-def existing_account_email(sign_in: str, reset: str, ttl: timedelta) -> tuple[str, str, str]:
+def existing_account_email(sign_in: str, reset: str, ttl: timedelta,
+                           language: str = "en") -> tuple[str, str, str]:
     """Subject, text and HTML of the email to an address that asked to sign up, or for a new confirmation
     link, and already has an account: the way in, and a new password with the `reset` link (working `ttl`).
     The page says the same to everybody, so this email is the only place that tells them."""
-    lasts = _lasts(ttl)
+    w, lasts = _words(language), _lasts(ttl, language)
     text = f"""\
-Hi,
+{w["hi"]}
 
-Someone asked to sign up with this address, and it already has a {BRAND} account. Sign in here:
+{w["existing_text"].format(brand=BRAND)}
 
   {sign_in}
 
-Forgot your password? Choose a new one (the link works once and expires in {lasts}):
+{w["existing_forgot_text"].format(lasts=lasts)}
 
   {reset}
 
-If that was not you, ignore this. Nothing has changed.
+{w["existing_not_you"]}
 """
     html = _page(
-        preview=f"This address already has a {BRAND} account. Sign in.",
-        heading="You already have an account",
-        body=(_para(f"Someone asked to sign up with this address, and it already has a {BRAND} account. "
-                    "Sign in with your password:")
-              + _button("Sign in", sign_in)
-              + _para(f'Forgot your password? <a href="{escape(reset)}">Choose a new one</a>.')
-              + _small(f"The password link works once and expires in {lasts}. If it wasn't you, ignore this "
-                       "email: nothing has changed.")),
-        footer=_FOOTER)
-    return EXISTING_SUBJECT, text, html
+        preview=w["existing_preview"].format(brand=BRAND),
+        heading=w["existing_subject"],
+        body=(_para(w["existing_body"].format(brand=BRAND))
+              + _button(w["existing_button"], sign_in)
+              + _para(w["existing_forgot"].format(reset=escape(reset)))
+              + _small(w["existing_small"].format(lasts=lasts))),
+        footer=w["footer"], language=language)
+    return w["existing_subject"], text, html
 
 
 @dataclass(frozen=True)

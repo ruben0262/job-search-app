@@ -2,6 +2,8 @@
 import { useSyncExternalStore, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { t } from "./i18n";
+
 const KEY = "theme";
 type Choice = "light" | "dark";
 
@@ -67,8 +69,8 @@ export function ThemeToggle() {
       type="button"
       className="theme-toggle"
       // Both labels exist because the icon alone is ambiguous to a screen reader.
-      aria-label={`Switch to ${next} mode`}
-      title={`Switch to ${next} mode`}
+      aria-label={t.app.switchTo(next === "dark")}
+      title={t.app.switchTo(next === "dark")}
       onClick={toggle}
     >
       {choice === "dark" ? <Sun /> : <Moon />}

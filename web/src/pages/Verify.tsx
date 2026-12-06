@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError, api } from "../api";
+import { t } from "../i18n";
 import { AuthShell, ResendLink, planAsked } from "./SignIn";
 import { go } from "../route";
 
@@ -16,7 +17,7 @@ export function Verify({ onDone }: { onDone: () => void | Promise<void> }) {
     requested.current = true;
     const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
     if (!token) {
-      setFailed("That link is missing its token. Try the one in your email again.");
+      setFailed(t.auth.missingToken);
       return;
     }
     void api
@@ -29,27 +30,27 @@ export function Verify({ onDone }: { onDone: () => void | Promise<void> }) {
         go(planAsked() === "free" ? "/" : `/?plan=${planAsked()}`, true);
       })
       .catch((error: unknown) => {
-        setFailed(error instanceof ApiError ? error.detail : "That link did not work.");
+        setFailed(error instanceof ApiError ? error.detail : t.auth.linkFailed);
       });
   }, [onDone]);
 
   if (failed === null) {
     return (
-      <AuthShell title="Confirming…">
-        <p className="muted">Checking your link.</p>
+      <AuthShell title={t.auth.confirming}>
+        <p className="muted">{t.auth.checkingLink}</p>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell title="That link did not work">
+    <AuthShell title={t.auth.linkFailedTitle}>
       <p className="muted" style={{ marginBottom: "1.75rem" }}>
         {failed}
       </p>
       <ResendLink email="" plan={planAsked()} />
       {/* A link opened after the address was confirmed is spent, and the way in is signing in. */}
       <p className="facts" style={{ marginTop: "1.75rem" }}>
-        Already confirmed your email? <a href="/signin">Sign in</a>
+        {t.auth.alreadyConfirmed}<a href="/signin">{t.auth.signIn}</a>
       </p>
     </AuthShell>
   );

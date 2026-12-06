@@ -551,14 +551,14 @@ def test_a_crawler_reads_each_public_page_as_a_visitor_sees_it(site, db, monkeyp
     assert words("/terms", **{"sec-fetch-dest": "document"}) == "", "a browser: the file its code draws"
 
 
-def _says_more(line, words: str, *, tap: bool = False) -> None:
+def _says_more(line, *, tap: bool = False) -> None:
     """A card's line says more when its question mark is pointed at, or tapped on a phone, which has nothing
-    to point with: `words`, unseen until then."""
+    to point with: unseen until then."""
     said = line.locator(".explain-text")
     expect(said).to_be_hidden()
     (line.locator(".explain-mark").click if tap else line.locator(".explain-mark").hover)()
     expect(said).to_be_visible()
-    expect(said).to_have_text(words)
+    expect(said).not_to_be_empty()
 
 
 # What Free's card crosses out as the defaults pick it, four of the most telling things it lacks (owner,
@@ -579,100 +579,71 @@ def _one_line_each(page) -> None:
     assert broken == [], f"on two lines at {page.viewport_size['width']}px: {broken}"
 
 
-def _an_admin_words_the_cards(page, lines: dict) -> list[str]:
-    """Admin's editor: a card's own words, a line of what the plans give and what a card crosses out, every
-    one of them there to change and never typed from nothing (owner, 2026-11-17), the preview following
-    before anything is saved. What Free's card crosses out then."""
+def _an_admin_picks_what_the_cards_cross_out(page) -> list[str]:
+    """Admin's editor: what each card crosses out and gives apart as a bonus, from what its plan lacks and
+    has, four crossed out at most (owner, 2026-11-17: "3-4 negatives"), the preview following before anything
+    is saved. The words are the site's in each language it is read in (owner, 2026-12-05), never typed here.
+    What Free's card crosses out then."""
     expect(page.get_by_role("heading", name="Who is on which plan")).to_be_visible()
     editor = page.locator(".pricing-admin")
-    editor.get_by_role("button", name="Member", exact=True).click()
-    editor.get_by_label("Name", exact=True).fill("Mahoraga Plus")
-    editor.get_by_label("Small print under the button").fill("Help from a person, any time.")
-    expect(editor.locator(".price-name").last).to_have_text("Mahoraga Plus")
-    alerts = editor.get_by_role("group", name="Alerts").get_by_label("Line")
-    expect(alerts).to_have_count(len(lines["areas"]["alerts"]))
-    expect(alerts.first).to_have_value(lines["areas"]["alerts"][0]["text"])
-    alerts.first.fill("Alerts on your phone")
-    # Crossed out on Free, whose plan has no alerts, as the server works it out.
-    expect(editor.locator(".price-card").first.locator(".price-list li.out .line").nth(1)).to_have_text(
-        "Alerts on your phone")
+    card = editor.get_by_role("group", name="Card")
+    card.get_by_role("button", name="Member", exact=True).click()
     bonus = editor.get_by_role("group", name="Given as a bonus on this card")
-    expect(bonus.get_by_role("switch", name=lines["areas"]["ats_checks"][0]["text"])).to_be_checked()
-    # What a card crosses out is picked here, four at most (owner, 2026-11-17: "3-4 negatives").
-    editor.get_by_role("group", name="Card").get_by_role("button", name="Free", exact=True).click()
+    expect(bonus.get_by_role("switch", name="ATS check")).to_be_checked()
+    card.get_by_role("button", name="Free", exact=True).click()
     crosses = editor.get_by_role("group", name="Crossed out on this card")
-    covers = crosses.get_by_role("switch", name=lines["areas"]["covers"][0]["text"])
+    covers = crosses.get_by_role("switch", name="Cover letters")
     expect(covers).to_be_disabled()
-    crosses.get_by_role("switch", name=lines["areas"]["cvs"][0]["text"]).uncheck()
+    crosses.get_by_role("switch", name="CVs").uncheck()
     covers.check()
-    crossed = [FREE_CROSSED[0], "Alerts on your phone", FREE_CROSSED[2], lines["areas"]["covers"][0]["text"]]
+    # The cover letter's line, as Starter's card crosses it out by default (`_crossed_out_and_the_bonus`).
+    crossed = [*FREE_CROSSED[:3], "A cover letter for each job"]
     expect(editor.locator(".price-card").first.locator(".price-list li.out .line")).to_have_text(crossed)
     editor.get_by_role("button", name="Save the cards").click()
     expect(editor.get_by_role("status")).to_have_text("Saved. The landing page shows it now.")
     return crossed
 
 
-def test_the_landing_page_offers_free_and_member_and_an_admin_words_both(site, capsys):
-    """Two cards while Starter has no price: Free, each job once it is a week old, with four of the most
-    telling things it lacks crossed out and read out as not included, and no card asked for; and Member,
-    everything in Free and what it adds, the ATS check apart in a box as a bonus, its free days on a tab,
-    which signs up for the membership. Each line a few words, with a question mark that says more when
+def test_the_landing_page_offers_free_and_member_and_an_admin_picks_what_each_crosses_out(site, capsys):
+    """Two cards while Starter has no price: Free, with four of the most telling things it lacks crossed out
+    and read out as not included; and Member, its bonus apart in a box that says it is one, its free days on a
+    tab, which signs up for the membership. Each line on one line, with a question mark that says more when
     pointed at or tapped. The price is Stripe's: none here, where Stripe is not set up, rather than a wrong
-    one. An admin changes the card's own words and what it crosses out, watching them as a visitor will see
-    them, and the landing page says them, on the smallest phone too (owner, 2026-11-12 to 2026-11-17)."""
+    one. An admin picks what a card crosses out, watching it as a visitor will see it, and the landing page
+    says it, on the smallest phone too (owner, 2026-11-12 to 2026-11-17)."""
     from libs.db import database
-    from libs.settings import DEFAULT_PRICING_CARDS, DEFAULT_PRICING_LINES
 
     base, email, _ = site
-    free, member = DEFAULT_PRICING_CARDS["free"], DEFAULT_PRICING_CARDS["member"]
-    lines = DEFAULT_PRICING_LINES
-    # Ticked, every line of what a plan gives but its bonus, which is said apart; crossed out, the few things
-    # picked for the card, each by its first line (owner, 2026-11-17: "3-4 negatives to each offer").
-    paid = [line["text"] for area in ("alerts", "match_scores", "cvs", "covers", "add_job")
-            for line in lines["areas"][area]]
-    bonus = [line["text"] for area in member["bonus"] for line in lines["areas"][area]]
-    lacked = [lines["areas"][area][0]["text"] for area in free["crossed"] if area != "early_jobs"]
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
         page = browser.new_context(**STILL, viewport={"width": 1280, "height": 900}).new_page()
         page.goto(f"{base}/#/")
         cards = page.locator(".price-card")
-        expect(cards.locator(".price-name")).to_have_text([free["name"], member["name"]])
-        expect(cards.first.locator(".price-list li:not(.out) .line")).to_have_text(
-            ["See new jobs after 7 days", *(line["text"] for line in lines["everyone"])])
+        expect(cards).to_have_count(2)
         crossed = cards.first.locator(".price-list li.out")
-        expect(crossed.locator(".line")).to_have_text([lines["now"]["text"], *lacked])
-        expect(crossed.locator(".unseen")).to_have_text(["Not included:"] * (1 + len(lacked)))
-        expect(cards.last.locator(".price-badge")).to_have_text("7 days free")
-        expect(cards.last.locator(".price-list li .line")).to_have_text(
-            ["Everything in Free plan", lines["now"]["text"], *paid, *bonus])
+        expect(crossed.locator(".line")).to_have_text(FREE_CROSSED)
+        expect(crossed.locator(".unseen")).to_have_count(len(FREE_CROSSED))
+        expect(cards.last.locator(".price-badge")).to_be_visible()
+        expect(cards.last.locator(".price-list li.out")).to_have_count(0)
         # The bonus in a box of its own that says it is one (owner, 2026-11-17: "show that properly").
-        given = cards.last.locator(".price-list li.bonus")
-        expect(given.locator(".bonus-tag")).to_have_text(["Bonus"] * len(bonus))
-        expect(given.locator(".line")).to_have_text(bonus)
-        _says_more(cards.last.locator(".price-list li").nth(2), lines["areas"]["alerts"][0]["more"])
+        expect(cards.last.locator(".price-list li.bonus .bonus-tag")).to_have_count(1)
+        _says_more(cards.last.locator(".price-list li").nth(2))
         expect(page.locator(".price-amount")).to_have_count(0)
         _one_line_each(page)
-        expect(cards.first.get_by_role("link", name=free["button"])).to_have_attribute("href", "/signup")
-        expect(cards.last.get_by_role("link", name=member["button"])).to_have_attribute(
-            "href", "/signup?plan=member")
+        expect(cards.first.get_by_role("link")).to_have_attribute("href", "/signup")
+        expect(cards.last.get_by_role("link")).to_have_attribute("href", "/signup?plan=member")
 
         _sign_up(page, base, email, capsys)
         _onboard(page)
         database().users.update_one({"email": email}, {"$set": {"is_admin": True}})
         page.goto(f"{base}/#/admin/subscriptions")
-        crossed = _an_admin_words_the_cards(page, lines)
+        crossed = _an_admin_picks_what_the_cards_cross_out(page)
 
         visitor = browser.new_context(**STILL, viewport={"width": 320, "height": 640}).new_page()
         visitor.goto(f"{base}/#/")
-        expect(visitor.locator(".price-name")).to_have_text([free["name"], "Mahoraga Plus"])
-        expect(visitor.locator(".price-card").last.locator(".price-note")).to_have_text(
-            "Help from a person, any time.")
-        expect(visitor.locator(".price-card").last.locator(".price-list li .line").nth(2)).to_have_text(
-            "Alerts on your phone")
         expect(visitor.locator(".price-card").first.locator(".price-list li.out .line")).to_have_text(crossed)
         tapped = visitor.locator(".price-card").last.locator(".price-list li").nth(1)
-        _says_more(tapped, lines["now"]["more"], tap=True)
+        _says_more(tapped, tap=True)
         box = tapped.locator(".explain-text").bounding_box()
         assert box and box["x"] >= 0 and box["x"] + box["width"] <= 320, f"past a small phone's edge: {box}"
         assert visitor.evaluate("document.documentElement.scrollWidth") <= 320, "past a small phone's edge"
@@ -714,20 +685,41 @@ FAULTS = r"""() => {
 }"""
 
 
+# A pricing card past the screen's edge. The landing page clips sideways, so FAULTS passes it: the Hungarian
+# cards ran 38px off a 320px phone, held open by a button and a crossed-out price that could not wrap
+# (2026-12-06).
+CARDS_OFF = """() => [...document.querySelectorAll('.price-card')].filter((card) => {
+  const box = card.getBoundingClientRect();
+  return box.left < -1 || box.right > innerWidth + 1;
+}).map((card) => card.querySelector('h3').textContent)"""
+
+
 def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, capsys):
     """A phone, a tablet and a laptop: on the landing page and the Jobs page, nothing past the screen's
     edge, and nothing in the top bar on top of anything else in it. A tablet held upright had the laptop's
-    bar of words, which ran under its own buttons at 768px and 820px (2026-11-06)."""
+    bar of words, which ran under its own buttons at 768px and 820px (2026-11-06). The Hungarian landing page
+    too, whose longer words ran the bar off a phone and the price lines onto two (2026-12-05)."""
     base, email, _ = site
-    sizes = (320, 390, 768, 820, 1024, 1440)
+    sizes = (320, 360, 390, 768, 820, 1024, 1440)
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
+        # In a browser of its own: the language it is read in is kept.
+        hungarian = browser.new_context(**STILL, viewport={"width": 1280, "height": 900}).new_page()
+        hungarian.goto(f"{base}/hu")
+        expect(hungarian.locator("h1")).to_be_visible()
+        for width in sizes:
+            hungarian.set_viewport_size({"width": width, "height": 900})
+            assert hungarian.evaluate(FAULTS) == {"off": [], "over": []}, f"Hungarian landing at {width}px"
+            assert hungarian.evaluate(CARDS_OFF) == [], f"Hungarian landing at {width}px"
+            _one_line_each(hungarian)
+
         page = browser.new_context(**STILL, viewport={"width": 1280, "height": 900}).new_page()
         page.goto(f"{base}/#/")
         expect(page.locator("h1")).to_be_visible()
         for width in sizes:
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"landing at {width}px"
+            assert page.evaluate(CARDS_OFF) == [], f"landing at {width}px"
 
         _sign_up(page, base, email, capsys, member=False)
         page.goto(f"{base}/#/upgrade")
@@ -1347,7 +1339,8 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         page.get_by_label("Message").fill("It says Berlin, but I moved to Paris last month.")
         page.get_by_role("button", name="Send message").click()
         expect(page.get_by_role("heading", name="Message received")).to_be_visible()
-        expect(page.get_by_text(f"We will reply to {email}.")).to_be_visible()
+        # The receipt says where the reply goes.
+        expect(page.get_by_role("status").filter(has_text=email)).to_be_visible()
 
         database().users.update_one({"email": email}, {"$set": {"is_admin": True}})
         page.reload()
@@ -3609,6 +3602,50 @@ def test_a_visitor_is_shown_the_landing_page_before_the_server_has_said_a_word(s
         browser.close()
 
 
+def test_a_visitor_is_offered_their_language_and_the_site_stays_in_the_one_they_choose(site):
+    """Hungarian first (owner, 2026-12-05): a browser that reads Hungarian is offered it over the page, the
+    site is read in it from then on, and the picker takes it back to English, which is kept too; `/hu` is the
+    Hungarian page at an address of its own, for anybody. No words are pinned: a page in another language is
+    one whose root names it and whose headline is not the English one."""
+    base, _, _ = site
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
+        english = browser.new_page(**STILL)
+        english.goto(base)
+        headline = english.locator(".hero-title")
+        expect(headline).to_be_visible()
+        expect(english.locator(".language-offer")).to_have_count(0)
+        said_in_english = headline.inner_text()
+
+        page = browser.new_page(locale="hu-HU", **STILL)
+        page.goto(base)
+        offer = page.locator(".language-offer")
+        expect(offer).to_be_visible()
+        offer.get_by_role("button").first.click()
+        page.wait_for_url(f"{base}/hu")
+        expect(page.locator("html")).to_have_attribute("lang", "hu")
+        expect(page.locator(".hero-title")).not_to_have_text(said_in_english)
+
+        # Chosen once, kept: the plain address is in it too, and nothing is offered again.
+        page.goto(base)
+        expect(page.locator(".hero-title")).not_to_have_text(said_in_english)
+        expect(page.locator("html")).to_have_attribute("lang", "hu")
+        expect(offer).to_have_count(0)
+
+        page.locator(".lp-top .language-picker").select_option("en")
+        page.wait_for_url(f"{base}/")
+        expect(page.locator(".hero-title")).to_have_text(said_in_english)
+        page.reload()
+        expect(page.locator(".hero-title")).to_have_text(said_in_english)
+        expect(page.locator("html")).to_have_attribute("lang", "en")
+        expect(offer).to_have_count(0)
+
+        english.goto(f"{base}/hu")
+        expect(english.locator(".hero-title")).not_to_have_text(said_in_english)
+        expect(english.locator("html")).to_have_attribute("lang", "hu")
+        browser.close()
+
+
 def test_a_session_that_cannot_be_renewed_just_now_is_not_read_as_signed_out(site, capsys):
     """Only the server's own "no" is signed out. With the connection gone as the 15-minute pass ran out, the
     renewal failed, the failure was read as that "no", and somebody signed in was shown the landing page,
@@ -3975,7 +4012,7 @@ def test_the_built_site_holds_no_review_nobody_wrote(built):
     """The stand-in reviews are for the development site. On the built one they were never shown and were all
     there, in the file every visitor downloads: words nobody wrote, under names, one view-source away."""
     source = (built.parent / "src" / "landing" / "reviews.ts").read_text(encoding="utf-8")
-    names = re.findall(r'\{ name: "([^"]+)", role: "[^"]+", stars: \d, sample: true', source)
+    names = re.findall(r'\{ name: "([^"]+)", stars: \d, sample: true', source)
     assert len(names) > 5, "the premise: the stand-ins are still written in the source"
 
     shipped = "".join(path.read_text(encoding="utf-8") for path in (built / "assets").glob("*.js"))

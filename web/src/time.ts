@@ -1,6 +1,8 @@
 /** How this platform says "when". One definition, because two would eventually disagree. */
 import { useSyncExternalStore } from "react";
 
+import { locale, t } from "./i18n";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -21,16 +23,16 @@ export function ago(iso: string | null, now: number = Date.now()): string {
   const at = parse(iso);
   if (!at) return "";
   const elapsed = now - at.getTime();
-  if (elapsed < MINUTE) return "just now";
-  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)}m ago`;
-  if (elapsed < DAY) return `${Math.floor(elapsed / HOUR)}h ago`;
-  if (elapsed < WEEK) return `${Math.floor(elapsed / DAY)}d ago`;
-  if (elapsed < 52 * WEEK) return `${Math.floor(elapsed / WEEK)}w ago`;
-  return at.toLocaleDateString();
+  if (elapsed < MINUTE) return t.time.justNow;
+  if (elapsed < HOUR) return t.time.minutes(Math.floor(elapsed / MINUTE));
+  if (elapsed < DAY) return t.time.hours(Math.floor(elapsed / HOUR));
+  if (elapsed < WEEK) return t.time.days(Math.floor(elapsed / DAY));
+  if (elapsed < 52 * WEEK) return t.time.weeks(Math.floor(elapsed / WEEK));
+  return at.toLocaleDateString(locale);
 }
 
-/** A time as people say it: "24 hours", "3 days". The server words its own the same (`_span`). */
-export const span = (hours: number) => (hours < 48 || hours % 24 ? `${hours} hours` : `${hours / 24} days`);
+/** A time as people say it: "24 hours", "3 days", in the language the page is read in. */
+export const span = t.common.span;
 
 /** A day as a person writes it, "18 November", and the year when it is not this one: for what falls due on
  * a date, like a membership's next payment, rather than what happened a while ago. */
@@ -38,7 +40,7 @@ export function day(iso: string | null): string {
   const at = parse(iso);
   if (!at) return "";
   const year = at.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" as const };
-  return at.toLocaleDateString(undefined, { day: "numeric", month: "long", ...year });
+  return at.toLocaleDateString(locale, { day: "numeric", month: "long", ...year });
 }
 
 // One clock for every "… ago" on screen, so all of them move on together and a page left open stays

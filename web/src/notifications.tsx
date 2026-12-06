@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { type AboutLength, needsMore, nudge } from "./about";
 import { api, type Schema } from "./api";
+import { said, t } from "./i18n";
 import { ago, useNow } from "./time";
 import { BinIcon } from "./ui";
 import { go, useBack } from "./route";
@@ -107,7 +108,7 @@ export function NotificationBell({ about, areas }: {
       <button
         type="button"
         className="bell"
-        aria-label={unread ? `${unread} unread notifications` : "Notifications"}
+        aria-label={unread ? t.bell.unread(unread) : t.bell.label}
         onClick={() => setOpen(!open)}
       >
         <BellIcon />
@@ -115,17 +116,17 @@ export function NotificationBell({ about, areas }: {
       </button>
 
       {open ? (
-        <div className="bell-panel page-in" role="dialog" aria-label="Notifications">
+        <div className="bell-panel page-in" role="dialog" aria-label={t.bell.label}>
           <div className="bell-head">
-            <strong>Notifications</strong>
+            <strong>{t.bell.label}</strong>
             {/* Icons rather than words: two actions side by side as "Mark all read" and "Delete all". */}
             <div className="bell-actions">
               {feed.unread > 0 ? (
                 <button
                   type="button"
                   className="bell-act"
-                  aria-label="Mark all as read"
-                  title="Mark all as read"
+                  aria-label={t.bell.markAll}
+                  title={t.bell.markAll}
                   onClick={() => void markAll()}
                 >
                   <EyeIcon />
@@ -135,8 +136,8 @@ export function NotificationBell({ about, areas }: {
                 <button
                   type="button"
                   className="bell-act danger"
-                  aria-label="Delete all notifications"
-                  title="Delete all"
+                  aria-label={t.bell.deleteAll}
+                  title={t.bell.deleteAllShort}
                   onClick={() => void clearAll()}
                 >
                   <BinIcon />
@@ -151,36 +152,40 @@ export function NotificationBell({ about, areas }: {
                 <a className="bell-item" href="/documents?about" onClick={() => setOpen(false)}>
                   <span className="bell-title">{asking.title}</span>
                   <span className="bell-body">{asking.body}</span>
-                  <span className="bell-go">Write it now</span>
+                  <span className="bell-go">{t.bell.writeNow}</span>
                 </a>
               </div>
             ) : null}
             {feed.notifications.length === 0 ? (
               asking ? null : (
                 <p className="muted small" style={{ padding: "1rem 1.2rem" }}>
-                  Nothing yet. Anything worth knowing about your account lands here.
+                  {t.bell.empty}
                 </p>
               )
             ) : (
-              feed.notifications.map((item) => (
+              feed.notifications.map((item) => {
+                // In this language where it words the event; an alert is its own name and the job it found.
+                const [title, body] = t.bell.events[item.event] ?? [item.title];
                 // A row rather than one button: the dismiss control has to live inside the item.
-                <div key={item.id} className={`bell-row${item.read ? "" : " unread"} ${item.level}`}>
-                  <button type="button" className="bell-item" onClick={() => void openOne(item)}>
-                    <span className="bell-title">{item.title}</span>
-                    {item.body ? <span className="bell-body">{item.body}</span> : null}
-                    <When at={item.created_at} />
-                  </button>
-                  <button
-                    type="button"
-                    className="bell-x"
-                    aria-label={`Dismiss: ${item.title}`}
-                    title="Dismiss"
-                    onClick={(event) => void dismiss(event, item.id)}
-                  >
-                    <XIcon />
-                  </button>
-                </div>
-              ))
+                return (
+                  <div key={item.id} className={`bell-row${item.read ? "" : " unread"} ${item.level}`}>
+                    <button type="button" className="bell-item" onClick={() => void openOne(item)}>
+                      <span className="bell-title">{title}</span>
+                      {body || item.body ? <span className="bell-body">{body ?? said(item.body)}</span> : null}
+                      <When at={item.created_at} />
+                    </button>
+                    <button
+                      type="button"
+                      className="bell-x"
+                      aria-label={t.bell.dismissOne(title)}
+                      title={t.bell.dismiss}
+                      onClick={(event) => void dismiss(event, item.id)}
+                    >
+                      <XIcon />
+                    </button>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

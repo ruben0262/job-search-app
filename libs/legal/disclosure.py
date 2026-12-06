@@ -146,6 +146,8 @@ STORED = (
            kept=span(REFRESH_TTL)),
     Stored(name="theme", kind="Browser storage", by="Mahoraga", purpose="Light or dark, as you chose it.",
            kept="Until you clear it"),
+    Stored(name="language", kind="Browser storage", by="Mahoraga",
+           purpose="The language you read the site in, as you chose it.", kept="Until you clear it"),
     Stored(name="job-marks", kind="Browser storage", by="Mahoraga",
            purpose="A Skip or Mark as applied you pressed while the connection was lost, until it reaches "
                    "us.",

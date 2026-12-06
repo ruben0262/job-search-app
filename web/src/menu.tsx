@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { DiscordSheet } from "./discord";
+import { t } from "./i18n";
 import { DOWN, openInstall } from "./install";
 import { HELP, MORE_ICON, PLACES, TABS } from "./places";
 import { useSocials } from "./socials";
@@ -21,14 +22,7 @@ const CHAT = "M4.5 5.5h15v10h-9l-4.5 3.8v-3.8h-1.5z";
 export const CHEVRON = <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>;
 
 /** What each row of More is for, in a line under its name: a page says what it does. */
-const WHAT: Record<string, string> = {
-  words: "The words that find your jobs",
-  admin: "The site, its sources and its accounts",
-  settings: "Your AI account, plan and password",
-  help: "Quick answers, or write to a person",
-  discord: "Talk with members and the team",
-  app: "New jobs on your lock screen",
-};
+const WHAT = t.menu.what;
 
 export function Menu({ section, admin, applied, asking, asked, onAdmin }: {
   /** The place open: its first word of the address (`App.tsx`). */
@@ -50,7 +44,7 @@ export function Menu({ section, admin, applied, asking, asked, onAdmin }: {
   // More's own: the places off a phone's bar, and the foot.
   const more = [...places.filter(([key]) => !TABS.includes(key)), settings];
   return (
-    <nav className="menu" aria-label="Places">
+    <nav className="menu" aria-label={t.menu.places}>
       <div className="menu-places">
         {places.map((place) => (
           <PlaceLink key={place[0]} place={place} section={section} inMore={!TABS.includes(place[0])}
@@ -73,18 +67,18 @@ export function Menu({ section, admin, applied, asking, asked, onAdmin }: {
       <button type="button" className={[...more, HELP].some(([key]) => key === section) ? "place more-tab on"
         : "place more-tab"} aria-haspopup="dialog" aria-expanded={open === "more"} onClick={() => setOpen("more")}>
         <svg className="place-icon" viewBox="0 0 24 24" aria-hidden="true">{MORE_ICON}</svg>
-        <span className="place-short">More</span>
+        <span className="place-short">{t.menu.more}</span>
       </button>
       {/* Out of the bar, under the page's body: the bar's own rules are not the sheet's. */}
       {open === "more" ? createPortal(
-        <Sheet title="More" onClose={() => setOpen(null)}>
+        <Sheet title={t.menu.more} onClose={() => setOpen(null)}>
           {asked ? (
             <div className="more-group">
               <button type="button" className="more-row" onClick={() => {
                 setOpen(null);
                 openInstall();
               }}>
-                <Row icon={<path d={DOWN} />} name="Get the app" what={WHAT.app} />
+                <Row icon={<path d={DOWN} />} name={t.menu.getApp} what={WHAT.app} />
                 {CHEVRON}
               </button>
             </div>
@@ -141,7 +135,7 @@ function PlaceLink({ place: [key, label, icon, short], section, inMore = false, 
       <span className="place-name">{label}</span>
       <span className="place-short">{short}</span>
       {count ? <span className="place-count">{count}</span> : null}
-      {dot ? <i className="place-dot" role="img" aria-label="About you needs more" /> : null}
+      {dot ? <i className="place-dot" role="img" aria-label={t.menu.aboutNeedsMore} /> : null}
     </a>
   );
 }
@@ -164,10 +158,10 @@ function ThemeRow({ className }: { className: string }) {
   const { choice, toggle } = useTheme();
   return (
     <button type="button" className={className} role="switch" aria-checked={choice === "dark"}
-            aria-label="Dark mode" onClick={toggle}>
+            aria-label={t.menu.darkMode} onClick={toggle}>
       <svg className="place-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={MOON} /></svg>
-      <span className="more-text"><span className="place-name">Dark mode</span></span>
-      <span className="place-short">Dark</span>
+      <span className="more-text"><span className="place-name">{t.menu.darkMode}</span></span>
+      <span className="place-short">{t.menu.dark}</span>
       <i className="knob" aria-hidden="true" />
     </button>
   );

@@ -9,6 +9,7 @@ import { api, request, type Ready, type Schema } from "../api";
 import { useBuild } from "../documents";
 import { FilterSheet, Finder, FiltersOn, type Offers, SitesSection, SLIDERS, WhereSection, WIDE, narrowed, narrowing,
          showing } from "../finder";
+import { nameOf, said, t } from "../i18n";
 import { textsAhead } from "../jobtext";
 import { JobView } from "../jobview";
 import { keep, peek, useKept } from "../kept";
@@ -16,7 +17,7 @@ import { type Mark, bookmark, bookmarked, mark as record, send, unsent } from ".
 import { POLL_MS } from "../notifications";
 import { PLACES } from "../places";
 import { go } from "../route";
-import { ago, span, useNow } from "../time";
+import { ago, useNow } from "../time";
 import { Banner, Error, Field, useAction } from "../ui";
 
 type Feed = Schema<"Feed">;
@@ -37,10 +38,6 @@ export function latest(documents: Made[]): Partial<Record<Made["kind"], Made>> {
 /** How long a job marked applied or skipped keeps its Undo before it leaves the page. */
 const UNDO_MS = 6000;
 
-/** "Posted": hours back, as the server's `since_hours` takes them. */
-const POSTED: [string, number | null][] = [["Any time", null], ["Last 24 hours", 24], ["Last 3 days", 72],
-                                           ["Last week", 168], ["Last 2 weeks", 336]];
-
 /** The pictures on a job's own buttons, in each button's colour: out to the site it was posted on, the tick
  * that is Applied's picture, an eye shut on a job not shown again, and the bookmark in a card's corner. The
  * landing page's card has them too. */
@@ -54,11 +51,7 @@ export const PICTURES = {
 /** The orders the list comes in, each saying what it goes by (owner, 2026-11-24: "the last two sounds similar but
  * they probably do different things"): their words, the day the job site gives, the moment it reached their
  * list here, which is later for a job a site lists days after posting it or that we read late. */
-const ORDERS = [
-  ["best", "Most of your words", "The jobs with the most of your words come first."],
-  ["newest", "Newest on the job site", "By the day the job site says it was posted."],
-  ["arrived", "Newest to your list", "By when the job reached your list here, even if the site posted it days ago."],
-] as const;
+const ORDERS = (["best", "newest", "arrived"] as const).map((order) => [order, ...t.jobs.orders[order]] as const);
 
 /** The other pictures the job lists use: the sliders on the button that opens the filters, the arrow back of an
  * Undo, the plus of making a document, the tray of its download and the circling arrow of making it again.
@@ -70,9 +63,6 @@ export const MORE_PICTURES = {
   download: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" /></svg>,
   again: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5v4.2h-4.2" /></svg>,
 };
-
-/** A country's name from its code, as the browser knows it in English. */
-const REGIONS = new Intl.DisplayNames(["en"], { type: "region" });
 
 /** The list as it first opens, kept (`kept.ts`): coming back to Jobs shows it at once. */
 /** The filters as this tab last had them (`kept.ts`), over the saved ones the dashboard brought. */
@@ -101,11 +91,11 @@ const FIT_STEPS = [5, 6, 7, 8, 9];
 function jobsNarrowing(filters: Filters, offers: Offers, scoring: boolean): [string, Partial<Filters>][] {
   const { made, word = [], min_words: atLeast, min_fit: fit } = filters;
   const on: [string, Partial<Filters>][] = [];
-  if (scoring && fit) on.push([`Match ${fit}+`, { min_fit: null }]);
+  if (scoring && fit) on.push([t.jobs.chipMatch(fit), { min_fit: null }]);
   on.push(...narrowing(filters, offers));
   for (const each of word) on.push([each, { word: word.filter((other) => other !== each) }]);
-  if (atLeast > 1) on.push([`${atLeast}+ of your words`, { min_words: 1 }]);
-  if (made === false) on.push(["No CV yet", { made: null }]);
+  if (atLeast > 1) on.push([t.jobs.chipWords(atLeast), { min_words: 1 }]);
+  if (made === false) on.push([t.jobs.chipNoCv, { made: null }]);
   return on;
 }
 
@@ -160,7 +150,7 @@ export function useJobList(base: string, onChanged: () => void, query = "") {
   const more = listed && listed.jobs.length < listed.total ? (
     <>
       <button type="button" className="secondary more" disabled={rest.busy} onClick={() => void rest.run()}>
-        {rest.busy ? "Loading more…" : "Show more jobs"}
+        {rest.busy ? t.jobs.loadingMore : t.jobs.showMore}
       </button>
       <Error>{rest.error}</Error>
     </>
@@ -352,9 +342,6 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   const longest = feed?.shelf_longest_hours ?? Infinity;
   const delay = feed?.delay_hours ?? 0;
   const within = since && since > delay && since < longest ? since : null;
-  // What "Posted" is set to, in a sentence: "the last 24 hours".
-  const posted = within
-    ? (POSTED.find(([, hours]) => hours === within)?.[0] ?? `Last ${span(within)}`).toLowerCase() : null;
   // The jobs that reached their list since it was read. Not the ones that left meanwhile (owner, 2026-12-05: the
   // button "should not show how many jobs have disappeared").
   const fresh = news;
@@ -367,14 +354,14 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       <AlertsOffer can={dashboard.areas.includes("alerts")} />
       {dashboard.banners.map((banner) => (
         <Banner key={banner.key} level={banner.level}>
-          <span>{banner.text}</span>{" "}
-          <button type="button" className="small" onClick={() => go("/alerts")}>Fix it in Alerts</button>
+          <span>{said(banner.text)}</span>{" "}
+          <button type="button" className="small" onClick={() => go("/alerts")}>{t.jobs.fixIt}</button>
         </Banner>
       ))}
 
       {fresh > 0 ? (
         <button type="button" className="fresh-jobs" onClick={showNew}>
-          {fresh} new {fresh === 1 ? "job" : "jobs"} · Show {fresh === 1 ? "it" : "them"}
+          {t.jobs.fresh(fresh)}
         </button>
       ) : null}
 
@@ -382,24 +369,22 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
           is brought in from here, the button beside the count (2026-12-04: it was the third of three tabs). */}
       <div className="page-head">
         <h1>
-          {feed === null
-            ? "Finding your jobs…"
-            : `${total}${feed.cut ? "+" : ""} ${total === 1 && !feed.cut ? "job matches" : "jobs match"} your ${
-              filtered ? "search" : "words"}`}
+          {feed === null ? t.jobs.finding : t.jobs.heading(`${total}${feed.cut ? "+" : ""}`, total === 1 && !feed.cut,
+                                                            filtered)}
         </h1>
-        <button type="button" className="secondary small" onClick={() => go("/add")}>+ Add a job</button>
+        <button type="button" className="secondary small" onClick={() => go("/add")}>{t.jobs.addJob}</button>
       </div>
 
       {/* The search and how far back, at hand; every other filter behind one button, and each one that is on
           said under them as a chip that takes it off (owner, 2026-11-16: "simplify it ... not clunky"). */}
-      <Finder query={query} onQuery={(q) => set({ q })} label="Search your jobs" on={on.length}
+      <Finder query={query} onQuery={(q) => set({ q })} label={t.jobs.search} on={on.length}
               onOpen={() => setChoosing(true)}>
         <label className="finder-posted">
-          <span>Posted</span>
+          <span>{t.jobs.postedLabel}</span>
           {/* Only the times shorter than jobs stay and longer than their plan waits: "Any time" is all of them. */}
-          <select aria-label="Posted" value={within ?? ""}
+          <select aria-label={t.jobs.postedLabel} value={within ?? ""}
                   onChange={(event) => set({ since_hours: event.target.value ? Number(event.target.value) : null })}>
-            {POSTED.filter(([, hours]) => hours === null || (hours > delay && hours < longest)).map(([label, hours]) => (
+            {t.jobs.posted.filter(([, hours]) => hours === null || (hours > delay && hours < longest)).map(([label, hours]) => (
               <option key={label} value={hours ?? ""}>{label}</option>
             ))}
           </select>
@@ -416,24 +401,23 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
         <Focused id={focus} card={(job) => card(job, true)} />
       ) : null}
 
-      {failed ? <p className="error">Your jobs did not load. Refresh the page to try again.</p> : null}
+      {failed ? <p className="error">{t.jobs.failed}</p> : null}
       {feed && feed.jobs.length === 0 ? (
         <p className="muted">
           {filtered ? (
             <>
-              Nothing matches these filters.{" "}
-              <button type="button" className="secondary small" onClick={clear}>Clear filters</button>
+              {t.jobs.noneFiltered}{" "}
+              <button type="button" className="secondary small" onClick={clear}>{t.jobs.clearFilters}</button>
             </>
-          ) : posted ? (
+          ) : within ? (
             <>
-              Nothing from the {posted} matches your words yet. Choose a longer time under “Posted”, or add more
-              words.{" "}
-              <button type="button" className="secondary small" onClick={() => go("/words")}>Add words</button>
+              {t.jobs.noneIn(within)}{" "}
+              <button type="button" className="secondary small" onClick={() => go("/words")}>{t.jobs.addWords}</button>
             </>
           ) : (
             <>
-              No jobs match your words yet. New jobs come in all day, or add more words.{" "}
-              <button type="button" className="secondary small" onClick={() => go("/words")}>Add words</button>
+              {t.jobs.none}{" "}
+              <button type="button" className="secondary small" onClick={() => go("/words")}>{t.jobs.addWords}</button>
             </>
           )}
         </p>
@@ -443,7 +427,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       </div>
       {feed && feed.jobs.length < feed.total ? (
         <button type="button" className="secondary more" disabled={more.busy} onClick={() => void more.run()}>
-          {more.busy ? "Loading more…" : "Show more jobs"}
+          {more.busy ? t.jobs.loadingMore : t.jobs.showMore}
         </button>
       ) : null}
       <Error>{more.error}</Error>
@@ -474,16 +458,16 @@ function JobFilters({ filters, set, clear, on, scoring, offers, words, showing: 
           from red to green, the one picked filled. */}
       {scoring ? (
         <section className="filter-group">
-          <h3>Match score</h3>
-          <p className="filter-hint">How well a job fits your CV, out of 10. Pick the lowest you want to see.</p>
-          <div className="score-steps" role="group" aria-label="Match score">
+          <h3>{t.jobs.matchScore}</h3>
+          <p className="filter-hint">{t.jobs.matchHint}</p>
+          <div className="score-steps" role="group" aria-label={t.jobs.matchScore}>
             {[null, ...FIT_STEPS].map((at) => (
               <button key={at ?? "any"} type="button" aria-pressed={fit === at}
-                      aria-label={at === null ? "Any match score" : `Match score ${at} or more`}
+                      aria-label={at === null ? t.jobs.anyScore : t.jobs.scoreAtLeast(at)}
                       className={`chip score-step${at === null ? " any" : ""}${fit === at ? " on" : ""}`}
                       style={at === null ? undefined : { "--fit": at } as CSSProperties}
                       onClick={() => set({ min_fit: at })}>
-                {at === null ? "Any" : `${at}+`}
+                {at === null ? t.jobs.any : `${at}+`}
               </button>
             ))}
           </div>
@@ -492,9 +476,9 @@ function JobFilters({ filters, set, clear, on, scoring, offers, words, showing: 
       <WhereSection narrow={filters} set={set} offers={offers} />
       {words.length > 1 ? (
         <section className="filter-group">
-          <h3>Your words</h3>
-          <p className="filter-hint">Show only the jobs that have the words you tap.</p>
-          <div className="chips" role="group" aria-label="Only jobs with">
+          <h3>{t.jobs.yourWords}</h3>
+          <p className="filter-hint">{t.jobs.wordsHint}</p>
+          <div className="chips" role="group" aria-label={t.jobs.onlyWith}>
             {words.map((each) => {
               const pressed = picked.includes(each.name);
               return (
@@ -506,11 +490,11 @@ function JobFilters({ filters, set, clear, on, scoring, offers, words, showing: 
               );
             })}
           </div>
-          <Field label="How many of your words a job needs">
+          <Field label={t.jobs.howMany}>
             <select value={atLeast} onChange={(event) => set({ min_words: Number(event.target.value) })}>
-              <option value={1}>Any one of them</option>
+              <option value={1}>{t.jobs.anyOne}</option>
               {[2, 3, 4].filter((count) => count <= words.length).map((count) => (
-                <option key={count} value={count}>At least {count}</option>
+                <option key={count} value={count}>{t.jobs.atLeast(count)}</option>
               ))}
             </select>
           </Field>
@@ -518,18 +502,18 @@ function JobFilters({ filters, set, clear, on, scoring, offers, words, showing: 
       ) : null}
       <SitesSection narrow={filters} set={set} offers={offers} />
       <section className="filter-group">
-        <h3>Your CV</h3>
+        <h3>{t.jobs.yourCv}</h3>
         <label className="pick">
           <input type="checkbox" role="switch" checked={made === false}
                  onChange={() => set({ made: made === false ? null : false })} />
-          <span>Only jobs you have no CV for yet</span>
+          <span>{t.jobs.noCvYet}</span>
         </label>
       </section>
       <section className="filter-group">
-        <h3>Sort by</h3>
+        <h3>{t.jobs.sortBy}</h3>
         {/* One choice of three, each a row: its mark, then what it is called over what it goes by (owner,
             2026-11-24: "so it looks structured"). */}
-        <div className="sort-options" role="radiogroup" aria-label="Sort by">
+        <div className="sort-options" role="radiogroup" aria-label={t.jobs.sortBy}>
           {ORDERS.map(([value, label, hint]) => (
             <button key={value} type="button" role="radio" className="sort-option" aria-checked={order === value}
                     onClick={() => set({ sort: value })}>
@@ -558,7 +542,7 @@ function Focused({ id, card }: { id: number; card: (job: Job) => ReactNode }) {
   if (job) return card(job);
   return (
     <article className="job-card focus">
-      <p>This job is not in your list any more. You may have skipped it or applied, or it is too old.</p>
+      <p>{t.card.gone}</p>
       <div className="job-docs">
         <MakeDocument doc={cv} kind="cv" />
         <MakeDocument doc={cover} kind="cover" />
@@ -570,19 +554,14 @@ function Focused({ id, card }: { id: number; card: (job: Job) => ReactNode }) {
 /** Where a job is: its company, its country named plainly, and the rest of the place. */
 function Where({ job }: { job: Job }) {
   const now = useNow();
-  let country: string | null = null;
-  try {
-    country = job.country ? REGIONS.of(job.country) ?? null : null;
-  } catch {
-    // A code the browser does not know: the place still says it.
-  }
+  const country = job.country ? nameOf("country", job.country) : null;
   // "Berlin, Germany" beside "Germany" says it twice.
   const parts = (job.location ?? "").split(",").map((part) => part.trim()).filter(Boolean);
   if (country && parts[parts.length - 1]?.toLowerCase() === country.toLowerCase()) parts.pop();
   const rest = parts.join(", ");
-  const remote = job.is_remote && !/remote/i.test(rest) ? "Remote" : null;
+  const remote = job.is_remote && !/remote/i.test(rest) ? t.card.remote : null;
   const age = ago(job.posted_at ?? job.first_seen_at, now);
-  const when = age ? `${job.posted_at ? "Posted" : "Found"} ${age}` : null;
+  const when = age ? (job.posted_at ? t.card.posted : t.card.found)(age) : null;
   return (
     <p className="job-meta">
       {job.company ? <strong className="company">{job.company}</strong> : null}
@@ -629,9 +608,9 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
     return (
       <article className={done === "applied" ? "job-card gone" : "job-card gone skipped"}>
         <span className="gone-mark">{done === "applied" ? PICTURES.applied : PICTURES.skip}</span>
-        <p><strong>{done === "applied" ? "Moved to Applied" : "Skipped"}:</strong> {job.title}</p>
+        <p><strong>{done === "applied" ? t.card.movedToApplied : t.card.skipped}:</strong> {job.title}</p>
         <button type="button" className="secondary small undo" onClick={() => onMark(job, done, false)}>
-          {MORE_PICTURES.undo}Undo
+          {MORE_PICTURES.undo}{t.common.undo}
         </button>
       </article>
     );
@@ -651,27 +630,27 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   // its CV and cover letter, and whether they applied. The whole job, opened here, has all of them.
   const apply = (
     <a className="button small apply" href={job.url} target="_blank" rel="noreferrer" onClick={() => setAway(true)}>
-      Apply on {job.apply_on}{PICTURES.apply}
+      {t.card.applyOn(job.apply_on)}{PICTURES.apply}
     </a>
   );
   const skip = (
     <button type="button" className="bar-action skip" onClick={() => onMark(job, "hidden", true)}>
-      {PICTURES.skip}Skip
+      {PICTURES.skip}{t.card.skip}
     </button>
   );
   const applied = (main: boolean) => (
     <button type="button" className={main ? "small" : "secondary small"} onClick={() => onMark(job, "applied", true)}>
-      {PICTURES.applied}I applied
+      {PICTURES.applied}{t.card.iApplied}
     </button>
   );
   const foot = away ? (
-    <div className="job-actions" role="group" aria-label="Did you apply?">
+    <div className="job-actions" role="group" aria-label={t.card.didYouApply}>
       {documents}
       <div className="job-bar">
-        <span className="asked-what">Did you apply?</span>
+        <span className="asked-what">{t.card.didYouApply}</span>
         <span className="answers">
           {applied(true)}
-          <button type="button" className="secondary small" onClick={() => setAway(false)}>Not yet</button>
+          <button type="button" className="secondary small" onClick={() => setAway(false)}>{t.card.notYet}</button>
         </span>
       </div>
     </div>
@@ -690,12 +669,11 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
         <p className="job-tags">
           {job.fit != null ? (
             <span className="tag match" style={{ "--fit": job.fit } as CSSProperties}
-                  title="How well this job fits your CV, cover letter and About you, from 1 to 10"
-                  aria-label={`Match score: ${job.fit} out of 10`}>
-              Match {job.fit}/10
+                  title={t.card.matchTitle} aria-label={t.card.matchLabel(job.fit)}>
+              {t.card.match(job.fit)}
             </span>
           ) : null}
-          {fresh ? <span className="tag new">New</span> : null}
+          {fresh ? <span className="tag new">{t.card.new}</span> : null}
           {job.salary ? <span className="tag">{money(job.salary)}</span> : null}
         </p>
       ) : null}
@@ -704,7 +682,7 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   // A job somebody added by its link is on the page for that, not for their words.
   const why = job.words.length > 0 && (
     <p className="why">
-      Your words:{" "}
+      {t.card.yourWords}{" "}
       {job.words.map((word) => <span key={word} className="word green">{word}</span>)}
     </p>
   );
@@ -718,7 +696,7 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
              className={["job-card", focus && "focus", made.has("cv") && "made-cv", made.has("cover") && "made-cover"]
                .filter(Boolean).join(" ")}>
       <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved} onClick={save}
-              aria-label={saved ? "Remove from Saved" : "Save for later"} title={saved ? "Saved" : "Save for later"}>
+              aria-label={saved ? t.card.unsave : t.card.save} title={saved ? t.card.savedTitle : t.card.save}>
         {PICTURES.bookmark}
       </button>
       <h3>
@@ -745,24 +723,23 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
  * before and kept. On Jobs and on Applied alike. */
 export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" | "cover"; existing?: Made }) {
   const { build, making, start, error } = doc;
-  const name = kind === "cv" ? "CV" : "cover letter";
-  const label = kind === "cv" ? "CV" : "Cover letter";
+  const label = t.card.label[kind];
   const ready = build?.state === "ready" && build.download_url ? build.download_url : null;
   if (ready || (!build && existing)) {
     return (
       <span className={`make made ${kind}`}>
         <a className="button secondary small" href={ready ?? existing!.download_url} download
-           aria-label={`Download ${name}`} title={`Download ${name}`}>
+           aria-label={t.card.download[kind]} title={t.card.download[kind]}>
           {MORE_PICTURES.download}{label}
         </a>
         {build?.saved === false ? (
           <span className="small muted">
-            Not kept: your storage is full.{" "}
-            <button type="button" className="secondary small" onClick={() => go("/documents")}>Make room</button>
+            {t.card.notKept}{" "}
+            <button type="button" className="secondary small" onClick={() => go("/documents")}>{t.card.makeRoom}</button>
           </span>
         ) : (
-          <button type="button" className="secondary small again" aria-label={`Make my ${name} again`}
-                  title={`Make my ${name} again`} onClick={() => void start()}>
+          <button type="button" className="secondary small again" aria-label={t.card.makeAgain[kind]}
+                  title={t.card.makeAgain[kind]} onClick={() => void start()}>
             {MORE_PICTURES.again}
           </button>
         )}
@@ -772,10 +749,10 @@ export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" |
   return (
     <span className="make">
       {making ? (
-        <button type="button" disabled className="secondary small making">Making your {name}…</button>
+        <button type="button" disabled className="secondary small making">{t.card.making[kind]}</button>
       ) : (
-        <button type="button" className="secondary small to-make" aria-label={`Make my ${name}`}
-                title={`Make my ${name}`} onClick={() => void start()}>
+        <button type="button" className="secondary small to-make" aria-label={t.card.make[kind]}
+                title={t.card.make[kind]} onClick={() => void start()}>
           {MORE_PICTURES.make}{label}
         </button>
       )}
@@ -784,11 +761,5 @@ export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" |
   );
 }
 
-/** "€60–80k a year". */
-function money(salary: NonNullable<Job["salary"]>): string {
-  const symbol = { EUR: "€", USD: "$", GBP: "£" }[salary.currency] ?? `${salary.currency} `;
-  const short = (value: number) => (value >= 10_000 ? `${Math.round(value / 1000)}k` : `${value}`);
-  const range = salary.max !== salary.min ? `${short(salary.min)}–${short(salary.max)}` : short(salary.min);
-  const period = { year: " a year", month: " a month", day: " a day", hour: " an hour" }[salary.period] ?? "";
-  return `${symbol}${range}${period}`;
-}
+/** "€60–80k a year", "60–80 ezer €/év": as the language the page is read in writes it. */
+const money = ({ min, max, currency, period }: NonNullable<Job["salary"]>) => t.card.salary(min, max, currency, period);

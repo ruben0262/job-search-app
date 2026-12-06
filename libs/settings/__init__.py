@@ -273,119 +273,21 @@ DEFAULT_TRIAL_DAYS = 7
 DEFAULT_FREE_DELAY_HOURS = 168
 DEFAULT_STARTER_DELAY_HOURS = 72
 
-# What the landing page's three pricing cards say of their own, Free, Starter and Member (owner, 2026-11-12
-# and 2026-11-16), the operator's to change in Admin (`services.api.pricing_routes`). The lines of what each
-# plan gives and lacks are `pricing_lines`, below; which card ticks which follows the plans fixed in code
-# (`libs.membership.PLANS`) and the waits, so no card can promise what its plan does not give. Neither is a
-# price (Stripe's), the price it is shown as reduced from (`price_was`) or the free days (`trial_days`), each
-# filled in where the cards are drawn. A card's lists saved before 2026-11-16's plans (`benefits`,
-# `left_out`, `also`) and its line under the name (`tagline`) are not read. `highlight` is the band under a
-# paid plan's price, read at a glance while scrolling: the price kept for as long as they stay (owner,
-# 2026-11-16: "lifetime").
-# `crossed`: what a card crosses out, up to four of what its plan lacks, said by each area's first line
-# (owner, 2026-11-17: "adding like 3-4 negatives to each offer except member ... make them powerful and the
-# most important"). `bonus`: what a card gives apart, marked as a bonus (owner, 2026-11-17: "the ATS check as
-# a bonus to the members plan"). Both name areas (`libs.membership.AREAS`); which a plan has is the plans', so
-# neither can cross out what a plan gives or give what it lacks (`services.api.pricing_routes.PricingCards`).
+# What each of the landing page's three pricing cards, Free, Starter and Member, crosses out and gives
+# apart, the operator's to change in Admin (`services.api.pricing_routes`). `crossed`: up to four of what its
+# plan lacks, said by each area's first line (owner, 2026-11-17: "adding like 3-4 negatives to each offer
+# except member ... make them powerful and the most important"). `bonus`: what a card gives apart, marked as a
+# bonus (owner, 2026-11-17: "the ATS check as a bonus to the members plan"). Both name areas
+# (`libs.membership.AREAS`); which a plan has is the plans', so neither can cross out what a plan gives or
+# give what it lacks. Every word on the cards is the site's, in each language it is read in (`web/src/i18n`,
+# `offer`), since 2026-12-05 (owner: "the offer should be translated too"): typed here they were English
+# alone, and a line changed in Admin would have left its translations saying what it no longer said. The words
+# saved before then (`name`, `highlight`, `button`, `note`, and `pricing_lines`) are not read, and the deploy
+# deletes the second.
 DEFAULT_PRICING_CARDS: dict[str, dict[str, object]] = {
-    "free": {
-        "name": "Free",
-        "highlight": "",
-        "button": "Start free",
-        "note": "No card needed. Upgrade when you like.",
-        "crossed": ["early_jobs", "alerts", "match_scores", "cvs"],
-        "bonus": [],
-    },
-    "starter": {
-        "name": "Starter",
-        # The price a plan is joined at is kept for as long as it runs (owner, 2026-11-16: "lifetime").
-        "highlight": "Price locked for life",
-        "button": "Start with Starter",
-        # No free days on Starter (owner, 2026-11-17): billed from its first day.
-        "note": "Card needed. Cancel any time.",
-        "crossed": ["early_jobs", "cvs", "covers", "add_job"],
-        "bonus": [],
-    },
-    "member": {
-        "name": "Member",
-        "highlight": "Price locked for life",
-        "button": "Start your free trial",
-        # One line on the card (owner, 2026-11-16).
-        "note": "Card needed. Free to cancel in the trial.",
-        "crossed": [],
-        "bonus": ["ats_checks"],
-    },
-}
-
-# What the pricing cards' lines say, the operator's in Admin (owner, 2026-11-17: "make sure the bullet points
-# and the benefits as well as the crossed out sections appear in admin all the time"), as the words and the
-# question mark's words of each. Which card ticks a line and which crosses it out is not here: that is the
-# plans, fixed in code (`libs.membership.PLANS`), so no wording can promise what a plan does not give
-# (`services.api.pricing_routes.lines_of`).
-# - `wait` and `now`: how soon a plan sees a new job, for a plan that waits and one that does not. `{wait}` is
-#   filled in with each plan's own wait, set above, so the words never hold a number of their own.
-# - `everything`: a paid card's first line, all of the card before it (owner, 2026-11-17: "everything in free
-#   plan"); `{plan}` is that card's name.
-# - `everyone`: what every account has, a line each (owner, 2026-11-17: "reduce some negative parts of the
-#   free plan and instead, add more positives"); Free's own lines, and "Everything in Free plan" after it.
-# - `areas`: what each paid area gives (`libs.membership.AREAS`), a line or more each, ticked on the plans
-#   that have it; a card crosses out its choice of them (`pricing_cards[...].crossed`) by each one's first
-#   line.
-# Each line fits on one line of a card from a 320px phone up (owner, 2026-11-16).
-DEFAULT_PRICING_LINES: dict[str, object] = {
-    "wait": {"text": "See new jobs after {wait}",
-             "more": "A new job joins your list {wait} after we find it."},
-    "now": {"text": "See new jobs right away",
-            "more": "A new job joins your list as soon as we have found and read it, so you can apply among "
-                    "the first."},
-    "everything": {"text": "Everything in {plan} plan",
-                   "more": "Every line ticked on the {plan} plan is in this plan too."},
-    "everyone": [
-        {"text": "Every job site in one list",
-         "more": "Jobs from every job site we read, matched to the words you search for, in one list."},
-        {"text": "Jobs from company sites",
-         "more": "Straight from companies' own career pages, as well as the job boards."},
-        {"text": "Never the same job twice",
-         "more": "A job posted on several sites is shown once, and one you skip or apply to leaves your "
-                 "list."},
-        {"text": "Filter jobs your way",
-         "more": "Filter by when a job was posted, its site, country and city, and whether it is remote; "
-                 "and add words that hide any job that has them."},
-        {"text": "Save jobs for later",
-         "more": "Bookmark a job, and it waits for you under Bookmarks until you apply or take it off."},
-        {"text": "Track every application",
-         "more": "Keep each job you applied to in one place, and mark how far it got: interview, offer, "
-                 "the job."},
-    ],
-    "areas": {
-        "alerts": [
-            {"text": "Job alerts sent to you",
-             "more": "A notification for each new job on your list, so you don't have to keep checking."}],
-        "match_scores": [
-            {"text": "Match score on every job",
-             "more": "Each job is scored out of 10 for how well it fits your CV, cover letter and About "
-                     "you."},
-            {"text": "Filter by match score",
-             "more": "Show only the jobs that fit you best: 7 out of 10 or more, say."}],
-        "cvs": [
-            {"text": "A CV made for each job",
-             "more": "One tap writes a CV for that job with your own AI account."}],
-        "covers": [
-            {"text": "A cover letter for each job",
-             "more": "One tap writes a cover letter for that job with your own AI account."}],
-        "ats_checks": [
-            {"text": "Official ATS checks",
-             "more": "Before you get it, every CV and cover letter is read back the way an applicant "
-                     "tracking system (ATS) reads it: the software companies sort applications with."}],
-        "add_job": [
-            {"text": "Add jobs from any site",
-             "more": "Paste the link of a job you found anywhere else: it joins your list, with a CV and "
-                     "cover letter for it like any other."}],
-        "team_access": [
-            {"text": "A chat with the team",
-             "more": "A members' chat with the people who build Mahoraga: get help, and tell us what to "
-                     "build next."}],
-    },
+    "free": {"crossed": ["early_jobs", "alerts", "match_scores", "cvs"], "bonus": []},
+    "starter": {"crossed": ["early_jobs", "cvs", "covers", "add_job"], "bonus": []},
+    "member": {"crossed": [], "bonus": ["ats_checks"]},
 }
 
 # The members' chat with the people who build the site, a link to a group the owner runs (owner, 2026-11-16:
@@ -436,7 +338,6 @@ DEFAULTS: dict[str, object] = {
     "free_delay_hours": DEFAULT_FREE_DELAY_HOURS,
     "starter_delay_hours": DEFAULT_STARTER_DELAY_HOURS,
     "pricing_cards": DEFAULT_PRICING_CARDS,
-    "pricing_lines": DEFAULT_PRICING_LINES,
     "price_was": DEFAULT_PRICE_WAS,
     "members_channel_url": DEFAULT_MEMBERS_CHANNEL_URL,
 }

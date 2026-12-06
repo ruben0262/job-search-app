@@ -6,9 +6,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
 
 import { api, type Membership } from "../api";
+import { t } from "../i18n";
 import { useKept } from "../kept";
-import type { Pricing } from "../landing/pricecards";
-import { MEMBERSHIP, PLAN_NAMES, StripeCheckout, openPortal, price, standing } from "../membership";
+import { type Pricing, worded } from "../landing/pricecards";
+import { MEMBERSHIP, StripeCheckout, openPortal, price, standing } from "../membership";
 import { ThemeToggle } from "../theme";
 import { Error, Explain, useAction } from "../ui";
 import { Brand } from "../wheel";
@@ -58,14 +59,13 @@ function useSwitching(count: number): ["free" | "member", (side: "free" | "membe
   }];
 }
 
-type Line = Pricing["lines"]["free"]["gives"][number];
+type LineKey = Pricing["lines"]["free"]["gives"][number];
 type Paid = "starter" | "member";
 
 /** What the membership gives that Starter does not: never Starter's crossed-out lines, which are a few picked
  * in Admin (owner, 2026-11-17: "3-4 negatives"), not all it adds. */
-function beyondStarter(lines: Pricing["lines"]): Line[] {
-  const had = new Set(lines.starter.adds.map((line) => line.text));
-  return lines.member.adds.filter((line) => !had.has(line.text));
+function beyondStarter(lines: Pricing["lines"]): LineKey[] {
+  return lines.member.adds.filter((line) => !lines.starter.adds.includes(line));
 }
 
 /** Back to the page they came from, or to their jobs when this page was opened on its own. */
@@ -106,64 +106,62 @@ export function UpgradePage({ onChanged }: { onChanged: () => Promise<void> | vo
           <ThemeToggle />
         </header>
         {m?.member && m.tier !== "starter" ? null : (
-          <button type="button" className="back" onClick={back}>← Back</button>
+          <button type="button" className="back" onClick={back}>{t.membership.back}</button>
         )}
         <section className="page-in">
           {!m ? (
-            <p className="muted">Loading…</p>
+            <p className="muted">{t.common.loading}</p>
           ) : m.tier === "starter" && !m.free_access ? (
             // Starter is changed for the membership where every subscription is changed: Stripe's portal.
             <div className="upgrade-done">
-              <h1>Move up to Member</h1>
-              <p className="lede">You're on Starter. Change your plan at Stripe, and all of this opens at once.</p>
-              {pricing.data ? <Adds lines={beyondStarter(pricing.data.lines)} on="member" /> : null}
+              <h1>{t.membership.moveUp}</h1>
+              <p className="lede">{t.membership.onStarter}</p>
+              {pricing.data ? <Adds lines={beyondStarter(pricing.data.lines)} wait={pricing.data.waits.member ?? 0}
+                                    on="member" /> : null}
               <Error>{portal.error}</Error>
               <button type="button" className="main" disabled={portal.busy} onClick={() => void portal.run()}>
-                {portal.busy ? "Opening Stripe…" : "Change my plan"}
+                {portal.busy ? t.membership.openingStripe : t.membership.changePlan}
               </button>
             </div>
           ) : m.member ? (
             <div className="upgrade-done">
-              <h1>You're a member</h1>
+              <h1>{t.membership.youreMember}</h1>
               <p className="lede">{standing(m)}</p>
-              <a className="button main" href="/">Continue</a>
+              <a className="button main" href="/">{t.membership.continue}</a>
             </div>
           ) : !m.can_start ? (
             <div className="upgrade-done">
-              <h1>{owed ? "Your last payment didn't go through" : "Your membership is paused"}</h1>
-              <p className="lede">{owed ? "Pay it at Stripe" : "Resume it at Stripe"}, and everything opens again.</p>
+              <h1>{owed ? t.membership.paymentFailed : t.membership.pausedTitle}</h1>
+              <p className="lede">{t.membership.settleAt(owed)}</p>
               <Error>{portal.error}</Error>
               <button type="button" className="main" disabled={portal.busy} onClick={() => void portal.run()}>
-                {portal.busy ? "Opening Stripe…" : owed ? "Pay now" : "Resume"}
+                {portal.busy ? t.membership.openingStripe : owed ? t.membership.payNow : t.membership.resume}
               </button>
             </div>
           ) : (
             <>
-              <h1>{buying === "starter" ? "Start with Starter" : "Become a member"}</h1>
+              <h1>{buying === "starter" ? t.membership.startStarter : t.membership.become}</h1>
               {m.starter ? (
-                <div className="toggles plan-pick" role="group" aria-label="Plan">
+                <div className="toggles plan-pick" role="group" aria-label={t.membership.plan}>
                   {(["starter", "member"] as const).map((each) => (
                     <button key={each} type="button" className="toggle" aria-pressed={buying === each}
-                            onClick={() => choose(each)}>{PLAN_NAMES[each]}</button>
+                            onClick={() => choose(each)}>{t.plans[each]}</button>
                   ))}
                 </div>
               ) : null}
               <div className={`upgrade-switch ${on}`} aria-hidden="true">
-                <i /><span onClick={() => show("free")}>Free</span>
-                <span onClick={() => show("member")}>{PLAN_NAMES[buying]}</span>
+                <i /><span onClick={() => show("free")}>{t.plans.free}</span>
+                <span onClick={() => show("member")}>{t.plans[buying]}</span>
               </div>
               {cost ? (
                 <p className="plan-price">
-                  {price(cost)}{days ? <span>, after {days} days free</span> : null}
+                  {price(cost)}{days ? <span>{t.membership.afterDaysFree(days)}</span> : null}
                 </p>
               ) : null}
-              <p className="lede">
-                {days ? "Stripe keeps your card, and nothing is taken until the free days end."
-                  : "Paid securely through Stripe. Cancel any time."}
-              </p>
-              {pricing.data ? <Adds lines={adds} on={on} /> : null}
+              <p className="lede">{days ? t.membership.cardKept : t.membership.paidSecurely}</p>
+              {pricing.data ? <Adds lines={adds} wait={pricing.data.waits[buying] ?? 0} on={on} /> : null}
               {key ? <StripeCheckout publishableKey={key} plan={buying} onPaid={() => void paid()} />
-                : <p className="error">Payments aren't set up yet. Try again later.</p>}
+                : <p className="error">{t.membership.notSetUp}</p>}
             </>
           )}
         </section>
@@ -173,10 +171,10 @@ export function UpgradePage({ onChanged }: { onChanged: () => Promise<void> | vo
 }
 
 /** What moving up adds, a tick each: ticked in turn while `on` is "member", as the switch above shows it. */
-function Adds({ lines, on }: { lines: Line[]; on: "free" | "member" }) {
+function Adds({ lines, wait, on }: { lines: LineKey[]; wait: number; on: "free" | "member" }) {
   return (
     <ul className={`adds ${on}`}>
-      {lines.map((line, i) => (
+      {lines.map((key) => worded(key, wait)).map((line, i) => (
         <li key={line.text} style={{ "--delay": `${TICK_FIRST_MS + i * TICK_MS}ms` } as CSSProperties}>
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="10" cy="10" r="10" /><path d="M6 10.4l2.6 2.6 5.6-5.6" pathLength={1} />

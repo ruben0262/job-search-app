@@ -101,7 +101,8 @@
 
 /* Sign in and Start free on every screen (owner, 2026-11-18: "on the phone we have a sign in button on the top
    but no 'start free' button ... the sign in button can also be reduced slightly"). On a phone both a step
-   smaller, Start free as tall as the theme's circle; under 360px the wheel stands for the name, as in the app. */
+   smaller, Start free as tall as the theme's circle; under 380px the wheel stands for the name, as in the app,
+   where the language picker beside them left no room for it (2026-12-05). */
 @media (max-width: 519px) {
   .lp-actions {
     gap: 4px;
@@ -120,8 +121,16 @@
   }
 }
 
-@media (max-width: 359px) {
+@media (max-width: 379px) {
   .lp-top .brand-name {
+    display: none;
+  }
+}
+
+/* Hungarian's words in the bar are longer ("Belépés", "Regisztráció"): the wheel stands for the name on every
+   phone, measured 8px over at 390px with it. */
+@media (max-width: 419px) {
+  :lang(hu) .lp-top .brand-name {
     display: none;
   }
 }
@@ -2575,8 +2584,9 @@
 }
 
 @container (min-width: 900px) {
+  /* Equal columns: by content, a card of short lines (Free, in Hungarian) was squeezed until they wrapped. */
   .landing .price-cards.three {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .landing .price-cards.three .price-card {
@@ -2671,6 +2681,7 @@
    seeable really"), where a grey figure under a red line could not be read. */
 .landing .price-amount .price-was {
   display: flex;
+  flex-wrap: wrap;
   flex-basis: 100%;
   align-items: center;
   gap: 12px;

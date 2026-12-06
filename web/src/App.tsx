@@ -6,6 +6,7 @@ import { ApiError, api, type Dashboard } from "./api";
 import { sayBackFromDiscord } from "./discord";
 import { AskForMissing, Making, forgetBuilds, resumeBuilds } from "./documents";
 import { HelpPage } from "./help";
+import { t } from "./i18n";
 import { InstallSheet, useAsked } from "./install";
 import { forgetMarks } from "./marks";
 import { MEMBERSHIP, PlanBar, backFromStripe } from "./membership";
@@ -105,7 +106,7 @@ export function App() {
         return;
       }
       // Before the first answer there is nothing else to show, so say so rather than "Loading…" forever.
-      const why = error instanceof ApiError ? `The server answered ${error.status}.` : "No connection to the server.";
+      const why = error instanceof ApiError ? t.app.serverAnswered(error.status) : t.app.noConnection;
       // And over the landing page drawn on a guess, when the server has never answered: its buttons would lead
       // nowhere.
       setSession((now) => (now.state === "loading" || !answered.current ? { state: "down", why } : now));
@@ -176,14 +177,14 @@ export function App() {
   if (path === "/forgot") return <ForgotPassword />;
   if (path === "/reset") return <ResetPassword onDone={reload} />;
 
-  if (session.state === "loading") return <main className="centered">Loading…</main>;
+  if (session.state === "loading") return <main className="centered">{t.common.loading}</main>;
   if (session.state === "down") {
     return (
       <main className="centered">
-        <p>Mahoraga can't be reached right now.</p>
+        <p>{t.app.cantReach}</p>
         <p>{session.why}</p>
         <button type="button" onClick={() => { setSession({ state: "loading" }); void reload(); }}>
-          Try again
+          {t.common.tryAgain}
         </button>
       </main>
     );
@@ -215,7 +216,8 @@ export function App() {
   const asking = needsMore(dashboard.about);
 
   // The page's name, in the bar up top on a phone and a tablet. Add a job is a page of Jobs, opened from its head.
-  const title = path.startsWith("/add") ? "Add a job" : [...PLACES, HELP].find(([key]) => key === section)?.[1] ?? "Jobs";
+  const title = path.startsWith("/add") ? t.menu.addJob
+    : [...PLACES, HELP].find(([key]) => key === section)?.[1] ?? t.places.jobs[0];
 
   return (
     <>
@@ -260,7 +262,7 @@ export function App() {
           ) : section === "help" ? (
             <HelpPage />
           ) : section === "admin" ? (
-            <Suspense fallback={<p className="muted">Loading…</p>}>
+            <Suspense fallback={<p className="muted">{t.common.loading}</p>}>
               {/* `/admin/users/<id>` is its own page, not a panel that unfolds inside the list. */}
               {path.startsWith("/admin/users/") ? (
                 <AdminUserPage userId={path.slice("/admin/users/".length)} />

@@ -4,6 +4,7 @@
  * decrypting into place. Nothing here is how Mahoraga reads a job; the job is real. */
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 
+import { t } from "../i18n";
 import { scramble } from "./IntelMap";
 import type { Ping } from "./live";
 
@@ -12,11 +13,11 @@ export type PipeHandle = { add: (ping: Ping) => void };
 /** Each stage, and what it says of a job: its code, its title, a check that means nothing, its town, its
  * country. */
 const STAGES: [name: string, says: (ping: Ping) => string][] = [
-  ["Intercept", (ping) => `#${ping.id.toString(16).slice(-5).toUpperCase()}`],
-  ["Decrypt", (ping) => ping.title.toUpperCase()],
-  ["Verify", (ping) => `OK ${((ping.id * 2654435761) >>> 0).toString(16).slice(0, 4).toUpperCase()}`],
-  ["Geolocate", (ping) => (ping.city ?? ping.country ?? "").toUpperCase()],
-  ["Plot", (ping) => `+1 ${ping.country ?? ""}`],
+  [t.map.stages[0], (ping) => `#${ping.id.toString(16).slice(-5).toUpperCase()}`],
+  [t.map.stages[1], (ping) => ping.title.toUpperCase()],
+  [t.map.stages[2], (ping) => `OK ${((ping.id * 2654435761) >>> 0).toString(16).slice(0, 4).toUpperCase()}`],
+  [t.map.stages[3], (ping) => (ping.city ?? ping.country ?? "").toUpperCase()],
+  [t.map.stages[4], (ping) => `+1 ${ping.country ?? ""}`],
 ];
 /** How long a job takes along the line, and when it reaches each stage, as a share of that. */
 const RUN = 3600;

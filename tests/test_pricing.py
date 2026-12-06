@@ -1,7 +1,8 @@
 """The landing page's pricing: Free, Starter and Member (owner, 2026-11-12 and 2026-11-16). What each card
 says of its plan is worked out from the plans fixed in code and the settings the site reads, so it is what an
-account on that plan gets; the rest of the words are the operator's; a price is Stripe's and the free days
-the trial setting."""
+account on that plan gets; which of what a plan lacks each card crosses out, and its bonus, are the
+operator's; every line is sent by its name and worded by the site in its reader's language (`web/src/i18n`); a
+price is Stripe's and the free days the trial setting."""
 from __future__ import annotations
 
 import logging
@@ -16,47 +17,27 @@ from libs.membership import AREAS, PLANS
 
 pytest.importorskip("fastapi")
 
+from services.api.pricing_routes import AREA_LINES, EVERYONE, LINED_AREAS
+
 ADMIN = "operator@example.com"
 DEFAULTS = settings.DEFAULT_PRICING_CARDS
-# A card's own words, the operator's; what each crosses out and gives as a bonus stays its default card's.
-WORDED = {"name": "Mahoraga Plus", "highlight": "Yours for life", "button": "Try it free",
-          "note": "Cancel any time."}
-CARD = {**DEFAULTS["member"], **WORDED}
-FREE = {**DEFAULTS["free"], **WORDED, "name": "Free", "highlight": "", "button": "Start free"}
-CARDS = {"free": FREE, "starter": {**DEFAULTS["starter"], **WORDED, "name": "First steps"}, "member": CARD}
 
 
-LINES = settings.DEFAULT_PRICING_LINES
-# Everything the operator words, as Admin saves it.
-WORDS = {"cards": CARDS, "lines": LINES}
+def said(area: str) -> list[str]:
+    """An area's lines, by name, as the cards say them."""
+    return list(AREA_LINES[area])
 
 
-def said(area: str) -> list[dict]:
-    """An area's lines as the cards say them: each its words, and what its question mark says."""
-    return LINES["areas"][area]
-
-
-EVERY = LINES["everyone"]
-MOMENT = LINES["now"]
+EVERY = list(EVERYONE)
+MOMENT, WAIT = "now", "wait"
 # A CV and a cover letter, a line each (owner, 2026-11-16). The ATS check every one of them gets is the
 # membership's bonus, said apart (owner, 2026-11-17).
 DOCUMENTS = [*said("cvs"), *said("covers")]
 
 
-def first(area: str) -> dict:
+def first(area: str) -> str:
     """An area's first line: how a card that lacks it crosses it out."""
     return said(area)[0]
-
-
-def everything_in(plan: str) -> dict:
-    """A paid card's first line, all of the card before it, by that card's name (owner, 2026-11-17): the
-    operator's line, with the name where it says {plan}."""
-    return {key: words.replace("{plan}", plan) for key, words in LINES["everything"].items()}
-
-
-def after(wait: str) -> dict:
-    """How soon a plan that waits sees a new job: the operator's line, with its wait where it says {wait}."""
-    return {key: words.replace("{wait}", wait) for key, words in LINES["wait"].items()}
 
 
 @pytest.fixture()
@@ -91,7 +72,7 @@ def test_anybody_reads_the_cards_with_the_trial_before_they_have_an_account(api)
 
     body = http.get("/pricing").json()
 
-    assert body["cards"] == settings.DEFAULT_PRICING_CARDS
+    assert body["waits"] == {"free": 168, "starter": 72, "member": 0}
     assert (body["trial_days"], body["plan"], body["starter"]) == (7, None, None)
     settings.put(db, "trial_days", 14)
     assert http.get("/pricing").json()["trial_days"] == 14, "the setting, not a copy of it"
@@ -109,17 +90,16 @@ def test_each_card_says_how_soon_its_plan_sees_a_job_and_what_it_gives_and_lacks
     lines = http.get("/pricing").json()["lines"]
 
     assert lines["free"] == {
-        "everything_in": None, "everything": None,
-        "gives": [after("7 days"), *EVERY],
+        "everything_in": None,
+        "gives": [WAIT, *EVERY],
         "bonus": [], "lacks": [MOMENT, first("alerts"), first("match_scores"), first("cvs")], "adds": []}
-    three_days = after("3 days")
     assert lines["starter"] == {
-        "everything_in": "free", "everything": everything_in("Free"),
-        "gives": [three_days, *said("alerts"), *said("match_scores")],
+        "everything_in": "free",
+        "gives": [WAIT, *said("alerts"), *said("match_scores")],
         "bonus": [], "lacks": [MOMENT, first("cvs"), first("covers"), first("add_job")],
-        "adds": [three_days, *said("alerts"), *said("match_scores")]}
+        "adds": [WAIT, *said("alerts"), *said("match_scores")]}
     assert lines["member"] == {
-        "everything_in": "free", "everything": everything_in("Free"),
+        "everything_in": "free",
         "gives": [MOMENT, *said("alerts"), *said("match_scores"), *DOCUMENTS, *said("add_job")],
         "bonus": said("ats_checks"), "lacks": [],
         "adds": [MOMENT, *said("alerts"), *said("match_scores"), *DOCUMENTS, *said("add_job"),
@@ -142,7 +122,6 @@ def test_once_starter_is_sold_member_has_everything_in_it_and_says_only_what_it_
     assert (lines["starter"]["everything_in"], lines["member"]["everything_in"]) == ("free", "starter")
     assert lines["member"]["gives"] == [MOMENT, *DOCUMENTS, *said("add_job")]
     assert lines["member"]["bonus"] == said("ats_checks")
-    assert lines["member"]["everything"] == everything_in("Starter")
 
 
 def test_how_soon_each_card_says_follows_the_waits_set_in_admin(api):
@@ -151,9 +130,10 @@ def test_how_soon_each_card_says_follows_the_waits_set_in_admin(api):
 
     settings.put(db, "free_delay_hours", 120)
     settings.put(db, "starter_delay_hours", 24)
-    lines = http.get("/pricing").json()["lines"]
-    assert lines["free"]["gives"][0] == after("5 days")
-    assert lines["starter"]["gives"][0] == after("24 hours")
+    body = http.get("/pricing").json()
+    lines = body["lines"]
+    assert lines["free"]["gives"][0] == lines["starter"]["gives"][0] == WAIT
+    assert body["waits"] == {"free": 120, "starter": 24, "member": 0}, "each card's own wait, as set"
     assert lines["member"]["gives"][0] == MOMENT
 
     # Nobody waits: Free's card says every job comes the moment it is found, the cards after it have it in
@@ -182,7 +162,7 @@ def test_the_member_card_promises_the_members_chat_only_while_it_has_a_link(api)
     assert chat in lines["starter"]["lacks"] and chat not in lines["free"]["lacks"], "where a card picks it"
 
 
-def ticked(lines: dict, plan: str) -> list[dict]:
+def ticked(lines: dict, plan: str) -> list[str]:
     """Everything a card ticks, its bonus too, counting "Everything in" the card before it as that card's
     ticks."""
     before = lines[plan]["everything_in"]
@@ -216,7 +196,7 @@ def test_what_each_card_promises_is_what_an_account_on_that_plan_gets(api, monke
     lines = body["lines"]
 
     for plan in ("free", "starter", "member"):
-        account, picked = on(db, plan), body["cards"][plan]["crossed"]
+        account, picked = on(db, plan), DEFAULTS[plan]["crossed"]
         gives, lacks = ticked(lines, plan), lines[plan]["lacks"]
         assert len(lacks) <= 4, f"{plan}: three or four crossed out, never more (owner, 2026-11-17)"
         for area in AREAS:
@@ -244,7 +224,6 @@ def test_what_moving_up_from_free_adds_is_what_that_plan_has_and_free_does_not(a
     from libs.membership import delay_hours, has
     from services.api import billing_routes
     from services.api.billing_routes import Plan
-    from services.api.dashboard_routes import _span
 
     http, db, *_ = api
     if sold:
@@ -253,16 +232,16 @@ def test_what_moving_up_from_free_adds_is_what_that_plan_has_and_free_does_not(a
     settings.put(db, "members_channel_url", "")
     settings.put(db, "free_delay_hours", waits[0])
     settings.put(db, "starter_delay_hours", waits[1])
-    lines = http.get("/pricing").json()["lines"]
-    waiting = LINES["wait"]["text"].split("{wait}")[0]
+    body = http.get("/pricing").json()
+    lines = body["lines"]
 
     assert lines["free"]["adds"] == [], "Free adds nothing to itself"
     for plan in ("starter", "member"):
         account, adds = on(db, plan), lines[plan]["adds"]
         wait = delay_hours(db, account)
-        own = after(_span(wait)) if wait else MOMENT
-        soon = [line for line in adds if line == MOMENT or line["text"].startswith(waiting)]
-        assert soon == ([own] if wait < waits[0] else []), (plan, "its own wait, never the one before's")
+        soon = [line for line in adds if line in (MOMENT, WAIT)]
+        assert soon == ([WAIT if wait else MOMENT] if wait < waits[0] else []), (plan, "once, or never")
+        assert body["waits"][plan] == wait, (plan, "its own wait, never the one before's")
         held = [area for area in AREAS[1:] if area != "team_access" and has(db, account.id, area)]
         for area in AREAS[1:]:
             for words in said(area):
@@ -280,53 +259,39 @@ def test_the_ats_check_is_promised_exactly_where_documents_are_made():
         assert ("ats_checks" in areas) == ("cvs" in areas or "covers" in areas), plan
 
 
-def test_an_admin_changes_what_the_cards_say_and_the_landing_page_shows_it(api):
-    http, _, operator, _, sign_in = api
-    sign_in(http, operator)
-
-    padded = {**CARDS, "member": {**CARD, "name": "  Mahoraga Plus  "}}
-    saved = http.put("/admin/pricing", json={"cards": padded, "lines": LINES})
-
-    assert saved.status_code == 200 and saved.json()["cards"] == CARDS, "kept trimmed"
-    http.cookies.clear()
-    assert http.get("/pricing").json()["cards"] == CARDS
-
-
 def test_nobody_else_can_change_it(api):
     http, _, _, ordinary, sign_in = api
     sign_in(http, ordinary)
 
-    assert http.put("/admin/pricing", json=WORDS).status_code == 404
+    assert http.put("/admin/pricing", json=DEFAULTS).status_code == 404
     assert http.get("/admin/pricing").status_code == 404
-    assert http.post("/admin/pricing/preview", json=WORDS).status_code == 404
-    assert http.get("/pricing").json()["cards"] == settings.DEFAULT_PRICING_CARDS
-
-
-@pytest.mark.parametrize("change", [
-    {"name": " "}, {"button": ""}, {"note": "x" * 281},
-])
-def test_a_card_the_page_has_no_room_for_is_refused_and_the_saved_ones_kept(api, change):
-    http, _, operator, _, sign_in = api
-    sign_in(http, operator)
-
-    unfit = {**CARDS, "free": {**FREE, **change}}
-    assert http.put("/admin/pricing", json={**WORDS, "cards": unfit}).status_code == 422
-    assert http.put("/admin/pricing", json={**WORDS, "cards": {"member": CARD}}).status_code == 422, (
-        "every card, always")
-    assert http.get("/pricing").json()["cards"] == settings.DEFAULT_PRICING_CARDS
+    assert http.post("/admin/pricing/preview", json=DEFAULTS).status_code == 404
 
 
 def test_saved_cards_that_no_longer_read_are_the_defaults_and_the_log_says_so(api, caplog):
-    """Saved some other way: the page shows the defaults, never an error. (A card saved before a field was
-    added is completed from the defaults: the last test.)"""
+    """Saved some other way: the page shows the defaults, never an error."""
     http, db, *_ = api
-    settings.put(db, "pricing_cards", {"free": {"name": "Old", "button": ["not a word"]}})
+    settings.put(db, "pricing_cards", {"free": {"crossed": "not a list"}})
 
     with caplog.at_level(logging.WARNING, logger="services.api.pricing_routes"):
         body = http.get("/pricing").json()
 
-    assert body["cards"] == settings.DEFAULT_PRICING_CARDS
+    assert body["lines"]["free"]["lacks"] == [MOMENT, first("alerts"), first("match_scores"), first("cvs")]
     assert "the saved cards do not read" in caplog.text
+
+
+def test_cards_saved_with_their_words_keep_what_they_cross_out_and_their_words_are_not_read(api):
+    """Saved on the live site before 2026-12-05, a card held its words too (`name`, `button`, ...), typed in
+    English in Admin: what it crosses out and gives apart stays the operator's, and the words are the site's,
+    in its reader's language, so nothing typed then is read or sent."""
+    http, db, *_ = api
+    worded = {"name": "Free", "highlight": "", "button": "Start free", "note": "No card needed."}
+    settings.put(db, "pricing_cards", {"free": {**worded, "crossed": ["alerts"], "bonus": []}})
+
+    body = http.get("/pricing").json()
+
+    assert body["lines"]["free"]["lacks"] == [first("alerts")]
+    assert "cards" not in body and "Start free" not in str(body)
 
 
 def test_the_price_is_the_one_the_payment_form_charges(api, monkeypatch):
@@ -355,40 +320,16 @@ def test_each_price_is_shown_reduced_from_the_operators_figure_and_nothing_else(
     assert http.get("/pricing").json()["was"] == {}
 
 
-def test_cards_saved_before_the_plans_were_fixed_keep_their_own_words_and_lose_their_old_lists(api):
-    """Saved on the live site as two cards, each with a line under its name and its own lists of what it
-    gave and left out, written for the plans as they were: those lists would now say what the plans no
-    longer are, beside the lines each card says by itself, so they are not read. The name, the button and
-    the small print are the operator's and stay; Starter's card, and the field there was none of, are the
-    defaults'."""
-    http, db, *_ = api
-    defaults = settings.DEFAULT_PRICING_CARDS
-
-    def before(card: dict) -> dict:
-        return {"name": card["name"], "tagline": "A line nobody reads now.", "button": card["button"],
-                "note": card["note"], "benefits": ["New jobs the moment they're found, not a week later"],
-                "left_out": ["Alerts on your phone"]}
-
-    settings.put(db, "pricing_cards", {"free": before(FREE), "member": before(CARD)})
-
-    cards = http.get("/pricing").json()["cards"]
-
-    for name, own in (("free", FREE), ("member", CARD)):
-        default = defaults[name]
-        assert cards[name] == {**own, "highlight": default["highlight"]}
-    assert cards["starter"] == defaults["starter"]
-
-
 def test_an_admin_picks_what_each_card_crosses_out_and_gives_as_a_bonus(api):
     """Owner, 2026-11-17: "3-4 negatives to each offer except member ... make them powerful and the most
     important", and a bonus "people tend to react to them great". Which they are is the operator's, in
     Admin; each is said by its area's own lines, in the order the cards always say them."""
     http, _, operator, _, sign_in = api
     sign_in(http, operator)
-    picked = {**CARDS, "free": {**FREE, "crossed": ["covers", "alerts", "add_job"]},
-              "member": {**CARD, "bonus": ["add_job", "ats_checks"]}}
+    picked = {**DEFAULTS, "free": {**DEFAULTS["free"], "crossed": ["covers", "alerts", "add_job"]},
+              "member": {**DEFAULTS["member"], "bonus": ["add_job", "ats_checks"]}}
 
-    assert http.put("/admin/pricing", json={"cards": picked, "lines": LINES}).status_code == 200
+    assert http.put("/admin/pricing", json=picked).status_code == 200
     http.cookies.clear()
     lines = http.get("/pricing").json()["lines"]
 
@@ -413,107 +354,40 @@ def test_a_card_that_would_say_what_its_plan_does_not_keep_is_refused_and_nothin
     http, db, operator, _, sign_in = api
     sign_in(http, operator)
 
-    unfit = {**CARDS, plan: {**CARDS[plan], **change}}
-    assert http.put("/admin/pricing", json={**WORDS, "cards": unfit}).status_code == 422
+    unfit = {**DEFAULTS, plan: {**DEFAULTS[plan], **change}}
+    assert http.put("/admin/pricing", json=unfit).status_code == 422
     assert settings.get(db, "pricing_cards") == DEFAULTS
 
 
-def test_an_admin_words_the_lines_and_each_card_ticks_or_crosses_them_by_its_plan(api):
-    """Owner, 2026-11-17: every line on the cards is in Admin, "so its not hardcoded". The words are the
-    operator's; which card ticks a line and which crosses it out stays with the plans, so a line about alerts
-    is ticked where alerts are given, and the first of them crossed out where they are not, whatever it
-    says."""
-    http, _, operator, _, sign_in = api
-    sign_in(http, operator)
-    alerts = [{"text": "Alerts on Telegram", "more": "A message for each new job."},
-              {"text": "A daily email", "more": "Every morning, the jobs that came in."}]
-    everyone = [*EVERY, {"text": "Search in any language", "more": "Words in any language find jobs."}]
-    wording = {**LINES, "everyone": everyone, "areas": {**LINES["areas"], "alerts": alerts}}
-
-    assert http.put("/admin/pricing", json={"cards": CARDS, "lines": wording}).status_code == 200
-    http.cookies.clear()
-    lines = http.get("/pricing").json()["lines"]
-
-    assert all(line in lines["starter"]["gives"] for line in alerts)
-    assert alerts[0] in lines["free"]["lacks"] and alerts[1] not in lines["free"]["lacks"], "crossed out once"
-    assert lines["free"]["gives"][1:] == everyone
-    assert not any(line in lines["starter"]["gives"] for line in everyone), "Everything in Free says them"
-    sign_in(http, operator)
-    assert http.get("/admin/pricing").json()["lines"] == wording, "Admin shows what is saved"
-
-
-def test_a_paid_cards_first_line_names_the_plan_before_it_by_its_cards_name(api):
-    """Owner, 2026-11-17: "make sure ... its says 'plan' after 'everything in free' and 'everything in
-    starter' so its perfectly clear". The plan is named as its card is: a card renamed in Admin is the next
-    card's first line too."""
-    http, _, operator, _, sign_in = api
-    sign_in(http, operator)
-    renamed = {**CARDS, "free": {**FREE, "name": "Basic"}}
-
-    assert http.put("/admin/pricing", json={"cards": renamed, "lines": LINES}).status_code == 200
-
-    lines = http.get("/pricing").json()["lines"]
-    assert lines["starter"]["everything"] == everything_in("Basic")
-    assert lines["free"]["everything"] is None, "nothing before the first card"
-
-
-def test_admin_shows_every_word_filled_in_and_where_each_area_is_ticked(api):
-    """Nothing to type in from scratch (owner, 2026-11-17: "i dont have to type it in"): before anything is
-    saved, the editor has every card's words and every line, and says which plans tick each area and what
-    {wait} becomes on each card."""
+def test_admin_shows_each_cards_choices_and_where_each_area_is_ticked(api):
+    """Before anything is saved, Admin has every card's choices and says which plans tick each area."""
     http, _, operator, _, sign_in = api
     sign_in(http, operator)
 
     body = http.get("/admin/pricing").json()
 
-    assert (body["cards"], body["lines"]) == (settings.DEFAULT_PRICING_CARDS, LINES)
+    assert body["cards"] == DEFAULTS
     assert body["ticked_on"]["alerts"] == ["starter", "member"]
     assert body["ticked_on"]["ats_checks"] == ["member"]
     assert "early_jobs" not in body["ticked_on"], "said by the wait and now lines"
-    assert body["waits"] == {"free": "7 days", "starter": "3 days"}
 
 
-@pytest.mark.parametrize("change", [
-    {"wait": {"text": "See new jobs a week later", "more": "A week after we find it."}},
-    {"everyone": []},
-    {"now": {"text": "", "more": "Soon."}},
-    {"everything": {"text": "Everything below", "more": "All of it."}},
-    {"areas": {**LINES["areas"], "alerts": []}},
-    {"areas": {key: value for key, value in LINES["areas"].items() if key != "add_job"}},
-    {"areas": {**LINES["areas"], "free_lunch": [{"text": "Lunch", "more": "Every day."}]}},
-])
-def test_lines_the_cards_cannot_say_truly_are_refused_and_nothing_saved(api, change):
-    """A wait typed as a number would go stale when the wait changes, so its line must say {wait}; a kind of
-    line left empty, or an area missing or unknown, would make a card say less or more than its plan."""
+def test_every_paid_area_is_said_by_lines_of_its_own():
+    """A paid area with no line would be given by a plan and promised by no card, or crossed out by
+    nothing."""
+    assert set(AREA_LINES) == set(LINED_AREAS)
+    assert all(AREA_LINES[area] for area in LINED_AREAS)
+
+
+def test_the_preview_shows_the_choices_and_saves_nothing(api):
     http, db, operator, _, sign_in = api
     sign_in(http, operator)
+    asked = {**DEFAULTS, "free": {**DEFAULTS["free"], "crossed": ["covers"]}}
 
-    assert http.put("/admin/pricing", json={"cards": CARDS, "lines": {**LINES, **change}}).status_code == 422
-    assert settings.get(db, "pricing_lines") == LINES
-
-
-def test_the_preview_shows_the_words_and_saves_nothing(api):
-    http, db, operator, _, sign_in = api
-    sign_in(http, operator)
-    now = {"text": "Every job on day one", "more": "The moment we find it."}
-
-    asked = {"cards": CARDS, "lines": {**LINES, "now": now}}
     preview = http.post("/admin/pricing/preview", json=asked).json()
 
-    assert preview["lines"]["member"]["gives"][0] == now and preview["cards"] == CARDS
-    assert http.get("/pricing").json()["lines"]["member"]["gives"][0] == MOMENT
-    assert settings.get(db, "pricing_lines") == LINES
+    assert preview["lines"]["free"]["lacks"] == [first("covers")]
+    assert http.get("/pricing").json()["lines"]["free"]["lacks"][0] == MOMENT
+    assert settings.get(db, "pricing_cards") == DEFAULTS
 
 
-def test_saved_lines_that_no_longer_read_are_the_defaults_and_the_log_says_so(api, caplog):
-    """Saved some other way: the page shows the defaults, never an error. An area there were no lines for
-    when they were saved is said in its default words."""
-    http, db, *_ = api
-    settings.put(db, "pricing_lines", {**LINES, "wait": {"text": "No wait here", "more": "None."}})
-    with caplog.at_level(logging.WARNING, logger="services.api.pricing_routes"):
-        assert http.get("/pricing").json()["lines"]["free"]["gives"][0] == after("7 days")
-    assert "the saved lines do not read" in caplog.text
-
-    older = {**LINES, "areas": {key: value for key, value in LINES["areas"].items() if key != "ats_checks"}}
-    settings.put(db, "pricing_lines", older)
-    assert http.get("/pricing").json()["lines"]["member"]["bonus"] == said("ats_checks")

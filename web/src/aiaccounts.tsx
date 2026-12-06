@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError, api, type Schema } from "./api";
+import { count, locale, said, t } from "./i18n";
 import { keep, readAhead, useKept } from "./kept";
 import { Error, Field, Prompt, useAction } from "./ui";
 
@@ -22,8 +23,8 @@ type KeyKind = "claude_api" | "openai_api";
 export const AI_ACCOUNTS = "/ai-accounts";
 
 const SIGN_IN: Record<LoginKind, { name: string; who: string; page: string }> = {
-  claude_login: { name: "Claude", who: "With a Claude Pro or Max plan", page: "Claude" },
-  codex_login: { name: "ChatGPT", who: "With your ChatGPT plan", page: "OpenAI" },
+  claude_login: { name: "Claude", who: t.ai.who.claude_login, page: "Claude" },
+  codex_login: { name: "ChatGPT", who: t.ai.who.codex_login, page: "OpenAI" },
 };
 
 /** The two providers, and which each account kind is. A Gemini account linked before has no mark. */
@@ -49,16 +50,16 @@ function Mark({ kind }: { kind: Account["kind"] }) {
 }
 
 const KEYS: Record<KeyKind, [string, string, string]> = {
-  claude_api: ["Claude API key", "From console.anthropic.com, with credit on it.", "sk-ant-…"],
-  openai_api: ["OpenAI API key", "From platform.openai.com.", "sk-…"],
+  claude_api: [...t.ai.keys.claude_api, "sk-ant-…"],
+  openai_api: [...t.ai.keys.openai_api, "sk-…"],
 };
 
 /** The least a switch takes to say it has switched, so it is seen to move (owner, 2026-11-10: "we
  * cannot properly see if they switch at all"). The knob's own glide is in `styles.css`. */
 const SWITCH_MS = 900;
 
-const linked = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
-const again = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+const linked = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
+const again = new Intl.DateTimeFormat(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Where an account's plan limits are read: a Claude sign-in's (owner, 2026-11-14) and a ChatGPT one's
  * (2026-11-19), as the server says in `plan_limits`. An API key has no plan. */
@@ -79,8 +80,7 @@ export function InUse({ tokens }: { tokens?: number | null }) {
   const account = data?.accounts.find((each) => each.in_use);
   if (!account) return null;
   if (account.plan_limits) return <PlanLimits account={account} named />;
-  return tokens ? <span className="ai-limits small muted">It used {tokens.toLocaleString()} tokens of your {account.label}.</span>
-    : null;
+  return tokens ? <span className="ai-limits small muted">{t.ai.used(count(tokens), said(account.label))}</span> : null;
 }
 
 /** Where a plan's limits stand: the 5-hour one and the weekly one (owner, 2026-11-14), as the provider's
@@ -90,15 +90,16 @@ function PlanLimits({ account, named }: { account: Account; named?: boolean }) {
   const { data } = useKept<Schema<"Limits">>(limitsOf(account));
   if (!data) return null;
   if (!data.windows.length) {
-    return named ? null : <span className="small muted">Your plan's limits show here after your next CV or cover letter.</span>;
+    return named ? null : <span className="small muted">{t.ai.limitsLater}</span>;
   }
   return (
     <span className="ai-limits">
       {data.windows.map((each) => (
         <span key={each.id} className="small muted ai-limit">
           <span>
-            {named ? `${SIGN_IN[account.kind as LoginKind].name} ` : ""}{each.label}: <strong>{Math.round(each.percent)}% used</strong>
-            {each.resets_at ? `, starts again ${again.format(new Date(each.resets_at))}` : ""}
+            {named ? `${SIGN_IN[account.kind as LoginKind].name} ` : ""}{t.ai.windows[each.id] ?? each.label}:{" "}
+            <strong>{t.ai.percentUsed(Math.round(each.percent))}</strong>
+            {each.resets_at ? t.ai.startsAgain(again.format(new Date(each.resets_at))) : ""}
           </span>
           <span className="storage-bar" aria-hidden="true">
             <span style={{ width: `${Math.min(each.percent, 100)}%` }} className={each.percent >= 90 ? "full" : ""} />
@@ -115,8 +116,8 @@ function openTab(): Window | null {
   const tab = window.open("", "_blank");
   if (!tab) return null;
   tab.opener = null;
-  tab.document.title = "Opening the sign-in…";
-  tab.document.body.textContent = "Opening the sign-in page…";
+  tab.document.title = t.ai.opening;
+  tab.document.body.textContent = t.ai.openingPage;
   return tab;
 }
 
@@ -151,66 +152,57 @@ export function AiAccounts({ onLinked }: {
     changed(await api.del<Accounts>(`${AI_ACCOUNTS}/${account.id}`));
   });
 
-  if (!data) return <p className="muted small">Loading…</p>;
+  if (!data) return <p className="muted small">{t.common.loading}</p>;
   return (
     <>
       {onLinked ? null : (
-        <p className="ai-lead">
-          Your CVs and cover letters are written by an AI you already have. Link it once, then press{" "}
-          <strong>Make my CV</strong> under any job.
-        </p>
+        <p className="ai-lead">{t.ai.lead(<strong>{t.card.make.cv}</strong>)}</p>
       )}
 
       {data.accounts.length ? (
         <>
-          <ul className="ai-accounts" aria-label="Linked AI accounts">
+          <ul className="ai-accounts" aria-label={t.ai.linkedList}>
             {data.accounts.map((account) => {
               const going = moving?.id === account.id ? moving : null;
               return (
                 <li key={account.id} className={account.in_use ? "in-use" : undefined}>
                   <Mark kind={account.kind} />
                   <span className="ai-account-name">
-                    <strong>{account.label}</strong>
+                    <strong>{said(account.label)}</strong>
                     <span className="small muted">
-                      {account.kind.endsWith("_api") ? "API key" : "Signed in"} · linked{" "}
-                      {linked.format(new Date(account.linked_at))}
+                      {account.kind.endsWith("_api") ? t.ai.apiKey : t.ai.signedIn}
+                      {t.ai.linkedOn(linked.format(new Date(account.linked_at)))}
                     </span>
                     {/* The models its provider writes with, picked by us, not by them (owner, 2026-11-10); a CV's
                         and a letter's may differ (2026-11-30). */}
                     <span className="small muted">
-                      {account.cv_model === account.cover_model ? (
-                        <>Writes with <code>{account.cv_model}</code></>
-                      ) : (
-                        <>
-                          Writes CVs with <code>{account.cv_model}</code> and cover letters with{" "}
-                          <code>{account.cover_model}</code>
-                        </>
-                      )}
+                      {account.cv_model === account.cover_model ? t.ai.writesWith(<code>{account.cv_model}</code>)
+                        : t.ai.writesBoth(<code>{account.cv_model}</code>, <code>{account.cover_model}</code>)}
                     </span>
                     {account.plan_limits ? <PlanLimits account={account} /> : null}
                   </span>
                   <label className="ai-switch">
                     {/* Not disabled while one moves, which would grey every switch out: a click then is
                         simply not taken. */}
-                    <input type="checkbox" role="switch" aria-label={`Use ${account.label}`}
+                    <input type="checkbox" role="switch" aria-label={t.ai.use(said(account.label))}
                            checked={going ? going.on : account.in_use}
                            onChange={(event) => {
                              if (!moving) void switchTo.run(account, event.target.checked);
                            }} />
                     <span className={going ? "ai-switch-word moving" : "ai-switch-word"}>
-                      {going ? (going.on ? "Turning on…" : "Turning off…") : account.in_use ? "In use" : "Off"}
+                      {going ? (going.on ? t.ai.turningOn : t.ai.turningOff) : account.in_use ? t.ai.inUse : t.ai.off}
                     </span>
                   </label>
                   <button type="button" className="secondary small" disabled={remove.busy}
                           onClick={() => setRemoving(account)}>
-                    Remove
+                    {t.common.remove}
                   </button>
                 </li>
               );
             })}
           </ul>
           {data.accounts.length > 1 ? (
-            <p className="small muted">One is used at a time. Switching one on switches the other off.</p>
+            <p className="small muted">{t.ai.oneAtATime}</p>
           ) : null}
         </>
       ) : null}
@@ -224,29 +216,26 @@ export function AiAccounts({ onLinked }: {
         }} />
       ) : (
         <>
-          <h3 className="ai-heading">{data.accounts.length ? "Link another" : "Link yours"}</h3>
+          <h3 className="ai-heading">{data.accounts.length ? t.ai.linkAnother : t.ai.linkYours}</h3>
           <div className="ai-providers">
             {(Object.keys(SIGN_IN) as LoginKind[]).map((kind) => (
               <button key={kind} type="button" className="secondary ai-provider"
-                      aria-label={`Sign in with ${SIGN_IN[kind].name}`}
+                      aria-label={t.ai.signInWith(SIGN_IN[kind].name)}
                       onClick={() => setSigning({ kind, tab: openTab() })}>
                 <Mark kind={kind} />
                 <span className="ai-provider-text">
                   <strong>{SIGN_IN[kind].name}</strong>
                   <span className="small muted">{SIGN_IN[kind].who}</span>
-                  <span className="ai-provider-go" aria-hidden="true">Sign in</span>
+                  <span className="ai-provider-go" aria-hidden="true">{t.ai.signIn}</span>
                 </span>
               </button>
             ))}
           </div>
-          <p className="small muted">
-            You sign in on their own page, so we never see your password. What it gives us is stored encrypted
-            and never shown again, not even to you. Remove it here any time.
-          </p>
+          <p className="small muted">{t.ai.privacy}</p>
 
           <details className="fold-plain" open={adding} onToggle={(event) => setAdding(event.currentTarget.open)}>
-            <summary>Use an API key instead</summary>
-            <p className="small muted">For developers who pay Anthropic or OpenAI per use.</p>
+            <summary>{t.ai.useKey}</summary>
+            <p className="small muted">{t.ai.forDevelopers}</p>
             {adding ? <AddKey onAdded={(next) => {
               setAdding(false);
               changed(next);
@@ -256,13 +245,13 @@ export function AiAccounts({ onLinked }: {
       )}
 
       {removing ? (
-        <Prompt title={`Remove ${removing.label}?`} onClose={() => setRemoving(null)}>
-          <p className="small muted">Your CVs and cover letters are no longer written with it. You can link it again.</p>
+        <Prompt title={t.ai.removeTitle(said(removing.label))} onClose={() => setRemoving(null)}>
+          <p className="small muted">{t.ai.removeBody}</p>
           <div className="row">
             <button type="button" className="danger" autoFocus onClick={() => void remove.run(removing)}>
-              Remove it
+              {t.ai.removeIt}
             </button>
-            <button type="button" className="secondary" onClick={() => setRemoving(null)}>Keep it</button>
+            <button type="button" className="secondary" onClick={() => setRemoving(null)}>{t.settings.keep}</button>
           </div>
         </Prompt>
       ) : null}
@@ -284,7 +273,7 @@ function AddKey({ onAdded }: { onAdded: (next: Accounts) => void }) {
       event.preventDefault();
       void save.run(false);
     }}>
-      <Field label="Which key">
+      <Field label={t.ai.which}>
         <select value={kind} onChange={(event) => setKind(event.target.value as KeyKind)}>
           {(Object.keys(KEYS) as KeyKind[]).map((each) => <option key={each} value={each}>{KEYS[each][0]}</option>)}
         </select>
@@ -296,12 +285,12 @@ function AddKey({ onAdded }: { onAdded: (next: Accounts) => void }) {
       <Error>{save.error}</Error>
       <div className="row">
         <button type="submit" disabled={save.busy || value.trim().length < 8}>
-          {save.busy ? "Checking it…" : "Add this key"}
+          {save.busy ? t.ai.checkingIt : t.ai.addKey}
         </button>
         {/* An outage at the provider must not stop someone linking a key they know is right. */}
         {save.error ? (
           <button type="button" className="secondary small" disabled={save.busy} onClick={() => void save.run(true)}>
-            Add it anyway, I know it is right
+            {t.ai.anyway}
           </button>
         ) : null}
       </div>
@@ -346,7 +335,7 @@ function SignIn({ kind, tab, onClose, onLinked }: {
     } catch (caught) {
       opened.current?.close();
       setPhase("ended");
-      setError(caught instanceof ApiError ? caught.detail : "could not start the sign-in");
+      setError(caught instanceof ApiError ? caught.detail : t.ai.couldNotStart);
     }
   };
 
@@ -359,7 +348,7 @@ function SignIn({ kind, tab, onClose, onLinked }: {
   const refused = (caught: unknown) => {
     const gone = !(caught instanceof ApiError) || caught.status === 410;
     setPhase(gone ? "ended" : "waiting");
-    setError(caught instanceof ApiError ? caught.detail : "the sign-in stopped");
+    setError(caught instanceof ApiError ? caught.detail : t.ai.stopped);
   };
 
   const finish = async (typed: string | null) => {
@@ -425,32 +414,32 @@ function SignIn({ kind, tab, onClose, onLinked }: {
     }
   }, []);
 
-  const title = phase === "starting" ? `Opening ${name}…` : phase === "done" ? `${name} is linked`
-    : phase === "ended" ? "That did not work" : `Sign in to ${name}`;
+  const title = phase === "starting" ? t.ai.openingName(name) : phase === "done" ? t.ai.isLinked(name)
+    : phase === "ended" ? t.ai.didNotWork : t.ai.signInTo(name);
   return (
     <section className="ai-signin" aria-label={title}>
       <h3 className="ai-heading">{title}</h3>
       {phase === "starting" ? (
-        <p className="small muted">Getting your sign-in page ready. This takes a few seconds.</p>
+        <p className="small muted">{t.ai.gettingReady}</p>
       ) : phase === "done" ? (
-        <p className="ai-linked">It is in use now, and the Make buttons are under every job.</p>
+        <p className="ai-linked">{t.ai.nowInUse}</p>
       ) : phase === "ended" ? null : (
         <ol className="ai-steps">
           <li>
-            {pasted ? `Approve on the ${page} page that opened.` : `Sign in on the ${page} page that opened.`}
+            {pasted ? t.ai.approveOn(page) : t.ai.signInOn(page)}
             {started ? (
-              <span className="small muted"> Not there?{" "}
+              <span className="small muted">{t.ai.notThere}
                 <a className="button secondary small" href={started.url} target="_blank" rel="noopener noreferrer">
-                  Open it here
+                  {t.ai.openHere}
                 </a>
               </span>
             ) : null}
           </li>
           {pasted ? (
             <>
-              <li>{page} then shows you a code. Copy all of it.</li>
+              <li>{t.ai.showsCode(page)}</li>
               <li>
-                <Field label="Paste the code here">
+                <Field label={t.ai.pasteCode}>
                   <input value={code} autoFocus autoComplete="off" spellCheck={false}
                          disabled={phase === "finishing"}
                          onChange={(event) => setCode(event.target.value)}
@@ -463,17 +452,17 @@ function SignIn({ kind, tab, onClose, onLinked }: {
           ) : (
             <>
               <li>
-                Type in this code when it asks:
+                {t.ai.typeCode}
                 <span className="row">
-                  <span className="device-code" aria-label="The code to enter">{started?.code}</span>
+                  <span className="device-code" aria-label={t.ai.theCode}>{started?.code}</span>
                   <button type="button" className="secondary small" onClick={() => {
                     if (started?.code) void navigator.clipboard?.writeText(started.code).then(() => setCopied(true));
                   }}>
-                    {copied ? "Copied" : "Copy"}
+                    {copied ? t.ai.copied : t.ai.copy}
                   </button>
                 </span>
               </li>
-              <li className="muted">This finishes by itself once you have. Waiting for {page}…</li>
+              <li className="muted">{t.ai.waitingFor(page)}</li>
             </>
           )}
         </ol>
@@ -481,12 +470,12 @@ function SignIn({ kind, tab, onClose, onLinked }: {
       {error ? <p className="error">{error}</p> : null}
       {phase !== "done" ? (
         <div className="row">
-          <button type="button" className="secondary" onClick={onClose}>Cancel</button>
+          <button type="button" className="secondary" onClick={onClose}>{t.common.cancel}</button>
           {phase === "ended" ? (
-            <button type="button" onClick={again}>Get a new link</button>
+            <button type="button" onClick={again}>{t.ai.newLink}</button>
           ) : pasted ? (
             <button type="button" disabled={phase !== "waiting" || !code.trim()} onClick={() => void submit()}>
-              {phase === "finishing" ? "Checking…" : "Link it"}
+              {phase === "finishing" ? t.ai.checking : t.ai.linkIt}
             </button>
           ) : null}
         </div>

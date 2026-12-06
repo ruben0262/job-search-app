@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import type { Schema } from "./api";
+import { nameOf, t } from "./i18n";
 import { Sheet } from "./ui";
 
 export type Offers = Schema<"Offers">;
@@ -30,30 +31,27 @@ export function narrowed(narrow: Narrow, params = new URLSearchParams()): URLSea
   return params;
 }
 
-/** A country's name from its code, as the browser knows it in English. */
-const REGIONS = new Intl.DisplayNames(["en"], { type: "region" });
+type Level = "continent" | "country" | "city";
 
-/** What a place picked is called: as the list offers it, or for one its jobs are no longer in, from the
- * value itself, a town's after its country ("DE/Berlin"). */
-function named(places: Place[], value: string): string {
-  const offered = places.find((each) => each.value === value)?.label;
-  if (offered) return offered;
-  if (value.includes("/")) return value.split("/").slice(1).join("/");
-  try {
-    return REGIONS.of(value) ?? value;
-  } catch {
-    return value;
-  }
+/** What a place is called in the language the page is read in (`nameOf`), as the list offers it (`english`) or,
+ * for one its jobs are no longer in, from its value alone: a town as it is called where it is, after its country
+ * ("DE/Berlin"). */
+function named(level: Level, value: string, english?: string): string {
+  if (level === "city") return english ?? value.split("/").slice(1).join("/");
+  return nameOf(level, value, english);
 }
+
+/** The label a list offers for a place picked, if it still offers it. */
+const offered = (places: Place[], value: string) => places.find((each) => each.value === value)?.label;
 
 /** Each filter of these that is on, as the chip under the search says it, with the change that takes it off. */
 export function narrowing(narrow: Narrow, offers: Offers): [string, Partial<Narrow>][] {
   const without = (key: (typeof LISTS)[number], value: string) => ({ [key]: narrow[key].filter((each) => each !== value) });
   return [
-    ...narrow.continent.map((each): [string, Partial<Narrow>] => [named(offers.continents, each), without("continent", each)]),
-    ...narrow.country.map((each): [string, Partial<Narrow>] => [named(offers.countries, each), without("country", each)]),
-    ...narrow.city.map((each): [string, Partial<Narrow>] => [named(offers.cities, each), without("city", each)]),
-    ...(narrow.remote ? [["Remote only", { remote: false }] as [string, Partial<Narrow>]] : []),
+    ...narrow.continent.map((each): [string, Partial<Narrow>] => [named("continent", each, offered(offers.continents, each)), without("continent", each)]),
+    ...narrow.country.map((each): [string, Partial<Narrow>] => [named("country", each, offered(offers.countries, each)), without("country", each)]),
+    ...narrow.city.map((each): [string, Partial<Narrow>] => [named("city", each, offered(offers.cities, each)), without("city", each)]),
+    ...(narrow.remote ? [[t.finder.remoteOnly, { remote: false }] as [string, Partial<Narrow>]] : []),
     ...narrow.source.map((each): [string, Partial<Narrow>] => [
       offers.sources.find((board) => board.name === each)?.label ?? each, without("source", each)]),
   ];
@@ -84,8 +82,8 @@ export function Finder({ query, onQuery, label, on, onOpen, children }: {
              onChange={(event) => onQuery(event.target.value)} />
       {children}
       <button type="button" className="secondary finder-open" aria-haspopup="dialog"
-              aria-label={on ? `Filters, ${on} on` : undefined} onClick={onOpen}>
-        {SLIDERS}Filters{on ? <span className="finder-count">{on}</span> : null}
+              aria-label={on ? t.finder.filtersOn(on) : undefined} onClick={onOpen}>
+        {SLIDERS}{t.finder.filters}{on ? <span className="finder-count">{on}</span> : null}
       </button>
     </div>
   );
@@ -99,14 +97,14 @@ export function FiltersOn<T>({ on, set, clear }: {
 }) {
   if (!on.length) return null;
   return (
-    <div className="filters-on" role="group" aria-label="Filters on">
+    <div className="filters-on" role="group" aria-label={t.finder.on}>
       {on.map(([label, off], i) => (
-        <button key={`${i}:${label}`} type="button" className="chip on" aria-label={`Take off: ${label}`}
+        <button key={`${i}:${label}`} type="button" className="chip on" aria-label={t.finder.takeOff(label)}
                 onClick={() => set(off)}>
           {label}<span className="chip-x" aria-hidden="true">×</span>
         </button>
       ))}
-      <button type="button" className="chip clear" onClick={clear}>Clear all</button>
+      <button type="button" className="chip clear" onClick={clear}>{t.finder.clearAll}</button>
     </div>
   );
 }
@@ -124,9 +122,9 @@ export function FilterSheet({ on, clear, showing, onClose, children }: {
   children: ReactNode;
 }) {
   return (
-    <Sheet title="Filters" onClose={onClose} foot={(
+    <Sheet title={t.finder.filters} onClose={onClose} foot={(
       <>
-        {on ? <button type="button" className="secondary" onClick={clear}>Clear all</button> : null}
+        {on ? <button type="button" className="secondary" onClick={clear}>{t.finder.clearAll}</button> : null}
         <button type="button" onClick={onClose}>{showing}</button>
       </>
     )}>
@@ -140,15 +138,15 @@ const SHOWN = 10;
 
 /** One row of places to tap, the most jobs first, each with how many: the first few and every one picked, and the
  * rest a tap away; a box to find one by its name where there are many (towns). */
-function Places({ label, many, places, picked, onPick, findable = false }: {
-  label: string;
-  /** What more than one is called: "Show all 13 cities". */
-  many: string;
+function Places({ level, places: listed, picked, onPick, findable = false }: {
+  level: Level;
   places: Place[];
   picked: string[];
   onPick: (value: string) => void;
   findable?: boolean;
 }) {
+  const { label, find: findOne, none, fewer, all: every } = t.finder.levels[level];
+  const places = listed.map((each) => ({ ...each, label: named(level, each.value, each.label) }));
   const [all, setAll] = useState(false);
   const [find, setFind] = useState("");
   const sought = find.trim().toLocaleLowerCase();
@@ -156,13 +154,12 @@ function Places({ label, many, places, picked, onPick, findable = false }: {
   const shown = all || sought ? found : found.filter((each, index) => index < SHOWN || picked.includes(each.value));
   // A town picked whose jobs are gone from the list is still shown, so it can be taken off here too.
   const gone = picked.filter((value) => !places.some((each) => each.value === value))
-    .map((value): Place => ({ value, label: named(places, value), jobs: 0 }));
+    .map((value): Place => ({ value, label: named(level, value), jobs: 0 }));
   return (
     <div className="place-level">
       <p className="place-label">{label}</p>
       {findable && places.length > SHOWN ? (
-        <input type="search" className="place-find" placeholder={`Find a ${label.toLowerCase()}`}
-               aria-label={`Find a ${label.toLowerCase()}`} value={find} onChange={(event) => setFind(event.target.value)} />
+        <input type="search" className="place-find" placeholder={findOne} aria-label={findOne} value={find} onChange={(event) => setFind(event.target.value)} />
       ) : null}
       <div className="chips" role="group" aria-label={label}>
         {[...gone, ...shown].map((each) => {
@@ -174,11 +171,11 @@ function Places({ label, many, places, picked, onPick, findable = false }: {
             </button>
           );
         })}
-        {sought && !found.length ? <span className="small muted">No {label.toLowerCase()} called that.</span> : null}
+        {sought && !found.length ? <span className="small muted">{none}</span> : null}
       </div>
       {!sought && found.length > SHOWN ? (
         <button type="button" className="secondary small place-more" aria-expanded={all} onClick={() => setAll(!all)}>
-          {all ? `Show fewer ${many}` : `Show all ${found.length} ${many}`}
+          {all ? fewer : every(found.length)}
         </button>
       ) : null}
     </div>
@@ -203,23 +200,23 @@ export function WhereSection({ narrow, set, offers }: {
   const towns = offers.cities.filter((each) => inside(each, scope) || cities.includes(each.value));
   return (
     <section className="filter-group">
-      <h3>Where</h3>
-      <p className="filter-hint">Pick as many as you like. Tap a country to see its cities.</p>
+      <h3>{t.finder.where}</h3>
+      <p className="filter-hint">{t.finder.whereHint}</p>
       {offers.continents.length > 1 || continents.length ? (
-        <Places label="Continent" many="continents" places={offers.continents} picked={continents}
+        <Places level="continent" places={offers.continents} picked={continents}
                 onPick={(value) => set({ continent: toggled(continents, value) as Narrow["continent"] })} />
       ) : null}
       {offers.countries.length > 1 || countries.length ? (
-        <Places label="Country" many="countries" places={onContinents} picked={countries}
+        <Places level="country" places={onContinents} picked={countries}
                 onPick={(value) => set({ country: toggled(countries, value) })} />
       ) : null}
       {towns.length || cities.length ? (
-        <Places label="City" many="cities" places={towns} picked={cities} findable
+        <Places level="city" places={towns} picked={cities} findable
                 onPick={(value) => set({ city: toggled(cities, value) })} />
       ) : null}
       <label className="pick">
         <input type="checkbox" role="switch" checked={remote} onChange={() => set({ remote: !remote })} />
-        <span>Remote jobs only</span>
+        <span>{t.finder.remoteJobsOnly}</span>
       </label>
     </section>
   );
@@ -235,9 +232,9 @@ export function SitesSection({ narrow, set, offers }: {
   if (offers.sources.length < 2 && !narrow.source.length) return null;
   return (
     <section className="filter-group">
-      <h3>Job sites</h3>
-      <p className="filter-hint">Show only jobs from the sites you tap. None tapped: every site.</p>
-      <div className="chips" role="group" aria-label="Job sites">
+      <h3>{t.finder.sites}</h3>
+      <p className="filter-hint">{t.finder.sitesHint}</p>
+      <div className="chips" role="group" aria-label={t.finder.sites}>
         {offers.sources.map((each) => {
           const pressed = narrow.source.includes(each.name);
           return (
@@ -254,5 +251,5 @@ export function SitesSection({ narrow, set, offers }: {
 
 /** "Show 12 jobs", while the list is not being read again. */
 export function showing(busy: boolean, total: number, cut = false): string {
-  return busy ? "Finding your jobs…" : `Show ${total}${cut ? "+" : ""} ${total === 1 && !cut ? "job" : "jobs"}`;
+  return busy ? t.jobs.finding : t.finder.showing(total, cut);
 }

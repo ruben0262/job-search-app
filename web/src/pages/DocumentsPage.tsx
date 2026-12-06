@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { AboutNudge, type AboutLength, countWords, needsMore } from "../about";
 import { api, type Schema } from "../api";
+import { count, locale, said, t } from "../i18n";
 import { useKept } from "../kept";
 import { MemberLock } from "../membership";
 import { TemplatePicks } from "../templates";
@@ -63,22 +64,21 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
     const after = await suggested().catch(() => before ?? new Set<string>());
     const found = [...after].filter((term) => !before?.has(term)).length;
     if (found) {
-      toast({ text: `We found ${found} new word${found === 1 ? "" : "s"} for you.`,
-              links: [{ href: "/words", label: "See them in My search" }] });
+      toast({ text: t.documents.foundWords(found), links: [{ href: "/words", label: t.documents.seeInSearch }] });
     }
     setBefore(after);
   };
 
   return (
     <>
-      <h1>Your CV and the rest</h1>
+      <h1>{t.documents.title}</h1>
 
-      <Card title="Made for you">
+      <Card title={t.documents.madeForYou}>
         <Made makes={makes} starter={starter} />
       </Card>
       {/* What every document is made from. While About you says too little, a note over it says why it matters
           (owner, 2026-11-22). */}
-      <Card title="Your details">
+      <Card title={t.documents.yourDetails}>
         <Files list={list} onChanged={saved} />
         <Identity />
         {needsMore(about) ? <AboutNudge about={about} areas={areas} /> : null}
@@ -87,7 +87,7 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
           onChanged();
         }} />
       </Card>
-      <Card title="How your CVs and cover letters look">
+      <Card title={t.documents.looks}>
         <TemplatePicks />
       </Card>
     </>
@@ -95,8 +95,7 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
 }
 
 /** "Made": how old a kept document may be and still be shown, in days. */
-const MADE: [string, number | null][] = [["Made any time", null], ["Made over a week ago", 7],
-                                         ["Made over a month ago", 30], ["Made over 3 months ago", 90]];
+const MADE = t.documents.ages;
 
 /** The documents made for jobs and kept: how full the storage is, and the documents themselves, folded
  * until opened (owner, 2026-11-02). A search and an age pick some out, to download or to delete: the
@@ -117,8 +116,9 @@ function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
     setSure(false);
   });
 
-  if (!kept) return <p className="muted small">Loading…</p>;
-  const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (!kept) return <p className="muted small">{t.common.loading}</p>;
+  const megabytes = (bytes: number) =>
+    `${(bytes / 1024 / 1024).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
   const share = kept.allowance_bytes ? Math.min(kept.used_bytes / kept.allowance_bytes, 1) : 0;
   const full = kept.allowance_bytes !== null && share >= 0.95;
   const words = query.trim().toLowerCase();
@@ -126,60 +126,51 @@ function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
   const shown = kept.documents.filter((each) =>
     (!words || `${each.job_title ?? ""} ${each.company ?? ""}`.toLowerCase().includes(words))
     && (before === null || new Date(each.created_at).getTime() < before));
-  const many = shown.length === 1 ? "this one"
-    : shown.length === kept.documents.length ? `all ${shown.length}` : `these ${shown.length}`;
+  const all = shown.length === kept.documents.length;
   return (
     <>
-      <p className="small muted">
-        Each one you make is kept here to download again, the newest for each job.
-      </p>
+      <p className="small muted">{t.documents.keptHere}</p>
       {kept.allowance_bytes !== null ? (
-        <div className="storage" role="meter" aria-label="Storage used" aria-valuemin={0}
+        <div className="storage" role="meter" aria-label={t.documents.storageUsed} aria-valuemin={0}
              aria-valuemax={kept.allowance_bytes} aria-valuenow={kept.used_bytes}>
           <div className="storage-bar"><span style={{ width: `${share * 100}%` }} className={full ? "full" : ""} /></div>
-          <span className="small">
-            {megabytes(kept.used_bytes)} of {megabytes(kept.allowance_bytes)} used
-            {full ? " — full: new ones are not kept until you delete some" : ""}
-          </span>
+          <span className="small">{t.documents.used(megabytes(kept.used_bytes), megabytes(kept.allowance_bytes), full)}</span>
         </div>
       ) : null}
       {!makes ? (
         // What it is stays said; the way to it is one button (CLAUDE.md §0).
-        <MemberLock starter={starter}>CVs and cover letters for each job come with a membership.</MemberLock>
+        <MemberLock starter={starter}>{t.documents.needMembership}</MemberLock>
       ) : null}
       {kept.documents.length === 0 ? (
-        <p className="muted">None yet.{makes ? " Tap “Make my CV” under a job, and it is kept here." : ""}</p>
+        <p className="muted">{t.documents.noneYet(makes)}</p>
       ) : (
         <details className="fold-plain made">
-          <summary>
-            Show your {kept.documents.length} {kept.documents.length === 1 ? "document" : "documents"}
-          </summary>
+          <summary>{t.documents.showAll(kept.documents.length)}</summary>
           <div className="toolbar">
-            <input type="search" placeholder="Search by job or company" aria-label="Search your documents"
+            <input type="search" placeholder={t.documents.searchMade} aria-label={t.documents.searchLabel}
                    value={query} onChange={(event) => setQuery(event.target.value)} />
-            <select aria-label="Made" value={older ?? ""}
+            <select aria-label={t.documents.made} value={older ?? ""}
                     onChange={(event) => setOlder(event.target.value ? Number(event.target.value) : null)}>
               {MADE.map(([label, days]) => <option key={label} value={days ?? ""}>{label}</option>)}
             </select>
           </div>
-          {shown.length === 0 ? <p className="muted small">None of yours match.</p> : (
+          {shown.length === 0 ? <p className="muted small">{t.documents.noneMatch}</p> : (
             <ul className="made-list">
               {shown.map((each) => (
                 <li key={each.id}>
                   <span>
-                    <strong>{each.kind === "cv" ? "CV" : "Cover letter"}</strong>{" "}
-                    for {each.job_title ?? "a job no longer listed"}
-                    {each.company ? ` at ${each.company}` : ""}
+                    {t.documents.madeFor(t.card.label[each.kind === "cv" ? "cv" : "cover"], each.job_title ?? null,
+                                         each.company ?? null)}
                     <span className="small muted">
-                      {" "}· Made {new Date(each.created_at).toLocaleDateString(undefined,
-                        { day: "numeric", month: "short", year: "numeric" })} · {Math.round(each.size / 1024)} KB
+                      {t.documents.madeOn(new Date(each.created_at).toLocaleDateString(locale,
+                        { day: "numeric", month: "short", year: "numeric" }), Math.round(each.size / 1024))}
                     </span>
                   </span>
                   <span className="made-actions">
-                    <a className="button small" href={each.download_url} download>Download</a>
+                    <a className="button small" href={each.download_url} download>{t.documents.download}</a>
                     <button type="button" className="secondary small" disabled={remove.busy}
                             onClick={() => void remove.run(each.id)}>
-                      Delete
+                      {t.documents.delete}
                     </button>
                   </span>
                 </li>
@@ -188,21 +179,21 @@ function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
           )}
           {shown.length ? (
             <button type="button" className="secondary small" onClick={() => setSure(true)}>
-              Delete {many}
+              {t.documents.deleteShown(shown.length, all)}
             </button>
           ) : null}
         </details>
       )}
       {sure ? (
-        <Prompt title={`Delete ${many}?`} onClose={() => setSure(false)}>
-          <p className="small muted">Gone for good. You can make any of them again from its job.</p>
+        <Prompt title={t.documents.deleteShownTitle(shown.length, all)} onClose={() => setSure(false)}>
+          <p className="small muted">{t.documents.goneForGood}</p>
           <Error>{removeShown.error}</Error>
           <div className="row">
             <button type="button" className="danger" disabled={removeShown.busy}
                     onClick={() => void removeShown.run(shown.map((each) => each.id))}>
-              {removeShown.busy ? "Deleting…" : "Delete"}
+              {removeShown.busy ? t.documents.deleting : t.documents.delete}
             </button>
-            <button type="button" className="secondary" onClick={() => setSure(false)}>Keep</button>
+            <button type="button" className="secondary" onClick={() => setSure(false)}>{t.documents.keep}</button>
           </div>
         </Prompt>
       ) : null}
@@ -212,8 +203,8 @@ function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
 }
 
 /** What a file is, as its row and the question after a file is picked say it. */
-const KINDS = { cv: "CV", cover_letter: "Cover letter" } as const;
-type Kind = keyof typeof KINDS;
+const KINDS = ["cv", "cover_letter"] as const;
+type Kind = (typeof KINDS)[number];
 
 /** Their CVs and cover letters in one list, with one big button to add a file (2026-12-04: it was a section and a
  * button for each). Without a CV, the file is their CV; with one, it is asked what the file is once it is picked.
@@ -234,7 +225,8 @@ export function Files({ list, onChanged, only }: {
     const form = new FormData();
     form.set("kind", kind);
     form.set("file", file);
-    setNote((await api.upload<Schema<"StoredDocument">>("/documents", form)).note);
+    const stored = await api.upload<Schema<"StoredDocument">>("/documents", form);
+    setNote(stored.note ? said(stored.note) : null);
     onChanged();
   });
   const remove = useAction(async (id: number) => {
@@ -262,10 +254,10 @@ export function Files({ list, onChanged, only }: {
   return (
     <>
       {shown.length ? (
-        <p className="small muted">We use every file that is switched on. Switch one off to keep it without using it.</p>
+        <p className="small muted">{t.documents.everyFile}</p>
       ) : null}
       {shown.length ? (
-        <ul className="files" aria-label="Uploaded">
+        <ul className="files" aria-label={t.documents.uploaded}>
           {shown.map((document) => (
             <li key={document.id} className={document.in_use ? "file" : "file off"}>
               <svg className="file-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -274,27 +266,27 @@ export function Files({ list, onChanged, only }: {
               <span className="file-text">
                 <span className="file-name">{document.filename}</span>
                 <span className="small muted">
-                  {[KINDS[document.kind as Kind] ?? "Other file",
-                    document.uploaded_at ? `Uploaded ${ago(document.uploaded_at, now)}` : null,
-                    `${document.chars.toLocaleString()} characters read`].filter(Boolean).join(" · ")}
+                  {[t.documents.kinds[document.kind] ?? t.documents.otherFile,
+                    document.uploaded_at ? t.documents.uploadedAgo(ago(document.uploaded_at, now)) : null,
+                    t.documents.charsRead(count(document.chars))].filter(Boolean).join(" · ")}
                 </span>
               </span>
               <label className="file-use">
-                <input type="checkbox" role="switch" aria-label={`Use ${document.filename}`}
+                <input type="checkbox" role="switch" aria-label={t.documents.useFile(document.filename)}
                        checked={document.in_use} disabled={use.busy}
                        onChange={(event) => void use.run(document.id, event.target.checked)} />
-                <span className="file-status">{document.in_use ? "In use" : "Not used"}</span>
+                <span className="file-status">{document.in_use ? t.documents.inUse : t.documents.notUsed}</span>
               </label>
               {/* Pictures, not words (owner, 2026-11-10), each named for whoever cannot see it. The
                   download is in the format they uploaded it: the file, or one from before files were
                   kept written again from its text. */}
               <span className="file-acts">
                 <a className="icon-btn file-act" href={`/documents/${document.id}/file`} download
-                   aria-label={`Download ${document.filename}`} title="Download">
+                   aria-label={t.documents.downloadFile(document.filename)} title={t.documents.download}>
                   <DownloadIcon />
                 </a>
                 <button type="button" className="icon-btn file-act remove" disabled={remove.busy}
-                        aria-label={`Remove ${document.filename}`} title="Remove"
+                        aria-label={t.documents.removeFile(document.filename)} title={t.common.remove}
                         onClick={() => setRemoving(document)}>
                   <BinIcon />
                 </button>
@@ -305,21 +297,21 @@ export function Files({ list, onChanged, only }: {
       ) : null}
       {/* What a file is, asked where it was picked rather than over the page (2026-12-04). */}
       {picked ? (
-        <div className="file-ask" role="group" aria-label="What is this file?">
-          <p><strong>{picked.name}</strong>: is it your CV or a cover letter?</p>
+        <div className="file-ask" role="group" aria-label={t.documents.whatFile}>
+          <p>{t.documents.isIt(picked.name)}</p>
           <div className="row">
-            {(Object.keys(KINDS) as Kind[]).map((kind, index) => (
+            {KINDS.map((kind, index) => (
               <button key={kind} type="button" className={index ? "secondary" : undefined}
                       onClick={() => void upload.run(picked, kind)}>
-                {kind === "cv" ? "My CV" : "A cover letter"}
+                {kind === "cv" ? t.documents.myCv : t.documents.aCover}
               </button>
             ))}
-            <button type="button" className="secondary" onClick={() => setPicked(null)}>Cancel</button>
+            <button type="button" className="secondary" onClick={() => setPicked(null)}>{t.common.cancel}</button>
           </div>
         </div>
       ) : (
         <UploadButton
-          label={only === "cover_letter" ? "Upload a cover letter" : !hasCv ? "Upload your CV" : "Upload a file"}
+          label={only === "cover_letter" ? t.documents.uploadCover : !hasCv ? t.documents.uploadCv : t.documents.uploadFile}
           busy={upload.busy}
           accept={list?.supported ?? []}
           // Only the first file is the thing to do; after it, uploading more is an option.
@@ -330,21 +322,19 @@ export function Files({ list, onChanged, only }: {
       {note ? <p className="upload-note">{note}</p> : null}
       <Error>{upload.error ?? remove.error ?? use.error}</Error>
       {removing ? (
-        <Prompt title={`Remove ${removing.filename}?`} onClose={() => setRemoving(null)}>
-          <p className="small muted">It is deleted from your documents. Upload it again to use it again.</p>
+        <Prompt title={t.documents.removeTitle(removing.filename)} onClose={() => setRemoving(null)}>
+          <p className="small muted">{t.documents.removeBody}</p>
           <div className="row">
             <button type="button" className="danger" autoFocus onClick={() => void remove.run(removing.id)}>
-              Remove it
+              {t.documents.removeIt}
             </button>
-            <button type="button" className="secondary" onClick={() => setRemoving(null)}>Keep it</button>
+            <button type="button" className="secondary" onClick={() => setRemoving(null)}>{t.applied.keep}</button>
           </div>
         </Prompt>
       ) : null}
     </>
   );
 }
-
-const ABOUT_HINT = "What your CV leaves out, so your personal context such as projects, your extensive experience, competitions, day-to-day activities, achievements, research and so on.";
 
 /** How long About you waits after the last key before it keeps itself: the server takes it 60 times an hour
  * (`put_history`), and each one reads their words again. Leaving the box keeps it at once. */
@@ -379,7 +369,7 @@ export function AboutYou({ onSaved, focus = false }: {
   if (text === null || !data) return null;
   return (
     <div className="about-you">
-      <Field label="About you" hint={ABOUT_HINT}>
+      <Field label={t.documents.aboutYou} hint={t.documents.aboutHint}>
         <textarea ref={box} value={text} onChange={(event) => setText(event.target.value)}
                   onBlur={() => void saving.now()} />
       </Field>
@@ -393,16 +383,16 @@ export function AboutYou({ onSaved, focus = false }: {
  * the words that say where it stands. */
 function WordMeter({ words, enough, most }: { words: number; enough: number; most: number }) {
   const state = words > most ? "over" : words > enough ? "enough" : "short";
-  const count = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
+  const said = t.documents.words(words);
   return (
     <p className={`word-meter ${state}`}>
       <span className="word-bar" aria-hidden="true">
         <span style={{ width: `${Math.min(words / enough, 1) * 100}%` }} />
       </span>
       <span>
-        {state === "over" ? `${count}. The most is ${most.toLocaleString()}, so make it a little shorter to save it.`
-          : state === "enough" ? `${count}. That is enough to work with. You can write up to ${most.toLocaleString()}.`
-            : words ? `${count}. Write more than ${enough}.` : `Write more than ${enough} words.`}
+        {state === "over" ? t.documents.over(said, count(most))
+          : state === "enough" ? t.documents.enough(said, count(most))
+            : words ? t.documents.short(said, enough) : t.documents.empty(enough)}
       </span>
     </p>
   );
@@ -422,15 +412,14 @@ function Identity() {
   if (!data) return null;
   return (
     <>
-      <Field label="Your name" hint="On top of every CV we make.">
+      <Field label={t.documents.yourName} hint={t.documents.nameHint}>
         <input value={name} autoComplete="name" onChange={(event) => setTyped({ name: event.target.value, links })}
                onBlur={() => void saving.now()} />
       </Field>
-      <Words tone="plain" label="Your links" chipClass="link-chip"
-             hint="LinkedIn, a portfolio or your own site. Optional."
-             placeholder="linkedin.com/in/you" values={links} onChange={(next) => setTyped({ name, links: next })}
+      <Words tone="plain" label={t.documents.yourLinks} chipClass="link-chip" hint={t.documents.linksHint}
+             placeholder={t.documents.linksPlaceholder} values={links} onChange={(next) => setTyped({ name, links: next })}
              display={(url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")} />
-      {typed && typed.name.trim().length < 2 ? <p className="small unsaved">Not saved yet: type your name.</p>
+      {typed && typed.name.trim().length < 2 ? <p className="small unsaved">{t.documents.notSavedName}</p>
         : <Autosaved state={saving.state} error={saving.error} />}
     </>
   );

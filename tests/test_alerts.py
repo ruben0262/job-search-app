@@ -1148,8 +1148,10 @@ def test_an_alert_is_made_listed_changed_and_deleted(api):
     page = http.get("/alerts").json()
     assert [each["name"] for each in page["alerts"]] == ["LEGO jobs"]
     assert page["can"] is True and page["most"] == 10
-    assert {"value": "berlin", "label": "Berlin"} in page["places"]
-    assert {"value": "linkedin", "label": "LinkedIn"} in page["sources"]
+    # A country by its code too, so the page names it in its reader's language; a town as it is called there.
+    assert {"value": "hungary", "label": "Hungary", "code": "HU"} in page["places"]
+    assert {"value": "berlin", "label": "Berlin", "code": None} in page["places"]
+    assert {"value": "linkedin", "label": "LinkedIn", "code": None} in page["sources"]
 
     off = http.put(f"/alerts/{alert['id']}", json={**LEGO, "on": False}).json()
     assert off["on"] is False and off["keywords"] == []

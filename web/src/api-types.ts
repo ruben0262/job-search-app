@@ -304,14 +304,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Pricing Words
-         * @description Every word on the cards as it stands, saved or the defaults, for Admin to show and change: nothing
-         *     there is ever blank to be typed in.
+         * Pricing Choices
+         * @description What each card crosses out and gives apart, saved or the defaults, and which plans tick each area.
          */
-        get: operations["pricing_words_admin_pricing_get"];
+        get: operations["pricing_choices_admin_pricing_get"];
         /**
          * Set Pricing
-         * @description Every word on the cards, saved together, as the landing page will show them.
+         * @description What each card crosses out and gives apart, saved together, as the landing page will show them.
          */
         put: operations["set_pricing_admin_pricing_put"];
         post?: never;
@@ -332,7 +331,7 @@ export interface paths {
         put?: never;
         /**
          * Preview Pricing
-         * @description The cards as these words would make them, worked out as the landing page's are, and nothing saved.
+         * @description The cards as these choices would make them, worked out as the landing page's are, and nothing saved.
          */
         post: operations["preview_pricing_admin_pricing_preview_post"];
         delete?: never;
@@ -2901,6 +2900,8 @@ export interface components {
         };
         /** Choice */
         Choice: {
+            /** Code */
+            code?: string | null;
             /** Label */
             label: string;
             /** Value */
@@ -2913,6 +2914,8 @@ export interface components {
         };
         /** ConfigChoice */
         ConfigChoice: {
+            /** Code */
+            code?: string | null;
             /** Hint */
             hint?: string | null;
             /** Label */
@@ -3715,16 +3718,6 @@ export interface components {
                 [key: string]: number | null;
             };
         };
-        /**
-         * Line
-         * @description One line of a card: a few words, and what its question mark says when it is pointed at or tapped.
-         */
-        Line: {
-            /** More */
-            more: string;
-            /** Text */
-            text: string;
-        };
         /** Link */
         Link: {
             /** Url */
@@ -4149,24 +4142,22 @@ export interface components {
         };
         /**
          * PlanLines
-         * @description What a card says of its plan: the operator's lines, ticked and crossed out by the plans
-         *     (`lines_of`).
+         * @description What a card says of its plan, by name, ticked and crossed out by the plans (`lines_of`).
          */
         PlanLines: {
             /** Adds */
-            adds: components["schemas"]["Line"][];
+            adds: ("now" | "wait" | "every_site" | "company_sites" | "never_twice" | "filters" | "save" | "track" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
             /**
              * Bonus
              * @default []
              */
-            bonus: components["schemas"]["Line"][];
-            everything?: components["schemas"]["Line"] | null;
+            bonus: ("now" | "wait" | "every_site" | "company_sites" | "never_twice" | "filters" | "save" | "track" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
             /** Everything In */
             everything_in?: ("free" | "starter") | null;
             /** Gives */
-            gives: components["schemas"]["Line"][];
+            gives: ("now" | "wait" | "every_site" | "company_sites" | "never_twice" | "filters" | "save" | "track" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
             /** Lacks */
-            lacks: components["schemas"]["Line"][];
+            lacks: ("now" | "wait" | "every_site" | "company_sites" | "never_twice" | "filters" | "save" | "track" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
         };
         /** PlansLines */
         PlansLines: {
@@ -4220,10 +4211,6 @@ export interface components {
             pricing_cards: {
                 [key: string]: unknown;
             };
-            /** Pricing Lines */
-            pricing_lines: {
-                [key: string]: unknown;
-            };
             /** Proxy Exits */
             proxy_exits: number;
             /** Source Freshness Hours */
@@ -4247,12 +4234,15 @@ export interface components {
         };
         /** Pricing */
         Pricing: {
-            cards: components["schemas"]["PricingCards"];
             lines: components["schemas"]["PlansLines"];
             plan: components["schemas"]["Plan"] | null;
             starter: components["schemas"]["Plan"] | null;
             /** Trial Days */
             trial_days: number;
+            /** Waits */
+            waits: {
+                [key: string]: number;
+            };
             /** Was */
             was: {
                 [key: string]: number;
@@ -4260,7 +4250,7 @@ export interface components {
         };
         /**
          * PricingCard
-         * @description One card's own words, each with room for what the card has room for.
+         * @description What one card crosses out and gives apart, the operator's.
          */
         PricingCard: {
             /**
@@ -4268,22 +4258,11 @@ export interface components {
              * @default []
              */
             bonus: string[];
-            /** Button */
-            button: string;
             /**
              * Crossed
              * @default []
              */
             crossed: string[];
-            /**
-             * Highlight
-             * @default
-             */
-            highlight: string;
-            /** Name */
-            name: string;
-            /** Note */
-            note: string;
         };
         /** PricingCards */
         PricingCards: {
@@ -4293,44 +4272,15 @@ export interface components {
         };
         /**
          * PricingEditor
-         * @description The words, and what Admin says beside them so it never guesses at the plans: which plans tick each
-         *     area's lines (`libs.membership.PLANS`; the rest cross them out), and each waiting plan's wait as {wait}
-         *     reads on its card ("7 days").
+         * @description What Admin picks from: the cards' choices as saved, and which plans tick each area's lines
+         *     (`libs.membership.PLANS`; the others may cross them out).
          */
         PricingEditor: {
             cards: components["schemas"]["PricingCards"];
-            lines: components["schemas"]["PricingLines"];
             /** Ticked On */
             ticked_on: {
                 [key: string]: ("free" | "starter" | "member")[];
             };
-            /** Waits */
-            waits: {
-                [key: string]: string;
-            };
-        };
-        /**
-         * PricingLines
-         * @description The words of every line the cards can show (`pricing_lines`), whichever card ticks or crosses it.
-         */
-        PricingLines: {
-            /** Areas */
-            areas: {
-                [key: string]: components["schemas"]["Line"][];
-            };
-            /** Everyone */
-            everyone: components["schemas"]["Line"][];
-            everything: components["schemas"]["Line"];
-            now: components["schemas"]["Line"];
-            wait: components["schemas"]["Line"];
-        };
-        /**
-         * PricingWords
-         * @description Everything an operator words, saved together from Admin.
-         */
-        PricingWords: {
-            cards: components["schemas"]["PricingCards"];
-            lines: components["schemas"]["PricingLines"];
         };
         /** ProfileLink */
         ProfileLink: {
@@ -5598,7 +5548,7 @@ export interface operations {
             };
         };
     };
-    pricing_words_admin_pricing_get: {
+    pricing_choices_admin_pricing_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5627,7 +5577,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PricingWords"];
+                "application/json": components["schemas"]["PricingCards"];
             };
         };
         responses: {
@@ -5660,7 +5610,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PricingWords"];
+                "application/json": components["schemas"]["PricingCards"];
             };
         };
         responses: {

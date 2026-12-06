@@ -7,6 +7,7 @@
  * moves over it. Asleep, it draws nothing. */
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 
+import { count, t } from "../i18n";
 import type { MapView, Ping } from "./live";
 import type { Box, Country, World } from "./world";
 
@@ -272,7 +273,7 @@ class Board {
       }
       taken.push(box);
       write(text, x, y, named ? `rgba(${HOT}, 0.98)` : `rgba(${LINE}, 0.7)`);
-      if (named) write(`${(counts[country.id] ?? 0).toLocaleString()} JOBS`, x, y + 14, `rgba(${LINE}, 0.9)`);
+      if (named) write(t.map.jobsHere(count(counts[country.id] ?? 0)), x, y + 14, `rgba(${LINE}, 0.9)`);
     }
     s.letterSpacing = "0px";
   }
@@ -435,9 +436,9 @@ class Board {
 export function Credit() {
   return (
     <p className="map-credit">
-      Places <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>
+      {t.map.places} <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">GeoNames</a>
       {" "}(<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>)
-      {" · "}Outlines <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>
+      {" · "}{t.map.outlines} <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a>
     </p>
   );
 }

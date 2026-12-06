@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Stripe, StripeEmbeddedCheckout } from "@stripe/stripe-js";
 
 import { ApiError, api, type Membership, type Plan, type Schema } from "./api";
+import { count, locale, t } from "./i18n";
 import { useKept } from "./kept";
 import { day, span } from "./time";
 import { Card, Error, useAction } from "./ui";
@@ -29,7 +30,7 @@ export function MemberButton({ starter = false, small = false }: { starter?: boo
   return (
     <a className={small ? "member-button small" : "member-button"} href="/upgrade">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={BOLT} /></svg>
-      {starter ? "Move up to Member" : "Become a member"}
+      {starter ? t.membership.moveUp : t.membership.become}
     </a>
   );
 }
@@ -50,17 +51,17 @@ export function MemberLock({ starter = false, children }: { starter?: boolean; c
  * where they could be, what a member has and how many of their jobs a member sees now, with the way up. The
  * count is asked for once the page has its own answer (`ahead`): it costs a read of their list. */
 export function PlanBar({ plan, wait, ahead }: { plan: "free" | "starter"; wait: number; ahead: boolean }) {
-  const more = plan === "starter" ? "a CV and cover letter for each job" : "alerts and a CV for each job";
+  const starter = plan === "starter";
   return (
-    <aside className="upgrade-bar" aria-label="Your plan">
+    <aside className="upgrade-bar" aria-label={t.membership.yourPlan}>
       <svg className="upgrade-bar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={wait ? CLOCK : LOCK} /></svg>
       <p>
         {wait ? (
-          <><strong>You see new jobs {span(wait)} late.</strong> <span>Members see them right away, with {more}.</span></>
-        ) : <strong>{more.charAt(0).toUpperCase()}{more.slice(1)} come with a membership.</strong>}
+          <><strong>{t.membership.late(span(wait))}</strong> <span>{t.membership.membersSee(starter)}</span></>
+        ) : <strong>{t.membership.comeWith(starter)}</strong>}
       </p>
       {ahead && wait ? <Waiting /> : null}
-      <MemberButton starter={plan === "starter"} />
+      <MemberButton starter={starter} />
     </aside>
   );
 }
@@ -71,10 +72,7 @@ function Waiting() {
   if (!data?.jobs) return null;
   return (
     <span className="upgrade-bar-count">
-      <span>
-        <b>{data.jobs.toLocaleString()}</b><span className="upgrade-bar-jobs"> new {data.jobs === 1 ? "job" : "jobs"}</span>
-        {" "}waiting
-      </span>
+      <span>{t.membership.waiting(count(data.jobs))}</span>
     </span>
   );
 }
@@ -89,18 +87,13 @@ export function backFromStripe(): boolean {
 
 /** "€9.99", from Stripe's smallest unit (cents), written the reader's way. */
 export function money(amount: number, currency: string): string {
-  const format = new Intl.NumberFormat(undefined, { style: "currency", currency: currency.toUpperCase() });
+  const format = new Intl.NumberFormat(locale, { style: "currency", currency: currency.toUpperCase() });
   return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
-}
-
-/** "a month", "every 3 months". */
-function every(interval: string, count: number): string {
-  return count === 1 ? `a ${interval}` : `every ${count} ${interval}s`;
 }
 
 /** "€9.99 a month", "€25 every 3 months". */
 export function price(plan: Plan): string {
-  return `${money(plan.amount, plan.currency)} ${every(plan.interval, plan.interval_count)}`;
+  return t.membership.price(money(plan.amount, plan.currency), plan.interval, plan.interval_count);
 }
 
 /** The plans as the site names them (`libs.membership.PLANS`), for the pages that say which one an account is on. */
@@ -125,33 +118,30 @@ export function standingWord(status: string | null | undefined, free: boolean, a
 export function standing(m: Membership): string {
   if (m.free_access) {
     // Stripe charges nothing while it lasts (`billing_routes.hold_billing`), and starts again after it.
-    return m.can_start ? "A membership, given by the team."
-      : "A membership, given by the team. Your own is on hold meanwhile, and nothing is charged for it.";
+    return m.can_start ? t.membership.givenByTeam : t.membership.givenOnHold;
   }
   // Starter's own name and price where it is Starter: its trial ends in Starter's price, not the membership's.
   const starter = m.tier === "starter";
   const then = starter ? m.starter : m.plan;
+  const said = t.membership;
+  const ends = m.period_ends_at ? day(m.period_ends_at) : null;
   switch (m.status) {
-    case "trialing": {
-      const name = starter ? "Starter, free trial" : "Free trial";
-      return m.cancels_at ? `${name} until ${day(m.cancels_at)}. It won't renew.`
-        : `${name}${m.period_ends_at ? ` until ${day(m.period_ends_at)}` : ""}.${then ? ` Then ${price(then)}.` : ""}`;
-    }
-    case "active": {
-      const name = starter ? "Starter, active" : "Active";
-      return m.cancels_at ? `${name} until ${day(m.cancels_at)}. It won't renew.`
-        : `${name}.${m.period_ends_at ? ` Next payment on ${day(m.period_ends_at)}.` : ""}`;
-    }
+    case "trialing":
+      return m.cancels_at ? said.wontRenew(said.trial(starter), day(m.cancels_at))
+        : said.trialUntil(said.trial(starter), ends, then ? price(then) : null);
+    case "active":
+      return m.cancels_at ? said.wontRenew(said.active(starter), day(m.cancels_at))
+        : said.activeNext(said.active(starter), ends);
     case "past_due":
     case "unpaid":
-      return "Your last payment didn't go through, so your account is on the free plan until it does.";
+      return said.pastDue;
     case "paused":
-      return "Paused, so your account is on the free plan.";
+      return said.paused;
     case "canceled":
     case "incomplete_expired":
-      return `${m.cancels_at ? `Ended on ${day(m.cancels_at)}` : "Ended"}. Your account is on the free plan.`;
+      return said.ended(m.cancels_at ? day(m.cancels_at) : null);
     default:
-      return m.member ? "Open to you as an admin." : "The free plan.";
+      return m.member ? said.admin : said.free;
   }
 }
 
@@ -219,8 +209,7 @@ export function StripeCheckout({ publishableKey, onPaid, plan = "member" }: {
     showing = mine.catch(() => null);
     mine.catch((caught: unknown) => {
       if (!gone) {
-        setError(caught instanceof ApiError ? caught.detail
-          : "Stripe's checkout didn't load. Check your connection and reload the page.");
+        setError(caught instanceof ApiError ? caught.detail : t.membership.stripeFailed);
       }
     });
     return () => {
@@ -237,7 +226,7 @@ export function StripeCheckout({ publishableKey, onPaid, plan = "member" }: {
       {drawn || error ? null : (
         <p className="stripe-loading" role="status">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10.5V8a5 5 0 0110 0v2.5M5.5 10.5h13v10h-13z" /></svg>
-          Opening Stripe's secure checkout…
+          {t.membership.openingCheckout}
         </p>
       )}
       <div ref={box} className="stripe-box" />
@@ -252,11 +241,11 @@ export function MembershipCard() {
   const manage = useAction(openPortal);
   if (!data) return null;
   return (
-    <Card title="Your membership">
+    <Card title={t.membership.cardTitle}>
       <p>{standing(data)}</p>
       {data.last_paid_at && data.last_paid_amount !== null && data.currency ? (
         <p className="small muted">
-          Last payment: {money(data.last_paid_amount, data.currency)} on {day(data.last_paid_at)}.
+          {t.membership.lastPayment(money(data.last_paid_amount, data.currency), day(data.last_paid_at))}
         </p>
       ) : null}
       <div className="row">
@@ -264,7 +253,7 @@ export function MembershipCard() {
         {data.tier === "starter" ? <MemberButton starter /> : null}
         {data.can_manage ? (
           <button type="button" className="secondary" disabled={manage.busy} onClick={() => void manage.run()}>
-            {manage.busy ? "Opening Stripe…" : data.can_start ? "Your invoices" : "Manage membership"}
+            {manage.busy ? t.membership.openingStripe : data.can_start ? t.membership.invoices : t.membership.manage}
           </button>
         ) : null}
       </div>

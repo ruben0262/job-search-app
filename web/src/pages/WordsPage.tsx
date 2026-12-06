@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, type Config, type Schema } from "../api";
+import { nameOf, t } from "../i18n";
 import { useKept } from "../kept";
 import { Autosaved, Choose, Error, Field, Words, useAction, useAutosave } from "../ui";
 
@@ -16,18 +17,12 @@ type Place = NonNullable<Section["locations"]>[number];
 type Language = NonNullable<Config["languages"]>[number];
 type Way = NonNullable<Section["workplaces"]>[number];
 
-/** What the words are for: My search's title, and what the words do, said so they are chosen with care (owner,
- * 2026-11-12). */
-const WANTED = {
-  title: "The jobs you want",
-  lede: "Green words are what we search for: a job shows up only if it has one. Red words hide jobs. Choose them carefully.",
-};
-
+/** My search's title, and what the words do, said so they are chosen with care (owner, 2026-11-12). */
 export function WordsPage() {
   return (
     <>
-      <h1>{WANTED.title}</h1>
-      <p className="lede">{WANTED.lede}</p>
+      <h1>{t.search.title}</h1>
+      <p className="lede">{t.search.lede}</p>
       <WordsForm />
     </>
   );
@@ -78,13 +73,14 @@ export function WordsForm({ withName = false, onFinish }: {
   // What the server refuses to keep, said where Save was: the least a search takes; and setting up, a name for
   // the CV, which the search is kept without.
   const short = (choices?.min_words ?? 0) - (section?.keywords.length ?? 0);
-  const lacking = !config || !section ? ["wait a moment"] : [
-    short > 0 ? `add ${short} more green word${short === 1 ? "" : "s"}` : null,
-    section.locations?.length ? null : "pick a country",
-    section.workplaces?.length ? null : "pick how you work",
-    config.languages?.length ? null : "pick a language",
+  const said = t.search;
+  const lacking = !config || !section ? [said.wait] : [
+    short > 0 ? said.moreWords(short) : null,
+    section.locations?.length ? null : said.pickCountry,
+    section.workplaces?.length ? null : said.pickWay,
+    config.languages?.length ? null : said.pickLanguage,
   ].filter(Boolean);
-  const missing = withName && !name.trim() ? [...lacking, "type your name"] : lacking;
+  const missing = withName && !name.trim() ? [...lacking, said.typeName] : lacking;
   const ready = missing.length === 0;
   const saving = useAutosave(config, edited && lacking.length === 0, async (next) => {
     await api.put("/onboarding/config", next);
@@ -100,7 +96,7 @@ export function WordsForm({ withName = false, onFinish }: {
     await onFinish?.();
   });
 
-  if (!review || !config || !section || !choices) return <p className="muted">Reading what we found…</p>;
+  if (!review || !config || !section || !choices) return <p className="muted">{said.reading}</p>;
 
   const { suggestions } = review;
   const edit = (next: Config) => {
@@ -116,41 +112,43 @@ export function WordsForm({ withName = false, onFinish }: {
       if (ready && onFinish) void finish.run();
     }}>
       {withName ? (
-        <Field label="Your name" hint="On top of every CV we make.">
+        <Field label={t.documents.yourName} hint={t.documents.nameHint}>
           <input value={name} autoComplete="name" onChange={(event) => setName(event.target.value)} />
         </Field>
       ) : null}
 
-      <Words tone="green" label="Jobs I want" warnLong
-             hint={`Job titles or skills, at least ${choices.min_words}. The number is how many jobs on your list have it.`}
-             placeholder="Add a job title or skill"
-             values={section.keywords} suggested={suggestions.green}
-             suggestedTitle="Suggested for you — tap one to add it"
+      <Words tone="green" label={said.wanted} warnLong hint={said.wantedHint(choices.min_words)}
+             placeholder={said.wantedPlaceholder} values={section.keywords} suggested={suggestions.green}
+             suggestedTitle={said.suggestedForYou}
              display={(word) => (counts.has(norm(word)) ? `${word} · ${counts.get(norm(word))}` : word)}
              onChange={(keywords) => patch({ keywords })} />
       <Hidden values={section.exclude_keywords ?? []} suggested={suggestions.red}
               onChange={(exclude_keywords) => patch({ exclude_keywords })} />
 
-      <Choose label="Countries" hint={`Where you want to work, up to ${choices.max_locations}.`}
-              placeholder="Type a country" options={choices.locations} values={section.locations ?? []}
+      <Choose label={said.countries} hint={said.countriesHint(choices.max_locations)}
+              placeholder={said.typeCountry} values={section.locations ?? []}
+              options={choices.locations.map((each) => (
+                each.code ? { ...each, label: nameOf("country", each.code, each.label) } : each))}
               most={choices.max_locations} onChange={(locations) => patch({ locations: locations as Place[] })} />
-      <Choose label="Languages" hint="The languages you can work in." placeholder="Type a language"
-              options={choices.languages} values={config.languages ?? []}
+      <Choose label={said.languages} hint={said.languagesHint} placeholder={said.typeLanguage}
+              options={choices.languages.map((each) => ({ ...each, label: nameOf("language", each.value, each.label) }))}
+              values={config.languages ?? []}
               onChange={(languages) => edit({ ...config, languages: languages as Language[] })} />
 
       <fieldset className="picker">
-        <legend>How do you want to work?</legend>
+        <legend>{said.how}</legend>
         <div className="picker-grid">
           {choices.workplaces.map((way) => {
             const value = way.value as Way;
+            const [label, hint] = said.workplaces[value] ?? [way.label, way.hint];
             return (
               <label key={way.value} className="pick">
                 <input type="checkbox" role="switch" checked={ways.includes(value)}
                        onChange={() => patch({ workplaces: ways.includes(value) ? ways.filter((each) => each !== value)
                          : [...ways, value] })} />
                 <span>
-                  {way.label}
-                  <span className="pick-hint">{way.hint}</span>
+                  {label}
+                  <span className="pick-hint">{hint}</span>
                 </span>
               </label>
             );
@@ -158,13 +156,13 @@ export function WordsForm({ withName = false, onFinish }: {
         </div>
       </fieldset>
 
-      {!ready ? <p className="small unsaved">{onFinish ? "To go on" : "Not saved yet"}: {missing.join(", ")}.</p>
+      {!ready ? <p className="small unsaved">{said.missing(Boolean(onFinish), missing.join(", "))}</p>
         : onFinish ? null : <Autosaved state={saving.state} error={saving.error} />}
       {onFinish ? (
         <>
           <Error>{finish.error}</Error>
           <button type="submit" className="main" disabled={!ready || finish.busy}>
-            {finish.busy ? "Opening your jobs…" : "Show me my jobs"}
+            {finish.busy ? said.opening : said.showMe}
           </button>
         </>
       ) : null}
@@ -182,18 +180,18 @@ function Hidden({ values, suggested, onChange }: {
   const [open, setOpen] = useState(false);
   if (open) {
     return (
-      <Words tone="red" label="Jobs I don't want" warnLong hint="Jobs with any of these words are hidden."
-             placeholder="Add a word to hide" values={values} suggested={suggested}
-             suggestedTitle="Suggested — tap one to hide those jobs" onChange={onChange} />
+      <Words tone="red" label={t.search.unwanted} warnLong hint={t.search.unwantedHint}
+             placeholder={t.search.hidePlaceholder} values={values} suggested={suggested}
+             suggestedTitle={t.app.suggestedHide} onChange={onChange} />
     );
   }
-  const said = values.length > 3 ? `${values.slice(0, 2).join(", ")} and ${values.length - 2} more`
-    : values.length > 1 ? `${values.slice(0, -1).join(", ")} and ${values.at(-1)}` : values[0];
+  const said = values.length > 3 ? t.search.andMore(values.slice(0, 2).join(", "), values.length - 2)
+    : values.length > 1 ? `${values.slice(0, -1).join(", ")}${t.common.and}${values.at(-1)}` : values[0];
   return (
     <div className="field hidden-words">
-      <span className="label">Jobs I don't want</span>
-      <p className="small">{said ? `Hiding jobs with ${said}.` : "Not hiding any jobs."}</p>
-      <button type="button" className="secondary small" onClick={() => setOpen(true)}>Change</button>
+      <span className="label">{t.search.unwanted}</span>
+      <p className="small">{said ? t.search.hiding(said) : t.search.notHiding}</p>
+      <button type="button" className="secondary small" onClick={() => setOpen(true)}>{t.alerts.change}</button>
     </div>
   );
 }

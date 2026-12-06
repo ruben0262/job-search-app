@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { t } from "./i18n";
+
 /** The places, in order, Settings last. `#/feed` is Jobs too: every alert links there. Admin is only listed
  * for an admin; the API refuses `/admin/*` to anybody else on its own. One menu draws them at every size (owner,
  * 2026-12-03, `App.tsx`): a phone's bar along the bottom, those in `TABS` and More for the rest; a rail of
@@ -8,17 +10,17 @@ import type { ReactNode } from "react";
  * tick for applied…); the Jobs page's Applied mark and the landing page's dock use them too. Saved is the jobs
  * bookmarked, a place of its own and no longer a tab inside Jobs (2026-12-04: one screen, one job). */
 export const PLACES: [key: string, label: string, icon: ReactNode, short: string][] = [
-  ["jobs", "Jobs", <path key="i" d="M5.5 7.5h13a2 2 0 012 2v8a2 2 0 01-2 2h-13a2 2 0 01-2-2v-8a2 2 0 012-2zM9 7.5v-2a1 1 0 011-1h4a1 1 0 011 1v2M3.5 12.5h17" />, "Jobs"],
-  ["bookmarks", "Saved", <path key="i" d="M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z" />, "Saved"],
-  ["applied", "Applied", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM8.3 12.3l2.6 2.6 4.9-5.1" />, "Applied"],
+  ["jobs", t.places.jobs[0], <path key="i" d="M5.5 7.5h13a2 2 0 012 2v8a2 2 0 01-2 2h-13a2 2 0 01-2-2v-8a2 2 0 012-2zM9 7.5v-2a1 1 0 011-1h4a1 1 0 011 1v2M3.5 12.5h17" />, t.places.jobs[1]],
+  ["bookmarks", t.places.bookmarks[0], <path key="i" d="M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z" />, t.places.bookmarks[1]],
+  ["applied", t.places.applied[0], <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM8.3 12.3l2.6 2.6 4.9-5.1" />, t.places.applied[1]],
   // A globe: the jobs where they are (owner, 2026-12-05: "call it Map everywhere").
-  ["map", "Map", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM3.5 12h17M12 3.5c2.3 2.3 3.5 5.1 3.5 8.5s-1.2 6.2-3.5 8.5c-2.3-2.3-3.5-5.1-3.5-8.5s1.2-6.2 3.5-8.5z" />, "Map"],
-  ["words", "My search", <path key="i" d="M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.3 15.3L20 20" />, "Search"],
-  ["documents", "My documents", <path key="i" d="M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18M9.8 12.5h5M9.8 16h5" />, "Docs"],
+  ["map", t.places.map[0], <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM3.5 12h17M12 3.5c2.3 2.3 3.5 5.1 3.5 8.5s-1.2 6.2-3.5 8.5c-2.3-2.3-3.5-5.1-3.5-8.5s1.2-6.2 3.5-8.5z" />, t.places.map[1]],
+  ["words", t.places.words[0], <path key="i" d="M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.3 15.3L20 20" />, t.places.words[1]],
+  ["documents", t.places.documents[0], <path key="i" d="M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18M9.8 12.5h5M9.8 16h5" />, t.places.documents[1]],
   // Waves going out, not a bell: the bell is the notifications' own, at the top (owner, 2026-12-03).
-  ["alerts", "Alerts", <path key="i" d="M12 13.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM8.2 15.8a5.4 5.4 0 010-7.6M15.8 8.2a5.4 5.4 0 010 7.6M5.4 18.6a9.3 9.3 0 010-13.2M18.6 5.4a9.3 9.3 0 010 13.2" />, "Alerts"],
-  ["admin", "Admin", <path key="i" d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3z" />, "Admin"],
-  ["settings", "Settings", <path key="i" d="M10.16 5.35L10.56 2.91L13.44 2.91L13.84 5.35L15.40 5.99L17.41 4.56L19.44 6.59L18.01 8.60L18.65 10.16L21.09 10.56L21.09 13.44L18.65 13.84L18.01 15.40L19.44 17.41L17.41 19.44L15.40 18.01L13.84 18.65L13.44 21.09L10.56 21.09L10.16 18.65L8.60 18.01L6.59 19.44L4.56 17.41L5.99 15.40L5.35 13.84L2.91 13.44L2.91 10.56L5.35 10.16L5.99 8.60L4.56 6.59L6.59 4.56L8.60 5.99ZM15 12a3 3 0 11-6 0 3 3 0 016 0z" />, "Settings"],
+  ["alerts", t.places.alerts[0], <path key="i" d="M12 13.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM8.2 15.8a5.4 5.4 0 010-7.6M15.8 8.2a5.4 5.4 0 010 7.6M5.4 18.6a9.3 9.3 0 010-13.2M18.6 5.4a9.3 9.3 0 010 13.2" />, t.places.alerts[1]],
+  ["admin", t.places.admin[0], <path key="i" d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3z" />, t.places.admin[1]],
+  ["settings", t.places.settings[0], <path key="i" d="M10.16 5.35L10.56 2.91L13.44 2.91L13.84 5.35L15.40 5.99L17.41 4.56L19.44 6.59L18.01 8.60L18.65 10.16L21.09 10.56L21.09 13.44L18.65 13.84L18.01 15.40L19.44 17.41L17.41 19.44L15.40 18.01L13.84 18.65L13.44 21.09L10.56 21.09L10.16 18.65L8.60 18.01L6.59 19.44L4.56 17.41L5.99 15.40L5.35 13.84L2.91 13.44L2.91 10.56L5.35 10.16L5.99 8.60L4.56 6.59L6.59 4.56L8.60 5.99ZM15 12a3 3 0 11-6 0 3 3 0 016 0z" />, t.places.settings[1]],
 ];
 
 /** A phone's tab bar, in order, before More: the places used every day. Saved took Alerts' place (2026-12-04): an
@@ -29,7 +31,7 @@ export const TABS = ["jobs", "bookmarks", "applied", "map", "documents"];
 /** Help and support: a page of its own (owner, 2026-12-03: "take help and support away from the top as a circle
  * button"), at the foot of the menu with Settings, and in More on a phone. */
 export const HELP: [key: string, label: string, icon: ReactNode, short: string] =
-  ["help", "Help and support", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM9.6 9.4a2.5 2.5 0 114 2c-.9.5-1.6 1.1-1.6 2.1v.4M12 16.8h.01" />, "Help"];
+  ["help", t.places.help[0], <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM9.6 9.4a2.5 2.5 0 114 2c-.9.5-1.6 1.1-1.6 2.1v.4M12 16.8h.01" />, t.places.help[1]];
 
 /** More's picture: three lines, the last one short. */
 export const MORE_ICON = <path d="M4 6.5h16M4 12h16M4 17.5h10" />;

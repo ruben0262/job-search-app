@@ -15,11 +15,15 @@ from pymongo.database import Database
 
 from libs.db import get, now
 from libs.db.models import DrawnPage
+from libs.languages import LANGUAGES, landing
 from libs.legal import DOCUMENTS
 
-# The pages anybody may read and a search engine may list: the landing page and the legal pages. Every
+# The landing page in each language the site is read in, each at its own address: `/`, `/hu`.
+LANDINGS = tuple(landing(language) for language in LANGUAGES)
+
+# The pages anybody may read and a search engine may list: the landing pages and the legal pages. Every
 # other address is somebody's own page, or none, and is said to be for no index.
-PUBLIC = ("/", *(f"/{name}" for name in DOCUMENTS))
+PUBLIC = (*LANDINGS, *(f"/{name}" for name in DOCUMENTS))
 
 # The site's code, as a page names it. Vite names the file by what is in it, so it says which deploy a
 # page was drawn by.

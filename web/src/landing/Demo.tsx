@@ -3,45 +3,24 @@
  * Skip. The app's own
  * classes and pictures, so it looks as the real one does. Fictional, as every example on the landing page
  * is: never real pipeline output. */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import { Track } from "../pages/AppliedPage";
 import { MORE_PICTURES, PICTURES } from "../pages/JobsPage";
 import { MORE_ICON, PLACES, TABS } from "../places";
+import { t } from "../i18n";
 import { Mark } from "../wheel";
 
 type Kind = "cv" | "cover";
 type Line = [kind: "h" | "m" | "s" | "b" | "l" | "p", text: string];
 
 // The landing page's examples are work anyone does (owner, 2026-11-14): the phone is a warehouse team
-// leader's, the flow above it a nurse's. Every one was a software job before.
-const TITLE = "Warehouse Team Leader";
+// leader's, the flow above it a nurse's. Every one was a software job before. In each language, set where its
+// reader lives (`i18n`).
+const TITLE = t.demo.title;
 
-// Jordan's CV, the parts that fit this job first. Nothing in the letter that the CV does not say.
-const LINES: Record<Kind, Line[]> = {
-  cv: [
-    ["h", "Jordan Ellery"],
-    ["m", "Team Leader · Berlin, Germany"],
-    ["s", "Experience"],
-    ["b", "Team Leader, Northwind · 2021 – now"],
-    ["l", "Lead a shift of 14 pickers and loaders"],
-    ["l", "Cut picking errors by a third in a year"],
-    ["b", "Forklift Driver, Contoso · 2018 – 2021"],
-    ["l", "Loaded 20 lorries a day"],
-    ["s", "Languages"],
-    ["l", "English (native), German (B2)"],
-  ],
-  cover: [
-    ["h", "Jordan Ellery"],
-    ["m", "To the Acme Logistics team"],
-    ["p", "I run the kind of shift your depot needs. At Northwind I lead 14 pickers and loaders, and we cut picking errors by a third in a year."],
-    ["p", "Getting every lorry out of your Berlin depot on time is that work at a larger scale, and it is the work I want to do next."],
-    ["p", "Kind regards, Jordan"],
-  ],
-};
-
-const NAME: Record<Kind, string> = { cv: "CV", cover: "cover letter" };
-const LABEL: Record<Kind, string> = { cv: "CV", cover: "Cover letter" };
+// The CV, the parts that fit this job first. Nothing in the letter that the CV does not say.
+const LINES: Record<Kind, Line[]> = { cv: t.demo.cv, cover: t.demo.cover };
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** `auto`: the phone's tour taps "Make my CV" each time it goes up. */
@@ -99,9 +78,9 @@ export function Demo({ auto = 0 }: { auto?: number }) {
     return (
       <article className={mark === "applied" ? "job-card gone" : "job-card gone skipped"}>
         <span className="gone-mark">{mark === "applied" ? PICTURES.applied : PICTURES.skip}</span>
-        <p><strong>{mark === "applied" ? "Moved to Applied" : "Skipped"}:</strong> {TITLE}</p>
+        <p><strong>{mark === "applied" ? t.card.movedToApplied : t.card.skipped}:</strong> {TITLE}</p>
         <button type="button" className="secondary small undo" onClick={() => setMark(null)}>
-          {MORE_PICTURES.undo}Undo
+          {MORE_PICTURES.undo}{t.common.undo}
         </button>
       </article>
     );
@@ -110,20 +89,20 @@ export function Demo({ auto = 0 }: { auto?: number }) {
   const slot = (kind: Kind) => made.has(kind) && making !== kind ? (
     <span className={`make made ${kind}`}>
       {/* Theirs to download once they have an account. */}
-      <a className="button secondary small" href="/signup" aria-label={`Download ${NAME[kind]}`}>
-        {MORE_PICTURES.download}{LABEL[kind]}
+      <a className="button secondary small" href="/signup" aria-label={t.card.download[kind]}>
+        {MORE_PICTURES.download}{t.card.label[kind]}
       </a>
       <button type="button" className="secondary small again" disabled={making !== null} onClick={() => make(kind)}
-              aria-label={`Make my ${NAME[kind]} again`} title={`Make my ${NAME[kind]} again`}>
+              aria-label={t.card.makeAgain[kind]} title={t.card.makeAgain[kind]}>
         {MORE_PICTURES.again}
       </button>
     </span>
   ) : (
     <span className="make">
-      {making === kind ? <button type="button" disabled className="secondary small making">Making your {NAME[kind]}…</button> : (
+      {making === kind ? <button type="button" disabled className="secondary small making">{t.card.making[kind]}</button> : (
         <button type="button" className="secondary small to-make" disabled={making !== null} onClick={() => make(kind)}
-                aria-label={`Make my ${NAME[kind]}`}>
-          {MORE_PICTURES.make}{LABEL[kind]}
+                aria-label={t.card.make[kind]}>
+          {MORE_PICTURES.make}{t.card.label[kind]}
         </button>
       )}
     </span>
@@ -133,22 +112,22 @@ export function Demo({ auto = 0 }: { auto?: number }) {
     <article className={["job-card demo-card", made.has("cv") && "made-cv", made.has("cover") && "made-cover"]
       .filter(Boolean).join(" ")}>
       <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved}
-              aria-label={saved ? "Remove from Saved" : "Save for later"} onClick={() => setSaved(!saved)}>
+              aria-label={saved ? t.card.unsave : t.card.save} onClick={() => setSaved(!saved)}>
         {PICTURES.bookmark}
       </button>
       <h3>{TITLE}</h3>
       <p className="job-meta">
-        <strong className="company">Acme Logistics</strong>
-        <span className="country">Germany</span>
-        Berlin · Posted 2 hours ago
+        <strong className="company">{t.demo.company}</strong>
+        <span className="country">{t.demo.country}</span>
+        {t.demo.where}
       </p>
       <p className="job-tags">
-        <span className="tag match" style={{ "--fit": 9 } as CSSProperties}>Match 9/10</span>
-        <span className="tag new">New</span>
-        <span className="tag">€38–44k a year</span>
+        <span className="tag match" style={{ "--fit": 9 } as CSSProperties}>{t.demo.match}</span>
+        <span className="tag new">{t.card.new}</span>
+        <span className="tag">{t.demo.pay}</span>
       </p>
       <p className="why">
-        Your words: <span className="word green">warehouse</span> <span className="word green">team leader</span>
+        {t.card.yourWords}{t.demo.words.map((word) => <Fragment key={word}> <span className="word green">{word}</span></Fragment>)}
       </p>
       {told ? (
         <div className="job-actions">
@@ -158,26 +137,24 @@ export function Demo({ auto = 0 }: { auto?: number }) {
           </div>
           {shown ? <Paper lines={LINES[shown]} written={written} /> : null}
           <div className="job-bar">
-            <span className="asked-what">Did you apply?</span>
+            <span className="asked-what">{t.card.didYouApply}</span>
             <span className="answers">
               <button type="button" className="small applied" onClick={() => setMark("applied")}>
-                {PICTURES.applied}I applied
+                {PICTURES.applied}{t.card.iApplied}
               </button>
-              <button type="button" className="secondary small" onClick={() => setTold(false)}>Not yet</button>
+              <button type="button" className="secondary small" onClick={() => setTold(false)}>{t.card.notYet}</button>
             </span>
           </div>
-          <p ref={note} className="small muted">
-            On a real job, Apply opens it on LinkedIn, and you apply there with the CV you make here.
-          </p>
+          <p ref={note} className="small muted">{t.demo.onReal}</p>
         </div>
       ) : (
         <div className="job-actions">
           <div className="job-bar">
             <button type="button" className="small apply" onClick={() => setTold(true)}>
-              Apply on LinkedIn{PICTURES.apply}
+              {t.card.applyOn("LinkedIn")}{PICTURES.apply}
             </button>
             <button type="button" className="bar-action skip" onClick={() => setMark("skipped")}>
-              {PICTURES.skip}Skip
+              {PICTURES.skip}{t.card.skip}
             </button>
           </div>
         </div>
@@ -329,7 +306,7 @@ export function Phone() {
   }, [touring]);
 
   return (
-    <figure className="phone" data-reveal aria-label="The Jobs page, on a phone">
+    <figure className="phone" data-reveal aria-label={t.demo.phone}>
       {/* Made-up jobs: never quoted in a search result as if they were real (`data-nosnippet`). */}
       <div className="phone-screen" ref={screen} data-nosnippet>
         <div className="phone-bar" aria-hidden="true">
@@ -344,16 +321,15 @@ export function Phone() {
             {page === "applied" ? <AppliedScreen /> : page === "words" ? <WordsScreen /> : (
               <>
                 <div className="tabs" aria-hidden="true">
-                  <span className="tab on">Your jobs</span><span className="tab">Bookmarks</span>
-                  <span className="tab">Add a job</span>
+                  {t.demo.tabs.map((tab, i) => <span key={tab} className={i ? "tab" : "tab on"}>{tab}</span>)}
                 </div>
-                <p className="phone-title">12 jobs match your words</p>
+                <p className="phone-title">{t.demo.matching}</p>
                 {/* The Jobs page's search, how far back and its filters, as the app draws them on a phone. */}
                 <div className="finder" aria-hidden="true">
-                  <input type="search" placeholder="Search your jobs" readOnly tabIndex={-1} />
-                  <select tabIndex={-1} defaultValue="24"><option value="24">Last 24 hours</option></select>
+                  <input type="search" placeholder={t.demo.search} readOnly tabIndex={-1} />
+                  <select tabIndex={-1} defaultValue="24"><option value="24">{t.demo.last24}</option></select>
                   <button type="button" className="secondary finder-open" tabIndex={-1}>
-                    {MORE_PICTURES.filters}Filters
+                    {MORE_PICTURES.filters}{t.finder.filters}
                   </button>
                 </div>
                 <Demo key={round} auto={auto} />
@@ -364,7 +340,7 @@ export function Phone() {
         {/* The app's tab bar, as a phone draws it (`places.tsx`): the tour taps it, and so can a visitor, for the
             three pages the phone has. My search is in More, so More opens it and is lit on it. */}
         <div className="phone-tabs" aria-hidden="true">
-          {[...PLACES.filter(([key]) => TABS.includes(key)), ["more", "More", MORE_ICON, "More"] as const].map(
+          {[...PLACES.filter(([key]) => TABS.includes(key)), ["more", t.menu.more, MORE_ICON, t.menu.more] as const].map(
             ([key, , icon, short]) => (
               <span key={key} data-tab={key} className={(key === "more" ? page === "words" : key === page) ? "on" : undefined}
                     onClick={key === "jobs" || key === "applied" ? () => setPage(key)
@@ -382,17 +358,11 @@ export function Phone() {
 
 /** Applied, as the app draws it: each application on the one track it moves along, its question answered here
  * as it is there. Made-up applications. */
-const APPLICATIONS: [title: string, company: string, reached: number][] = [
-  [TITLE, "Acme Logistics", 0],
-  ["Logistics Coordinator", "Northwind", 1],
-  ["Shift Supervisor", "Contoso", 2],
-];
-
 function AppliedScreen() {
   return (
     <>
-      <p className="phone-title">You applied to 3 jobs</p>
-      {APPLICATIONS.map(([title, company, reached]) => (
+      <p className="phone-title">{t.demo.appliedTo}</p>
+      {t.demo.applications.map(([title, company], reached) => (
         <Application key={title} title={title} company={company} from={reached} />
       ))}
     </>
@@ -420,7 +390,7 @@ function Application({ title, company, from }: { title: string; company: string;
   return (
     <article className="job-card">
       <h3>{title}</h3>
-      <p className="job-meta"><strong className="company">{company}</strong>Applied this week</p>
+      <p className="job-meta"><strong className="company">{company}</strong>{t.demo.thisWeek}</p>
       <Track reached={reached} ended={ended} onMove={move} onUndo={answers.length ? undo : undefined} />
     </article>
   );
@@ -428,19 +398,14 @@ function Application({ title, company, from }: { title: string; company: string;
 
 /** My search, as the app draws it: the words that find jobs, the words that hide them, and where. */
 function WordsScreen() {
-  const rows: [key: string, label: string, tone: string, words: string[]][] = [
-    ["green", "Green words find jobs", "green", ["warehouse", "team leader", "logistics"]],
-    ["red", "Red words hide them", "red", ["agency", "night shift"]],
-    ["places", "Countries", "plain", ["Germany", "Netherlands"]],
-    ["ways", "Ways of working", "plain", ["On-site", "Hybrid"]],
-  ];
+  const tones = ["green", "red", "plain", "plain"];
   return (
     <>
-      <p className="phone-title">The jobs you want</p>
-      {rows.map(([key, label, tone, words]) => (
-        <div key={key} className="phone-words">
+      <p className="phone-title">{t.demo.wantedTitle}</p>
+      {t.demo.wordRows.map(([label, words], i) => (
+        <div key={label} className="phone-words">
           <p className="small muted">{label}</p>
-          <p>{words.map((word) => <span key={word} className={`word ${tone}`}>{word}</span>)}</p>
+          <p>{words.map((word) => <span key={word} className={`word ${tones[i]}`}>{word}</span>)}</p>
         </div>
       ))}
     </>
@@ -449,13 +414,7 @@ function WordsScreen() {
 
 /** New jobs as alerts on a phone, as `services/notifier/card.py` words them: one arrives at the top every few
  * seconds while they are in sight, and the older ones move down (owner, 2026-11-12). Made-up jobs. */
-const ALERTS: [title: string, from: string, place: string, words: string][] = [
-  ["Warehouse Team Leader", "Northwind · LinkedIn", "📍 Rotterdam · 🏢 On-site", "warehouse, team leader"],
-  ["Logistics Coordinator", "Contoso · Greenhouse", "📍 Amsterdam · 🏠 Hybrid", "logistics"],
-  ["Shift Supervisor, Distribution", "Fabrikam · Personio", "📍 Berlin · 🏢 On-site", "warehouse"],
-  ["Transport Planner", "Tailspin · Workable", "📍 Dublin · 🌍 Remote", "logistics"],
-  ["Stock Control Team Leader", "Litware · Lever", "📍 Lisbon · 🏢 On-site", "team leader"],
-];
+const ALERTS = t.demo.alerts;
 const SHOWN = 3;
 const EVERY_MS = 2800;
 
@@ -504,7 +463,7 @@ export function Alerts() {
   // Newest first; one more than shown, folding away.
   const cards = Array.from({ length: Math.min(arrived, SHOWN + 1) }, (_, i) => arrived - 1 - i);
   return (
-    <div className="alerts" ref={box} role="img" aria-label="New jobs arriving as alerts on a phone" data-nosnippet
+    <div className="alerts" ref={box} role="img" aria-label={t.demo.alertsLabel} data-nosnippet
          style={room ? { height: room } : undefined}>
       {cards.map((n, i) => {
         const [title, from, place, words] = ALERTS[n % ALERTS.length]!;
@@ -512,10 +471,10 @@ export function Alerts() {
           <div key={n} className={i === SHOWN ? "alert-slot leaving" : "alert-slot"}>
             <div className="alert-fold">
               <div className="alert-card">
-                <div className="alert-app"><i><Mark /></i>Mahoraga<span>{i ? `${i * 3} min ago` : "now"}</span></div>
+                <div className="alert-app"><i><Mark /></i>Mahoraga<span>{i ? t.demo.minutesAgo(i * 3) : t.landing.art.now}</span></div>
                 <div className="alert-title">{title}</div>
-                <div className="alert-meta">{from}<br />{place}<br />Matches: {words}</div>
-                <div className="alert-buttons"><span>Apply on LinkedIn</span><span>Make my CV</span></div>
+                <div className="alert-meta">{from}<br />{place}<br />{t.demo.matches(words)}</div>
+                <div className="alert-buttons"><span>{t.card.applyOn("LinkedIn")}</span><span>{t.demo.makeMyCv}</span></div>
               </div>
             </div>
           </div>

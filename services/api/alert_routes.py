@@ -15,7 +15,7 @@ from libs import fit, limits
 from libs.alerts import last_read, tidy_names, tidy_words, would_have_found
 from libs.contracts.config import location_search_name
 from libs.corpus.boards import board_name
-from libs.corpus.geo import CITIES, COUNTRIES
+from libs.corpus.geo import CITIES, COUNTRIES, region_code
 from libs.corpus.terms import learn
 from libs.db import find, find_one, get, insert, now
 from libs.db.models import Alert, PushSubscription, User, UserJobState
@@ -73,6 +73,8 @@ class AlertSaved(AlertOut):
 class Choice(BaseModel):
     value: str
     label: str
+    # A country's code ("EU" for the union), so the page names it in its reader's language (`region_code`).
+    code: str | None = None
 
 
 class AlertsPage(BaseModel):
@@ -94,8 +96,8 @@ class AlertsPage(BaseModel):
     sources: list[Choice]
 
 
-PLACE_CHOICES = [*(Choice(value=slug, label=location_search_name(slug)) for slug in sorted(
-              COUNTRIES, key=location_search_name)),
+PLACE_CHOICES = [*(Choice(value=slug, label=location_search_name(slug), code=region_code(slug))
+                   for slug in sorted(COUNTRIES, key=location_search_name)),
           *(Choice(value=slug, label=place.label) for slug, place in sorted(CITIES.items(),
                                                                             key=lambda item: item[1].label))]
 SOURCE_CHOICES = sorted((Choice(value=source, label=board_name(source)) for source in HARVEST_SOURCES),

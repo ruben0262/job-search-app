@@ -4,6 +4,7 @@
 import { Fragment, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
+import { t } from "./i18n";
 import { readTexts, textOf } from "./jobtext";
 import { Sheet } from "./ui";
 
@@ -24,9 +25,9 @@ export function JobView({ id, title, onClose, children }: {
   return (
     <Sheet title={title} onClose={onClose}>
       {children}
-      {text === undefined ? <p className="muted small">Loading the whole job…</p>
+      {text === undefined ? <p className="muted small">{t.app.loadingJob}</p>
         : text ? <Description text={text} />
-          : <p className="muted small">The board did not give this job's text. Open it to read it there.</p>}
+          : <p className="muted small">{t.app.noText}</p>}
     </Sheet>
   );
 }

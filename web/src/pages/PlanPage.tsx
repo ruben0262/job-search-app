@@ -5,6 +5,7 @@
 import { useState } from "react";
 
 import { api, type Membership } from "../api";
+import { t } from "../i18n";
 import { useKept } from "../kept";
 import { PriceCards, type Pricing } from "../landing/pricecards";
 import { MEMBERSHIP, StripeCheckout, price } from "../membership";
@@ -56,27 +57,24 @@ export function PlanPage({ onChanged }: { onChanged: () => Promise<void> | void 
             of them Stripe's own (owner, 2026-11-12: "ready before the tap"). Hidden outright, the browser stops
             drawing Stripe's frame, and the tap still waited 1-2 s. */}
         <section className={paying ? "page-in" : "plan-waiting"} inert={!paying}>
-          <button type="button" className="back" onClick={() => setPaying(null)}>← Back to the plans</button>
-          <h1>{form === "starter" ? "Start with Starter" : "Start your membership"}</h1>
+          <button type="button" className="back" onClick={() => setPaying(null)}>{t.membership.backToPlans}</button>
+          <h1>{form === "starter" ? t.membership.startStarter : t.membership.startMembership}</h1>
           {/* What it costs, large, over Stripe's page, which says it smaller and in their own currency. */}
-          {plan ? <p className="plan-price">{price(plan)}{days ? <span>, after {days} days free</span> : null}</p> : null}
-          <p className="lede">
-            {days ? "Stripe keeps your card, and nothing is taken until the free days end."
-              : "Paid securely through Stripe. Cancel any time."}
-          </p>
+          {plan ? <p className="plan-price">{price(plan)}{days ? <span>{t.membership.afterDaysFree(days)}</span> : null}</p> : null}
+          <p className="lede">{days ? t.membership.cardKept : t.membership.paidSecurely}</p>
           {key ? <StripeCheckout publishableKey={key} plan={form} onPaid={() => void paid()} />
-            : membership.data ? <p className="error">Payments aren't set up yet. Pick Free for now.</p> : null}
+            : membership.data ? <p className="error">{t.membership.notSetUpPickFree}</p> : null}
         </section>
         <section className="page-in" hidden={paying !== null}>
-          <h1>Choose your plan</h1>
-          <p className="lede">Start free, or get every job first. You can change it any time.</p>
+          <h1>{t.membership.choose}</h1>
+          <p className="lede">{t.membership.chooseLede}</p>
           {pricing.data ? (
             <div className="landing">
               <PriceCards pricing={pricing.data} busy={free.busy}
                           onChoose={(kind) => (kind === "free" ? void free.run() : pay(kind))} />
             </div>
-          ) : pricing.failed ? <p className="error">The plans didn't load. Reload the page.</p>
-            : <p className="muted">Loading…</p>}
+          ) : pricing.failed ? <p className="error">{t.membership.plansFailed}</p>
+            : <p className="muted">{t.common.loading}</p>}
           <Error>{free.error}</Error>
         </section>
       </main>

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, type Schema } from "./api";
+import { t } from "./i18n";
 import { openInstall, standalone, useInstallable } from "./install";
 import { MemberLock } from "./membership";
 import { enablePush, pushState, testPush, type PushState } from "./push";
@@ -41,27 +42,19 @@ export function PhoneSetup({ phone }: { phone: Phone }) {
     setTested(false);
     setTested(await testPush());
   });
-  const said = {
-    on: "On for this phone.",
-    off: "When you save, this phone asks to allow notifications.",
-    blocked: "Notifications are blocked here. Allow them for this site in your browser's settings.",
-    "home-screen": "On an iPhone, add this site to your Home Screen first, then open it from there.",
-    unsupported: "This browser cannot show notifications. Open the site on your phone.",
-  };
   if (!phone.state) return null;
   return (
     <div className="channel-setup">
-      <p className="small muted">{said[phone.state]}</p>
+      <p className="small muted">{t.alerts.phone[phone.state]}</p>
       <div className="row">
         <InstallButton />
         {phone.state === "on" ? (
           <button type="button" className="secondary small" disabled={test.busy} onClick={() => void test.run()}>
-            {test.busy ? "Sending…" : "Send a test"}
+            {test.busy ? t.common.sending : t.alerts.sendTest}
           </button>
         ) : null}
       </div>
-      {tested && !test.error ? <p className="small muted" role="status">Sent. It should appear in a few seconds.</p>
-        : null}
+      {tested && !test.error ? <p className="small muted" role="status">{t.alerts.sentSoon}</p> : null}
       <Error>{test.error}</Error>
     </div>
   );
@@ -113,24 +106,22 @@ export function TelegramSetup({ onChanged }: { onChanged: () => void }) {
     return (
       <div className="channel-setup">
         <p className="small">
-          {state.status === "broken"
-            ? `Telegram stopped taking messages from @${state.bot}. Open it, press Start, then send a test.`
-            : `Connected to @${state.bot}. Every alert that sends to Telegram uses it.`}
+          {state.status === "broken" ? t.alerts.tgBroken(state.bot ?? "") : t.alerts.tgConnected(state.bot ?? "")}
         </p>
         <div className="row">
           <button type="button" className="secondary small" disabled={test.busy} onClick={() => void test.run()}>
-            {test.busy ? "Sending…" : "Send a test"}
+            {test.busy ? t.common.sending : t.alerts.sendTest}
           </button>
           {state.status === "broken" && state.open_url ? (
             <a className="button secondary small" href={state.open_url} target="_blank" rel="noreferrer">
-              Open @{state.bot}
+              {t.alerts.openBot(state.bot ?? "")}
             </a>
           ) : null}
           <button type="button" className="secondary small" disabled={forget.busy} onClick={() => void forget.run()}>
-            Disconnect
+            {t.alerts.disconnect}
           </button>
         </div>
-        {tested && !test.error ? <p className="small muted" role="status">Sent. Check Telegram.</p> : null}
+        {tested && !test.error ? <p className="small muted" role="status">{t.alerts.checkTelegram}</p> : null}
         <Error>{test.error ?? forget.error}</Error>
       </div>
     );
@@ -143,25 +134,26 @@ export function TelegramSetup({ onChanged }: { onChanged: () => void }) {
       <li className={waiting ? "done" : ""}>
         <span className="step-number" aria-hidden="true">1</span>
         <div>
-          <strong>Make your bot.</strong> In Telegram, open @BotFather, send <code>/newbot</code>, and give it any
-          name. It replies with a token.
+          {t.alerts.step1(<code>/newbot</code>)}
           <a className="button secondary small" href="https://t.me/BotFather" target="_blank" rel="noreferrer">
-            Open @BotFather
+            {t.alerts.openBotFather}
           </a>
         </div>
       </li>
       <li className={waiting ? "done" : ""}>
         <span className="step-number" aria-hidden="true">2</span>
         <div>
-          <strong>Paste the token here.</strong>
+          <strong>{t.alerts.step2}</strong>
           {waiting ? (
             <p className="small muted">
-              Saved: @{state.bot}.{" "}
-              <button type="button" className="secondary small" onClick={() => void forget.run()}>Use another bot</button>
+              {t.alerts.savedBot(state.bot ?? "")}{" "}
+              <button type="button" className="secondary small" onClick={() => void forget.run()}>
+                {t.alerts.useAnother}
+              </button>
             </p>
           ) : (
             <div className="row">
-              <input aria-label="Bot token" placeholder="123456789:AAH…" value={token} autoComplete="off"
+              <input aria-label={t.alerts.botToken} placeholder="123456789:AAH…" value={token} autoComplete="off"
                      spellCheck={false} onChange={(event) => setToken(event.target.value)}
                      onKeyDown={(event) => {
                        if (event.key === "Enter") {
@@ -170,7 +162,7 @@ export function TelegramSetup({ onChanged }: { onChanged: () => void }) {
                        }
                      }} />
               <button type="button" className="secondary small" disabled={!token.trim() || save.busy} onClick={keep}>
-                {save.busy ? "Checking…" : "Save token"}
+                {save.busy ? t.alerts.checking : t.alerts.saveToken}
               </button>
             </div>
           )}
@@ -180,14 +172,16 @@ export function TelegramSetup({ onChanged }: { onChanged: () => void }) {
       <li>
         <span className="step-number" aria-hidden="true">3</span>
         <div>
-          <strong>Press Start in your bot.</strong>{" "}
+          <strong>{t.alerts.step3}</strong>{" "}
           {waiting && state.open_url ? (
             <>
-              <a className="button small" href={state.open_url} target="_blank" rel="noreferrer">Open @{state.bot}</a>
-              <p className="small muted" role="status">Waiting for you to press Start…</p>
+              <a className="button small" href={state.open_url} target="_blank" rel="noreferrer">
+                {t.alerts.openBot(state.bot ?? "")}
+              </a>
+              <p className="small muted" role="status">{t.alerts.waitingStart}</p>
             </>
           ) : (
-            <span className="small muted">After step 2, a button here opens it. We find your chat from that.</span>
+            <span className="small muted">{t.alerts.afterStep2}</span>
           )}
         </div>
       </li>
@@ -199,7 +193,7 @@ export function TelegramSetup({ onChanged }: { onChanged: () => void }) {
  * channel set up without it would wait in silence, with nothing to say why. A button, not a link in the sentence
  * (owner, 2026-11-13), and a quiet one: it sits under the page's own main button, as on onboarding's last step. */
 export function AlertsForMembers() {
-  return <MemberLock>Alerts come with a membership.</MemberLock>;
+  return <MemberLock>{t.alerts.forMembers}</MemberLock>;
 }
 
 /** Just set up: alerts offered once, at the top of the jobs, where setting up's last screen offered them until
@@ -220,17 +214,15 @@ export function AlertsOffer({ can }: { can: boolean }) {
     setShown(false);
   };
   return (
-    <section className="card alerts-offer" aria-label="Get alerts">
-      <h2>Hear about new jobs first</h2>
-      <p className="small muted">
-        Your search already sends new jobs to the bell here. Get them on your phone or in Telegram too.
-      </p>
+    <section className="card alerts-offer" aria-label={t.alerts.offerLabel}>
+      <h2>{t.alerts.offerTitle}</h2>
+      <p className="small muted">{t.alerts.offerBody}</p>
       <div className="row">
         <button type="button" onClick={() => {
           close();
           go("/alerts");
-        }}>Set up alerts</button>
-        <button type="button" className="secondary" onClick={close}>Not now</button>
+        }}>{t.alerts.setUp}</button>
+        <button type="button" className="secondary" onClick={close}>{t.alerts.notNow}</button>
       </div>
     </section>
   );
@@ -241,5 +233,5 @@ export function AlertsOffer({ can }: { can: boolean }) {
 function InstallButton() {
   const installable = useInstallable();
   if (standalone() || (!installable && !matchMedia("(pointer: coarse)").matches)) return null;
-  return <button type="button" className="secondary small" onClick={openInstall}>Install the app</button>;
+  return <button type="button" className="secondary small" onClick={openInstall}>{t.alerts.install}</button>;
 }

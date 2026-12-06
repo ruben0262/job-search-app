@@ -3,6 +3,7 @@
  * box itself, all from the one count the server keeps (`libs.documents.about`), until it has more than `enough`
  * words. Each says why in a line: everything the site does for them is read from it, with their CV. */
 import type { Schema } from "./api";
+import { t } from "./i18n";
 
 export type AboutLength = Schema<"AboutLength">;
 
@@ -18,20 +19,19 @@ export function countWords(text: string): number {
 
 /** What About you is for on their plan, after "We use it to": "score every job for you, find more jobs that fit
  * you and write your CVs and cover letters". Only what their plan gives is named. */
-export function usesOf(areas: string[]): string {
-  const uses = [areas.includes("match_scores") ? "score every job for you" : null, "find more jobs that fit you",
-                areas.includes("cvs") ? "write your CVs and cover letters" : null].filter((use) => use !== null);
+function usesOf(areas: string[]): string {
+  const { scores, find, write } = t.about.uses;
+  const uses = [areas.includes("match_scores") ? scores : null, find, areas.includes("cvs") ? write : null]
+    .filter((use) => use !== null);
   const last = uses.pop() ?? "";
-  return uses.length ? `${uses.join(", ")} and ${last}` : last;
+  return uses.length ? `${uses.join(", ")}${t.common.and}${last}` : last;
 }
 
 /** What it asks, and why. */
 export function nudge(about: AboutLength, areas: string[]): { title: string; body: string } {
-  const why = `We use it to ${usesOf(areas)}. Give us more than ${about.enough} words of detail.`;
-  return about.words
-    ? { title: "Add more about yourself",
-        body: `You have written ${about.words} ${about.words === 1 ? "word" : "words"}. ${why}` }
-    : { title: "Tell us about yourself", body: why };
+  const why = t.about.why(usesOf(areas), about.enough);
+  return about.words ? { title: t.about.addMore, body: t.about.written(about.words, why) }
+    : { title: t.about.tellUs, body: why };
 }
 
 /** The note over the box on My documents. */

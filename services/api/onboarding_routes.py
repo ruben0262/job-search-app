@@ -22,6 +22,7 @@ from libs.contracts.config import (
     migrate_config,
 )
 from libs.contracts.onboarding import IdentitySchema, ProfileLink
+from libs.corpus.geo import region_code
 from libs.corpus.terms import learn
 from libs.db import find_one, get, insert, now
 from libs.db.models import User, UserDocument
@@ -71,6 +72,8 @@ class ConfigChoice(BaseModel):
     value: str
     label: str
     hint: str | None = None
+    # A country's code ("EU" for the union), so the page names it in its reader's language (`region_code`).
+    code: str | None = None
 
 
 class ConfigChoices(BaseModel):
@@ -282,8 +285,8 @@ def _prefill(facts: Facts, found: dict) -> dict:
 
 def _choices() -> dict:
     return {
-        "locations": [{"value": place.value, "label": location_search_name(place.value)}
-                      for place in Location],
+        "locations": [{"value": place.value, "label": location_search_name(place.value),
+                       "code": region_code(place.value)} for place in Location],
         "max_locations": MAX_LOCATIONS_PER_USER,
         "min_words": MIN_GREEN_WORDS,
         "languages": [{"value": code.value, "label": LANGUAGE_NAMES[code.value][0]}

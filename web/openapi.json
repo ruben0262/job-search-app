@@ -1608,6 +1608,17 @@
       },
       "Choice": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -1646,6 +1657,17 @@
       },
       "ConfigChoice": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "hint": {
             "anyOf": [
               {
@@ -3957,29 +3979,6 @@
         "title": "LimitsNow",
         "type": "object"
       },
-      "Line": {
-        "description": "One line of a card: a few words, and what its question mark says when it is pointed at or tapped.",
-        "properties": {
-          "more": {
-            "maxLength": 280,
-            "minLength": 1,
-            "title": "More",
-            "type": "string"
-          },
-          "text": {
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text",
-          "more"
-        ],
-        "title": "Line",
-        "type": "object"
-      },
       "Link": {
         "properties": {
           "url": {
@@ -5248,11 +5247,29 @@
         "type": "object"
       },
       "PlanLines": {
-        "description": "What a card says of its plan: the operator's lines, ticked and crossed out by the plans\n(`lines_of`).",
+        "description": "What a card says of its plan, by name, ticked and crossed out by the plans (`lines_of`).",
         "properties": {
           "adds": {
             "items": {
-              "$ref": "#/components/schemas/Line"
+              "enum": [
+                "now",
+                "wait",
+                "every_site",
+                "company_sites",
+                "never_twice",
+                "filters",
+                "save",
+                "track",
+                "alerts",
+                "match_score",
+                "match_filter",
+                "cvs",
+                "covers",
+                "ats_checks",
+                "add_job",
+                "team_access"
+              ],
+              "type": "string"
             },
             "title": "Adds",
             "type": "array"
@@ -5260,20 +5277,28 @@
           "bonus": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/Line"
+              "enum": [
+                "now",
+                "wait",
+                "every_site",
+                "company_sites",
+                "never_twice",
+                "filters",
+                "save",
+                "track",
+                "alerts",
+                "match_score",
+                "match_filter",
+                "cvs",
+                "covers",
+                "ats_checks",
+                "add_job",
+                "team_access"
+              ],
+              "type": "string"
             },
             "title": "Bonus",
             "type": "array"
-          },
-          "everything": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Line"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "everything_in": {
             "anyOf": [
@@ -5292,14 +5317,50 @@
           },
           "gives": {
             "items": {
-              "$ref": "#/components/schemas/Line"
+              "enum": [
+                "now",
+                "wait",
+                "every_site",
+                "company_sites",
+                "never_twice",
+                "filters",
+                "save",
+                "track",
+                "alerts",
+                "match_score",
+                "match_filter",
+                "cvs",
+                "covers",
+                "ats_checks",
+                "add_job",
+                "team_access"
+              ],
+              "type": "string"
             },
             "title": "Gives",
             "type": "array"
           },
           "lacks": {
             "items": {
-              "$ref": "#/components/schemas/Line"
+              "enum": [
+                "now",
+                "wait",
+                "every_site",
+                "company_sites",
+                "never_twice",
+                "filters",
+                "save",
+                "track",
+                "alerts",
+                "match_score",
+                "match_filter",
+                "cvs",
+                "covers",
+                "ats_checks",
+                "add_job",
+                "team_access"
+              ],
+              "type": "string"
             },
             "title": "Lacks",
             "type": "array"
@@ -5412,11 +5473,6 @@
             "title": "Pricing Cards",
             "type": "object"
           },
-          "pricing_lines": {
-            "additionalProperties": true,
-            "title": "Pricing Lines",
-            "type": "object"
-          },
           "proxy_exits": {
             "title": "Proxy Exits",
             "type": "integer"
@@ -5476,7 +5532,6 @@
           "free_delay_hours",
           "starter_delay_hours",
           "pricing_cards",
-          "pricing_lines",
           "price_was",
           "members_channel_url"
         ],
@@ -5485,9 +5540,6 @@
       },
       "Pricing": {
         "properties": {
-          "cards": {
-            "$ref": "#/components/schemas/PricingCards"
-          },
           "lines": {
             "$ref": "#/components/schemas/PlansLines"
           },
@@ -5515,6 +5567,13 @@
             "title": "Trial Days",
             "type": "integer"
           },
+          "waits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Waits",
+            "type": "object"
+          },
           "was": {
             "additionalProperties": {
               "type": "integer"
@@ -5524,8 +5583,8 @@
           }
         },
         "required": [
-          "cards",
           "lines",
+          "waits",
           "trial_days",
           "plan",
           "starter",
@@ -5535,7 +5594,7 @@
         "type": "object"
       },
       "PricingCard": {
-        "description": "One card's own words, each with room for what the card has room for.",
+        "description": "What one card crosses out and gives apart, the operator's.",
         "properties": {
           "bonus": {
             "default": [],
@@ -5546,12 +5605,6 @@
             "title": "Bonus",
             "type": "array"
           },
-          "button": {
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Button",
-            "type": "string"
-          },
           "crossed": {
             "default": [],
             "items": {
@@ -5560,30 +5613,8 @@
             "maxItems": 4,
             "title": "Crossed",
             "type": "array"
-          },
-          "highlight": {
-            "default": "",
-            "maxLength": 40,
-            "title": "Highlight",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "note": {
-            "maxLength": 280,
-            "title": "Note",
-            "type": "string"
           }
         },
-        "required": [
-          "name",
-          "button",
-          "note"
-        ],
         "title": "PricingCard",
         "type": "object"
       },
@@ -5608,13 +5639,10 @@
         "type": "object"
       },
       "PricingEditor": {
-        "description": "The words, and what Admin says beside them so it never guesses at the plans: which plans tick each\narea's lines (`libs.membership.PLANS`; the rest cross them out), and each waiting plan's wait as {wait}\nreads on its card (\"7 days\").",
+        "description": "What Admin picks from: the cards' choices as saved, and which plans tick each area's lines\n(`libs.membership.PLANS`; the others may cross them out).",
         "properties": {
           "cards": {
             "$ref": "#/components/schemas/PricingCards"
-          },
-          "lines": {
-            "$ref": "#/components/schemas/PricingLines"
           },
           "ticked_on": {
             "additionalProperties": {
@@ -5630,83 +5658,13 @@
             },
             "title": "Ticked On",
             "type": "object"
-          },
-          "waits": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Waits",
-            "type": "object"
           }
         },
         "required": [
           "cards",
-          "lines",
-          "ticked_on",
-          "waits"
+          "ticked_on"
         ],
         "title": "PricingEditor",
-        "type": "object"
-      },
-      "PricingLines": {
-        "description": "The words of every line the cards can show (`pricing_lines`), whichever card ticks or crosses it.",
-        "properties": {
-          "areas": {
-            "additionalProperties": {
-              "items": {
-                "$ref": "#/components/schemas/Line"
-              },
-              "maxItems": 4,
-              "minItems": 1,
-              "type": "array"
-            },
-            "title": "Areas",
-            "type": "object"
-          },
-          "everyone": {
-            "items": {
-              "$ref": "#/components/schemas/Line"
-            },
-            "maxItems": 8,
-            "minItems": 1,
-            "title": "Everyone",
-            "type": "array"
-          },
-          "everything": {
-            "$ref": "#/components/schemas/Line"
-          },
-          "now": {
-            "$ref": "#/components/schemas/Line"
-          },
-          "wait": {
-            "$ref": "#/components/schemas/Line"
-          }
-        },
-        "required": [
-          "wait",
-          "now",
-          "everything",
-          "everyone",
-          "areas"
-        ],
-        "title": "PricingLines",
-        "type": "object"
-      },
-      "PricingWords": {
-        "description": "Everything an operator words, saved together from Admin.",
-        "properties": {
-          "cards": {
-            "$ref": "#/components/schemas/PricingCards"
-          },
-          "lines": {
-            "$ref": "#/components/schemas/PricingLines"
-          }
-        },
-        "required": [
-          "cards",
-          "lines"
-        ],
-        "title": "PricingWords",
         "type": "object"
       },
       "ProfileLink": {
@@ -8847,8 +8805,8 @@
     },
     "/admin/pricing": {
       "get": {
-        "description": "Every word on the cards as it stands, saved or the defaults, for Admin to show and change: nothing\nthere is ever blank to be typed in.",
-        "operationId": "pricing_words_admin_pricing_get",
+        "description": "What each card crosses out and gives apart, saved or the defaults, and which plans tick each area.",
+        "operationId": "pricing_choices_admin_pricing_get",
         "responses": {
           "200": {
             "content": {
@@ -8861,19 +8819,19 @@
             "description": "Successful Response"
           }
         },
-        "summary": "Pricing Words",
+        "summary": "Pricing Choices",
         "tags": [
           "pricing"
         ]
       },
       "put": {
-        "description": "Every word on the cards, saved together, as the landing page will show them.",
+        "description": "What each card crosses out and gives apart, saved together, as the landing page will show them.",
         "operationId": "set_pricing_admin_pricing_put",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PricingWords"
+                "$ref": "#/components/schemas/PricingCards"
               }
             }
           },
@@ -8909,13 +8867,13 @@
     },
     "/admin/pricing/preview": {
       "post": {
-        "description": "The cards as these words would make them, worked out as the landing page's are, and nothing saved.",
+        "description": "The cards as these choices would make them, worked out as the landing page's are, and nothing saved.",
         "operationId": "preview_pricing_admin_pricing_preview_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PricingWords"
+                "$ref": "#/components/schemas/PricingCards"
               }
             }
           },

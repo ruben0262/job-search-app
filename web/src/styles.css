@@ -4274,11 +4274,7 @@ button.ai-provider {
   }
 }
 
-.pricing-admin form h3 {
-  margin: 1.5rem 0 0.75rem;
-}
-
-/* The lines of one kind (`AdminPricing`): each line, and what its question mark says, under its kind. */
+/* A card's choices of one kind (`AdminPricing`): what it crosses out, or gives as a bonus. */
 .line-group {
   margin: 0 0 1rem;
   padding: 0.8rem 1rem 0.9rem;
@@ -4290,26 +4286,6 @@ button.ai-provider {
   padding: 0 0.4rem;
   font-size: var(--text-sm);
   font-weight: 600;
-}
-
-.line-edit + .line-edit {
-  margin-top: 0.9rem;
-  padding-top: 0.9rem;
-  border-top: 1px dashed var(--hairline);
-}
-
-.line-edit .field {
-  margin-bottom: 0.6rem;
-}
-
-.line-edit textarea {
-  min-height: 0;
-}
-
-/* Too wide for one line of a card on a phone: said in amber, as advice, not an error. */
-.line-long {
-  margin: 0.3rem 0 0;
-  color: #d08a34;
 }
 
 /* The admin's page for one account (`AdminUserPage.tsx`): who, where it stands, then a card a question. */
@@ -6965,4 +6941,42 @@ button.toggle[aria-pressed="true"]::before {
   margin-right: 0.5rem;
   border-radius: 3px;
   vertical-align: baseline;
+}
+
+/* The language picker (`i18n/offer.tsx`): a plain select, small beside the landing page's buttons. */
+.language-picker {
+  width: auto;
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  font-size: var(--text-sm);
+}
+
+.language-picker.compact {
+  padding: 0 0.4rem;
+}
+
+/* A language offered in its own words to somebody who never chose one: under the bar up top, over the page,
+   never in front of its main button for long. */
+.language-offer {
+  position: fixed;
+  z-index: 45;
+  top: calc(env(safe-area-inset-top) + 4.5rem);
+  left: 50%;
+  translate: -50% 0;
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 0.85rem 1.1rem 1rem;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 60%);
+  color: var(--ink);
+  font-size: var(--text-control);
+}
+
+.language-offer p {
+  margin: 0;
+}
+
+.language-offer .row {
+  margin-top: 0.75rem;
 }

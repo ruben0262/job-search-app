@@ -39,8 +39,8 @@ ONGOING = (*PAID, "past_due", "unpaid", "paused")
 FREE, STARTER, MEMBER = "free", "starter", "member"
 
 # What the paid plans give, each asked for by name where the site gives it (`has`, `having`), in the order the
-# pricing cards say them. Their words on the cards are the operator's, in Admin (`pricing_lines`, owner
-# 2026-11-17); which card ticks which is `PLANS`, so no wording can promise what a plan does not give.
+# pricing cards say them. Their words on the cards are the site's, in each language (`web/src/i18n`, `offer`);
+# which card ticks which is `PLANS`, so no wording can promise what a plan does not give.
 AREAS: tuple[str, ...] = (
     # A job reaches a member's list once its text is read, minutes after it is found (`libs.matching`).
     "early_jobs",

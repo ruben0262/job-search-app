@@ -164,6 +164,15 @@ def place_names(slug: str) -> tuple[str, ...]:
     return (place.label.casefold(), *place.names)
 
 
+def region_code(slug: str) -> str | None:
+    """A country's own code, or "EU" for the union: what a page names it by in its reader's language
+    (`web/src/i18n`, `nameOf`). None for a town, which is called as it is where it is."""
+    place = COUNTRIES.get(slug)
+    if place is None:
+        return None
+    return next(iter(place.countries)) if len(place.countries) == 1 else "EU"
+
+
 def wanted_countries(locations: list[str] | tuple[str, ...] | None) -> frozenset[str] | None:
     """The countries a person picked, as ISO codes, or `None` when they picked none."""
     allowed = {code for raw in locations or () if (place := COUNTRIES.get(str(raw or "").strip().lower()))

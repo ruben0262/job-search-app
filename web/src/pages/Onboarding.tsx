@@ -6,13 +6,14 @@ import { useState } from "react";
 
 import { welcome } from "../alerts";
 import { api, type Schema } from "../api";
+import { t } from "../i18n";
 import { ThemeToggle } from "../theme";
 import { Brand } from "../wheel";
 import { Files, useDocuments } from "./DocumentsPage";
 import { WordsForm } from "./WordsPage";
 
 /** The two steps, as the bar over each screen names them. */
-const STEPS = [["documents", "Your CV"], ["review", "Your search"]] as const;
+const STEPS = (["documents", "review"] as const).map((key) => [key, t.setup.steps[key]] as const);
 
 export function Onboarding({ state, onChanged }: {
   state: Schema<"OnboardingSteps">;
@@ -42,7 +43,7 @@ export function Onboarding({ state, onChanged }: {
       </header>
 
       <div className="step page-in" key={current}>
-        <ol className="setup-steps" aria-label="Set up your profile">
+        <ol className="setup-steps" aria-label={t.setup.title}>
           {STEPS.map(([key, label], index) => (
             <li key={key} className={index < at ? "done" : index === at ? "now" : ""}
                 aria-current={index === at ? "step" : undefined}>
@@ -52,18 +53,18 @@ export function Onboarding({ state, onChanged }: {
         </ol>
         {current === "documents" ? (
           <>
-            <h1>Upload your CV</h1>
-            <p className="lede">We read it and fill in your search. Then you see your jobs.</p>
+            <h1>{t.setup.upload}</h1>
+            <p className="lede">{t.setup.uploadLede}</p>
             <Files list={list} only="cv" onChanged={changed} />
             <button type="button" className="main" disabled={!hasCv} onClick={() => setViewing("review")}>
-              Next
+              {t.setup.next}
             </button>
           </>
         ) : (
           <>
-            <button type="button" className="back" onClick={() => setViewing("documents")}>← Your CV</button>
-            <h1>Is this right?</h1>
-            <p className="lede">Read from your CV. Fix anything wrong, then see your jobs.</p>
+            <button type="button" className="back" onClick={() => setViewing("documents")}>{t.setup.backToCv}</button>
+            <h1>{t.setup.right}</h1>
+            <p className="lede">{t.setup.rightLede}</p>
             <WordsForm withName onFinish={async () => {
               await api.post("/onboarding/complete");
               welcome();

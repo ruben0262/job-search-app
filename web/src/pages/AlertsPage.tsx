@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 
 import { AlertsForMembers, PhoneSetup, TelegramSetup, usePhone, type Phone } from "../alerts";
 import { api, type Schema } from "../api";
+import { nameOf, t } from "../i18n";
 import { useKept } from "../kept";
 import { ago } from "../time";
 import { toast } from "../toast";
@@ -34,12 +35,12 @@ function blank(page: Page): Draft {
 }
 
 /** Where an alert can send, said as a person would: on the form, a hint under it, and on the card. */
-const CHANNELS: [Channel, string, string, string][] = [
-  ["bell", "Here on the site", "Under the bell at the top", "the site"],
-  ["push", "Your phone or browser", "A notification, the moment a job matches", "your phone"],
-  ["telegram", "Telegram", "Through a Telegram bot of your own", "Telegram"],
-  ["email", "Morning email", "One email a day with what it found", "a morning email"],
-];
+const CHANNELS = (["bell", "push", "telegram", "email"] as const satisfies Channel[])
+  .map((way) => [way, ...t.alerts.channels[way]] as const);
+
+/** The places an alert can follow, a country in the reader's language and a town as it is called where it is. */
+const placesOf = (page: Page) => page.places.map((place) => (
+  place.code ? { ...place, label: nameOf("country", place.code, place.label) } : place));
 
 export function AlertsPage({ onChanged, query }: { onChanged: () => void; query: string }) {
   const { data: page, failed, reload } = useKept<Page>(ALERTS);
@@ -47,24 +48,21 @@ export function AlertsPage({ onChanged, query }: { onChanged: () => void; query:
   const phone = usePhone();
   const shown = Number(new URLSearchParams(query).get("alert")) || null;
 
-  if (!page) return failed ? <p className="error">Your alerts did not load. Refresh the page.</p>
-    : <p className="muted">Loading your alerts…</p>;
+  if (!page) return failed ? <p className="error">{t.alerts.failed}</p> : <p className="muted">{t.alerts.loading}</p>;
   const open = page.alerts.find((alert) => alert.id === shown);
   if (open) return <Found alert={open} days={page.found_days} onChanged={onChanged} />;
 
   const full = page.most !== null && page.alerts.length >= page.most;
   return (
     <>
-      <h1>Alerts</h1>
-      <p className="lede">
-        Hear about a job the moment it appears: from a company you follow, in a city you want, or anything that
-        matches your words.
-      </p>
+      <h1>{t.alerts.title}</h1>
+      <p className="lede">{t.alerts.lede}</p>
       {!page.can ? <AlertsForMembers /> : (
         <>
-          <button type="button" className="main" disabled={full} onClick={() => setEditing("new")}>New alert</button>
-          {full ? <p className="small muted">You have {page.most} alerts, the most you can have. Delete one to make another.</p>
-            : null}
+          <button type="button" className="main" disabled={full} onClick={() => setEditing("new")}>
+            {t.alerts.newAlert}
+          </button>
+          {full ? <p className="small muted">{t.alerts.full(page.most ?? 0)}</p> : null}
           <ul className="alert-list">
             {page.alerts.map((alert) => (
               <AlertCard key={alert.id} alert={alert} page={page} phone={phone} onEdit={() => setEditing(alert)}
@@ -126,44 +124,42 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
         <strong className="alert-name">{alert.name}</strong>
         {/* When the alerts last looked is under a pointer held on the switch: a "Live" mark could not say they had
             stopped, and was left out (owner, 2026-12-05). */}
-        <label className="switch" title={on && page.checked_at ? `Checked for new jobs ${ago(page.checked_at)}` : undefined}>
-          <input type="checkbox" role="switch" checked={on} aria-label={`${alert.name} on`}
+        <label className="switch" title={on && page.checked_at ? t.alerts.checked(ago(page.checked_at)) : undefined}>
+          <input type="checkbox" role="switch" checked={on} aria-label={t.alerts.isOn(alert.name)}
                  onChange={(event) => void flip.run(event.target.checked)} />
-          {on ? "On" : "Off"}
+          {on ? t.alerts.on : t.alerts.off}
         </label>
       </div>
       <p className="small">{follows(alert, page)}</p>
       <p className="small muted">
-        {alert.found ? `${alert.found} found in the last ${page.found_days} days` : "Nothing found yet"}
-        {sends.length ? ` · Sends to ${sends.join(", ")}` : " · Sends nowhere"}
+        {alert.found ? t.alerts.found(alert.found, page.found_days) : t.alerts.nothingYet}
+        {sends.length ? t.alerts.sendsTo(sends.join(", ")) : t.alerts.sendsNowhere}
       </p>
       {telegram ? (
         <div className="unset">
           <p className="small">
-            {page.telegram === "broken" ? "Telegram stopped taking messages." : "Telegram is not connected yet."}
+            {page.telegram === "broken" ? t.alerts.telegramBroken : t.alerts.telegramNotConnected}
           </p>
           <button type="button" className="small" onClick={onEdit}>
-            {page.telegram === "broken" ? "Fix Telegram" : "Connect Telegram"}
+            {page.telegram === "broken" ? t.alerts.fixTelegram : t.alerts.connectTelegram}
           </button>
         </div>
       ) : null}
       {noPhone ? (
         <div className="unset">
-          <p className="small">
-            No phone gets these yet.{phone.state === "off" ? "" : " Open this alert on your phone and save it."}
-          </p>
+          <p className="small">{t.alerts.noPhone(phone.state === "off")}</p>
           {phone.state === "off" ? (
             <button type="button" className="small" disabled={allow.busy} onClick={() => void allow.run()}>
-              Turn on for this phone
+              {t.alerts.turnOn}
             </button>
           ) : null}
         </div>
       ) : null}
       <div className="row">
         <button type="button" className="secondary small" onClick={() => go(`/alerts?alert=${alert.id}`)}>
-          See what it found
+          {t.alerts.seeFound}
         </button>
-        <button type="button" className="secondary small" onClick={onEdit}>Change</button>
+        <button type="button" className="secondary small" onClick={onEdit}>{t.alerts.change}</button>
       </div>
       <Error>{flip.error ?? allow.error}</Error>
     </li>
@@ -175,22 +171,19 @@ function follows(alert: Alert, page: Page): string {
   const label = (options: Page["places"], values: string[]) =>
     values.map((value) => options.find((option) => option.value === value)?.label ?? value).join(", ");
   return [
-    alert.search ? "Your Jobs list" : "",
+    alert.search ? t.alerts.followsSearch : "",
     alert.keywords.join(", "),
     alert.companies.join(", "),
-    label(page.places, alert.places),
+    label(placesOf(page), alert.places),
     label(page.sources, alert.sources),
-    alert.min_fit ? `match score ${alert.min_fit}+` : "",
+    alert.min_fit ? t.alerts.followsScore(alert.min_fit) : "",
   ].filter(Boolean).join(" · ");
 }
 
 /** What an alert would have found lately, said as it is saved: one that finds nothing is seen to then, not after
  * days of silence. */
 function wouldHaveFound(saved: Saved, days: number): string {
-  const count = saved.would_have_found;
-  return count ? `“${saved.name}” would have found ${count} job${count === 1 ? "" : "s"} in the last ${days} days.`
-    : `“${saved.name}” would have found nothing in the last ${days} days. Fewer words, companies or places find `
-      + "more.";
+  return t.alerts.wouldHave(saved.name, saved.would_have_found, days);
 }
 
 function draftOf(alert: Alert): Draft {
@@ -222,42 +215,42 @@ function AlertForm({ page, alert, phone, onChanged, onClose, onSaved, onDeleted 
     values.includes(value) ? values.filter((each) => each !== value) : [...values, value];
 
   return (
-    <Sheet title={alert ? `Change “${alert.name}”` : "New alert"} onClose={onClose} foot={(
+    <Sheet title={alert ? t.alerts.changeTitle(alert.name) : t.alerts.newAlert} onClose={onClose} foot={(
       <>
         {alert ? (
           <button type="button" className="danger" disabled={remove.busy} onClick={() => void remove.run()}>
-            {remove.busy ? "Deleting…" : "Delete this alert"}
+            {remove.busy ? t.common.deleting : t.alerts.deleteAlert}
           </button>
         ) : null}
         <button type="submit" form={formId} disabled={save.busy || !draft.name.trim()}>
-          {save.busy ? "Saving…" : alert ? "Save" : "Make this alert"}
+          {save.busy ? t.common.saving : alert ? t.common.save : t.alerts.make}
         </button>
       </>
     )}>
       <form id={formId} className="alert-form" onSubmit={(event) => { event.preventDefault(); void save.run(); }}>
-        <Field label="Name" hint="So you know which alert sent a job.">
-          <input value={draft.name} maxLength={60} placeholder="LEGO in Denmark" required
+        <Field label={t.alerts.name} hint={t.alerts.nameHint}>
+          <input value={draft.name} maxLength={60} placeholder={t.alerts.namePlaceholder} required
                  onChange={(event) => set({ name: event.target.value })} />
         </Field>
         <label className="pick">
           <input type="checkbox" checked={draft.search} onChange={(event) => set({ search: event.target.checked })} />
-          <span>Only jobs on my Jobs list<span className="pick-hint">Your words from My search must match too.</span></span>
+          <span>{t.alerts.onlyList}<span className="pick-hint">{t.alerts.onlyListHint}</span></span>
         </label>
-        <Words tone="green" label="Words" hint="Any of these in the job's title or text." values={draft.keywords}
+        <Words tone="green" label={t.alerts.words} hint={t.alerts.wordsHint} values={draft.keywords}
                onChange={(keywords) => set({ keywords })} />
-        <Words tone="plain" label="Companies" hint="Jobs from any of these employers." placeholder="Type a company"
+        <Words tone="plain" label={t.alerts.companies} hint={t.alerts.companiesHint} placeholder={t.alerts.typeCompany}
                values={draft.companies} onChange={(companies) => set({ companies })} />
-        <Choose label="Places" hint="Countries or cities. None: anywhere." options={page.places}
-                placeholder="Type a place" values={draft.places} onChange={(places) => set({ places })} />
+        <Choose label={t.alerts.places} hint={t.alerts.placesHint} options={placesOf(page)}
+                placeholder={t.alerts.typePlace} values={draft.places} onChange={(places) => set({ places })} />
         <label className="pick">
           <input type="checkbox" role="switch" checked={someSites} onChange={(event) => {
             setSomeSites(event.target.checked);
             if (!event.target.checked) set({ sources: [] });
           }} />
-          <span>Only some job sites<span className="pick-hint">Off: every site.</span></span>
+          <span>{t.alerts.someSites}<span className="pick-hint">{t.alerts.someSitesHint}</span></span>
         </label>
         {someSites ? (
-          <div className="toggles" role="group" aria-label="Job sites">
+          <div className="toggles" role="group" aria-label={t.finder.sites}>
             {page.sources.map((source) => (
               <button key={source.value} type="button" className="toggle"
                       aria-pressed={draft.sources.includes(source.value)}
@@ -267,16 +260,15 @@ function AlertForm({ page, alert, phone, onChanged, onClose, onSaved, onDeleted 
             ))}
           </div>
         ) : null}
-        <Field label="Match score" hint={page.scores ? "How well a job fits your CV, 1 to 10."
-          : "Upload your CV in My documents to use this."}>
+        <Field label={t.alerts.score} hint={page.scores ? t.alerts.scoreHint : t.alerts.scoreNeedsCv}>
           <select value={draft.min_fit ?? ""} disabled={!page.scores && !draft.min_fit}
                   onChange={(event) => set({ min_fit: event.target.value ? Number(event.target.value) : null })}>
-            <option value="">Any score</option>
-            {[5, 6, 7, 8, 9].map((score) => <option key={score} value={score}>{score} or more</option>)}
+            <option value="">{t.alerts.anyScore}</option>
+            {[5, 6, 7, 8, 9].map((score) => <option key={score} value={score}>{t.alerts.orMore(score)}</option>)}
           </select>
         </Field>
         <fieldset className="picker">
-          <legend>Send new jobs to</legend>
+          <legend>{t.alerts.sendTo}</legend>
           {CHANNELS.map(([way, label, hint]) => (
             <div key={way}>
               <label className="pick">
@@ -300,15 +292,15 @@ function Found({ alert, days, onChanged }: { alert: Alert; days: number; onChang
   const { jobs, failed, card, more } = useJobList(`/alerts/${alert.id}/jobs`, onChanged);
   return (
     <>
-      <button type="button" className="back" onClick={() => go("/alerts")}>← All alerts</button>
+      <button type="button" className="back" onClick={() => go("/alerts")}>{t.alerts.allAlerts}</button>
       <h1>{alert.name}</h1>
       <p className="lede">
-        {!jobs ? "Loading what it found…" : jobs.length ? `${alert.found} found in the last ${days} days, the newest first.`
-          : "Nothing yet. The moment a job matches, it is here."}
+        {!jobs ? t.alerts.loadingFound : jobs.length ? t.alerts.foundNewest(alert.found, days)
+          : t.alerts.nothingYetHere}
       </p>
       <div className="jobs">{(jobs ?? []).map(card)}</div>
       {more}
-      {failed ? <p className="error">What it found did not load. Refresh the page to try again.</p> : null}
+      {failed ? <p className="error">{t.alerts.foundFailed}</p> : null}
     </>
   );
 }

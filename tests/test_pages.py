@@ -18,7 +18,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
-from libs import pages, settings
+from libs import languages, pages, settings
 from libs.legal import DOCUMENTS, LEGAL_VERSION
 from libs.notify import site_url
 
@@ -78,6 +78,39 @@ def test_each_public_page_says_which_it_is_and_every_other_address_is_for_no_ind
         assert 'rel="canonical"' not in answer.text, elsewhere
 
 
+def test_the_landing_page_in_each_language_is_an_address_of_its_own_that_names_the_others(http):
+    """Owner, 2026-12-05: the site in Hungarian, and a search engine told of it. Each landing page is in its
+    own language, says it is the page to keep for that language, and names the others as itself in another
+    language (`hreflang`), English the one for everybody else; the sitemap lists each."""
+    answers = {language: http.get(languages.landing(language), headers={"accept": "*/*"})
+               for language in languages.LANGUAGES}
+    for language, answer in answers.items():
+        head = _head(answer)
+        assert answer.status_code == 200 and f'<html lang="{language}"' in head, language
+        assert f'<link rel="canonical" href="{site_url(languages.landing(language))}" />' in head
+        for other in languages.LANGUAGES:
+            assert (f'<link rel="alternate" hreflang="{other}" href="{site_url(languages.landing(other))}" />'
+                    in head), (language, other)
+        assert f'<link rel="alternate" hreflang="x-default" href="{site_url("/")}" />' in head
+    [english] = re.findall(r'<meta\s+name="description"\s+content="([^"]*)"', _head(answers["en"]))
+    for language, said in languages.DESCRIPTIONS.items():
+        assert f'<meta name="description" content="{html.escape(said)}" />' in _head(answers[language])
+        assert said != html.unescape(english)
+    listed = http.get("/sitemap.xml").text
+    assert all(f"<loc>{site_url(languages.landing(each))}</loc>" in listed for each in languages.LANGUAGES)
+
+
+def test_a_page_is_told_the_country_it_is_opened_from_and_nothing_else_cloudflare_says(http):
+    """Cloudflare says the country a request comes from (`CF-IPCountry`); the page is told it, to offer the
+    language spoken there (`web/src/i18n`), and nothing that is not a country reaches the page."""
+    opened = http.get("/jobs", headers={"accept": "text/html", "cf-ipcountry": "HU"})
+    assert '<html lang="en" data-country="HU">' in opened.text
+    assert 'data-country="HU"' in http.get("/", headers={"accept": "*/*", "cf-ipcountry": "HU"}).text
+    for said in ('"><script>alert(1)</script>', "Hungary", ""):
+        answer = http.get("/jobs", headers={"accept": "text/html", "cf-ipcountry": said})
+        assert "data-country" not in answer.text, said
+
+
 def test_the_landing_page_says_who_the_site_is_with_the_profiles_its_footer_links(http, db, monkeypatch):
     monkeypatch.setattr(settings, "SOCIALS", {"discord": "https://discord.gg/abc", "facebook": "",
                                               "instagram": "https://www.instagram.com/example/"})
@@ -115,7 +148,7 @@ def test_robots_and_the_sitemap_name_the_public_pages_at_the_sites_address(http)
     sitemap = http.get("/sitemap.xml").text
     listed = re.findall(r"<loc>([^<]+)</loc>", sitemap)
     assert listed == [site_url(path) for path in pages.PUBLIC]
-    assert site_url("/terms") in listed and len(listed) == 5
+    assert site_url("/terms") in listed and len(listed) == len(languages.LANGUAGES) + len(DOCUMENTS)
     dated = dict(re.findall(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", sitemap))
     assert dated == {site_url(f"/{name}"): LEGAL_VERSION for name in DOCUMENTS}, \
         "a legal page dated the day its version changed; the landing page, which has no such day, by nothing"

@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 
 import { api } from "../api";
+import { nameOf } from "../i18n";
 
 /** West, north, east, south, in the map's units: x from the west, y from the north. */
 export type Box = [number, number, number, number];
@@ -34,12 +35,14 @@ export function readWorld(): Promise<World> {
   reading ??= api.get<Sent>("/map/world").then(
     (sent) => {
       const outline = new Path2D();
+      // Named in the language the page is read in.
       const countries = sent.countries.map(({ path, ...rest }) => {
         const shape = new Path2D(path);
         outline.addPath(shape);
-        return { ...rest, shape };
+        return { ...rest, name: rest.id ? nameOf("country", rest.id, rest.name) : rest.name, shape };
       });
-      return { ...sent, countries, outline };
+      const continents = sent.continents.map((each) => ({ ...each, name: nameOf("continent", each.id, each.name) }));
+      return { ...sent, continents, countries, outline };
     },
     (error) => {
       // Asked again by the next page that draws it, not never.

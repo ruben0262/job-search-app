@@ -10,6 +10,7 @@ from pydantic import BaseModel, EmailStr, Field
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
+from libs import languages
 from libs.alerts import first_alert
 from libs.auth import (
     MIN_PASSWORD_LENGTH,
@@ -202,7 +203,7 @@ def signup(body: SignupRequest, request: Request, background: BackgroundTasks,
             told = user is not None and user.status == "active"
             if told:
                 background.add_task(_send_existing, db, mailer, email,
-                                    issue_token(db, user.id, "reset_password"))
+                                    issue_token(db, user.id, "reset_password"), language=_language(request))
             logger.info("signup: %s, which has an account: %s", _who(request, email),
                         "told so by email" if told else "nothing sent")
             return OPAQUE_SIGNUP
@@ -213,7 +214,7 @@ def signup(body: SignupRequest, request: Request, background: BackgroundTasks,
         first_alert(db, user_id)
 
     token = issue_token(db, user_id, "verify_email")
-    background.add_task(_send_verification, db, mailer, email, token, body.plan)
+    background.add_task(_send_verification, db, mailer, email, token, body.plan, language=_language(request))
     logger.info("signup: %s: a link is being sent", _who(request, email))
     return OPAQUE_SIGNUP
 
@@ -241,9 +242,11 @@ def resend(body: ResendRequest, request: Request, background: BackgroundTasks,
         # The older links go on working: an iPhone's Mail shows the emails of one subject as one conversation,
         # the oldest first, and the link opened was the one a newer had spent, over and over (2026-11-22).
         background.add_task(_send_verification, db, mailer, email,
-                            issue_token(db, user.id, "verify_email", spend_older=False), body.plan)
+                            issue_token(db, user.id, "verify_email", spend_older=False), body.plan,
+                            language=_language(request))
     elif confirmed:
-        background.add_task(_send_existing, db, mailer, email, issue_token(db, user.id, "reset_password"))
+        background.add_task(_send_existing, db, mailer, email, issue_token(db, user.id, "reset_password"),
+                            language=_language(request))
     logger.info("resend: %s: %s", _who(request, email), "a new link is being sent" if waiting
                 else "told it has an account" if confirmed else "nothing sent, no account")
     return AuthStatus(**OPAQUE_SIGNUP)
@@ -290,7 +293,8 @@ def forgot(body: ForgotRequest, request: Request, background: BackgroundTasks,
 
     user = find_one(db, User, {"email": body.email.lower()})
     if user is not None and user.status not in ("suspended", "deleted"):
-        background.add_task(_send_reset, db, mailer, user.email, issue_token(db, user.id, "reset_password"))
+        background.add_task(_send_reset, db, mailer, user.email, issue_token(db, user.id, "reset_password"),
+                            language=_language(request))
     else:
         logger.info("password reset for an unknown or inactive address; answering opaquely")
     return {"status": "check your email"}
@@ -459,25 +463,34 @@ def _send(db: Database, mailer: EmailSender, email: str, token: str, *, what: st
         logger.info("%s email to %s handed to the mail server as %s", what, email, sent)
 
 
-def _send_verification(db: Database, mailer: EmailSender, email: str, token: str, plan: Plan) -> None:
+def _language(request: Request) -> str:
+    """The language of the page the request came from (`web/src/api.ts`), for the emails that sign a person
+    up: a page read in Hungarian is followed by an email in Hungarian (owner, 2026-12-05)."""
+    return languages.of(request.headers.get("accept-language"))
+
+
+def _send_verification(db: Database, mailer: EmailSender, email: str, token: str, plan: Plan, *,
+                       language: str = "en") -> None:
     # The token after the "#", the part of an address a browser keeps to itself: it is in no request, so in
     # no log of ours or of anything between, and in no address another site is told the visitor came from.
     # For a membership, on to the payment form once the page is opened.
     url = site_url(f"/verify#token={token}" + ("" if plan == "free" else f"&plan={plan}"))
     _send(db, mailer, email, token, what="verification", purpose="verify_email",
-          mail=verification_email(url, VERIFICATION_TTL))
+          mail=verification_email(url, VERIFICATION_TTL, language))
 
 
-def _send_reset(db: Database, mailer: EmailSender, email: str, token: str) -> None:
+def _send_reset(db: Database, mailer: EmailSender, email: str, token: str, *, language: str = "en") -> None:
     _send(db, mailer, email, token, what="reset", purpose="reset_password",
-          mail=reset_email(site_url(f"/reset#token={token}"), RESET_TTL))
+          mail=reset_email(site_url(f"/reset#token={token}"), RESET_TTL, language))
 
 
-def _send_existing(db: Database, mailer: EmailSender, email: str, token: str) -> None:
+def _send_existing(db: Database, mailer: EmailSender, email: str, token: str, *,
+                   language: str = "en") -> None:
     """To an address that asked to sign up, or for a new confirmation link, and has an account: the way in,
     and a new password by the reset link it carries, so it is counted as one."""
     _send(db, mailer, email, token, what="already-an-account", purpose="reset_password",
-          mail=existing_account_email(site_url("/signin"), site_url(f"/reset#token={token}"), RESET_TTL))
+          mail=existing_account_email(site_url("/signin"), site_url(f"/reset#token={token}"), RESET_TTL,
+                                      language))
 
 
 # A real argon2 hash of a value nobody has.

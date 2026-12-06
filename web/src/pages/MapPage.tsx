@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { api, type Schema } from "../api";
+import { count, t } from "../i18n";
 import { JobView } from "../jobview";
 import { Credit, IntelMap, called, type Inset, type MapHandle } from "../map/IntelMap";
 import { useLive, type Ping } from "../map/live";
@@ -77,7 +78,7 @@ function where(world: World, place: Place): { name: string; box: Box; up: Place;
   if (country) return { name: country.name, box: country.box, country,
                         up: continent ? { kind: "continent", code: continent.id } : null };
   if (continent) return { name: continent.name, box: continent.box, up: null };
-  return { name: "The world", box: [0, 0, world.width, world.height], up: null };
+  return { name: t.map.theWorld, box: [0, 0, world.width, world.height], up: null };
 }
 
 /** The live count, and the time, ticking. */
@@ -98,10 +99,10 @@ function Opened({ job, onClose }: { job: MapJob; onClose: () => void }) {
       <p className="job-meta">{[job.company, job.city].filter(Boolean).join(" · ")}</p>
       <div className="map-open-bar">
         <a className="button small apply" href={job.url} target="_blank" rel="noreferrer">
-          Apply on {job.apply_on}{PICTURES.apply}
+          {t.card.applyOn(job.apply_on)}{PICTURES.apply}
         </a>
         <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved}
-                aria-label={saved ? "Remove from Saved" : "Save for later"} title={saved ? "Saved" : "Save for later"}
+                aria-label={saved ? t.card.unsave : t.card.save} title={saved ? t.card.savedTitle : t.card.save}
                 onClick={() => {
                   setSaved(!saved);
                   void bookmark(job.id, !saved);
@@ -167,10 +168,10 @@ export function MapPage({ starter }: { starter: boolean }) {
                     country={here.country?.id ?? null} continent={continent?.code ?? null} onPick={pick} />
         ) : null}
         <div className="map-hud" data-panel>
-          <p className="map-live"><i />Live <Clock /></p>
+          <p className="map-live"><i />{t.map.live} <Clock /></p>
           <p className="map-total" aria-busy={asking}>
-            <strong>{view ? view.total.toLocaleString() : "—"}</strong>
-            <span>{asking ? "searching…" : "jobs"}</span>
+            <strong>{view ? count(view.total) : "—"}</strong>
+            <span>{asking ? t.map.searching : t.map.jobs}</span>
           </p>
         </div>
         <div className="map-ops" data-panel>
@@ -178,7 +179,7 @@ export function MapPage({ starter }: { starter: boolean }) {
             map.current?.plot(ping, from);
             setLog((last) => [ping, ...last].slice(0, 5));
           }} />
-          <ol className="map-log" aria-label="Just found">
+          <ol className="map-log" aria-label={t.map.justFound}>
             {log.map((ping) => (
               <li key={ping.id}><time>{ping.at.slice(11, 16)}</time> {called(ping)}</li>
             ))}
@@ -187,12 +188,12 @@ export function MapPage({ starter }: { starter: boolean }) {
         </div>
       </div>
 
-      <section className="map-find" data-panel aria-label="Find jobs on the map">
+      <section className="map-find" data-panel aria-label={t.map.find}>
         <input type="search" value={typed} onChange={(event) => setTyped(event.target.value)}
-               placeholder="Search job titles" aria-label="Search job titles" enterKeyHint="search" />
-        <nav className="map-crumbs" aria-label="Where on the map">
+               placeholder={t.map.searchTitles} aria-label={t.map.searchTitles} enterKeyHint="search" />
+        <nav className="map-crumbs" aria-label={t.map.whereOnMap}>
           <button type="button" aria-current={!place ? "location" : undefined} onClick={() => setPlace(null)}>
-            World
+            {t.map.world}
           </button>
           {world && continent ? (
             <button type="button" aria-current={place?.kind === "continent" ? "location" : undefined}
@@ -207,15 +208,15 @@ export function MapPage({ starter }: { starter: boolean }) {
       <section className="map-list" data-panel aria-labelledby="map-place">
         <header>
           {/* Keyed by the place, so its name comes in again, glitching, at each new one. */}
-          <h2 key={here?.name} id="map-place">{here?.name ?? "The world"}</h2>
-          <p><strong>{jobsHere === null ? "—" : jobsHere.toLocaleString()}</strong> {asking ? "searching…" : "jobs"}</p>
-          <p className="map-hint">Tap a place on the map to see its jobs.</p>
+          <h2 key={here?.name} id="map-place">{here?.name ?? t.map.theWorld}</h2>
+          <p><strong>{jobsHere === null ? "—" : count(jobsHere)}</strong> {asking ? t.map.searching : t.map.jobs}</p>
+          <p className="map-hint">{t.map.hint}</p>
         </header>
         {jobs?.waiting ? (
-          <MemberLock starter={starter}>{jobs.waiting.toLocaleString()} newer jobs here are for members now.</MemberLock>
+          <MemberLock starter={starter}>{t.map.waiting(count(jobs.waiting))}</MemberLock>
         ) : null}
         {jobs && !jobs.jobs.length ? (
-          <p className="muted">{q ? `No "${q}" jobs here yet.` : "No jobs here yet."}</p>
+          <p className="muted">{q ? t.map.noneFor(q) : t.map.none}</p>
         ) : null}
         <ol className="map-jobs">
           {jobs?.jobs.map((job) => (

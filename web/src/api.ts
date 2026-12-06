@@ -1,10 +1,12 @@
 /** The one place this app talks to the server. */
 import type { components } from "./api-types";
+import { lang, said, t } from "./i18n";
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    /** The server's message, written for the person at the form. Shown verbatim. */
+    /** The server's message, written for the person at the form, in the language the page is read in where
+     * the dictionary has it (`said`). */
     readonly detail: string,
     /** Some endpoints answer with a structured detail — `/onboarding/complete` lists what is missing. */
     readonly data?: unknown,
@@ -52,7 +54,8 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
     method,
     keepalive,
     credentials: "same-origin",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    // The language the page is read in: the emails that sign a person up are written in it (`libs.languages`).
+    headers: { "Accept-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
 
@@ -71,7 +74,7 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
     throw new ApiError(
       response.status,
       // FastAPI's validation errors arrive as a list of objects.
-      typeof detail === "string" ? detail : detailMessage(detail) ?? unsaid(response),
+      typeof detail === "string" ? said(detail) : detailMessage(detail) ?? unsaid(response),
       detail,
     );
   }
@@ -84,20 +87,19 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
  * (`cf-mitigated: challenge`), which a page load can pass and a request from the page cannot. */
 function unsaid(response: Response): string {
   return response.headers.get("cf-mitigated") === "challenge"
-    ? "The site needs to check this browser first. Reload the page, then try again."
-    : `Something went wrong (error ${response.status}). Reload the page and try again.`;
+    ? t.app.checkBrowser : t.app.wentWrong(response.status);
 }
 
 function detailMessage(detail: unknown): string | undefined {
   if (detail && typeof detail === "object" && "message" in detail) {
-    return String((detail as { message: unknown }).message);
+    return said(String((detail as { message: unknown }).message));
   }
   // What is wrong with one field, as the password rules say it (`{"password": ["is too common"]}`): it said
   // nothing at all, and people whose password was refused saw the sign-up button stop (2026-11-22).
   const [field, problems] = detail && typeof detail === "object" && !Array.isArray(detail)
     ? Object.entries(detail)[0] ?? [] : [];
   if (field && Array.isArray(problems) && problems.length) {
-    return `${field.charAt(0).toUpperCase()}${field.slice(1)} ${problems.join(" and ")}.`;
+    return `${said(`${field.charAt(0).toUpperCase()}${field.slice(1)}`)} ${problems.map(said).join(t.common.and)}.`;
   }
   if (Array.isArray(detail) && detail.length > 0) {
     const first = detail[0] as { loc?: unknown[]; msg?: string };

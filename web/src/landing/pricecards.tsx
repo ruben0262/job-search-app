@@ -5,14 +5,22 @@
 import type { ReactNode } from "react";
 
 import type { Schema } from "../api";
+import { locale, t } from "../i18n";
 import { money } from "../membership";
+import { span } from "../time";
 import { Explain } from "../ui";
 import "./landing.css";
 
 export type Pricing = Schema<"Pricing">;
 
 type Paid = "starter" | "member";
-type Card = Pricing["cards"]["free"];
+type Said = Pricing["lines"]["free"];
+type LineKey = Said["gives"][number];
+
+/** A line as the language the page is read in says it, the plan's own wait filled in where it has one. */
+export function worded(key: LineKey, wait: number): { text: string; more: string } {
+  return key === "wait" ? t.offer.wait(span(wait)) : t.offer.lines[key];
+}
 
 const LOCK = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10.5V8a5 5 0 0110 0v2.5M5.5 10.5h13v10h-13z" /></svg>;
 /** A card's tick. */
@@ -27,31 +35,31 @@ export function saving(amount: number, was: number | undefined): number | null {
 
 /** The cards, Free, Starter and Member, as the landing page shows them, Admin previews them (`preview`: their
  * buttons go nowhere) and the plan page offers them (`onChoose`: their buttons pick). What each says of its plan
- * is the server's (`lines`), worked out from the plans fixed in code and how long each waits for a job; the
- * rest of the words are the operator's (`pricing_cards`); a price is Stripe's, the price it is reduced from
- * `price_was` and the free days each plan's own (the membership's `trial_days`; Starter has none, owner
- * 2026-11-17), all filled in here, so no wording can promise what the site does not keep. Starter is shown once it has a price at Stripe (and always in Admin's preview, to be worded before
- * it has one). */
+ * is the server's (`lines`), by name, worked out from the plans fixed in code and how long each waits for a job
+ * (`waits`), and worded in the language the page is read in (`t.offer`); a price is Stripe's, the price it is
+ * reduced from `price_was` and the free days each plan's own (the membership's `trial_days`; Starter has none,
+ * owner 2026-11-17), all filled in here, so no wording can promise what the site does not keep. Starter is shown
+ * once it has a price at Stripe (and always in Admin's preview). */
 export function PriceCards({ pricing, preview = false, onChoose, busy = false }: {
   pricing: Pricing;
   preview?: boolean;
   onChoose?: (kind: "free" | Paid) => void;
   busy?: boolean;
 }) {
-  const { cards, lines, plan, starter, trial_days: days, was } = pricing;
+  const { lines, waits, plan, starter, trial_days: days, was } = pricing;
   const three = Boolean(starter) || preview;
   // What a paid card says of its price: the one it is reduced from crossed out, the saving, the price itself.
   const cost = (kind: Paid, of: Pricing["plan"]) => {
     if (!of) return null;
     const before = was[kind];
     const off = saving(of.amount, before);
-    const per = of.interval_count === 1 ? of.interval : `${of.interval_count} ${of.interval}s`;
+    const per = t.offer.per(of.interval, of.interval_count);
     return (
       <>
         {off && before ? (
           <span className="price-was">
-            <span className="unseen">Was </span><s>{money(before, of.currency)}</s>{" "}
-            <em>{off}% off</em>
+            <span className="unseen">{t.offer.was}</span><s>{money(before, of.currency)}</s>{" "}
+            <em>{t.offer.off(off)}</em>
           </span>
         ) : null}
         {/* Spaced for whatever reads the text rather than the layout (a search engine, a screen reader's
@@ -63,22 +71,23 @@ export function PriceCards({ pricing, preview = false, onChoose, busy = false }:
   // A plan's own free days, under its price: Stripe's plan says them once it has a price; before, the
   // membership's setting says the membership's, and Starter has none.
   const trial = (of: Pricing["plan"], free: number) =>
-    (free ? (of ? `after your ${free}-day free trial` : `The first ${free} days free`) : null);
+    (free ? (of ? t.offer.afterTrial(free) : t.offer.firstDays(free)) : null);
   return (
     <div className="price-room">
       <div className={three ? "price-cards three" : "price-cards"}>
-        <PriceCard card={cards.free} said={lines.free} href="/signup" preview={preview} busy={busy}
+        <PriceCard kind="free" said={lines.free} wait={waits.free ?? 0} href="/signup" preview={preview} busy={busy}
                    onChoose={onChoose && (() => onChoose("free"))}
-                   amount={plan ? <><strong>{nothing(plan.currency)}</strong>{" "}<span>for good</span></> : null}
+                   amount={plan ? <><strong>{nothing(plan.currency)}</strong>{" "}<span>{t.offer.forGood}</span></> : null}
                    under={null} />
         {three ? (
-          <PriceCard card={cards.starter} said={lines.starter} href="/signup?plan=starter" preview={preview}
+          <PriceCard kind="starter" said={lines.starter} wait={waits.starter ?? 0} href="/signup?plan=starter"
+                     preview={preview}
                      busy={busy} onChoose={onChoose && (() => onChoose("starter"))}
                      amount={cost("starter", starter)} under={trial(starter, starter?.trial_days ?? 0)} />
         ) : null}
-        <PriceCard card={cards.member} said={lines.member} href="/signup?plan=member" preview={preview} lit
-                   busy={busy} onChoose={onChoose && (() => onChoose("member"))}
-                   badge={(plan?.trial_days ?? days) ? `${plan?.trial_days ?? days} days free` : null}
+        <PriceCard kind="member" said={lines.member} wait={waits.member ?? 0} href="/signup?plan=member"
+                   preview={preview} lit busy={busy} onChoose={onChoose && (() => onChoose("member"))}
+                   badge={(plan?.trial_days ?? days) ? t.offer.daysFree(plan?.trial_days ?? days) : null}
                    amount={cost("member", plan)} under={trial(plan, plan?.trial_days ?? days)} />
       </div>
     </div>
@@ -87,12 +96,14 @@ export function PriceCards({ pricing, preview = false, onChoose, busy = false }:
 
 /** One card: its name, what it costs, what it gives and leaves out, and its button at the foot. A paid card
  * begins with everything in the card before it (owner, 2026-11-16: "so people know what we are referring to";
- * 2026-11-17: "Everything in Free plan", the server's line in the operator's words), then how soon it sees a
+ * 2026-11-17: "Everything in Free plan"), then how soon it sees a
  * job, so the three read across at a glance, then what it adds; then what its plan lacks, crossed out. Each
  * line is a few words, with a question mark that says more. */
-function PriceCard({ card, said, href, preview, onChoose, busy, lit = false, badge = null, amount, under }: {
-  card: Card;
-  said: Pricing["lines"]["free"];
+function PriceCard({ kind, said, wait, href, preview, onChoose, busy, lit = false, badge = null, amount, under }: {
+  kind: "free" | Paid;
+  said: Said;
+  /** How long this plan waits for a new job, in hours: what its `wait` line says. */
+  wait: number;
   href: string;
   preview: boolean;
   onChoose?: () => void;
@@ -103,6 +114,9 @@ function PriceCard({ card, said, href, preview, onChoose, busy, lit = false, bad
   under: string | null;
 }) {
   const button = lit ? "btn btn-primary price-cta" : "btn btn-glass price-cta";
+  const card = t.offer.cards[kind];
+  const line = (key: LineKey) => worded(key, wait);
+  const everything = said.everything_in ? t.offer.everything(said.everything_in) : null;
   return (
     <article className={lit ? "tile price-card lit" : "tile price-card"} data-spot>
       {badge ? <span className="price-badge"><Gift />{badge}</span> : null}
@@ -116,31 +130,31 @@ function PriceCard({ card, said, href, preview, onChoose, busy, lit = false, bad
         </div>
       ) : null}
       <ul className="price-list">
-        {said.everything ? (
+        {everything ? (
           <li className="everything">
             {TICK}
-            <span><span className="line">{said.everything.text}</span><Explain text={said.everything.more} about={said.everything.text} /></span>
+            <span><span className="line">{everything.text}</span><Explain text={everything.more} about={everything.text} /></span>
           </li>
         ) : null}
-        {said.gives.map((line, i) => (
-          <li key={`in${i}`}>
+        {said.gives.map(line).map(({ text, more }) => (
+          <li key={text}>
             {TICK}
-            <span><span className="line">{line.text}</span><Explain text={line.more} about={line.text} /></span>
+            <span><span className="line">{text}</span><Explain text={more} about={text} /></span>
           </li>
         ))}
         {/* A bonus (owner, 2026-11-17: "people tend to react to them great"): given apart, in a box of its own,
             marked so at a glance, after what the plan gives. */}
-        {(said.bonus ?? []).map((line, i) => (
-          <li key={`bonus${i}`} className="bonus">
-            <span className="bonus-tag"><Gift />Bonus</span>
+        {(said.bonus ?? []).map(line).map(({ text, more }) => (
+          <li key={text} className="bonus">
+            <span className="bonus-tag"><Gift />{t.offer.bonus}</span>
             {TICK}
-            <span><span className="line">{line.text}</span><Explain text={line.more} about={line.text} /></span>
+            <span><span className="line">{text}</span><Explain text={more} about={text} /></span>
           </li>
         ))}
-        {said.lacks.map((line, i) => (
-          <li key={`out${i}`} className="out">
+        {said.lacks.map(line).map(({ text, more }) => (
+          <li key={text} className="out">
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" /><path d="M7 7l6 6M13 7l-6 6" /></svg>
-            <span><span className="unseen">Not included: </span><span className="line">{line.text}</span><Explain text={line.more} about={line.text} /></span>
+            <span><span className="unseen">{t.offer.notIncluded}</span><span className="line">{text}</span><Explain text={more} about={text} /></span>
           </li>
         ))}
       </ul>
@@ -163,7 +177,7 @@ function Gift() {
 
 /** "£0", in the membership's currency, written the reader's way. */
 function nothing(currency: string): string {
-  return new Intl.NumberFormat(undefined, { style: "currency", currency: currency.toUpperCase(),
+  return new Intl.NumberFormat(locale, { style: "currency", currency: currency.toUpperCase(),
                                             maximumFractionDigits: 0 }).format(0);
 }
 

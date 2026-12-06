@@ -12,6 +12,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import type { Dashboard } from "./api";
+import { t } from "./i18n";
 import { toast } from "./toast";
 import { Sheet, useAction } from "./ui";
 
@@ -35,7 +36,7 @@ window.addEventListener("appinstalled", () => {
   installed = true;
   open = false;
   changed();
-  toast({ text: "Mahoraga is on your home screen. Open it from there." });
+  toast({ text: t.install.added });
 });
 // Where it can tell (Chrome on Android). Where it cannot, or refuses, the app is taken to be missing: asked.
 void (navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> })
@@ -122,7 +123,7 @@ export function InstallSheet({ asked }: { asked: boolean }) {
       // As above: asked again next load.
     }
   };
-  return <Sheet title="Get the Mahoraga app" onClose={close}><GetApp onClose={close} /></Sheet>;
+  return <Sheet title={t.install.title} onClose={close}><GetApp onClose={close} /></Sheet>;
 }
 
 /** Why, then how: the browser's own button where it offers one, else its steps, drawn as the phone draws them. */
@@ -130,41 +131,41 @@ function GetApp({ onClose }: { onClose: () => void }) {
   const installable = useInstallable();
   const add = useAction(install);
   const apple = onApple();
+  const said = t.install;
   return (
     <div className="get-app">
       <span className="get-app-icon" aria-hidden="true"><img src="/icon-192.png" alt="" /><b>1</b></span>
-      <p className="lede">It sits on your home screen like any other app. Nothing to download from a store.</p>
+      <p className="lede">{said.lede}</p>
       <ul className="get-app-why">
         <li>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={BELL} /></svg>
-          <span><strong>Alerts on your lock screen</strong>
-            Know the moment a job you want is posted.{apple ? " On an iPhone, they only arrive through the app." : ""}
-          </span>
+          <span><strong>{said.lockScreen}</strong>{said.lockScreenMore(apple)}</span>
         </li>
         <li>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={TAP} /></svg>
-          <span><strong>One tap to your jobs</strong>Straight from your home screen, no address to type.</span>
+          <span><strong>{said.oneTap}</strong>{said.oneTapMore}</span>
         </li>
         <li>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={FULL} /></svg>
-          <span><strong>Full screen</strong>No browser bars, just your jobs.</span>
+          <span><strong>{said.full}</strong>{said.fullMore}</span>
         </li>
       </ul>
       {installable ? (
         <button type="button" className="main" disabled={add.busy} onClick={() => void add.run()}>
-          Install the app
+          {t.alerts.install}
         </button>
       ) : (
-        <ol className="get-app-steps" aria-label="How to add it">
-          {(apple ? APPLE : OTHER).map(([step, hint, picture]) => (
+        <ol className="get-app-steps" aria-label={said.how}>
+          {(apple ? said.apple : said.other).map(([step, hint], at) => (
+            // Each step's picture, drawn as the phone draws it.
             <li key={step}>
               <span><strong>{step}</strong>{hint}</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={picture} /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={(apple ? APPLE : OTHER)[at]} /></svg>
             </li>
           ))}
         </ol>
       )}
-      <button type="button" className="secondary" onClick={onClose}>{installable ? "Not now" : "Got it"}</button>
+      <button type="button" className="secondary" onClick={onClose}>{installable ? t.alerts.notNow : said.gotIt}</button>
     </div>
   );
 }
@@ -179,16 +180,9 @@ const ADD = "M6.5 4.5h11a2 2 0 012 2v11a2 2 0 01-2 2h-11a2 2 0 01-2-2v-11a2 2 0 
 const MENU = "M12 5.5h.01M12 12h.01M12 18.5h.01";
 const OPEN = "M9.5 4.5h-5v15h15v-5M13.5 4.5h6v6M19.5 4.5L11 13";
 
-/** Safari's way, and Chrome's on an iPhone: Share, Add to Home Screen, then the app, signed in once there. */
-const APPLE: [string, string, string][] = [
-  ["Tap Share", " The square with an arrow, in your browser's bar or under ⋯.", SHARE],
-  ["Tap Add to Home Screen", " Scroll down the list if it is not there.", ADD],
-  ["Open Mahoraga from your home screen", " Sign in once there, and that is it.", OPEN],
-];
+/** The pictures of Safari's way, and Chrome's on an iPhone: Share, Add to Home Screen, then the app, signed in
+ * once there (`t.install.apple`). */
+const APPLE = [SHARE, ADD, OPEN];
 
-/** Where the browser offers nothing by itself yet: its own menu. */
-const OTHER: [string, string, string][] = [
-  ["Tap your browser's menu", " The ⋮ at the top or the foot of the screen.", MENU],
-  ["Tap Install app, or Add to Home screen", "", ADD],
-  ["Open Mahoraga from your home screen", "", OPEN],
-];
+/** Where the browser offers nothing by itself yet: its own menu (`t.install.other`). */
+const OTHER = [MENU, ADD, OPEN];

@@ -5,6 +5,7 @@
  * there is no review to show (`reviews.ts`: a sample is never shown on the built site). */
 import type { CSSProperties } from "react";
 
+import { lang, t } from "../i18n";
 import { type Review, reviews } from "./reviews";
 
 /** How many rows the reviews drift on: enough that no row is longer than a reader will wait for. */
@@ -14,7 +15,7 @@ const STAR = "M10 1.6l2.5 5.4 5.9.7-4.4 4 1.2 5.8L10 14.6l-5.2 2.9L6 11.7l-4.4-4
 
 function Stars({ of }: { of: number }) {
   return (
-    <span className="review-stars" role="img" aria-label={`${of} out of 5 stars`}>
+    <span className="review-stars" role="img" aria-label={t.reviews.stars(of)}>
       {[1, 2, 3, 4, 5].map((star) => (
         <svg key={star} viewBox="0 0 20 20" className={star <= Math.round(of) ? "on" : undefined} aria-hidden="true">
           <path d={STAR} />
@@ -30,12 +31,12 @@ function Card({ review }: { review: Review }) {
     <li className="review" data-review data-sample={review.sample ? "" : undefined}>
       <div className="review-top">
         <Stars of={review.stars} />
-        {review.result ? <span className="review-result">{review.result}</span> : null}
+        {review.result ? <span className="review-result">{review.result[lang]}</span> : null}
       </div>
-      <blockquote>{review.text}</blockquote>
+      <blockquote>{review.text[lang]}</blockquote>
       <footer>
         <span className="review-face" aria-hidden="true">{initials}</span>
-        <span><strong>{review.name}</strong><small>{review.role}</small></span>
+        <span><strong>{review.name}</strong><small>{review.role[lang]}</small></span>
       </footer>
     </li>
   );
@@ -49,10 +50,11 @@ export function Reviews() {
   return (
     <div className="reviews" data-reveal>
       <div className="reviews-head">
-        <h3 className="side-title">People it <span className="glow">worked for.</span></h3>
+        <h3 className="side-title">{t.reviews.title[0]} <span className="glow">{t.reviews.title[1]}</span></h3>
         <p className="reviews-score">
           <Stars of={mean} />
-          <strong>{mean.toFixed(1)}</strong> out of 5, from {reviews.length} review{reviews.length === 1 ? "" : "s"}
+          {t.reviews.score(mean.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+                           reviews.length)}
         </p>
       </div>
       {rows.map((row, i) => (

@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
 import { api, type Schema } from "../api";
+import { t } from "../i18n";
 import { MemberLock } from "../membership";
 import { Banner, Error, Field, useAction } from "../ui";
 import { go } from "../route";
@@ -47,21 +48,22 @@ export function AddJobPage({ onChanged, can, starter }: {
   });
   const shown = answer?.job ?? null;
   const others = (added ?? []).filter((job) => job.id !== shown?.id);
+  const said = t.addJob;
   return (
     <>
-      <button type="button" className="back" onClick={() => go("/jobs")}>← Your jobs</button>
-      <h1>Found a job somewhere else?</h1>
-      <p className="lede">Paste its link here. We show it if we have it, or read it from its page and add it.</p>
+      <button type="button" className="back" onClick={() => go("/jobs")}>{said.back}</button>
+      <h1>{said.title}</h1>
+      <p className="lede">{said.lede}</p>
 
       {can ? (
         <form className="toolbar" onSubmit={(event) => void find.run(event)}>
-          <input type="url" required placeholder="https://…" aria-label="The job's link"
+          <input type="url" required placeholder="https://…" aria-label={said.link}
                  value={link} onChange={(event) => setLink(event.target.value)} />
-          <button type="submit" disabled={find.busy}>{find.busy ? "Reading the job…" : "Find this job"}</button>
+          <button type="submit" disabled={find.busy}>{find.busy ? said.reading : said.find}</button>
         </form>
       ) : (
         // What it is stays said; the way to it is one button (CLAUDE.md §0).
-        <MemberLock starter={starter}>Adding a job by its link comes with a membership.</MemberLock>
+        <MemberLock starter={starter}>{said.forMembers}</MemberLock>
       )}
       <Error>{find.error}</Error>
 
@@ -73,12 +75,12 @@ export function AddJobPage({ onChanged, can, starter }: {
 
       {others.length ? (
         <>
-          <h2 style={{ marginTop: "2rem" }}>Jobs you added</h2>
+          <h2 style={{ marginTop: "2rem" }}>{said.added}</h2>
           <div className="jobs">{others.map(card)}</div>
           {more}
         </>
       ) : null}
-      {failed ? <p className="error">The jobs you added did not load. Refresh the page to try again.</p> : null}
+      {failed ? <p className="error">{said.failed}</p> : null}
     </>
   );
 }
@@ -86,26 +88,25 @@ export function AddJobPage({ onChanged, can, starter }: {
 /** What the link turned out to be, in a line. */
 function Said({ answer }: { answer: Answer }) {
   const draft = answer.draft;
+  const said = t.addJob;
   const page = draft ? (
-    <a className="button secondary small" href={draft.url} target="_blank" rel="noreferrer">Open its page</a>
+    <a className="button secondary small" href={draft.url} target="_blank" rel="noreferrer">{said.openPage}</a>
   ) : null;
-  if (answer.outcome === "known") return <Banner level="info">We already have this job. Here it is.</Banner>;
+  if (answer.outcome === "known") return <Banner level="info">{said.known}</Banner>;
   if (answer.outcome === "added") {
     return (
       <Banner level="info">
-        {answer.job?.source === "typed" ? "Saved for you. Only you can see it, and it is ready for your CV."
-          : "Added. Here it is, ready for your CV."}
+        {answer.job?.source === "typed" ? said.typed : said.read}
       </Banner>
     );
   }
   if (answer.outcome === "closed") {
-    return <Banner level="warning">This job is not taking applications any more. {page}</Banner>;
+    return <Banner level="warning">{said.closed} {page}</Banner>;
   }
   const nothing = !draft?.title && !draft?.company && !draft?.description;
   return (
     <Banner level="warning">
-      {nothing ? "We could not read that page. Copy the job from it into the boxes below." :
-        "We could only read part of it. Check it, fill in what is missing, and save it."} {page}
+      {nothing ? said.nothing : said.part} {page}
     </Banner>
   );
 }
@@ -119,21 +120,22 @@ function WriteItIn({ draft, onSaved }: { draft: Draft; onSaved: (answer: Answer)
   });
   const edit = (name: keyof Draft) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setJob({ ...job, [name]: event.target.value });
+  const said = t.addJob;
   return (
     <form className="card" onSubmit={(event) => void save.run(event)}>
-      <Field label="Job title">
+      <Field label={said.jobTitle}>
         <input required value={job.title} onChange={edit("title")} />
       </Field>
-      <Field label="Company">
+      <Field label={said.company}>
         <input required value={job.company} onChange={edit("company")} />
       </Field>
-      <Field label="Where" hint="A city or a country, or Remote.">
+      <Field label={said.where} hint={said.whereHint}>
         <input value={job.location} onChange={edit("location")} />
       </Field>
-      <Field label="What the job is" hint="Paste the whole description from the job's page.">
+      <Field label={said.what} hint={said.whatHint}>
         <textarea required value={job.description} onChange={edit("description")} />
       </Field>
-      <button type="submit" disabled={save.busy}>{save.busy ? "Saving…" : "Save this job"}</button>
+      <button type="submit" disabled={save.busy}>{save.busy ? t.common.saving : said.save}</button>
       <Error>{save.error}</Error>
     </form>
   );

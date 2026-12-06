@@ -14,6 +14,97 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-06 — The site in Hungarian: every page a visitor or a member reads, offered to who reads it
+
+The owner: "add a language translation to the website that makes it super smooth ... first hungarian ... to the
+best possible grammatical and quality, and precision extent ... Then do the same for german ... if the site senses
+where the user opens the site, either hungary then hungarian, or germany then german languages are suggested
+otherwise english"; "ideally we would communicate in english and not german or hungarian, it should be formal,
+cleint quotes should be translated too, the offer should be translated too". Then, on the recommendations: "go
+with your recommendations, start with hungarian".
+
+**Every word in two typed dictionaries** (`web/src/i18n`). `en.tsx` is every word the site says, and `hu.tsx` is
+typed against it, so a phrase missing in Hungarian fails the build rather than falling back to English unseen. An
+entry is a phrase, or a function where a number, a name or a link goes inside it, so each language puts it where
+its grammar wants it: no sentence is put together from English pieces. Admin stays English. The words are read
+once, before any page's code runs (a top-level `await`, `build.target` es2022), from a 65 kB file (23 kB gzipped)
+that only a Hungarian reader loads, preloaded by `theme.js`. English readers' main bundle grew from 373.05 kB to
+403.32 kB (117.72 to 127.52 kB gzipped), measured on the last commit's build and this one's: the English words
+now live in one object instead of inline.
+
+**Formal throughout**, "Ön" and its verbs, with the site's own terms fixed in the head of `hu.tsx` (állás,
+önéletrajz, motivációs levél, állásfigyelő, illeszkedés; the free trial is "ingyenes kipróbálás", never
+"próbaidő", which reads as a job's probation). No place or name is set where Hungarian would need an ending on it.
+The clients' quotes on the landing page are translated as they were said, not improved; the made-up examples
+(the demo CV and letter, the phone's alerts) are set in Hungary, with Hungarian names, towns and forints.
+
+**Which language.** `/hu` is the Hungarian landing page at an address of its own, with `hreflang` between the two
+and its own description written by the server (`page_routes`); arriving there chooses Hungarian. Otherwise the
+one chosen before on this browser (`localStorage.language`, now in the Cookie Policy's table), else English. A
+browser that reads Hungarian, or one opened in Hungary (Cloudflare's country, `data-country`), is offered it once in
+Hungarian, a card over the page and never a wall; either answer is kept. A picker is in the landing page's bar and
+foot and in Settings.
+
+**What the server says.** The server writes English, as before. Its messages a person reads are matched in
+`said` (`hu.tsx`), exactly or by a pattern with `{}` for the number or name; one not there shows as the server said
+it. The pricing lines now come as keys (`now`, `alerts`, ...) with each plan's wait, and the web words them;
+countries come with their code (`geo.region_code`), named in the reader's language by the browser
+(`Intl.DisplayNames`), as are languages; the bell's fixed events are worded by their slug. The sign-in emails (the
+link, the reset) are in the page's language, by the request's `Accept-Language`; every other email, Telegram
+message and support reply stays English, as the owner asked. The Hungarian contact form says the reply comes in
+English.
+
+**The pricing cards' words left Admin.** They were typed there in English alone, so a line changed in Admin would
+have left its translations saying what it no longer said. Admin → Subscriptions now picks what each card crosses
+out and gives as a bonus; the words are the dictionaries' (`offer`). The words saved in production (`name`,
+`highlight`, `button`, `note`) are no longer read, and the deploy deletes `pricing_lines`. **What the live cards
+say becomes the code's English**, which was the default before Admin changed it: worth a look before deploying.
+
+**Legal pages stay English** (a legal translation is a translator's), with a line in Hungarian over them saying so;
+the Hungarian sign-up box says the documents are in English.
+
+**Fitted to a phone, measured** (Playwright, 320 to 1440 px). The longer Hungarian ran the landing page's bar off
+a phone (54 px over at 320, 73 at 390) and put four price lines on two rows at 390 to 820 px. The bar now says
+"Belépés" and "Regisztráció", the pair Hungarian sites use, and on a Hungarian page the wheel stands for the
+name under 420 px; four price lines are shorter. The picker in the bar had also run English 13 px over at 360 px, a
+width the overflow test did not walk: the name now hides under 380 px, the test walks 360 px, and it walks the
+Hungarian landing page at every size with every price line on one line.
+
+**The pricing cards in Hungarian.** Two things in them never wrap: the membership's button ("Ingyenes kipróbálás
+indítása", 300 px) and the crossed-out price beside its saving ("18,99 GBP" and "84% kedvezmény", 290 px). They held
+the cards 338 px wide on a 320 px phone, whose card has 242 px inside, so the right of each card was cut off at
+320 and 360 px. The overflow test passed it, as it passes anything a parent clips, and the landing page clips
+sideways. Now the saving goes under the old price when there is no room beside it (`flex-wrap`, which holds for
+any language and currency), the buttons say "Próbálja ki ingyen" (216 px) and "Kezdje az Alappal" (211 px), and the
+test asserts every card is inside the screen in both languages, shown failing first (Ingyenes and Tagság off at
+320 px). With Starter priced, three cards stand side by side from a 900 px container, and their columns were sized
+by their words: Free's short lines got 249 px, and six Hungarian lines went onto two rows at 1024 and 1100 px. The
+columns are equal now (`minmax(0, 1fr)`; an English card measures as before), and five Hungarian lines are shorter,
+each measured on a card of 291 px: "Minden az Ingyenesből" / "Minden az Alapból", "Egyedi motivációs levél",
+"Hivatalos ATS-ellenőrzés", "Állás hozzáadása linkkel", "Csevegés a csapattal". Walked with three cards at twelve
+sizes from 320 to 1440 px: no Hungarian line on two rows and no card off the screen. English still puts "Everything
+in Starter plan" on two rows at 320 and 1024 px with three cards, as it did before this change: the owner's
+wording, left for them.
+
+**Also.** The Discord line read "tell the people who what you want next" since 9066dd8 (2026-11-22): now "the
+people who build Mahoraga". Removed with what replaced them: `DEFAULT_PRICING_LINES`, the pricing editor's word
+boxes and their CSS, `WHY_DISCORD`, and the English constants each converted file held (`SAY`, `NAME`,
+`CHANNELS`' words, `ANSWERS`, `WANTED`, the install steps).
+
+**Tests.** `tests/test_languages.py` (the server and the site name the same languages; a request is answered in
+the language it asks for; a page read in Hungarian is followed by its sign-up emails in Hungarian);
+`test_pages.py` (the `/hu` address and its `hreflang`, the country hint); `test_pricing.py` (keys, waits, Admin
+picking only crossed out and bonus); and in the browser walk,
+`test_a_visitor_is_offered_their_language_and_the_site_stays_in_the_one_they_choose`, shown failing on the last
+commit (no offer is shown, line 3630); `CARDS_OFF` in the overflow test. The landing page's pricing test no longer
+pins the words Admin no longer types. No test pins a translation: a page in another language is one whose root
+names it and whose headline is not the English one.
+
+**For the owner, before it goes live**: a native reader for the Hungarian (every page, and the phone's menu names
+quoted in the install steps: "Megosztás", "Főképernyőhöz adás", "Alkalmazás telepítése"); the Cookie Policy's new
+row and whether it bumps `LEGAL_VERSION`; Cloudflare's IP Geolocation switched on, or the country hint is empty.
+German is next (ROADMAP 65).
+
 ## 2026-12-05, night — The map: every job, each at its town; "Map" everywhere, no letters falling, smaller lights
 
 The owner: "yes call it Map everywhere, can we make sure that all the jobs are located on the map in each country

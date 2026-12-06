@@ -21,4 +21,18 @@
   } catch (e) {
     /* As above: the site's script asks for it a moment later. */
   }
+  try {
+    // The words of the language the page is read in, other than English (`src/i18n/index.ts` picks it the same
+    // way: the address, then the choice kept), asked for now rather than after the site's script.
+    var words = document.querySelector('meta[name="words-' + location.pathname.split("/")[1] + '"]')
+      || document.querySelector('meta[name="words-' + localStorage.getItem("language") + '"]');
+    if (words) {
+      var read = document.createElement("link");
+      read.rel = "modulepreload";
+      read.href = words.content;
+      document.head.appendChild(read);
+    }
+  } catch (e) {
+    /* As above. */
+  }
 })();

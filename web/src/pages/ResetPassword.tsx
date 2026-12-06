@@ -2,6 +2,7 @@
 import { useState } from "react";
 
 import { api } from "../api";
+import { t } from "../i18n";
 import { Error, Field, useAction, useNewPassword } from "../ui";
 import { AuthShell } from "./SignIn";
 
@@ -16,27 +17,22 @@ export function ForgotPassword() {
 
   if (sent) {
     return (
-      <AuthShell title="Check your email">
-        <p className="muted">
-          If <strong>{email}</strong> has an account, a reset link is on its way. It works once and
-          expires in an hour, the newest one is the one that counts.
-        </p>
+      <AuthShell title={t.auth.checkEmail}>
+        <p className="muted">{t.auth.resetSent(email)}</p>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell title="Reset your password">
-      <p className="muted" style={{ marginBottom: "1.75rem" }}>
-        Tell us the address you signed up with and we send a reset link.
-      </p>
+    <AuthShell title={t.auth.resetTitle}>
+      <p className="muted" style={{ marginBottom: "1.75rem" }}>{t.auth.resetLede}</p>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           void submit.run();
         }}
       >
-        <Field label="Email">
+        <Field label={t.auth.email}>
           <input
             type="email"
             value={email}
@@ -48,18 +44,18 @@ export function ForgotPassword() {
         </Field>
         <Error>{submit.error}</Error>
         <button type="submit" disabled={submit.busy}>
-          {submit.busy ? "Sending…" : "Send reset link"}
+          {submit.busy ? t.auth.sending : t.auth.sendResetLink}
         </button>
       </form>
       <p className="facts" style={{ marginTop: "2rem" }}>
-        Remembered it? <a href="/signin">Sign in</a>.
+        {t.auth.remembered(<a href="/signin">{t.auth.signIn}</a>)}
       </p>
     </AuthShell>
   );
 }
 
 export function ResetPassword({ onDone }: { onDone: () => void }) {
-  const chosen = useNewPassword("New password");
+  const chosen = useNewPassword(t.auth.newPassword);
   const [done, setDone] = useState(false);
 
   const submit = useAction(async () => {
@@ -74,19 +70,17 @@ export function ResetPassword({ onDone }: { onDone: () => void }) {
 
   if (done) {
     return (
-      <AuthShell title="Password reset">
-        <p className="muted" style={{ marginBottom: "1.75rem" }}>
-          Every device is signed out. Sign in with the new password.
-        </p>
+      <AuthShell title={t.auth.passwordReset}>
+        <p className="muted" style={{ marginBottom: "1.75rem" }}>{t.auth.signedOutEverywhere}</p>
         <a href="/signin">
-          <button>Sign in</button>
+          <button>{t.auth.signIn}</button>
         </a>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell title="Choose a new password">
+    <AuthShell title={t.auth.chooseNew}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -96,11 +90,11 @@ export function ResetPassword({ onDone }: { onDone: () => void }) {
         {chosen.fields}
         <Error>{submit.error}</Error>
         <button type="submit" disabled={submit.busy || !chosen.filled}>
-          {submit.busy ? "Setting…" : "Set password"}
+          {submit.busy ? t.auth.setting : t.auth.setPassword}
         </button>
       </form>
       <p className="facts" style={{ marginTop: "2rem" }}>
-        Link expired? <a href="/forgot">Request another</a>.
+        {t.auth.linkExpired(<a href="/forgot">{t.auth.requestAnother}</a>)}
       </p>
     </AuthShell>
   );

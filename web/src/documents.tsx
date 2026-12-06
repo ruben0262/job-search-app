@@ -18,6 +18,7 @@ import { useState, useSyncExternalStore } from "react";
 
 import { AiAccounts, InUse } from "./aiaccounts";
 import { ApiError, api, type Schema } from "./api";
+import { said, t } from "./i18n";
 import { notificationsChanged } from "./notifications";
 import { Files, useDocuments } from "./pages/DocumentsPage";
 import { toast } from "./toast";
@@ -33,13 +34,8 @@ const POLL_MS = 800;
 const SLOW_AFTER_MS = 60_000;
 const SLOW_POLL_MS = 10_000;
 
-const NAME: Record<Ask["kind"], string> = { cv: "CV", cover: "cover letter" };
-
 /** A refusal said in plain words, where the server's answer is not written for the person. */
-const REFUSED: Record<number, string> = {
-  429: "That is all the documents you can make today. You can make more tomorrow.",
-  503: "Making documents is paused for a moment. Try again soon.",
-};
+const REFUSED: Record<number, string> = { 429: t.build.today, 503: t.build.paused };
 
 /** Each build this visit knows, by job and kind, and whoever draws one. */
 let builds = new Map<string, Build>();
@@ -91,12 +87,11 @@ document.addEventListener("visibilitychange", poll);
 function finished(build: Build): void {
   // Refused, or kept with no room for it: the server says so in the bell as well.
   if (build.state === "failed" || build.saved === false) notificationsChanged();
-  const what = `${NAME[build.kind]} for ${build.title ?? "this job"}`;
   if (build.state === "ready" && build.download_url) {
-    toast({ text: <>Your {what} is ready.<InUse tokens={build.tokens} /></>,
-            links: [{ href: build.download_url, label: `Download ${NAME[build.kind]}`, download: true }] });
+    toast({ text: <>{t.build.ready(build.kind, build.title)}<InUse tokens={build.tokens} /></>,
+            links: [{ href: build.download_url, label: t.card.download[build.kind], download: true }] });
   } else {
-    toast({ text: `We could not make your ${what}. ${build.detail ?? "Try again."}` });
+    toast({ text: `${t.build.failed(build.kind, build.title)} ${build.detail ? said(build.detail) : `${t.common.tryAgain}.`}` });
   }
 }
 
@@ -126,7 +121,7 @@ async function begin(ask: Ask): Promise<ApiError | null> {
     const need = refusal.status === 409 ? (refusal.data as { missing?: string[] } | undefined)?.missing?.[0] : null;
     if (refusal.status === 402) {
       notificationsChanged();
-      toast({ text: refusal.detail, links: [{ href: "/upgrade", label: "Become a member" }] });
+      toast({ text: refusal.detail, links: [{ href: "/upgrade", label: t.membership.become }] });
     } else if (need) {
       notificationsChanged();
       wanted.set({ ask, need });
@@ -148,9 +143,9 @@ export function useBuild(jobId: number, kind: Ask["kind"]) {
 
   // A 409 says what their account lacks, in words written for them; so does a failed build's detail.
   const error = refused !== null
-    ? REFUSED[refused.status] ?? (refused.status === 409 ? refused.detail : "That did not work. Try again.")
-    : build?.state === "failed" ? build.detail ?? "We could not make it this time. Try again."
-      : build?.state === "expired" ? "It was deleted. Make it again." : null;
+    ? REFUSED[refused.status] ?? (refused.status === 409 ? refused.detail : t.build.didNotWork)
+    : build?.state === "failed" ? (build.detail ? said(build.detail) : t.build.notThisTime)
+      : build?.state === "expired" ? t.build.deleted : null;
   return { build, making: making(build), start, error };
 }
 
@@ -184,15 +179,13 @@ export function AskForMissing() {
   const done = () => {
     close();
     void begin(ask).then((refusal) => {
-      if (refusal) toast({ text: `We could not start your ${NAME[ask.kind]}. Tap Make again.` });
+      if (refusal) toast({ text: t.build.notStarted(ask.kind) });
     });
   };
   if (need === "account") {
     return (
-      <Sheet title="Link your AI account first" onClose={close}>
-        <p className="small muted">
-          Your {NAME[ask.kind]} is written by an AI account you already have. Link it once, and it starts.
-        </p>
+      <Sheet title={t.build.linkFirst} onClose={close}>
+        <p className="small muted">{t.build.linkFirstBody(ask.kind)}</p>
         <AiAccounts onLinked={done} />
       </Sheet>
     );
@@ -204,10 +197,8 @@ export function AskForMissing() {
 function FileSheet({ cv, onClose, onDone }: { cv: boolean; onClose: () => void; onDone: () => void }) {
   const { list } = useDocuments();
   return (
-    <Sheet title={cv ? "Upload your CV first" : "Upload a cover letter first"} onClose={onClose}>
-      <p className="small muted">
-        {cv ? "Each CV we make is written from yours." : "Your cover letters are written from one you wrote before."}
-      </p>
+    <Sheet title={t.build.uploadFirst(cv)} onClose={onClose}>
+      <p className="small muted">{t.build.writtenFrom(cv)}</p>
       <Files list={list} only={cv ? "cv" : "cover_letter"} onChanged={onDone} />
     </Sheet>
   );
@@ -221,7 +212,7 @@ export function Making() {
   return (
     <div className="banner making-now" role="status">
       {now.map((build) => (
-        <span key={build.id}>Making your {NAME[build.kind]} for <strong>{build.title ?? "a job"}</strong>…</span>
+        <span key={build.id}>{t.build.making(build.kind, build.title)}</span>
       ))}
     </div>
   );

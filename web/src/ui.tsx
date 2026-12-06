@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { ApiError } from "./api";
+import { said, t } from "./i18n";
 import { useBack } from "./route";
 import { redrawToasts } from "./toast";
 
@@ -33,7 +34,7 @@ export function useAction<A extends unknown[]>(fn: (...args: A) => Promise<unkno
     try {
       await fn(...args);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.detail : "Something went wrong. Try again.");
+      setError(caught instanceof ApiError ? caught.detail : t.common.wrong);
     } finally {
       setBusy(false);
     }
@@ -66,7 +67,7 @@ export function useAutosave<T>(value: T, armed: boolean, save: (value: T) => Pro
       setError(null);
     }, (caught: unknown) => {
       setState(null);
-      setError(caught instanceof ApiError ? caught.detail : "Not saved. Check your connection and change it again.");
+      setError(caught instanceof ApiError ? caught.detail : t.app.notSaved);
     });
     return queue.current;
   }, []);
@@ -84,7 +85,7 @@ export function useAutosave<T>(value: T, armed: boolean, save: (value: T) => Pro
 /** What `useAutosave` has done, in a line: said to a screen reader as it changes. */
 export function Autosaved({ state, error }: { state: "saving" | "saved" | null; error: string | null }) {
   if (error) return <p className="error" role="alert">{error}</p>;
-  return <p className="saved-flash" role="status">{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : ""}</p>;
+  return <p className="saved-flash" role="status">{state === "saving" ? t.common.saving : state === "saved" ? t.common.saved : ""}</p>;
 }
 
 export function Error({ children }: { children: ReactNode }) {
@@ -103,23 +104,23 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 /** A new password and the same again, for each form that sets one (owner, 2026-11-12): a slip in a field
  * nobody can read would lock its owner out. `check` is the password, or throws for `useAction` to show. */
-export function useNewPassword(label = "Password") {
+export function useNewPassword(label = t.auth.password) {
   const [value, setValue] = useState("");
   const [again, setAgain] = useState("");
   const fields = (
     <>
-      <Field label={label} hint="At least 9 characters.">
+      <Field label={label} hint={t.auth.atLeast}>
         <input type="password" value={value} autoComplete="new-password" required
                onChange={(event) => setValue(event.target.value)} />
       </Field>
-      <Field label={`Confirm ${label.toLowerCase()}`}>
+      <Field label={t.auth.confirm(label)}>
         <input type="password" value={again} autoComplete="new-password" required
                onChange={(event) => setAgain(event.target.value)} />
       </Field>
     </>
   );
   const check = () => {
-    if (value !== again) throw new ApiError(0, "The two passwords aren't the same.");
+    if (value !== again) throw new ApiError(0, t.auth.notSame);
     return value;
   };
   return { fields, check, filled: value !== "" && again !== "" };
@@ -207,7 +208,7 @@ export function Sheet({ title, onClose, foot, children }: {
             }}>
       <div className="sheet-head">
         <h2>{title}</h2>
-        <button type="button" className="close" aria-label="Close" onClick={onClose}>
+        <button type="button" className="close" aria-label={t.common.close} onClick={onClose}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
         </button>
       </div>
@@ -235,7 +236,7 @@ export function Suggested({ tone, term, reason, onTake, onDismiss }: {
       </button>
       <span className="reason">{reason}</span>
       {onDismiss ? (
-        <button type="button" className="dismiss" aria-label={`No thanks: ${term}`} onClick={onDismiss}>
+        <button type="button" className="dismiss" aria-label={t.app.noThanks(term)} onClick={onDismiss}>
           ×
         </button>
       ) : null}
@@ -245,7 +246,7 @@ export function Suggested({ tone, term, reason, onTake, onDismiss }: {
 
 /** Green words show jobs, red words hide them: the chips, the words worth adding, and a box. */
 export function Words({ tone, label, hint, values, onChange, suggested = [], suggestedTitle,
-                        placeholder = "Type a word", chipClass = "", display = (value) => value,
+                        placeholder = t.app.typeWord, chipClass = "", display = (value) => value,
                         warnLong = false }: {
   tone: Tone;
   label: string;
@@ -282,7 +283,7 @@ export function Words({ tone, label, hint, values, onChange, suggested = [], sug
         {values.map((value) => (
           <span key={value} className={`word ${tone} ${chipClass}`.trim()} title={value}>
             {display(value)}
-            <button type="button" aria-label={`Remove ${value}`}
+            <button type="button" aria-label={t.app.removeWord(value)}
                     onClick={() => onChange(values.filter((each) => each !== value))}>
               ×
             </button>
@@ -291,9 +292,8 @@ export function Words({ tone, label, hint, values, onChange, suggested = [], sug
       </div>
       {warnLong && values.some((value) => value.trim().split(/\s+/).length > 2) ? (
         <p className="small long-words" role="note">
-          Long phrases find fewer jobs:{" "}
-          {values.filter((value) => value.trim().split(/\s+/).length > 2).map((value) => `“${value}”`).join(", ")}.
-          One or two words work best.
+          {t.app.longWords(values.filter((value) => value.trim().split(/\s+/).length > 2).map((value) => `“${value}”`)
+            .join(", "))}
         </p>
       ) : null}
       {/* Folded under their title, which stays in sight (owner, 2026-11-24: "keeping 'Suggested for you — tap one
@@ -301,12 +301,12 @@ export function Words({ tone, label, hint, values, onChange, suggested = [], sug
       {offered.length ? (
         <details className="suggested-box">
           <summary className="suggested-title">
-            {suggestedTitle ?? (tone === "red" ? "Suggested — tap one to hide those jobs" : "Suggested — tap one to add it")}
+            {suggestedTitle ?? (tone === "red" ? t.app.suggestedHide : t.app.suggestedAdd)}
             <span className="suggested-count">{offered.length}</span>
           </summary>
           <ul className="suggestions">
             {offered.map((each) => (
-              <Suggested key={each.term} tone={tone} term={each.term} reason={each.reason}
+              <Suggested key={each.term} tone={tone} term={each.term} reason={said(each.reason)}
                          onTake={() => add(each.term)} />
             ))}
           </ul>
@@ -316,7 +316,7 @@ export function Words({ tone, label, hint, values, onChange, suggested = [], sug
         <input
           ref={box}
           value={draft}
-          aria-label={`Add to: ${label}`}
+          aria-label={t.app.addTo(label)}
           placeholder={placeholder}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -330,7 +330,7 @@ export function Words({ tone, label, hint, values, onChange, suggested = [], sug
             puts the cursor in the box. */}
         <button type="button" className={`add ${tone}`}
                 onClick={() => (draft.trim() ? add(draft) : box.current?.focus())}>
-          + Add
+          {t.app.add}
         </button>
       </div>
     </div>
@@ -340,7 +340,7 @@ export function Words({ tone, label, hint, values, onChange, suggested = [], sug
 /** Picking from a long list by typing (a country, a language, a place): each one picked a chip, and the list
  * offered as the box is typed in, the browser's own. The same on My search and in an alert (2026-12-04): a page of
  * buttons with "Show 54 more" under it was the other way, and the longer one. `most`: how many may be picked. */
-export function Choose({ label, hint, options, values, onChange, placeholder = "Type to find one", most }: {
+export function Choose({ label, hint, options, values, onChange, placeholder = t.app.typeToFind, most }: {
   label: string;
   hint?: string;
   options: { value: string; label: string }[];
@@ -366,14 +366,14 @@ export function Choose({ label, hint, options, values, onChange, placeholder = "
         {values.map((value) => (
           <span key={value} className="word plain">
             {named(value)}
-            <button type="button" aria-label={`Remove ${named(value)}`}
+            <button type="button" aria-label={t.app.removeWord(named(value))}
                     onClick={() => onChange(values.filter((each) => each !== value))}>×</button>
           </span>
         ))}
       </div>
-      {full ? <p className="picker-hint">That is the most you can pick: {most}.</p> : (
+      {full ? <p className="picker-hint">{t.app.mostPicked(most)}</p> : (
         <div className="row add-word">
-          <input list={list} value={draft} aria-label={`Add to: ${label}`} placeholder={placeholder}
+          <input list={list} value={draft} aria-label={t.app.addTo(label)} placeholder={placeholder}
                  onChange={(event) => {
                    setDraft(event.target.value);
                    // Picked from the browser's list: added at once, no Add to press.
@@ -385,7 +385,7 @@ export function Choose({ label, hint, options, values, onChange, placeholder = "
                      add(draft);
                    }
                  }} />
-          <button type="button" className="add plain" onClick={() => add(draft)}>+ Add</button>
+          <button type="button" className="add plain" onClick={() => add(draft)}>{t.app.add}</button>
           <datalist id={list}>
             {options.filter((option) => !values.includes(option.value)).map((option) => (
               <option key={option.value} value={option.label} />
@@ -432,8 +432,8 @@ export function UploadButton({ label, busy, accept, quiet = false, onFile }: {
           event.target.value = "";
         }}
       />
-      <span className="drop-button">{busy ? "Reading your file…" : label}</span>
-      <span className="drop-hint">or drop it here · PDF, Word or a text file</span>
+      <span className="drop-button">{busy ? t.app.readingFile : label}</span>
+      <span className="drop-hint">{t.app.dropHint}</span>
     </label>
   );
 }

@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import { AiAccounts } from "../aiaccounts";
 import { api, type Schema } from "../api";
+import { t } from "../i18n";
+import { LanguagePicker } from "../i18n/offer";
 import { useKept } from "../kept";
 import { MembershipCard } from "../membership";
 import { Card, Error, Field, Prompt, useAction, useNewPassword } from "../ui";
@@ -21,24 +23,29 @@ export function SettingsPage({ onSignedOut }: { onSignedOut: () => void }) {
     onSignedOut();
   });
 
-  if (!account) return <p className="muted">Loading your settings…</p>;
+  const said = t.settings;
+  if (!account) return <p className="muted">{said.loading}</p>;
 
   return (
     <>
-      <h1>Settings</h1>
+      <h1>{said.title}</h1>
 
-      <Card title="Your AI accounts">
+      <Card title={said.ai}>
         <AiAccounts />
       </Card>
 
       <MembershipCard />
 
-      <Card title="Your account">
+      <Card title={t.language.label}>
+        <LanguagePicker />
+      </Card>
+
+      <Card title={said.account}>
         <p>{account.email}</p>
         <Password onChanged={onSignedOut} />
         <div className="row">
           <button type="button" className="secondary" disabled={signOut.busy} onClick={() => void signOut.run()}>
-            Sign out
+            {said.signOut}
           </button>
           <DeleteAccount onDeleted={onSignedOut} />
         </div>
@@ -50,7 +57,7 @@ export function SettingsPage({ onSignedOut }: { onSignedOut: () => void }) {
 
 function Password({ onChanged }: { onChanged: () => void }) {
   const [current, setCurrent] = useState("");
-  const chosen = useNewPassword("New password");
+  const chosen = useNewPassword(t.auth.newPassword);
   const [done, setDone] = useState(false);
   const change = useAction(async () => {
     await api.put("/account/password", { current_password: current, new_password: chosen.check() });
@@ -59,25 +66,26 @@ function Password({ onChanged }: { onChanged: () => void }) {
     window.setTimeout(onChanged, 1500);
   });
 
-  if (done) return <p className="small muted">Changed. Sign back in with your new password.</p>;
+  const said = t.settings;
+  if (done) return <p className="small muted">{said.changed}</p>;
   return (
     <details className="fold-plain">
-      <summary>Change your password</summary>
+      <summary>{said.changePassword}</summary>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           void change.run();
         }}
       >
-        <Field label="Current password">
+        <Field label={said.current}>
           <input type="password" value={current} autoComplete="current-password"
                  onChange={(event) => setCurrent(event.target.value)} />
         </Field>
         {chosen.fields}
         <Error>{change.error}</Error>
-        <p className="small muted">This signs you out everywhere, here too.</p>
+        <p className="small muted">{said.everywhere}</p>
         <button type="submit" className="secondary" disabled={change.busy || !current || !chosen.filled}>
-          {change.busy ? "Changing…" : "Change password"}
+          {change.busy ? said.changing : said.change}
         </button>
       </form>
     </details>
@@ -92,18 +100,16 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
     onDeleted();
   });
 
+  const said = t.settings;
   return (
     <>
       <button type="button" className="danger" onClick={() => setAsking(true)}>
-        Delete my account
+        {said.deleteMine}
       </button>
       {asking ? (
-        <Prompt title="Delete your account?" onClose={() => setAsking(false)}>
-            <p className="small muted">
-              Your documents, words and keys are erased and your encryption key destroyed. Your membership
-              ends at once and is not charged again. This cannot be undone.
-            </p>
-            <Field label="Type your password to confirm">
+        <Prompt title={said.deleteTitle} onClose={() => setAsking(false)}>
+            <p className="small muted">{said.deleteBody}</p>
+            <Field label={said.typePassword}>
               <input type="password" value={password} autoFocus autoComplete="current-password"
                      onChange={(event) => setPassword(event.target.value)}
                      onKeyDown={(event) => {
@@ -114,10 +120,10 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
             <div className="row">
               <button type="button" className="danger" disabled={remove.busy || !password}
                       onClick={() => void remove.run()}>
-                {remove.busy ? "Deleting…" : "Delete it for good"}
+                {remove.busy ? t.common.deleting : said.forGood}
               </button>
               <button type="button" className="secondary" onClick={() => setAsking(false)}>
-                Keep it
+                {said.keep}
               </button>
             </div>
         </Prompt>

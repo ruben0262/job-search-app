@@ -8,6 +8,7 @@
 import { type CSSProperties, useCallback, useState } from "react";
 
 import { api, type Schema } from "./api";
+import { said as worded, t } from "./i18n";
 import { useKept } from "./kept";
 import { Error, Sheet, useAction } from "./ui";
 
@@ -17,21 +18,14 @@ type Kind = "cv" | "cover";
 /** What this card reads, as `kept.ts` keeps it. */
 export const TEMPLATES = "/templates";
 
-const SAY: Record<Kind, { what: string; change: string; pick: string; now: string }> = {
-  cv: { what: "Your CVs", change: "Change how your CVs look", pick: "Pick how your CVs look",
-        now: "Your CVs will now look like" },
-  cover: { what: "Your cover letters", change: "Change how your cover letters look",
-           pick: "Pick how your cover letters look", now: "Your cover letters will now look like" },
-};
-
 export function TemplatePicks() {
   const { data, set } = useKept<Templates>(TEMPLATES);
   const [open, setOpen] = useState<Kind | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  if (!data) return <p className="muted small">Loading…</p>;
+  if (!data) return <p className="muted small">{t.common.loading}</p>;
   return (
     <>
-      <p className="small muted">Every CV and cover letter we make for you is made in the looks and the colour you pick.</p>
+      <p className="small muted">{t.looks.intro}</p>
       <div className="looks">
         {(["cv", "cover"] as const).map((kind) => {
           const shelf = data[kind];
@@ -40,14 +34,14 @@ export function TemplatePicks() {
             <div key={kind} className="look">
               {chosen ? <Picture html={chosen.picture} /> : null}
               <div className="look-about">
-                <span className="small muted">{SAY[kind].what}</span>
+                <span className="small muted">{t.looks.what[kind]}</span>
                 <strong className="look-name">{chosen?.name}</strong>
-                <button type="button" className="secondary" aria-label={SAY[kind].change}
+                <button type="button" className="secondary" aria-label={t.looks.change[kind]}
                         onClick={() => {
                           setSaid(null);
                           setOpen(kind);
                         }}>
-                  Change
+                  {t.alerts.change}
                 </button>
               </div>
             </div>
@@ -60,7 +54,7 @@ export function TemplatePicks() {
         <Picker kind={open} shelf={data[open]} onClose={() => setOpen(null)}
                 onPicked={(next, name) => {
                   set(() => next);
-                  setSaid(`${SAY[open].now} ${name}.`);
+                  setSaid(t.looks.now(open, name));
                   setOpen(null);
                 }} />
       ) : null}
@@ -83,13 +77,13 @@ function Colours({ data, onPicked }: { data: Templates; onPicked: (next: Templat
     }
   });
   const choices: [string | null, string, string | undefined][] = [
-    [null, "Each look's own", undefined],
-    ...data.colours.map((each): [string, string, string] => [each.id, each.name, each.hex]),
+    [null, t.looks.own, undefined],
+    ...data.colours.map((each): [string, string, string] => [each.id, t.looks.colours[each.id] ?? each.name, each.hex]),
   ];
   return (
     <div className="colours">
       <span className="small muted" id="colours-label">
-        Colour: <strong>{choices.find(([id]) => id === now)?.[1]}</strong>
+        {t.looks.colour(choices.find(([id]) => id === now)?.[1])}
       </span>
       <div className="swatches" role="radiogroup" aria-labelledby="colours-label">
         {choices.map(([id, name, hex]) => (
@@ -115,12 +109,12 @@ function Picker({ kind, shelf, onClose, onPicked }: {
     onPicked(await api.put<Templates>(`/templates/${kind}`, { id }), named.get(id)?.name ?? id);
   });
   return (
-    <Sheet title={SAY[kind].pick} onClose={onClose}>
-      <p className="small muted">Tap one to use it. Every one is easy to read, for people and for the software job sites use.</p>
+    <Sheet title={t.looks.pick[kind]} onClose={onClose}>
+      <p className="small muted">{t.looks.tapOne}</p>
       <Error>{pick.error}</Error>
       {shelf.groups.map((group) => (
-        <section key={group.title} className="look-group" aria-label={group.title}>
-          <h3>{group.title}</h3>
+        <section key={group.title} className="look-group" aria-label={worded(group.title)}>
+          <h3>{worded(group.title)}</h3>
           <div className="look-row">
             {group.templates.map((id) => {
               const look = named.get(id);
@@ -129,7 +123,7 @@ function Picker({ kind, shelf, onClose, onPicked }: {
                 <button key={id} type="button" className="look-card" aria-pressed={inUse} disabled={pick.busy}
                         onClick={() => void pick.run(id)}>
                   <Picture html={look.picture} />
-                  <span className="look-name">{look.name}{inUse ? <span className="look-on"> · In use</span> : null}</span>
+                  <span className="look-name">{look.name}{inUse ? <span className="look-on"> · {t.ai.inUse}</span> : null}</span>
                 </button>
               ) : null;
             })}

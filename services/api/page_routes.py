@@ -27,7 +27,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from pymongo.database import Database
 from pymongo.errors import PyMongoError
 
-from libs import pages, settings
+from libs import languages, pages, settings
 from libs.legal import DOCUMENTS, LEGAL_VERSION
 from libs.legal.documents import render
 from libs.notify import site_url
@@ -42,6 +42,9 @@ PREVIEW, LOGO = "/og-image.png", "/icon-512.png"
 DESCRIBED_IN = 160
 
 _TITLE = re.compile(r"<title>(.*?)</title>", re.S)
+_HTML = '<html lang="en">'
+# A country as Cloudflare names it (`CF-IPCountry`): two letters, or XX and T1 where it cannot say.
+_COUNTRY = re.compile(r"[A-Z]{2}")
 _DESCRIPTION = re.compile(r'\s*<meta\s+name="description"\s+content="([^"]*)"\s*/?>', re.S)
 # A legal page's "short version", the lines at its head that say it in plain words.
 _SHORT = re.compile(r"^> - (.+)$", re.M)
@@ -61,7 +64,7 @@ def page(request: Request, db: Database = Depends(get_db)) -> Response:
     """The page at the address the guard was asked for (`request.state.page`), `/` when it was `/`."""
     path = getattr(request.state, "page", "/")
     try:
-        shell = (web() / "index.html").read_text(encoding="utf-8")
+        shell = _country(request, (web() / "index.html").read_text(encoding="utf-8"))
     except FileNotFoundError:
         # No web build: the API's own routes work, and `app.py` said so when it started.
         raise HTTPException(status_code=404, detail="Not Found") from None
@@ -83,7 +86,8 @@ def robots() -> PlainTextResponse:
 def sitemap() -> Response:
     """The public pages, at the address the site is reached at. A legal page dated by its version, the day it
     last changed; the landing page by nothing, since a guessed date teaches an engine to ignore them all."""
-    dated = {path: f"<lastmod>{LEGAL_VERSION}</lastmod>" for path in pages.PUBLIC if path != "/"}
+    dated = {path: f"<lastmod>{LEGAL_VERSION}</lastmod>" for path in pages.PUBLIC
+             if path not in pages.LANDINGS}
     listed = "".join(f"<url><loc>{html.escape(site_url(path))}</loc>{dated.get(path, '')}</url>"
                      for path in pages.PUBLIC)
     return Response('<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -109,29 +113,48 @@ def _drawn(db: Database, path: str, shell: str) -> str | None:
     return copy
 
 
+def _country(request: Request, shell: str) -> str:
+    """The page told which country it is opened from, as Cloudflare says it (`CF-IPCountry`), so it can offer
+    the language spoken there (`web/src/i18n`, `suggested`). Read from the request and kept nowhere."""
+    country = request.headers.get("cf-ipcountry", "").upper()
+    if not _COUNTRY.fullmatch(country):
+        return shell
+    return shell.replace(_HTML, f'<html lang="en" data-country="{country}">', 1)
+
+
 def _head(db: Database, shell: str, path: str) -> str:
-    """`index.html` saying which public page it is. The brand is the file's own title. The landing page's
-    description is the file's own; a legal page's is the start of its "short version", in its own words."""
+    """`index.html` saying which public page it is. The brand is the file's own title. The English landing
+    page's description is the file's own, another language's its own (`libs.languages`), and each landing
+    page names the others as itself in another language (`hreflang`); a legal page's description is the start
+    of its "short version", in its own words."""
     brand = _TITLE.search(shell).group(1)
+    language = next((each for each in languages.LANGUAGES if languages.landing(each) == path), None)
     name = path.strip("/")
-    title = f"{DOCUMENTS[name]} · {brand}" if name else brand
-    if name:
-        description = _short_version(db, name)
+    title = brand if language else f"{DOCUMENTS[name]} · {brand}"
+    if language == "en":
+        described = _DESCRIPTION.search(shell)
+        description = html.unescape(described.group(1)) if described else None
+    else:
+        description = languages.DESCRIPTIONS[language] if language else _short_version(db, name)
         own = f'\n    <meta name="description" content="{html.escape(description)}" />' if description else ""
         shell = _DESCRIPTION.sub(lambda _: own, shell, count=1)
         shell = shell.replace(f"<title>{brand}</title>", f"<title>{title}</title>", 1)
-    else:
-        described = _DESCRIPTION.search(shell)
-        description = html.unescape(described.group(1)) if described else None
+        if language:
+            shell = shell.replace('<html lang="en"', f'<html lang="{language}"', 1)
     said = {"og:type": "website", "og:site_name": brand, "og:title": title, "og:url": site_url(path),
+            **({"og:locale": languages.LOCALES[language]} if language else {}),
             **({"og:description": description} if description else {}), **_preview(brand)}
     tags = [f'<link rel="canonical" href="{html.escape(site_url(path))}" />',
             # A search engine may show the page's picture large, in results and Discover.
             '<meta name="robots" content="max-image-preview:large" />',
             *(f'<meta property="{key}" content="{html.escape(str(said[key]))}" />' for key in said),
             '<meta name="twitter:card" content="summary_large_image" />']
-    if not name:
-        tags.append(_who(db, brand))
+    if language:
+        addresses = {each: site_url(languages.landing(each)) for each in languages.LANGUAGES}
+        tags += [f'<link rel="alternate" hreflang="{each}" href="{html.escape(address)}" />'
+                 for each, address in addresses.items()]
+        tags += [f'<link rel="alternate" hreflang="x-default" href="{html.escape(site_url("/"))}" />',
+                 _who(db, brand)]
     return shell.replace("</head>", "\n".join(tags) + "\n</head>", 1)
 
 

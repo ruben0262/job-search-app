@@ -9,6 +9,8 @@ import { Fragment, Suspense, lazy, useEffect, useRef, useState, type CSSProperti
   from "react";
 
 import { api, type Schema } from "../api";
+import { LanguagePicker } from "../i18n/offer";
+import { t } from "../i18n";
 import { PICTURES } from "../pages/JobsPage";
 import { LegalLinks } from "../pages/LegalPage";
 import { PLACES } from "../places";
@@ -35,14 +37,14 @@ const after = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
 /** The sections in page order, and each one's picture in the dock: on a phone the dock is pictures alone
  * (owner, 2026-11-06), so each is the thing its section is about. "Why it works" is gone (owner, 2026-11-17):
  * its promise leads the hero, and what it did for people is How it works. */
-const SECTIONS: [id: string, name: string, short: string, icon: ReactNode][] = [
-  ["top", "Mahoraga", "Top", null],
-  ["map", "Map", "Map", PLACES.find(([key]) => key === "map")?.[2]],
-  ["what", "What it is", "What", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM12 11v5.3M12 7.9h.01" />],
-  ["how", "How it works", "How", <path key="i" d="M6 20.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM18 8.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM8.2 18h7.3a3 3 0 000-6h-7a3 3 0 010-6h7.3" />],
-  ["live", "See it working", "See", PLACES.find(([key]) => key === "jobs")?.[2]],
-  ["price", "Pricing", "Price", <path key="i" d="M3.8 12.7V4.9c0-.6.5-1.1 1.1-1.1h7.8l7.6 7.6c.4.4.4 1.1 0 1.5l-7.8 7.8c-.4.4-1.1.4-1.5 0zM8.4 8.4h.01" />],
-  ["start", "Get started", "Start", <path key="i" d="M12 3c2.8 1.9 4.2 5 4.2 8.8L14.6 15H9.4l-1.6-3.2C7.8 8 9.2 4.9 12 3zM12 7.6a1.6 1.6 0 110 3.2 1.6 1.6 0 010-3.2zM7.8 11.8l-2.3 2.4v3.3l3.9-2.5M16.2 11.8l2.3 2.4v3.3l-3.9-2.5M10.5 17.6c.3 1.4.8 2.4 1.5 3.1.7-.7 1.2-1.7 1.5-3.1" />],
+const SECTIONS: [id: keyof typeof t.landing.dock, icon: ReactNode][] = [
+  ["top", null],
+  ["map", PLACES.find(([key]) => key === "map")?.[2]],
+  ["what", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM12 11v5.3M12 7.9h.01" />],
+  ["how", <path key="i" d="M6 20.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM18 8.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM8.2 18h7.3a3 3 0 000-6h-7a3 3 0 010-6h7.3" />],
+  ["live", PLACES.find(([key]) => key === "jobs")?.[2]],
+  ["price", <path key="i" d="M3.8 12.7V4.9c0-.6.5-1.1 1.1-1.1h7.8l7.6 7.6c.4.4.4 1.1 0 1.5l-7.8 7.8c-.4.4-1.1.4-1.5 0zM8.4 8.4h.01" />],
+  ["start", <path key="i" d="M12 3c2.8 1.9 4.2 5 4.2 8.8L14.6 15H9.4l-1.6-3.2C7.8 8 9.2 4.9 12 3zM12 7.6a1.6 1.6 0 110 3.2 1.6 1.6 0 010-3.2zM7.8 11.8l-2.3 2.4v3.3l3.9-2.5M16.2 11.8l2.3 2.4v3.3l-3.9-2.5M10.5 17.6c.3 1.4.8 2.4 1.5 3.1.7-.7 1.2-1.7 1.5-3.1" />],
 ];
 
 /** How it works, as what it does for them rather than how they sign up (owner, 2026-11-17: "the benefits of
@@ -50,41 +52,22 @@ const SECTIONS: [id: string, name: string, short: string, icon: ReactNode][] = [
  * them, found, alerted, scored, kept, written for and followed. No plan is named on them, the cards say who
  * gets what ("people can tell by the offers"); no way of sending an alert ("the user will just get
  * notifications is enough"); and never how often the sites are read ("confidential"). Owner, that late night. */
-const perks = (ats: Reach["ats"] | undefined): [string, ReactNode, ReactNode][] => [
-  ["New jobs in minutes, not days", <>Jobs show up the moment they're posted on the sites. Apply before the crowd
-    does.</>, <WeekArt />],
+const perks = (ats: Reach["ats"] | undefined): [string, ReactNode, ReactNode][] => {
   // What an alert follows, as the Alerts page makes one (`pages/AlertsPage.tsx`: words, companies, places).
-  ["Instant alerts on your phone", <>No more refreshing job sites. Follow a company, a city or a kind of job, and
-    know the moment one is posted.</>, <AlertArt />],
-  ["A match score on every job", <>Every job is scored out of 10 for how well it fits you. Filter by score,
-    country, remote or job site, in one tap.</>, <ScoreArt />],
-  ["Save jobs for later", <>Not ready yet? Tap the bookmark and the job waits for you, every detail kept, until
-    you apply or it closes.</>, <BookmarkArt />],
-  // The figure is our own tests', and only for the CV wording it was measured on (`/stats`): without it the
-  // page claims no rate. Said alone (owner, 2026-11-17 night: no count of checks, nothing on where it is
-  // from), on a line of its own so an eye running down the tile lands on it; "official" is the owner's
-  // (that late night: "we've done official research on the ATS checks").
-  ["A CV made for each job, in seconds", <>One tap: a CV and a cover letter for that job, from your own CV.
-    Nothing made up, nothing to rewrite.{" "}<span className="proof">{ats
-      ? <strong>{passRate(ats)}% passed all official ATS checks.</strong>
-      : <><strong>Made to pass official ATS checks,</strong> each one checked before you get it.</>}</span></>,
-    <AtsArt />],
-  ["Every application tracked", <>Applied, interview, offer, the job: one tap each. No more Excel or Google
-    Sheets to keep up.</>, <TrackArt />],
-];
+  const arts = [<WeekArt />, <AlertArt />, <ScoreArt />, <BookmarkArt />, <AtsArt />, <TrackArt />];
+  return t.landing.perks.map(([name, text], i) => [name, i === 4 ? (
+    // The figure is our own tests', and only for the CV wording it was measured on (`/stats`): without it the
+    // page claims no rate. Said alone (owner, 2026-11-17 night: no count of checks, nothing on where it is
+    // from), on a line of its own so an eye running down the tile lands on it; "official" is the owner's
+    // (that late night: "we've done official research on the ATS checks").
+    <>{text}{" "}<span className="proof">{ats ? t.landing.passed(passRate(ats)) : t.landing.madeToPass}</span></>
+  ) : text, arts[i]]);
+};
 
 /** "99": the share of CVs that passed every check, never rounded up to all of them. */
 function passRate(ats: NonNullable<Reach["ats"]>): number {
   return ats.passed === ats.of ? 100 : Math.min(99, Math.round((100 * ats.passed) / ats.of));
 }
-
-/** Get started: what they do once, and what then happens every day without them. */
-const PATHS: [when: string, title: string, items: string[]][] = [
-  ["A few minutes, once", "You set it up", ["Upload your CV", "Check the words we suggest",
-                                           "Pick your countries and languages"]],
-  ["Then every day", "It runs itself", ["New jobs that fit, every day", "A CV for any of them in one tap",
-                                        "Alerts on your phone"]],
-];
 
 export function Landing() {
   const root = useRef<HTMLDivElement>(null);
@@ -220,8 +203,9 @@ export function Landing() {
           <Mark /><span className="brand-name">Mahoraga</span>
         </a>
         <div className="lp-actions">
-          <a className="lp-link" href="/signin">Sign in</a>
-          <a className="btn btn-primary btn-sm" href="/signup">Start free</a>
+          <LanguagePicker compact />
+          <a className="lp-link" href="/signin">{t.landing.signIn}</a>
+          <a className="btn btn-primary btn-sm" href="/signup">{t.landing.signUp}</a>
           <ThemeToggle />
         </div>
       </header>
@@ -246,11 +230,13 @@ export function Landing() {
                 seen" in one, being seen what this audience is missing and first how they get it. A phone breaks
                 it before "first.", never inside "Get seen". */}
             <h1 className="hero-title">
-              <span className="hero-line"><Words>Get seen</Words></span>{" "}
-              <span className="hero-line glow"><Words from={2}>first.</Words></span>
+              <span className="hero-line"><Words>{t.landing.hero[0]!}</Words></span>{" "}
+              <span className="hero-line glow">
+                <Words from={t.landing.hero[0]!.split(" ").length}>{t.landing.hero[1]!}</Words>
+              </span>
             </h1>
             <p className="hero-tag" style={{ "--base": "0.3s" } as CSSProperties}>
-              <Words>The job search that runs itself.</Words>
+              <Words>{t.landing.tagline}</Words>
             </p>
             {/* Why being first and seen matters, in the owner's words (2026-11-12), the figures behind them taken
                 off the page (owner, 2026-11-17) and kept here. More people apply: a record 140 applications for
@@ -260,16 +246,13 @@ export function Landing() {
                 https://news.linkedin.com/2026/LinkedIn-Research-Talent-2026), and a job draws ~2x the
                 applications in it as in each week after (Ashby, 13M applications,
                 https://ashbyhq.com/blog/recruiting/operationalizing-2023-application-per-job-report). */}
-            <p className="hero-sub" data-reveal style={after(0.6)}>
-              More people apply for every job, and hiring starts in its first week. Mahoraga gets you
-              there <strong>early,</strong> with <strong>a CV made for the job.</strong>
-            </p>
+            <p className="hero-sub" data-reveal style={after(0.6)}>{t.landing.heroSub}</p>
             {/* One button to start and one to see how (owner, 2026-10-28: one main button a screen); signing in
                 is the bar's. Under them, what starting asks: no card. No plan is named outside the cards (owner,
                 2026-11-17 late night). */}
             <div className="hero-ctas" data-reveal style={after(0.7)}>
-              <a className="btn btn-primary" href="/signup">Start free <Arrow /></a>
-              <a className="btn btn-glass" href="#how" onClick={jump("how")}>How it works</a>
+              <a className="btn btn-primary" href="/signup">{t.landing.startFree} <Arrow /></a>
+              <a className="btn btn-glass" href="#how" onClick={jump("how")}>{t.landing.howItWorks}</a>
             </div>
           </div>
         </section>
@@ -285,18 +268,16 @@ export function Landing() {
           {/* Where the jobs come from and how soon, in two beats as the page's other titles go (owner, 2026-11-24:
               "something more powerful", and never "these" or "them"). A phrase is never broken. */}
           <h2 id="sources-title" data-reveal>
-            <span className="keep">Straight from the source.</span>{" "}
-            <span className="glow keep">The moment a job goes live.</span>
+            <span className="keep">{t.landing.sources[0]}</span>{" "}
+            <span className="glow keep">{t.landing.sources[1]}</span>
           </h2>
           {reach ? <Sources boards={reach.boards} /> : null}
         </section>
 
         <section id="what" className="section">
           <div className="head center" data-reveal>
-            <h2>Every job site. <span className="glow">One list for you.</span></h2>
-            <p className="lp-lede">
-              It reads them all for you and keeps only the jobs that fit. No more checking sites one by one.
-            </p>
+            <h2>{t.landing.what[0]} <span className="glow">{t.landing.what[1]}</span></h2>
+            <p className="lp-lede">{t.landing.whatLede}</p>
           </div>
           <Flow />
         </section>
@@ -306,8 +287,8 @@ export function Landing() {
         <section id="how" className="section">
           <div className="head center" data-reveal>
             {/* A phrase is never broken: the title breaks between them, wherever the width puts it. */}
-            <h2><span className="keep">You apply.</span> <span className="glow keep">We do the rest.</span></h2>
-            <p className="lp-lede">Hours of searching, rewriting and tracking, done for you.</p>
+            <h2><span className="keep">{t.landing.how[0]}</span> <span className="glow keep">{t.landing.how[1]}</span></h2>
+            <p className="lp-lede">{t.landing.howLede}</p>
           </div>
           <div className="perks">
             {perks(reach?.ats).map(([name, text, art], i) => (
@@ -321,23 +302,19 @@ export function Landing() {
           {/* Whose AI writes them, since they bring their own (owner, 2026-11-17 night: "worth mentioning it for
               sure"): under the tiles, below the CV's on a laptop, rather than in its tile, which it made the
               tallest of its row and left the two beside it with empty feet. */}
-          <p className="lp-note">CVs and cover letters are written with your own ChatGPT or Claude account.</p>
+          <p className="lp-note">{t.landing.ownAi}</p>
         </section>
 
         <section id="live" className="section">
           <div className="head" data-reveal>
-            <h2>See it <span className="glow">working.</span></h2>
-            <p className="lp-lede">
-              This is your Jobs page. Tap <strong>Make my CV</strong> and watch one written for this job.
-            </p>
+            <h2>{t.landing.live[0]} <span className="glow">{t.landing.live[1]}</span></h2>
+            <p className="lp-lede">{t.landing.liveLede}</p>
           </div>
           <div className="live-grid">
             <Phone />
             <div data-reveal style={after(0.12)}>
-              <h3 className="side-title">New jobs on your phone</h3>
-              <p className="lp-lede">
-                A notification the moment a job you want is posted, with a link straight to its CV.
-              </p>
+              <h3 className="side-title">{t.landing.onPhone}</h3>
+              <p className="lp-lede">{t.landing.onPhoneLede}</p>
               <Alerts />
             </div>
           </div>
@@ -355,8 +332,8 @@ export function Landing() {
           <div className="head center" data-reveal>
             {/* A phrase is never broken: the title breaks between them, wherever the width puts it. */}
             <h2>
-              <span className="keep">Search smarter.</span> <span className="keep">Beat the crowd.</span>{" "}
-              <span className="glow keep">Join now.</span>
+              <span className="keep">{t.landing.price[0]}</span> <span className="keep">{t.landing.price[1]}</span>{" "}
+              <span className="glow keep">{t.landing.price[2]}</span>
             </h2>
           </div>
           {pricing ? <PriceCards pricing={pricing} /> : null}
@@ -364,11 +341,11 @@ export function Landing() {
 
         <section id="start" className="section">
           <div className="head center" data-reveal>
-            <h2>Start in <span className="glow">a few minutes.</span></h2>
-            <p className="lp-lede">Two steps. You do the first one, once.</p>
+            <h2>{t.landing.start[0]} <span className="glow">{t.landing.start[1]}</span></h2>
+            <p className="lp-lede">{t.landing.startLede}</p>
           </div>
           <div className="paths">
-            {PATHS.map(([when, title, items], i) => (
+            {t.landing.paths.map(([when, title, items], i) => (
               <article key={title} className="tile path" data-reveal data-spot style={after(i * 0.08)}>
                 <div className="path-head">
                   <span className="path-num" aria-hidden="true">{i + 1}</span>
@@ -386,9 +363,9 @@ export function Landing() {
               your laptop, or phone wherever you are"). */}
           <div className="cta" data-reveal>
             <Wheel ticks={0} />
-            <p>No complex setup, nothing to install. Your jobs on your phone or laptop, wherever you are.</p>
-            <a className="btn btn-primary btn-lg" href="/signup">Start free <Arrow /></a>
-            <p className="lp-note">No card needed.</p>
+            <p>{t.landing.cta}</p>
+            <a className="btn btn-primary btn-lg" href="/signup">{t.landing.startFree} <Arrow /></a>
+            <p className="lp-note">{t.landing.noCard}</p>
           </div>
         </section>
 
@@ -401,10 +378,11 @@ export function Landing() {
         <div className="foot-halo" aria-hidden="true"><div><Wheel /></div></div>
         <p className="foot-name" aria-hidden="true">Mahoraga</p>
         <div className="foot-row">
-          <span>The job search that runs itself</span>
-          <a href="/signin">Sign in</a>
+          <span>{t.landing.footTag}</span>
+          <a href="/signin">{t.landing.signIn}</a>
           <LegalLinks />
-          <a href="#ask" onClick={jump("ask")}>Contact</a>
+          <a href="#ask" onClick={jump("ask")}>{t.landing.contact}</a>
+          <LanguagePicker />
         </div>
         {/* Everywhere else the site is, a picture each in the foot's own colour (owner, 2026-11-23). */}
         {socials.length ? (
@@ -440,15 +418,18 @@ function Dock({ at, jump }: { at: number; jump: (id: string) => (event: MouseEve
     return () => removeEventListener("resize", place);
   }, [at]);
   return (
-    <nav className="dock" aria-label="Sections" ref={dock}>
+    <nav className="dock" aria-label={t.landing.sections} ref={dock}>
       <span className="dock-pill" ref={pill} />
-      {SECTIONS.map(([id, name, short, icon], i) => (
+      {SECTIONS.map(([id, icon], i) => {
+        const [name, short] = t.landing.dock[id];
+        return (
         <a key={id} href={`#${id}`} onClick={jump(id)} className={i === at ? "on" : undefined}
            aria-label={name} aria-current={i === at ? "true" : undefined}>
           {icon ? <svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg> : <Mark />}
           {icon ? <><span className="short">{short}</span><span className="long">{name}</span></> : null}
         </a>
-      ))}
+        );
+      })}
     </nav>
   );
 }
@@ -458,9 +439,9 @@ function Dock({ at, jump }: { at: number; jump: (id: string) => (event: MouseEve
 function WeekArt() {
   return (
     <div className="week-art" data-reveal>
-      <span className="week-you">You, day 1</span>
+      <span className="week-you">{t.landing.art.you}</span>
       {[100, 50, 48, 46].map((tall, i) => (
-        <i key={i} style={{ "--h": `${tall}%`, "--i": i } as CSSProperties}><b>Week {i + 1}</b></i>
+        <i key={i} style={{ "--h": `${tall}%`, "--i": i } as CSSProperties}><b>{t.landing.art.week(i + 1)}</b></i>
       ))}
     </div>
   );
@@ -472,8 +453,8 @@ function WeekArt() {
 function ScoreArt() {
   return (
     <div className="score-art">
-      <span className="score-filters"><i>Match 7+</i><i>United Kingdom</i></span>
-      {([["Team Leader", 9], ["Supervisor", 8], ["Night Picker", 5]] as const).map(([title, fit]) => (
+      <span className="score-filters">{t.landing.art.filters.map((filter) => <i key={filter}>{filter}</i>)}</span>
+      {t.landing.art.scored.map(([title, fit]) => (
         <span key={title} className={fit < 7 ? "score-row low" : "score-row"}>
           <b>{title}</b><i className="tag match" style={{ "--fit": fit } as CSSProperties}>{fit}/10</i>
         </span>
@@ -487,10 +468,10 @@ function ScoreArt() {
 function TrackArt() {
   return (
     <div className="track-art">
-      <b>Warehouse Team Leader</b>
-      <small>Acme Logistics</small>
+      <b>{t.landing.art.job}</b>
+      <small>{t.landing.art.company}</small>
       <ol>
-        {["Applied", "Interview", "Offer"].map((step, i) => (
+        {t.landing.art.steps.map((step, i) => (
           <li key={step} className={i < 2 ? "done" : undefined} style={{ "--i": i } as CSSProperties}>
             <i aria-hidden="true" />{step}
           </li>
@@ -509,8 +490,8 @@ function AlertArt() {
       <span className="alert-clock">9:41</span>
       <span className="alert-note">
         <i><Mark /></i>
-        <span><small>Mahoraga<em>now</em></small><b>Warehouse Team Leader</b>
-          <small>Team leader jobs · Acme Logistics · Leeds</small></span>
+        <span><small>Mahoraga<em>{t.landing.art.now}</em></small><b>{t.landing.art.job}</b>
+          <small>{t.landing.art.alertFrom}</small></span>
       </span>
     </div>
   );
@@ -522,13 +503,13 @@ function BookmarkArt() {
   return (
     <div className="bookmark-art">
       <span className="bookmark-card">
-        <b>Care Assistant</b>
-        <small>Sunrise Care · Bristol</small>
+        <b>{t.landing.art.kept[0]}</b>
+        <small>{t.landing.art.kept[1]}</small>
         <i /><i />
         {/* Kept, it fills: the filled one fades in over the outline, drawn by the compositor. */}
         <span className="bookmark-mark" aria-hidden="true">{PICTURES.bookmark}{PICTURES.bookmark}</span>
       </span>
-      <span className="bookmark-kept">Kept in Bookmarks</span>
+      <span className="bookmark-kept">{t.landing.art.keptIn}</span>
     </div>
   );
 }
@@ -540,11 +521,11 @@ function AtsArt() {
     <div className="ats-art" data-reveal>
       <div className="ats-paper">
         <b />
-        {["Profile", "Experience", "Skills"].map((heading, i) => (
+        {t.landing.art.headings.map((heading, i) => (
           <span key={heading} style={{ "--i": i } as CSSProperties}>{heading}<em>✓</em></span>
         ))}
       </div>
-      <span className="ats-badge"><svg viewBox="0 0 20 20"><path d="M5.5 10.4l3 3 6-6.4" /></svg>Passes official ATS checks</span>
+      <span className="ats-badge"><svg viewBox="0 0 20 20"><path d="M5.5 10.4l3 3 6-6.4" /></svg>{t.landing.art.passes}</span>
     </div>
   );
 }
@@ -567,34 +548,34 @@ function Ask() {
   return (
     <section id="ask" className="section">
       <div className="head center" data-reveal>
-        <h2>Got a question? <span className="glow">Ask us.</span></h2>
-        <p className="lp-lede">A person reads every message and replies by email.</p>
+        <h2>{t.landing.ask[0]} <span className="glow">{t.landing.ask[1]}</span></h2>
+        <p className="lp-lede">{t.landing.askLede}</p>
       </div>
       <div className="tile ask" data-reveal data-spot>
         {sent ? (
           <div className="ask-sent" role="status">
-            <h3>Message received</h3>
-            <p>We'll reply to {sent.email}.</p>
-            <p>Your reference <code>{sent.reference}</code></p>
-            <button type="button" className="btn btn-glass" onClick={() => setSent(null)}>Ask something else</button>
+            <h3>{t.landing.received}</h3>
+            <p>{t.landing.replyTo(sent.email)}</p>
+            <p>{t.landing.reference} <code>{sent.reference}</code></p>
+            <button type="button" className="btn btn-glass" onClick={() => setSent(null)}>{t.landing.askMore}</button>
           </div>
         ) : (
           <form onSubmit={(event) => {
             event.preventDefault();
             if (ready) void send.run();
           }}>
-            <Field label="Your email">
+            <Field label={t.landing.yourEmail}>
               <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
             </Field>
-            <Field label="Your question">
+            <Field label={t.landing.yourQuestion}>
               <textarea rows={5} maxLength={4000} value={question}
                         onChange={(event) => setQuestion(event.target.value)} />
             </Field>
             <Error>{send.error}</Error>
             <button type="submit" className="btn btn-primary" disabled={!ready || send.busy}>
-              {send.busy ? "Sending…" : "Send my question"}
+              {send.busy ? t.landing.sending : t.landing.send}
             </button>
-            <p className="lp-note">We use your email only to reply.</p>
+            <p className="lp-note">{t.landing.emailOnly}</p>
           </form>
         )}
       </div>
@@ -606,8 +587,8 @@ function Ask() {
             <SocialMark social={discord} />
           </span>
           <div>
-            <h3>Join us on Discord</h3>
-            <p>Tell us what you think, ask for what you want next, and talk with the people who build Mahoraga.</p>
+            <h3>{t.landing.discord}</h3>
+            <p>{t.landing.discordLede}</p>
           </div>
           <a className="btn btn-glass" href={discord.url} target="_blank" rel="noreferrer">
             <SocialMark social={discord} />{discord.join}
@@ -657,36 +638,35 @@ function Flow() {
     <div className="flow" data-reveal>
       <div className="flow-step">
         <div className="flow-art flow-sources" aria-hidden="true">
-          {["LinkedIn", "Job boards", "Company career pages"].map((name, i) => (
+          {t.landing.flow.sources.map((name, i) => (
             <span key={name} style={{ "--i": i } as CSSProperties}><i />{name}</span>
           ))}
         </div>
-        <h3>Every job site</h3>
-        <p>LinkedIn, job boards and company career pages, each new job the moment it's posted.</p>
+        <h3>{t.landing.flow.every}</h3>
+        <p>{t.landing.flow.everyLede}</p>
       </div>
       <FlowOn />
       <div className="flow-step">
         <div className="flow-art flow-filter" aria-hidden="true">
           <Mark />
           <div className="left-out">
-            {["The same job twice", "A country you can't work in", "Your red words"].map((why, i) => (
+            {t.landing.flow.leftOut.map((why, i) => (
               <s key={why} style={{ "--i": i } as CSSProperties}>{why}<i /></s>
             ))}
           </div>
         </div>
-        <h3>Only what fits</h3>
-        <p>Your words, your countries, your languages. Never the same job twice.</p>
+        <h3>{t.landing.flow.fits}</h3>
+        <p>{t.landing.flow.fitsLede}</p>
       </div>
       <FlowOn />
       <div className="flow-step">
         <div className="flow-art flow-list" aria-hidden="true">
-          {[["Staff Nurse", "nurse"], ["Care Home Nurse", "nurse · care"],
-            ["Care Coordinator", "care"]].map(([title, why], i) => (
-            <span key={title} style={{ "--i": i } as CSSProperties}><b>{title}</b><small>Your words: {why}</small></span>
+          {t.landing.flow.list.map(([title, why], i) => (
+            <span key={title} style={{ "--i": i } as CSSProperties}><b>{title}</b><small>{t.landing.flow.yourWords(why)}</small></span>
           ))}
         </div>
-        <h3>One list for you</h3>
-        <p>The best matches first, each saying which of your words found it.</p>
+        <h3>{t.landing.flow.yours}</h3>
+        <p>{t.landing.flow.yoursLede}</p>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 
 import { ApiError, api, type Schema } from "../api";
+import { t } from "../i18n";
 import { Error, Field, useAction, useNewPassword } from "../ui";
 import type { LegalName } from "./LegalPage";
 import { ThemeToggle } from "../theme";
@@ -47,8 +48,8 @@ export function SignIn({
 
   const submit = useAction(async () => {
     if (mode === "up") {
-      if (!agreed) throw new ApiError(0, "Tick the box to agree to the Terms.");
-      if (!policy) throw new ApiError(0, "Our terms didn't load. Reload the page and try again.");
+      if (!agreed) throw new ApiError(0, t.auth.tickBox);
+      if (!policy) throw new ApiError(0, t.auth.termsFailed);
       await api.post("/auth/signup", { email, password: chosen.check(), consent_version: policy, plan: picked });
       setSent(true);
       return;
@@ -64,26 +65,23 @@ export function SignIn({
 
   if (sent) {
     return (
-      <AuthShell title="Check your email">
-        <p className="muted">
-          If <strong>{email}</strong> can be registered, a confirmation link is on its way. Open it and
-          you land back here, signed up, to choose your plan.
-        </p>
-        <p className="facts">Nothing arriving? Check spam, or have a fresh link sent.</p>
+      <AuthShell title={t.auth.checkEmail}>
+        <p className="muted">{t.auth.signupSent(email)}</p>
+        <p className="facts">{t.auth.nothingArriving}</p>
         <ResendLink email={email} plan={picked} />
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell title={mode === "in" ? "Sign in" : "Create your account"}>
+    <AuthShell title={mode === "in" ? t.auth.signIn : t.auth.createYourAccount}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           void submit.run();
         }}
       >
-        <Field label="Email">
+        <Field label={t.auth.email}>
           <input
             type="email"
             value={email}
@@ -94,7 +92,7 @@ export function SignIn({
           />
         </Field>
         {mode === "up" ? chosen.fields : (
-          <Field label="Password">
+          <Field label={t.auth.password}>
             <input
               type="password"
               value={password}
@@ -109,33 +107,29 @@ export function SignIn({
             <input type="checkbox" checked={agreed} required onChange={(event) => setAgreed(event.target.checked)} />
             {/* Named in the box, the limit on our liability: a term like it binds only when it was pointed out and
                 agreed to (Hungary's Civil Code, 6:78). Each page opens in a tab of its own, so the form keeps. */}
-            <span>
-              I agree to the <Page name="terms">Terms</Page>, including the limits on our liability, and I have read
-              the <Page name="privacy">Privacy</Page>, <Page name="cookies">Cookie</Page> and{" "}
-              <Page name="data">Data Use</Page> policies.
-            </span>
+            <span>{t.auth.agree((name, label) => <Page name={name}>{label}</Page>)}</span>
           </label>
         ) : null}
 
         <Error>{submit.error}</Error>
         <div className="row" style={{ marginTop: "1.5rem" }}>
           <button type="submit" disabled={submit.busy}>
-            {submit.busy ? "Working…" : mode === "in" ? "Sign in" : "Create account"}
+            {submit.busy ? t.auth.working : mode === "in" ? t.auth.signIn : t.auth.createAccount}
           </button>
         </div>
       </form>
 
       <p className="facts" style={{ marginTop: "2rem" }}>
-        {mode === "in" ? "New here? " : "Already have an account? "}
+        {mode === "in" ? t.auth.newHere : t.auth.haveAccount}
         <a
           href={mode === "in" ? "/signup" : "/signin"}
         >
-          {mode === "in" ? "Create an account" : "Sign in instead"}
+          {mode === "in" ? t.auth.createAnAccount : t.auth.signInInstead}
         </a>
         {mode === "in" ? (
           <>
             {" · "}
-            <a href="/forgot">Forgot your password?</a>
+            <a href="/forgot">{t.auth.forgot}</a>
           </>
         ) : null}
       </p>
@@ -153,7 +147,7 @@ export function ResendLink({ email, plan }: { email: string; plan: Picked }) {
     setSent(true);
   });
 
-  if (sent) return <p className="facts">Sent. The newest link is the one that works.</p>;
+  if (sent) return <p className="facts">{t.auth.resent}</p>;
   return (
     <form
       onSubmit={(event) => {
@@ -162,7 +156,7 @@ export function ResendLink({ email, plan }: { email: string; plan: Picked }) {
       }}
     >
       {email ? null : (
-        <Field label="Email">
+        <Field label={t.auth.email}>
           <input
             type="email"
             value={address}
@@ -174,7 +168,7 @@ export function ResendLink({ email, plan }: { email: string; plan: Picked }) {
       )}
       <Error>{resend.error}</Error>
       <button type="submit" className="secondary" disabled={resend.busy || !address}>
-        {resend.busy ? "Sending…" : "Send me a new link"}
+        {resend.busy ? t.auth.sending : t.auth.sendNewLink}
       </button>
     </form>
   );

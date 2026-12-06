@@ -5,6 +5,7 @@
  * every page with the steps behind it (`menu.tsx`), and the Help page holds them too, where Discord's page sends
  * people back to. */
 import { api, type Schema } from "./api";
+import { t } from "./i18n";
 import { useKept } from "./kept";
 import { SocialMark, useSocials } from "./socials";
 import { toast } from "./toast";
@@ -15,24 +16,14 @@ type Link = Schema<"DiscordLink">;
 /** What Help and the menu's sheet read, as `kept.ts` keeps it. */
 export const DISCORD = "/discord";
 
-/** What each way back from Discord's page means (`discord_routes._back`). */
-const SAID: Record<string, string> = {
-  linked: "Your Discord is linked. Join the server, and your plan's role is there.",
-  cancelled: "Your Discord wasn't linked.",
-  failed: "Your Discord didn't link. Try again in a minute.",
-};
-
-/** Back from Discord's page: how it went, said once, and taken off the address so a reload says nothing. */
+/** Back from Discord's page: how it went (`discord_routes._back`), said once, and taken off the address so a
+ * reload says nothing. */
 export function sayBackFromDiscord(): void {
   const said = new URLSearchParams(window.location.search).get("discord");
   if (!said) return;
   window.history.replaceState(null, "", window.location.pathname + window.location.hash);
-  if (SAID[said]) toast({ text: SAID[said] });
+  if (t.discord.back[said]) toast({ text: t.discord.back[said] });
 }
-
-/** Why join, in a line, for the places that show the steps. */
-export const WHY_DISCORD = "Get help with your applications, talk with other people looking for work, and tell "
-  + "the people who what you want next.";
 
 /** Link, then join: the next one to do is the main button. Where linking is not set up here, joining alone. */
 export function DiscordSteps() {
@@ -60,18 +51,18 @@ export function DiscordSteps() {
         <li className={linked ? "done" : undefined}>
           <span className="step-number" aria-hidden="true">1</span>
           <div>
-            <strong>{linked ? `Linked as ${link.name}` : "Link your Discord"}</strong>
+            <strong>{linked ? t.discord.linkedAs(link.name ?? "") : t.discord.link}</strong>
             {linked ? (
               <p className="small muted">
-                Your plan's role is waiting for you in the server.{" "}
+                {t.discord.roleWaiting}{" "}
                 <button type="button" className="secondary small" disabled={unlink.busy}
-                        onClick={() => void unlink.run()}>Unlink</button>
+                        onClick={() => void unlink.run()}>{t.discord.unlink}</button>
               </p>
             ) : (
               <>
-                <p className="small muted">So the server knows your plan and gives you its role.</p>
+                <p className="small muted">{t.discord.soItKnows}</p>
                 <button type="button" className="main" disabled={start.busy} onClick={() => void start.run()}>
-                  <SocialMark social={discord} />Link my Discord
+                  <SocialMark social={discord} />{t.discord.linkMine}
                 </button>
               </>
             )}
@@ -80,8 +71,8 @@ export function DiscordSteps() {
         <li>
           <span className="step-number" aria-hidden="true">2</span>
           <div>
-            <strong>Join the server</strong>
-            <p className="small muted">Then come and say hello.</p>
+            <strong>{t.discord.join}</strong>
+            <p className="small muted">{t.discord.hello}</p>
             {join}
           </div>
         </li>
@@ -95,8 +86,8 @@ export function DiscordSteps() {
  * (owner, 2026-12-03: out of the row of circles up top). */
 export function DiscordSheet({ onClose }: { onClose: () => void }) {
   return (
-    <Sheet title="Join us on Discord" onClose={onClose}>
-      <p className="discord-why">{WHY_DISCORD}</p>
+    <Sheet title={t.help.discord} onClose={onClose}>
+      <p className="discord-why">{t.discord.why}</p>
       <DiscordSteps />
     </Sheet>
   );

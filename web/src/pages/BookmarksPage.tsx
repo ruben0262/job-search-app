@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { FilterSheet, Finder, FiltersOn, type Narrow, SitesSection, WhereSection, WIDE, narrowed, narrowing,
          showing } from "../finder";
+import { t } from "../i18n";
 import { keep, peek } from "../kept";
 import { useJobList } from "./JobsPage";
 
@@ -32,20 +33,13 @@ export function BookmarksPage({ onChanged }: {
   const on = offers ? narrowing(narrow, offers) : [];
   const filtered = narrow.q.trim() !== "" || on.length > 0;
   const clear = () => setNarrow({ q: "", ...WIDE });
-  const jobsSaid = (n: number) => `${n} saved ${n === 1 ? "job" : "jobs"}`;
   return (
     <>
-      <h1>
-        {!jobs ? "Saved"
-          : filtered ? `${jobsSaid(count)} ${count === 1 ? "matches" : "match"} your search`
-            : count ? jobsSaid(count) : "No saved jobs yet"}
-      </h1>
-      {jobs && !count && !filtered ? (
-        <p className="lede">Tap “Save” on a job, and it is kept here for you.</p>
-      ) : null}
+      <h1>{!jobs ? t.saved.title : filtered ? t.saved.match(count) : count ? t.saved.count(count) : t.saved.none}</h1>
+      {jobs && !count && !filtered ? <p className="lede">{t.saved.lede}</p> : null}
       {count || filtered ? (
         <>
-          <Finder query={narrow.q} onQuery={(q) => set({ q })} label="Search saved jobs" on={on.length}
+          <Finder query={narrow.q} onQuery={(q) => set({ q })} label={t.saved.search} on={on.length}
                   onOpen={() => setChoosing(true)} />
           <FiltersOn on={on} set={set} clear={clear} />
         </>
@@ -59,13 +53,13 @@ export function BookmarksPage({ onChanged }: {
       ) : null}
       {jobs && !count && filtered ? (
         <p className="muted">
-          None of your saved jobs match.{" "}
-          <button type="button" className="secondary small" onClick={clear}>Clear filters</button>
+          {t.saved.noneMatch}{" "}
+          <button type="button" className="secondary small" onClick={clear}>{t.jobs.clearFilters}</button>
         </p>
       ) : null}
       <div className="jobs">{(jobs ?? []).map(card)}</div>
       {more}
-      {failed ? <p className="error">Your saved jobs did not load. Refresh the page to try again.</p> : null}
+      {failed ? <p className="error">{t.saved.failed}</p> : null}
     </>
   );
 }

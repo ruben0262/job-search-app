@@ -4250,6 +4250,28 @@ work, or opening and closing sessions faster, would help):
       not where the job is.
     - **About 7 jobs in 43,429 placed wrongly** by the towns of 1,000 ("Lucerne" in the US, "Middle East - Doha").
 
+65. **The site in other languages** (owner, 2026-12-05: "first hungarian ... Then do the same for german ... formal,
+    cleint quotes should be translated too, the offer should be translated too"; "go with your recommendations,
+    start with hungarian"). **Hungarian built 2026-12-06** (CHANGELOG), not pushed: every page a visitor or a
+    member reads, `/hu`, the offer card and the picker; Admin, the legal text and what the platform writes to people
+    (but the sign-in emails) stay English. Next and open:
+    - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
+      `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
+      The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
+      (`CARDS_OFF` and `_one_line_each`, walked on `/de` as they are on `/hu`).
+    - **A native reader for each language before it goes live**, every page and the phone's own menu names quoted
+      in the install steps. Nothing in the suite can say a sentence reads well.
+    - **The legal pages in Hungarian (and German)**: a legal translator's, and the owner's to commission. Until
+      then they are English with a line saying so, and the sign-up box says so too.
+    - **Before deploying**: the live pricing cards' words are the code's from then on (Admin's saved `name`,
+      `highlight`, `button` and `note` are not read); the Cookie Policy's new `language` row, and whether it bumps
+      `LEGAL_VERSION`; Cloudflare's IP Geolocation on, or nobody in Hungary is offered Hungarian by country.
+    - **English, the owner's words**: with Starter priced (three cards), "Everything in Starter plan" sits on two
+      rows at 320 and 1024 px, as it did before the translation. Shorten it or keep it.
+    - **Left in English, by design or for now**: the help chat's answers (an AI, prompted in English; a prompt change
+      is the owner's, CLAUDE.md §3a); city names in the alerts' place list (as the corpus has them: "Vienna", not
+      "Bécs"); the server's messages `said` does not list, which show as the server wrote them.
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

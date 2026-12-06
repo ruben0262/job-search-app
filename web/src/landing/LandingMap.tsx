@@ -7,6 +7,7 @@
  * rest. Loaded after the page, in a file of its own (`Landing.tsx`). */
 import { useEffect, useRef, useState } from "react";
 
+import { count, t } from "../i18n";
 import { Credit, IntelMap, called, type MapHandle } from "../map/IntelMap";
 import { useLive, type Ping } from "../map/live";
 import { Pipeline, type PipeHandle } from "../map/Pipeline";
@@ -73,13 +74,9 @@ export default function LandingMap() {
         {/* The words are flagged to the owner (2026-12-05) and in `docs/saas/MESSAGING.md`'s voice: what they
             get, in a line. */}
         <div className="lp-map-copy">
-          <p className="lp-map-live"><i />Live</p>
-          <h2 id="map-title">Every new job, the moment it lands.</h2>
-          {view ? (
-            <p className="lp-map-count">
-              <strong>{view.total.toLocaleString()}</strong> jobs on the map, and every new one as it's found.
-            </p>
-          ) : null}
+          <p className="lp-map-live"><i />{t.map.live}</p>
+          <h2 id="map-title">{t.landing.map.title}</h2>
+          {view ? <p className="lp-map-count">{t.landing.map.count(count(view.total))}</p> : null}
         </div>
         <div className="lp-map-ops">
           <Pipeline handle={pipe} onPlot={(ping, from) => {

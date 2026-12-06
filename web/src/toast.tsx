@@ -7,6 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { t } from "./i18n";
+
 export type Toast = {
   text: ReactNode;
   /** Where to go about it: "Open Settings", "See them in My search". */
@@ -102,7 +104,7 @@ function Item({ notice }: { notice: Shown }) {
           ))}
         </div>
       ) : null}
-      <button type="button" className="toast-close" aria-label="Close" onClick={() => dismiss(notice.id)}>×</button>
+      <button type="button" className="toast-close" aria-label={t.common.close} onClick={() => dismiss(notice.id)}>×</button>
       {/* The time it has left, running down; held still while it is held. */}
       <span className="toast-time" style={{ animationDuration: `${TOAST_MS}ms` }} aria-hidden="true" />
     </div>

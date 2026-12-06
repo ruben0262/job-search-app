@@ -11,6 +11,7 @@ import { api, type Schema } from "../api";
 import { useBuild } from "../documents";
 import { FilterSheet, Finder, FiltersOn, type Narrow, SitesSection, WhereSection, WIDE, narrowed, narrowing,
          toggled } from "../finder";
+import { locale, t } from "../i18n";
 import { textsAhead } from "../jobtext";
 import { JobView } from "../jobview";
 import { keep, peek, useKept } from "../kept";
@@ -25,13 +26,12 @@ type Step = Schema<"Step">;
 type Stage = Step["stage"];
 
 /** The way forward, in order; "rejected" ends it from wherever it stands. */
-const STEPS: [Stage | "applied", string][] = [["applied", "Applied"], ["interview", "Interview"],
-                                              ["offer", "Offer"], ["hired", "Got the job"]];
+const STEPS = (["applied", "interview", "offer", "hired"] as const).map((key) => [key, t.applied.steps[key]] as const);
 /** At each stage: the step that moves it on, and what it says, the hint of the arrow tapped for it. */
 const NEXT: Partial<Record<Stage | "applied", [Stage, string]>> = {
-  applied: ["interview", "I got an interview"],
-  interview: ["offer", "I got an offer"],
-  offer: ["hired", "I got the job"],
+  applied: ["interview", t.applied.next.applied],
+  interview: ["offer", t.applied.next.interview],
+  offer: ["hired", t.applied.next.offer],
 };
 
 /** How far an application got: the furthest step forward it reached. */
@@ -44,8 +44,8 @@ export const APPLIED = "/applied";
 
 /** Where an application stands now, as the filter offers it: its last step, or none heard yet. */
 type Standing = Stage | "applied";
-const STANDINGS: [Standing, string][] = [["applied", "No answer yet"], ["interview", "Interview"], ["offer", "Offer"],
-                                         ["hired", "Got the job"], ["rejected", "Not this time"]];
+const STANDINGS = (["applied", "interview", "offer", "hired", "rejected"] as const)
+  .map((key): [Standing, string] => [key, t.applied.standings[key]]);
 const standing = (progress: Step[]): Standing => progress.at(-1)?.stage ?? "applied";
 
 /** What the page is filtered by: what every list is, the steps picked, and a day of the calendar ("2026-11-03",
@@ -123,32 +123,29 @@ export function AppliedPage() {
   const on: [string, Partial<Picks>][] = [
     ...picks.stage.map((each): [string, Partial<Picks>] => [STANDINGS.find(([key]) => key === each)?.[1] ?? each,
       { stage: picks.stage.filter((other) => other !== each) }]),
-    ...(picks.day ? [[`Applied on ${startOf(picks.day).toLocaleDateString(undefined, { day: "numeric", month: "long" })}`,
+    ...(picks.day ? [[t.applied.appliedOn(startOf(picks.day).toLocaleDateString(locale, { day: "numeric", month: "long" })),
       { day: null }] as [string, Partial<Picks>]] : []),
     ...(offers ? narrowing(picks, offers) : []),
   ];
   const filtered = picks.q.trim() !== "" || on.length > 0;
   const clear = () => setPicks(NONE);
   const total = shown?.total ?? 0;
-  const applications = (n: number) => `${n} ${n === 1 ? "application" : "applications"}`;
 
   return (
     <>
       <h1>
-        {jobs === null ? "Your applications…"
-          : filtered ? `${jobs.length} of your ${applications(total)}`
-            : `You applied to ${total} ${total === 1 ? "job" : "jobs"}`}
+        {jobs === null ? t.applied.loading : filtered ? t.applied.someOf(jobs.length, total) : t.applied.appliedTo(total)}
       </h1>
-      {failed ? <p className="error">Your applications did not load. Refresh the page to try again.</p> : null}
+      {failed ? <p className="error">{t.applied.failed}</p> : null}
       {shown?.total === 0 ? (
         <>
-          <p className="lede">When you have applied to a job, tap “I applied” on it, and it is kept here.</p>
-          <button type="button" className="main" onClick={() => go("/jobs")}>See your jobs</button>
+          <p className="lede">{t.applied.emptyLede}</p>
+          <button type="button" className="main" onClick={() => go("/jobs")}>{t.applied.seeJobs}</button>
         </>
       ) : null}
       {shown && shown.total > 0 ? (
         <>
-          <Finder query={picks.q} onQuery={(q) => set({ q })} label="Search applications" on={on.length}
+          <Finder query={picks.q} onQuery={(q) => set({ q })} label={t.applied.search} on={on.length}
                   onOpen={() => setChoosing(true)}>
             <CalendarButton dates={shown.dates} day={picks.day} onDay={(day) => set({ day })} />
           </Finder>
@@ -157,11 +154,11 @@ export function AppliedPage() {
       ) : null}
       {choosing && shown && offers ? (
         <FilterSheet on={on.length > 0} clear={clear} onClose={() => setChoosing(false)}
-                     showing={`Show ${applications(jobs?.length ?? 0)}`}>
+                     showing={t.applied.show(jobs?.length ?? 0)}>
           <section className="filter-group">
-            <h3>Where it stands</h3>
-            <p className="filter-hint">Show only the applications at the steps you tap.</p>
-            <div className="chips" role="group" aria-label="Where it stands">
+            <h3>{t.applied.whereItStands}</h3>
+            <p className="filter-hint">{t.applied.stepsHint}</p>
+            <div className="chips" role="group" aria-label={t.applied.whereItStands}>
               {STANDINGS.filter(([key]) => shown.stages[key] || picks.stage.includes(key)).map(([key, label]) => {
                 const pressed = picks.stage.includes(key);
                 return (
@@ -179,8 +176,8 @@ export function AppliedPage() {
       ) : null}
       {jobs?.length === 0 && filtered ? (
         <p className="muted">
-          None of your applications match.{" "}
-          <button type="button" className="secondary small" onClick={clear}>Clear filters</button>
+          {t.applied.noneMatch}{" "}
+          <button type="button" className="secondary small" onClick={clear}>{t.jobs.clearFilters}</button>
         </p>
       ) : null}
       <div className="jobs">
@@ -195,7 +192,7 @@ export function AppliedPage() {
 }
 
 /** The days of a week, Monday first, as a European calendar has them. */
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = t.applied.weekdays;
 
 /** A page of a calendar, with the two rings for its binding. */
 const CALENDAR = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14a1 1 0 011 1V19a1 1 0 01-1 1H5a1 1 0 01-1-1V6.5a1 1 0 011-1zM4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>;
@@ -234,7 +231,7 @@ function CalendarButton({ dates, day, onDay }: {
     <div className="calendar-holder" ref={holder}>
       <button ref={button} type="button" className="secondary finder-open" aria-haspopup="dialog" aria-expanded={open}
               aria-controls={id} onClick={() => setOpen(!open)}>
-        {CALENDAR}Calendar
+        {CALENDAR}{t.applied.calendar}
       </button>
       {open ? (
         <Calendar id={id} dates={dates} day={day} onDay={(picked) => {
@@ -284,15 +281,15 @@ function Calendar({ id, dates, day, onDay }: {
     longest = Math.max(longest, run);
   }
   const today = dayOf(now);
-  const name = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const name = month.toLocaleDateString(locale, { month: "long", year: "numeric" });
   const step = (by: number) => setMonth(new Date(year, index + by, 1));
   return (
-    <section id={id} className="calendar" role="dialog" aria-label={`Your applications in ${name}`}>
+    <section id={id} className="calendar" role="dialog" aria-label={t.applied.inMonth(name)}>
       <div className="calendar-head">
-        <button type="button" className="calendar-step" aria-label="The month before" disabled={at <= earliest}
+        <button type="button" className="calendar-step" aria-label={t.applied.monthBefore} disabled={at <= earliest}
                 onClick={() => step(-1)}>‹</button>
         <h2>{name}</h2>
-        <button type="button" className="calendar-step" aria-label="The month after" disabled={at >= latest}
+        <button type="button" className="calendar-step" aria-label={t.applied.monthAfter} disabled={at >= latest}
                 onClick={() => step(1)}>›</button>
       </div>
       <ol className="calendar-days">
@@ -303,8 +300,8 @@ function Calendar({ id, dates, day, onDay }: {
         ))}
         {days.map((each, i) => {
           const count = sent[i]!;
-          const said = `${startOf(each).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}: ${
-            count ? `${count} ${count === 1 ? "application" : "applications"}` : "none"}`;
+          const said = t.applied.onDay(startOf(each).toLocaleDateString(locale, { weekday: "long", day: "numeric",
+                                                                                   month: "long" }), count);
           const level = count >= 4 ? 3 : count >= 2 ? 2 : count;
           const kind = ["calendar-day", each === today && "today", each > today && "ahead"].filter(Boolean).join(" ");
           return (
@@ -325,9 +322,9 @@ function Calendar({ id, dates, day, onDay }: {
         })}
       </ol>
       <dl className="calendar-sums">
-        <div><dt>Applications</dt><dd>{sent.reduce((sum, count) => sum + count, 0)}</dd></div>
-        <div><dt>Days applied</dt><dd>{sent.filter(Boolean).length}</dd></div>
-        <div><dt>Days in a row</dt><dd>{longest}</dd></div>
+        <div><dt>{t.applied.sums[0]}</dt><dd>{sent.reduce((sum, count) => sum + count, 0)}</dd></div>
+        <div><dt>{t.applied.sums[1]}</dt><dd>{sent.filter(Boolean).length}</dd></div>
+        <div><dt>{t.applied.sums[2]}</dt><dd>{longest}</dd></div>
       </dl>
     </section>
   );
@@ -351,7 +348,7 @@ function AppliedCard({ job, busy, onUndo, onProgress }: {
   const meta = (
     <p className="job-meta">
       {job.company ? <strong className="company">{job.company}</strong> : null}
-      {[job.location, `Applied ${ago(job.applied_at, now)}`].filter(Boolean).join(" · ")}
+      {[job.location, t.applied.appliedAgo(ago(job.applied_at, now))].filter(Boolean).join(" · ")}
     </p>
   );
   // Made, being made, or to make: the same buttons as on Jobs, as a job marked applied may still want its
@@ -385,28 +382,26 @@ function AppliedCard({ job, busy, onUndo, onProgress }: {
             {documents}
             <div className="job-bar">
               <a className="button secondary small" href={job.url} target="_blank" rel="noreferrer">
-                Open the job{PICTURES.apply}
+                {t.applied.openJob}{PICTURES.apply}
               </a>
               <button type="button" className="bar-action skip" disabled={busy} onClick={() => setAsking(true)}>
-                {CROSS}I did not apply
+                {CROSS}{t.applied.didNotApply}
               </button>
             </div>
           </div>
         </JobView>
       ) : null}
       {asking ? (
-        <Prompt title="Take this off Applied?" onClose={() => setAsking(false)}>
-          <p className="small muted">
-            <strong>{job.title}</strong> leaves Applied, and can show in your jobs again.
-          </p>
+        <Prompt title={t.applied.takeOffTitle} onClose={() => setAsking(false)}>
+          <p className="small muted">{t.applied.leaves(job.title)}</p>
           <div className="row">
             <button type="button" autoFocus onClick={() => {
               setAsking(false);
               onUndo();
             }}>
-              Take it off
+              {t.applied.takeOff}
             </button>
-            <button type="button" className="secondary" onClick={() => setAsking(false)}>Keep it</button>
+            <button type="button" className="secondary" onClick={() => setAsking(false)}>{t.applied.keep}</button>
           </div>
         </Prompt>
       ) : null}
@@ -452,7 +447,7 @@ export function Track({ reached, ended, busy = false, onMove, onUndo }: {
   const next = ended ? undefined : NEXT[STEPS[reached]?.[0] ?? "applied"];
   return (
     <div className={ended ? "progress ended" : "progress"}>
-      <ol aria-label="Where this application stands"
+      <ol aria-label={t.applied.track}
           style={{ "--done": reached / (STEPS.length - 1) } as CSSProperties}>
         {STEPS.map(([key, label], index) => (
           <li key={key} className={index <= reached ? "done" : next?.[0] === key ? "next" : undefined}
@@ -469,16 +464,16 @@ export function Track({ reached, ended, busy = false, onMove, onUndo }: {
           </li>
         ))}
         <li className={ended ? "stop done" : "stop"}>
-          <button type="button" className="dot" disabled={busy || ended || !next} aria-label="Not this time"
-                  title="Not this time: a no, or no answer" onClick={() => onMove("rejected")}>
+          <button type="button" className="dot" disabled={busy || ended || !next} aria-label={t.applied.notThisTime}
+                  title={t.applied.notThisTimeHint} onClick={() => onMove("rejected")}>
             {CROSS}
           </button>
-          Ended
+          {t.applied.ended}
         </li>
       </ol>
       {onUndo ? (
-        <button type="button" className="secondary small undo" disabled={busy} aria-label="Undo"
-                title="Undo the last step" onClick={onUndo}>
+        <button type="button" className="secondary small undo" disabled={busy} aria-label={t.common.undo}
+                title={t.applied.undoStep} onClick={onUndo}>
           {MORE_PICTURES.undo}
         </button>
       ) : null}
