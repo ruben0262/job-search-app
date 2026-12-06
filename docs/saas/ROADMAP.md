@@ -4252,7 +4252,8 @@ work, or opening and closing sessions faster, would help):
 
 65. **The site in other languages** (owner, 2026-12-05: "first hungarian ... Then do the same for german ... formal,
     cleint quotes should be translated too, the offer should be translated too"; "go with your recommendations,
-    start with hungarian"). **Hungarian built 2026-12-06** (CHANGELOG), not pushed: every page a visitor or a
+    start with hungarian"); then, the same day: "lets make it informal instead, that sounds much better", so
+    every language speaks to the reader as a friend would ("te", "du"). **Hungarian built 2026-12-06** (CHANGELOG), not pushed: every page a visitor or a
     member reads, `/hu`, the offer card and the picker; Admin, the legal text and what the platform writes to people
     (but the sign-in emails) stay English. Next and open:
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):

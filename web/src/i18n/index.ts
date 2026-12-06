@@ -1,4 +1,4 @@
-/** The language the site is read in (owner, 2026-12-05: Hungarian first, then German, formal, the clients'
+/** The language the site is read in (owner, 2026-12-05: Hungarian first, then German, the clients'
  * quotes and the offer with the rest; what we write to people ourselves stays English, but the emails that sign
  * them up). Every word a person reads is in the dictionaries beside this file, `en.tsx` and one file a language,
  * each checked against English when the site is built: a phrase missing in one fails the build, and nothing falls
@@ -23,7 +23,7 @@ const COUNTRIES: Record<Language, string[]> = { en: [], hu: ["HU"] };
 /** The offer of a language, in that language, for somebody who cannot read this one: shown before its words are
  * loaded, so it is here and not in its dictionary. */
 export const OFFERS: Record<Exclude<Language, "en">, { line: string; yes: string }> = {
-  hu: { line: "Ezt az oldalt magyarul is olvashatja.", yes: "Magyarul" },
+  hu: { line: "Ezt az oldalt magyarul is olvashatod.", yes: "Magyarul" },
 };
 
 const KEY = "language";

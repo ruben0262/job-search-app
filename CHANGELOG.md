@@ -14,6 +14,17 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-06 — The site speaks to the reader informally: Hungarian "te"
+
+The owner, the same day: "lets make it informal instead, that sounds much better". Every Hungarian word the site
+says, and the sign-in emails, now speak to the reader as "te": the verbs ("Töltsd fel", "Próbáld ki ingyen",
+"Kezdd el ingyen"), the endings ("az önéletrajzod", "a listádon"), the pronouns ("neked", "hozzád"). About you is
+"Rólad". The landing headline is "Vegyenek észre elsőként". The offer card says "olvashatod", and the search-engine
+description ends "Kezdd el ingyen". The made-up cover letter on the landing page stays formal ("Önök"), as a letter
+to an employer is. German, when built, is "du" (ROADMAP 65). Edited fragment by fragment, then searched for every
+formal pronoun and verb ending left; the hits that remain are third-person subjects ("the alert uses it"). No
+wording is pinned by a test; the overflow test walked `/hu` at every size with the new words and passed.
+
 ## 2026-12-06 — The site in Hungarian: every page a visitor or a member reads, offered to who reads it
 
 The owner: "add a language translation to the website that makes it super smooth ... first hungarian ... to the

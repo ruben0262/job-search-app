@@ -11,7 +11,7 @@ LANGUAGES = ("en", "hu")
 # The landing page in a search result, in each language but English, which is `web/index.html`'s own.
 DESCRIPTIONS = {
     "hu": "Új állások a LinkedInről, állásportálokról és cégek karrieroldalairól, amint megjelennek. Minden "
-          "álláshoz külön önéletrajz, a hivatalos ATS-ellenőrzésekre készítve. Ingyenesen elkezdheti.",
+          "álláshoz külön önéletrajz, a hivatalos ATS-ellenőrzésekre készítve. Kezdd el ingyen.",
 }
 
 # A language as Open Graph names it, for a link preview.

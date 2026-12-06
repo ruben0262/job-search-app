@@ -23,7 +23,7 @@ EMAIL_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, 
 _FOOTER = f"{BRAND} · The job search that runs itself"
 
 # The emails that sign a person up, in the language of the page they asked from (owner, 2026-12-05: everything
-# else the platform writes to people stays English), formal as the site is. Each language has every word.
+# else the platform writes to people stays English), informal as the site is. Each language has every word.
 _SAID: dict[str, dict[str, str]] = {
     "en": {
         "hi": "Hi,",
@@ -65,44 +65,44 @@ _SAID: dict[str, dict[str, str]] = {
                            "this email: nothing has changed."),
     },
     "hu": {
-        "hi": "Üdvözöljük!",
-        "or_open": "Vagy nyissa meg ezt a linket:",
+        "hi": "Szia!",
+        "or_open": "Vagy nyisd meg ezt a linket:",
         "footer": f"{BRAND} · Az álláskeresés, amely magától működik",
-        "verify_subject": "Erősítse meg e-mail-címét",
-        "verify_text": "Erősítse meg ezt a címet, hogy befejezze {brand}-fiókja beállítását:",
-        "verify_preview": "Egy koppintással befejezheti {brand}-fiókja beállítását.",
-        "verify_body": ("Koppintson a gombra, hogy megerősítse ezt a címet, és befejezze {brand}-fiókja "
+        "verify_subject": "Erősítsd meg az e-mail-címedet",
+        "verify_text": "Erősítsd meg ezt a címet, hogy befejezd a {brand}-fiókod beállítását:",
+        "verify_preview": "Egy koppintással befejezheted a {brand}-fiókod beállítását.",
+        "verify_body": ("Koppints a gombra, hogy megerősítsd ezt a címet, és befejezd a {brand}-fiókod "
                         "beállítását."),
         "verify_button": "E-mail-cím megerősítése",
         "once": "A link egyszer használható, és {lasts} múlva lejár.",
-        "verify_not_you": ("Ha nem Ön regisztrált, hagyja figyelmen kívül ezt az e-mailt: semmi olyan nem "
-                           "jött létre, amit vissza kellene vonnia."),
-        "verify_small": ("A link egyszer használható, és {lasts} múlva lejár. Ha nem Ön regisztrált, "
-                         "hagyja figyelmen kívül ezt az e-mailt: semmi olyan nem jött létre, amit vissza "
-                         "kellene vonnia."),
+        "verify_not_you": ("Ha nem te regisztráltál, hagyd figyelmen kívül ezt az e-mailt: semmi olyan nem "
+                           "jött létre, amit vissza kellene vonnod."),
+        "verify_small": ("A link egyszer használható, és {lasts} múlva lejár. Ha nem te regisztráltál, "
+                         "hagyd figyelmen kívül ezt az e-mailt: semmi olyan nem jött létre, amit vissza "
+                         "kellene vonnod."),
         "reset_subject": "Új jelszó beállítása",
         "reset_text": "Valaki új jelszót kért ehhez a fiókhoz:",
-        "reset_not_you": ("Ha nem Ön kérte, hagyja figyelmen kívül ezt az e-mailt. Jelszava nem "
+        "reset_not_you": ("Ha nem te kérted, hagyd figyelmen kívül ezt az e-mailt. A jelszavad nem "
                           "változott, és e link nélkül\nsenki sem változtathatja meg."),
-        "reset_preview": "Válasszon új jelszót a fiókjához.",
-        "reset_body": "Valaki új jelszót kért {brand}-fiókjához. Ha Ön volt, válasszon újat:",
+        "reset_preview": "Válassz új jelszót a fiókodhoz.",
+        "reset_body": "Valaki új jelszót kért a {brand}-fiókodhoz. Ha te voltál, válassz újat:",
         "reset_button": "Új jelszó választása",
-        "reset_small": ("A link egyszer használható, és {lasts} múlva lejár. Ha nem Ön kérte, hagyja "
-                        "figyelmen kívül ezt az e-mailt: jelszava nem változott, és e link nélkül senki "
+        "reset_small": ("A link egyszer használható, és {lasts} múlva lejár. Ha nem te kérted, hagyd "
+                        "figyelmen kívül ezt az e-mailt: a jelszavad nem változott, és e link nélkül senki "
                         "sem változtathatja meg."),
-        "existing_subject": "Már van fiókja",
+        "existing_subject": "Már van fiókod",
         "existing_text": ("Valaki ezzel a címmel próbált regisztrálni, de ehhez már tartozik "
-                          "{brand}-fiók. Itt jelentkezhet be:"),
-        "existing_forgot_text": ("Elfelejtette jelszavát? Válasszon újat (a link egyszer használható, és "
+                          "{brand}-fiók. Itt jelentkezhetsz be:"),
+        "existing_forgot_text": ("Elfelejtetted a jelszavadat? Válassz újat (a link egyszer használható, és "
                                  "{lasts} múlva lejár):"),
-        "existing_not_you": "Ha nem Ön volt, hagyja figyelmen kívül ezt az e-mailt. Semmi sem változott.",
-        "existing_preview": "Ehhez a címhez már tartozik {brand}-fiók. Jelentkezzen be.",
+        "existing_not_you": "Ha nem te voltál, hagyd figyelmen kívül ezt az e-mailt. Semmi sem változott.",
+        "existing_preview": "Ehhez a címhez már tartozik {brand}-fiók. Jelentkezz be.",
         "existing_body": ("Valaki ezzel a címmel próbált regisztrálni, de ehhez már tartozik "
-                          "{brand}-fiók. Jelentkezzen be jelszavával:"),
+                          "{brand}-fiók. Jelentkezz be a jelszavaddal:"),
         "existing_button": "Bejelentkezés",
-        "existing_forgot": 'Elfelejtette jelszavát? <a href="{reset}">Válasszon újat</a>.',
+        "existing_forgot": 'Elfelejtetted a jelszavadat? <a href="{reset}">Válassz újat</a>.',
         "existing_small": ("A jelszóhoz tartozó link egyszer használható, és {lasts} múlva lejár. Ha nem "
-                           "Ön volt, hagyja figyelmen kívül ezt az e-mailt: semmi sem változott."),
+                           "te voltál, hagyd figyelmen kívül ezt az e-mailt: semmi sem változott."),
     },
 }
 
