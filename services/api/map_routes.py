@@ -11,7 +11,7 @@ import uuid as _uuid
 from datetime import datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from pymongo.database import Database
@@ -22,9 +22,11 @@ from libs.corpus.freshness import platform_windows
 from libs.corpus.geo import CONTINENTS, countries_in
 from libs.db import get, now
 from libs.db.models import CorpusJob, CountedMap, User
+from libs.matching import green_words, with_words
 from libs.membership import jobs_as_of
 from libs.settings import PLATFORM_TICK_MIN
 from libs.tenant.filters import UserFilters, candidate_conditions
+from libs.tenant.repository import TenantRepository
 from services.api.dashboard_routes import bookmarked
 from services.api.deps import current_user, get_db
 
@@ -87,13 +89,24 @@ class MapJobs(BaseModel):
     waiting: int
 
 
-def _open(db: Database, q: str | None) -> list[dict]:
+def narrowed(request: Request, q: str | None = Query(None, max_length=100), remote: bool = False,
+             mine: bool = False, db: Database = Depends(get_db)) -> list[dict]:
+    """What the map is narrowed to, each a condition, none by default: every job coming in (owner, 2026-12-07:
+    "by default it just shows the corpus without the users filters so they can see all the jobs incoming"). A
+    search, every one of its words in a title; remote only; and one of the person's own words
+    (`libs.matching.with_words`), for somebody signed in."""
+    words = (q or "").split()[:SEARCH_WORDS]
+    theirs = green_words(TenantRepository(db).get_config(current_user(request, db))) if mine else None
+    return [*({"title": {"$regex": re.escape(word), "$options": "i"}} for word in words),
+            *([{"is_remote": True}] if remote else []),
+            *([with_words(db, theirs)] if theirs is not None else [])]
+
+
+def _open(db: Database, narrow: list[dict]) -> list[dict]:
     """The jobs the map shows, as conditions: those a Jobs page can show anybody, read by its own rule with
     nobody's own filters (`candidate_conditions`: open, read, in the shelf life, not one somebody added for
-    themselves), with every one of these words in their title."""
-    shown = candidate_conditions(UserFilters(max_age_hours=platform_windows(db).max_age_hours))
-    words = (q or "").split()[:SEARCH_WORDS]
-    return [*shown, *({"title": {"$regex": re.escape(word), "$options": "i"}} for word in words)]
+    themselves), narrowed as asked (`narrowed`)."""
+    return [*candidate_conditions(UserFilters(max_age_hours=platform_windows(db).max_age_hours)), *narrow]
 
 
 def _count(db: Database, shown: list[dict]) -> tuple[dict[str, int], list[list[float]]]:
@@ -114,7 +127,7 @@ def _counted(db: Database) -> CountedMap:
     """Every job the map shows without a search, counted at most a harvest run ago (`CountedMap`)."""
     kept = get(db, CountedMap, "all")
     if kept is None or now() - kept.counted_at > timedelta(minutes=PLATFORM_TICK_MIN):
-        countries, spots = _count(db, _open(db, None))
+        countries, spots = _count(db, _open(db, []))
         kept = CountedMap(id="all", counted_at=now(), countries=countries, spots=spots)
         db[CountedMap.COLLECTION].replace_one({"_id": kept.id}, kept.to_doc(), upsert=True)
     return kept
@@ -145,10 +158,10 @@ def world() -> FileResponse:
 
 
 @router.get("/map", response_model=MapView)
-def live_map(q: str | None = Query(None, max_length=100), db: Database = Depends(get_db)) -> MapView:
-    """Every job a Jobs page can show with these words in its title, by country and town, and the newest."""
-    shown = _open(db, q)
-    if q:
+def live_map(narrow: list[dict] = Depends(narrowed), db: Database = Depends(get_db)) -> MapView:
+    """Every job a Jobs page can show, narrowed as asked (`narrowed`), by country and town, and the newest."""
+    shown = _open(db, narrow)
+    if narrow:
         countries, spots = _count(db, shown)
     else:
         kept = _counted(db)
@@ -158,22 +171,21 @@ def live_map(q: str | None = Query(None, max_length=100), db: Database = Depends
 
 
 @router.get("/map/pings", response_model=Pings)
-def pings(since: datetime, q: str | None = Query(None, max_length=100),
-          db: Database = Depends(get_db)) -> Pings:
+def pings(since: datetime, narrow: list[dict] = Depends(narrowed), db: Database = Depends(get_db)) -> Pings:
     """The jobs read since the last look, the newest `PINGS` of them, oldest first."""
     as_of = now()
-    return Pings(as_of=as_of, pings=_newest(db, _open(db, q), since))
+    return Pings(as_of=as_of, pings=_newest(db, _open(db, narrow), since))
 
 
 @router.get("/map/jobs", response_model=MapJobs)
-def map_jobs(q: str | None = Query(None, max_length=100),
+def map_jobs(narrow: list[dict] = Depends(narrowed),
              continent: Literal[tuple(CONTINENTS)] | None = None,
              country: str | None = Query(None, pattern=r"^[A-Z]{2}$"),
              db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(current_user)) -> MapJobs:
-    """The newest jobs of a country or a continent with these words in their title, as the person's plan shows
-    them: a member's are every one the map shows, a waiting account's the newest it can see (`jobs_as_of`),
-    with how many wait for it."""
-    shown = _open(db, q)
+    """The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan
+    shows them: a member's are every one the map shows, a waiting account's the newest it can see
+    (`jobs_as_of`), with how many wait for it."""
+    shown = _open(db, narrow)
     if country or continent:
         shown.append({"country": country or {"$in": countries_in([continent])}})
     waiting = 0

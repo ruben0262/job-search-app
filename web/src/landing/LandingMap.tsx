@@ -18,9 +18,11 @@ import { useWorld } from "../map/world";
 import "../map/map.css";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
-/** How often a light lands on the risen map, in ms. As many as three are named at once (`IntelMap`'s `NAMED`), a name
- * stays 4.2 s: the rest land as lights. */
+/** How often a light is tried on the risen map, in ms, and as many as `NAMED` at once, each with its name for 4.2 s:
+ * one lands only where its name has room, and a light is never without one (owner, 2026-12-07: "we should have dots
+ * with jobs appearing that's it"). */
 const PULSE = 600;
+const NAMED = 5;
 
 /** Whether the page has opened and the browser is idle: at the latest `IDLE` ms on, and where a browser cannot say
  * (Safari), that long. */
@@ -55,7 +57,7 @@ export default function LandingMap() {
   useEffect(() => {
     if (!awake || !risen) return;
     const titles = t.landing.map.titles;
-    const pulse = window.setInterval(() => map.current?.pulse(titles[Math.floor(Math.random() * titles.length)]),
+    const pulse = window.setInterval(() => map.current?.pulse(titles[Math.floor(Math.random() * titles.length)]!),
                                      PULSE);
     return () => clearInterval(pulse);
   }, [awake, risen]);
@@ -97,7 +99,7 @@ export default function LandingMap() {
       <div className="lp-board" aria-hidden="true">
         {world ? (
           <IntelMap world={world} view={null} aim={europe?.box ?? [0, 0, world.width, world.height]}
-                    continent={europe?.id} awake={awake} named={risen} handle={map} />
+                    continent={europe?.id} awake={awake} named={risen ? NAMED : 0} handle={map} />
         ) : null}
       </div>
       <div className="lp-map-stage">

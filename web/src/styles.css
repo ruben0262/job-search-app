@@ -5410,6 +5410,15 @@ input[type="checkbox"]:disabled {
   line-height: 1.6;
 }
 
+/* "Show all": under the questions, and the space after them after it. */
+.answers:has(+ .answers-more) {
+  margin-bottom: 0.75rem;
+}
+
+.answers-more {
+  margin-bottom: 1.75rem;
+}
+
 /* Writing to a person: a card of its own, lit at its top edge in the purple, its icon, its title and the line
    that says who reads it; once sent, a tick, where the reply goes and the reference. */
 .contact {

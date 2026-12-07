@@ -172,7 +172,18 @@ export const en = {
     whereOnMap: "Where on the map",
     world: "World",
     theWorld: "The world",
-    hint: "Tap a place on the map to see its jobs.",
+    // What a tap on the map does from here, under the place's name.
+    hints: { world: "Tap a continent to see its jobs.", continent: "Tap a country to see its jobs.",
+             country: "Tap the sea to go back out." },
+    pickContinent: "Pick a continent",
+    pickCountry: "Pick a country",
+    // The map's filters: none on is every job coming in.
+    only: "Only show",
+    onlyHint: "Both off: every job coming in.",
+    mine: "Jobs with my words",
+    mineHint: "The words from My search.",
+    mineChip: "My words",
+    remote: "Remote jobs",
     waiting: (n: string) => `${n} newer jobs here are for members now.`,
     noneFor: (q: string) => `No "${q}" jobs here yet.`,
     none: "No jobs here yet.",
@@ -597,34 +608,75 @@ export const en = {
   help: {
     title: "Help and support",
     lede: "The quick answers first. If yours is not here, write to us and a person replies.",
+    // The questions people ask first, first: the rest behind "Show all" (`help.tsx`'s `FIRST`). Each answer says
+    // only what the site does: a plan's gifts are `libs.membership.PLANS`, and nobody applies through the site
+    // (owner, 2026-11-06).
     answers: [
+      ["Why is my Jobs page empty?",
+       "Your Jobs page shows the jobs that have one of your green words, in the countries and languages you picked "
+       + "in My search. Few or none? Add more words, or more countries. On Free and Starter, new jobs reach you "
+       + "later than they reach members, so your page fills up more slowly."],
       ["How are my jobs chosen?",
        "A job shows up when one of your green words is in it, and none of your red words is in its title or "
        + "company. It also has to be in a place, language and way of working you picked. You can change all of them "
        + "in My search."],
+      ["Can I apply to jobs here?",
+       "No, you apply on the job's own site, and we make that quick. Tap “Apply on …” under the job: it opens on "
+       + "the site it was posted on, and you apply there. Then tap “I applied”."],
       ["How do I make a CV or a cover letter?",
        "CVs and cover letters come with a membership. Link your own AI account in Settings: sign in to Claude or "
        + "ChatGPT, or add an API key. Upload your CV in My documents, and a cover letter for cover letters. Then tap "
        + "“Make my CV” or “Make my cover letter” under any job. It is written with that account and downloads as a "
        + "PDF. If something is missing, the button tells you what."],
-      ["Can I apply to jobs here?",
-       "No, you apply on the job's own site, and we make that quick. Tap “Apply on …” under the job: it opens on "
-       + "the site it was posted on, and you apply there. Then tap “I applied”."],
       ["How do I get new jobs on my phone?",
        "Alerts come with a paid plan. On the Alerts page, make an alert for the words, companies or places you "
        + "want, then turn on notifications on this phone or connect Telegram. An alert can also send one email each "
        + "morning. All are optional, and your Jobs page fills up either way. On a phone, tap “Get the app” first: on "
        + "an iPhone, notifications only arrive through the app."],
+      ["What do I get on each plan?",
+       "Free shows you the jobs for your words. Starter adds alerts and a match score on each job. Member adds a CV "
+       + "and a cover letter made for each job. Free and Starter see new jobs later than members, who see each one "
+       + "right away. Tap “Become a member” to see the prices."],
+      ["How do I cancel my membership?",
+       "Go to Settings and tap “Manage membership”. Stripe, who takes the payments, opens, and you cancel there. "
+       + "You keep your membership until the end of the time you paid for, and you are not charged again."],
+      ["Do I need my own AI account?",
+       "Only for CVs and cover letters. They are written by your own Claude or ChatGPT account: link it in Settings, "
+       + "by signing in or with an API key. Each one uses a little of that account, as if you had asked it "
+       + "yourself. Everything else works without one."],
+      ["How do I save a job for later?",
+       "Tap the bookmark at the top of the job. It is kept in Saved, in the menu. Tap the bookmark again to take it "
+       + "out."],
       ["How do I stop seeing a job?",
        "Tap “Skip”. It leaves your Jobs page and does not come back, even after a refresh. Tapped it by mistake? Tap "
        + "“Undo” on the line it leaves behind."],
       ["Where are the jobs I applied to?",
        "Tap “I applied” on a job. It leaves your Jobs page and is kept in Applied, even after it stops matching "
        + "your search."],
+      ["Why did a job disappear?",
+       "A job leaves your Jobs page when the site that posted it takes it down, when it gets old, or when it no "
+       + "longer matches your search. A job you skipped is gone for good, and a job you applied to moves to "
+       + "Applied."],
+      ["Where do the jobs come from?",
+       "From LinkedIn, job boards and companies' own career pages, which we read again and again all day. Each job "
+       + "links to the site it came from, and you apply there."],
+      ["How do I use the map?",
+       "The map shows every job coming in, where it is. Tap a continent to see its jobs, then a country. Tap the "
+       + "sea to go back out. Filters keeps only the jobs with your words, or remote jobs."],
+      ["What is the match score?",
+       "A number out of 10 on each job: how well it fits the CV you uploaded. It comes with Starter and Member, once "
+       + "your CV is in My documents. Filters on your Jobs page can hide the jobs under a score."],
+      ["How do I change the language?",
+       "Go to Settings and pick one from the list. The front page has the same list at the top."],
       ["I forgot my password.",
        "Sign out, then tap “Forgot your password?” on the sign-in page. We email you a link to set a new one."],
+      ["How do I delete my account?",
+       "Go to Settings, tap “Delete my account” and type your password. Your documents, words and keys are erased. "
+       + "Your membership ends at once and is not charged again. This cannot be undone."],
     ] as [question: string, answer: string][],
     quick: "Quick answers",
+    all: (n: number) => `Show all ${n} questions`,
+    fewer: "Show fewer questions",
     smallPrint: "The small print",
     team: "Talk to the team",
     teamLede: "Your members' chat with the people who build Mahoraga.",

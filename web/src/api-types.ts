@@ -1742,7 +1742,7 @@ export interface paths {
         };
         /**
          * Live Map
-         * @description Every job a Jobs page can show with these words in its title, by country and town, and the newest.
+         * @description Every job a Jobs page can show, narrowed as asked (`narrowed`), by country and town, and the newest.
          */
         get: operations["live_map_map_get"];
         put?: never;
@@ -1762,9 +1762,9 @@ export interface paths {
         };
         /**
          * Map Jobs
-         * @description The newest jobs of a country or a continent with these words in their title, as the person's plan shows
-         *     them: a member's are every one the map shows, a waiting account's the newest it can see (`jobs_as_of`),
-         *     with how many wait for it.
+         * @description The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan
+         *     shows them: a member's are every one the map shows, a waiting account's the newest it can see
+         *     (`jobs_as_of`), with how many wait for it.
          */
         get: operations["map_jobs_map_jobs_get"];
         put?: never;
@@ -7805,6 +7805,8 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
+                remote?: boolean;
+                mine?: boolean;
             };
             header?: never;
             path?: never;
@@ -7835,9 +7837,11 @@ export interface operations {
     map_jobs_map_jobs_get: {
         parameters: {
             query?: {
-                q?: string | null;
                 continent?: ("EU" | "AS" | "AF" | "NA" | "SA" | "OC" | "AN") | null;
                 country?: string | null;
+                q?: string | null;
+                remote?: boolean;
+                mine?: boolean;
             };
             header?: never;
             path?: never;
@@ -7870,6 +7874,8 @@ export interface operations {
             query: {
                 since: string;
                 q?: string | null;
+                remote?: boolean;
+                mine?: boolean;
             };
             header?: never;
             path?: never;

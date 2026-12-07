@@ -1,12 +1,18 @@
 /** The map (owner, 2026-12-05: "a world map, where we can select continents and countries too by hovering, and
  * we can see where all the jobs are listed around the world ... a digital intel board where we can constantly see
- * jobs moving and being plotted"; that evening, every job a Jobs page can show, each at its town). A laptop's and a tablet's is the whole page, with the search, the live
- * count, the pipeline and the place's jobs floating over the map; a phone's is the map on top and the list
- * under it (owner, the same day). A tap goes in a level, the world to a continent to a country, and a tap on the
- * sea or the crumbs comes back out. The list follows the person's plan, as their Jobs page does. */
+ * jobs moving and being plotted"; that evening, every job a Jobs page can show, each at its town). A laptop's and
+ * a tablet's is the whole page, with the search, the live count, the pipeline and the place's jobs floating over
+ * the map; a phone's is the map on top and the list under it (owner, the same day). It opens on the world, and a
+ * tap goes in a level, to a continent and then a country, the list following (owner, 2026-12-07: "a top down on
+ * the jobs ... where we select continents first, and then those jobs appear, and then select countries after");
+ * the places a tap goes into pulse round their edges as a level is shown, and are offered by name beside the
+ * list too. A tap on the sea or the crumbs comes back out. Narrowed as a Jobs page is, behind one button, to the
+ * person's own words or remote jobs, and by default to nothing: every job coming in. The list follows the
+ * person's plan, as their Jobs page does. */
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { api, type Schema } from "../api";
+import { FilterSheet, Finder, FiltersOn, showing } from "../finder";
 import { count, t } from "../i18n";
 import { JobView } from "../jobview";
 import { Credit, IntelMap, called, type Inset, type MapHandle } from "../map/IntelMap";
@@ -24,8 +30,9 @@ type MapJob = Schema<"MapJob">;
 /** Where the map is: a continent or a country, apart (Asia and American Samoa are both "AS"), or the world. */
 type Place = { kind: "continent" | "country"; code: string } | null;
 
-/** Where most of the jobs are, for now: the map opens there. */
-const HOME: Place = { kind: "continent", code: "EU" };
+/** What the map is narrowed to beside a search (`map_routes.narrowed`), none by default. */
+type Narrow = { mine: boolean; remote: boolean };
+const WIDE: Narrow = { mine: false, remote: false };
 
 /** Whether the tab is the one on the screen: a hidden one asks for nothing and draws nothing. */
 function useShown(): boolean {
@@ -81,6 +88,37 @@ function where(world: World, place: Place): { name: string; box: Box; up: Place;
   return { name: t.map.theWorld, box: [0, 0, world.width, world.height], up: null };
 }
 
+/** The places a tap goes into from here, by name, the most jobs first, and the one picked: from the world, the
+ * continents with jobs; from a continent or a country, the continent's countries with jobs. */
+function PlacePick({ world, counts, place, onPlace }: {
+  world: World;
+  counts: Record<string, number>;
+  place: Place;
+  onPlace: (place: Place) => void;
+}) {
+  const continent = place && (place.kind === "continent" ? place.code
+    : world.countries.find((each) => each.id === place.code)?.continent);
+  const jobs = new Map<string, number>();
+  for (const each of world.countries) {
+    const key = continent ? (each.continent === continent ? each.id : null) : each.continent;
+    if (key && counts[each.id]) jobs.set(key, (jobs.get(key) ?? 0) + counts[each.id]!);
+  }
+  const named = (code: string) => (continent ? world.countries.find((each) => each.id === code)
+    : world.continents.find((each) => each.id === code))?.name ?? code;
+  const offered = [...jobs].sort((a, b) => b[1] - a[1]);
+  if (!offered.length) return null;
+  const label = continent ? t.map.pickCountry : t.map.pickContinent;
+  return (
+    <label className="map-pick">
+      <select value={place?.kind === "country" ? place.code : ""} aria-label={label}
+              onChange={(event) => onPlace({ kind: continent ? "country" : "continent", code: event.target.value })}>
+        <option value="" disabled>{label}</option>
+        {offered.map(([code, n]) => <option key={code} value={code}>{named(code)} · {count(n)}</option>)}
+      </select>
+    </label>
+  );
+}
+
 /** The live count, and the time, ticking. */
 function Clock() {
   const [now, setNow] = useState(() => new Date());
@@ -123,12 +161,17 @@ export function MapPage({ starter }: { starter: boolean }) {
   const pipe = useRef<PipeHandle>(null);
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
-  const [place, setPlace] = useState<Place>(HOME);
+  const [narrow, setNarrow] = useState<Narrow>(WIDE);
+  const [filtering, setFiltering] = useState(false);
+  const [place, setPlace] = useState<Place>(null);
   const [jobs, setJobs] = useState<MapJobs | null>(null);
   const [open, setOpen] = useState<MapJob | null>(null);
   const [log, setLog] = useState<Ping[]>([]);
   const now = useNow();
-  const { view, asking } = useLive(q, shown, (ping) => pipe.current?.add(ping));
+  // The question every part of the map asks: the search and the filters on.
+  const asked = new URLSearchParams({ ...(q ? { q } : {}), ...(narrow.mine ? { mine: "true" } : {}),
+                                      ...(narrow.remote ? { remote: "true" } : {}) }).toString();
+  const { view, asking } = useLive(asked, shown, (ping) => pipe.current?.add(ping));
 
   // What is typed is asked for once they stop typing.
   useEffect(() => {
@@ -138,13 +181,13 @@ export function MapPage({ starter }: { starter: boolean }) {
 
   useEffect(() => {
     let live = true;
-    const asked = new URLSearchParams(q ? { q } : {});
-    if (place) asked.set(place.kind, place.code);
-    api.get<MapJobs>(`/map/jobs?${asked}`).then((read) => live && setJobs(read), () => live && setJobs(null));
+    const here = new URLSearchParams(asked);
+    if (place) here.set(place.kind, place.code);
+    api.get<MapJobs>(`/map/jobs?${here}`).then((read) => live && setJobs(read), () => live && setJobs(null));
     return () => {
       live = false;
     };
-  }, [q, place]);
+  }, [asked, place]);
 
   const here = world ? where(world, place) : null;
   const counts = view?.countries ?? {};
@@ -159,12 +202,17 @@ export function MapPage({ starter }: { starter: boolean }) {
     else setPlace(here?.up ?? null);
   };
   const continent = place?.kind === "country" ? here?.up : place;
+  const set = (change: Partial<Narrow>) => setNarrow((now) => ({ ...now, ...change }));
+  const on: [string, Partial<Narrow>][] = [
+    ...(narrow.mine ? [[t.map.mineChip, { mine: false }] as [string, Partial<Narrow>]] : []),
+    ...(narrow.remote ? [[t.finder.remoteOnly, { remote: false }] as [string, Partial<Narrow>]] : []),
+  ];
 
   return (
     <div className="map-page" ref={page}>
       <div className="map-board">
         {world && here ? (
-          <IntelMap world={world} view={view} aim={here.box} inset={inset} awake={shown} named handle={map}
+          <IntelMap world={world} view={view} aim={here.box} inset={inset} awake={shown} named={3} handle={map}
                     country={here.country?.id ?? null} continent={continent?.code ?? null} onPick={pick} />
         ) : null}
         <div className="map-hud" data-panel>
@@ -189,8 +237,9 @@ export function MapPage({ starter }: { starter: boolean }) {
       </div>
 
       <section className="map-find" data-panel aria-label={t.map.find}>
-        <input type="search" value={typed} onChange={(event) => setTyped(event.target.value)}
-               placeholder={t.map.searchTitles} aria-label={t.map.searchTitles} enterKeyHint="search" />
+        <Finder query={typed} onQuery={setTyped} label={t.map.searchTitles} on={on.length}
+                onOpen={() => setFiltering(true)} />
+        <FiltersOn on={on} set={set} clear={() => setNarrow(WIDE)} />
         <nav className="map-crumbs" aria-label={t.map.whereOnMap}>
           <button type="button" aria-current={!place ? "location" : undefined} onClick={() => setPlace(null)}>
             {t.map.world}
@@ -210,7 +259,8 @@ export function MapPage({ starter }: { starter: boolean }) {
           {/* Keyed by the place, so its name comes in again, glitching, at each new one. */}
           <h2 key={here?.name} id="map-place">{here?.name ?? t.map.theWorld}</h2>
           <p><strong>{jobsHere === null ? "—" : count(jobsHere)}</strong> {asking ? t.map.searching : t.map.jobs}</p>
-          <p className="map-hint">{t.map.hint}</p>
+          {world ? <PlacePick world={world} counts={counts} place={place} onPlace={setPlace} /> : null}
+          <p className="map-hint">{t.map.hints[here?.country ? "country" : place ? "continent" : "world"]}</p>
         </header>
         {jobs?.waiting ? (
           <MemberLock starter={starter}>{t.map.waiting(count(jobs.waiting))}</MemberLock>
@@ -231,6 +281,24 @@ export function MapPage({ starter }: { starter: boolean }) {
         </ol>
       </section>
       {open ? <Opened job={open} onClose={() => setOpen(null)} /> : null}
+      {filtering ? (
+        <FilterSheet on={on.length > 0} clear={() => setNarrow(WIDE)} showing={showing(asking, jobsHere ?? 0)}
+                     onClose={() => setFiltering(false)}>
+          <section className="filter-group">
+            <h3>{t.map.only}</h3>
+            <p className="filter-hint">{t.map.onlyHint}</p>
+            <label className="pick">
+              <input type="checkbox" role="switch" checked={narrow.mine} onChange={() => set({ mine: !narrow.mine })} />
+              <span>{t.map.mine}<span className="pick-hint">{t.map.mineHint}</span></span>
+            </label>
+            <label className="pick">
+              <input type="checkbox" role="switch" checked={narrow.remote}
+                     onChange={() => set({ remote: !narrow.remote })} />
+              <span>{t.map.remote}</span>
+            </label>
+          </section>
+        </FilterSheet>
+      ) : null}
     </div>
   );
 }

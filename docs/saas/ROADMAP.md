@@ -4266,6 +4266,13 @@ work, or opening and closing sessions faster, would help):
       2,385 name no country ("Remote", "Europe", "2 Locations"). A county's middle as its light was not done: it is
       not where the job is.
     - **About 7 jobs in 43,429 placed wrongly** by the towns of 1,000 ("Lucerne" in the US, "Middle East - Doha").
+    - **Then, 2026-12-07** (owner: "users probably can't percieve or know its interactable ... a top down on the
+      jobs ... like the jobs page where we add the filters too"; CHANGELOG): the app's map opens on the world, the
+      places a tap goes into pulse round their edges and are offered by name beside the list, and Filters narrows
+      it to the person's own words or remote jobs, none by default. Open: **Job sites and "Posted"** are the Jobs
+      page's filters the map does not have (each a count of every open job by site or time, at each change);
+      **a word just added** is looked for in titles alone on the map until the harvest has searched the postings'
+      text for it (`libs.corpus.terms.catch_up`, a stretch each run).
 
 65. **The site in other languages** (owner, 2026-12-05: "first hungarian ... Then do the same for german ... formal,
     cleint quotes should be translated too, the offer should be translated too"; "go with your recommendations,
@@ -4284,7 +4291,9 @@ work, or opening and closing sessions faster, would help):
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
       (`CARDS_OFF` and `_one_line_each`, walked on `/de` as they are on `/hu`).
     - **A native reader for each language before it goes live**, every page and the phone's own menu names quoted
-      in the install steps. Nothing in the suite can say a sentence reads well.
+      in the install steps. Nothing in the suite can say a sentence reads well. Since 2026-12-07 also: the eleven
+      new Help answers ("Üres Állások oldal" to "Fiókod törlése"), the map's hints, its place picker and its
+      filters ("A kulcsszavaimmal", "Távmunkás állások").
     - **The legal pages in Hungarian (and German)**: a legal translator's, and the owner's to commission. Until
       then they are English with a line saying so, and the sign-up box says so too.
     - **Before deploying**: the live pricing cards' words are the code's from then on (Admin's saved `name`,

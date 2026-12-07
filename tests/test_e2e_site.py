@@ -1396,6 +1396,11 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         _help_with_the_members_chat(page)
         page.get_by_text("How are my jobs chosen?").click()
         expect(page.get_by_text("A job shows up when one of your green words is in it")).to_be_visible()
+        # The rest of the questions a tap away (owner, 2026-12-07: "collapse them and offer an extension").
+        questions = page.locator(".answers details")
+        first = questions.count()
+        page.get_by_role("button", name=re.compile("^Show all")).click()
+        expect(questions).not_to_have_count(first)
         page.get_by_label("Subject").fill("My CV shows the wrong city")
         page.get_by_label("Message").fill("It says Berlin, but I moved to Paris last month.")
         page.get_by_role("button", name="Send message").click()
@@ -4158,12 +4163,31 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
         browser.close()
 
 
-def test_the_map_draws_every_job_and_lists_a_places(site, capsys):
-    """The map (owner, 2026-12-05): the world drawn from its outlines, every job counted, Europe's
-    listed beside it as the map opens, a search narrowing them, a job opened with its way to apply, and the
-    crumbs out to the whole world. Drawn, with nothing on it moving, it asks the browser for no more frames:
-    it drew every frame whatever, most of a phone's main thread (2026-12-06)."""
+def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and_its_filters_narrow_it(
+        site, db, capsys):
+    """The map (owner, 2026-12-05): the world drawn from its outlines, every job counted and listed as it
+    opens, and a tap in to a continent and then a country, the list following (owner, 2026-12-07: "where we
+    select continents first, and then those jobs appear, and then select countries after"), the places a tap
+    goes into lit round their edges ("users probably can't percieve or know its interactable"); a search
+    narrowing them, a job opened with its way to apply, the person's own words narrowing it and taken off
+    again ("by default it just shows the corpus"), and the crumbs out to the whole world. Drawn, with nothing
+    on it moving, it asks the browser for no more frames: it drew every frame whatever, most of a phone's main
+    thread (2026-12-06)."""
+    from libs.db import insert, now
+    from libs.db.models import CorpusJob
+
     base, _, _ = site
+    for title, country, city in (("Welder", "FR", "Paris"), ("Night Nurse", "US", "New York")):
+        insert(db, CorpusJob(url=f"https://jobs.example.com/{uuid.uuid4()}", source="test", title=title,
+                             company="Acme", country=country, city=city, language="en", first_seen_at=now(),
+                             described_at=now(), description=f"{title}."))
+    drawn = """(selector) => {
+        const map = document.querySelector(selector);
+        if (!map?.width) return false;
+        const pixels = map.getContext("2d").getImageData(0, 0, map.width, map.height).data;
+        for (let at = 3; at < pixels.length; at += 4) if (pixels[at]) return true;
+        return false;
+    }"""
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)
         page.add_init_script("""{
@@ -4177,29 +4201,41 @@ def test_the_map_draws_every_job_and_lists_a_places(site, capsys):
             window.cancelAnimationFrame = (id) => { waiting.delete(id); drop(id); };
         }""")
         page.goto(f"{base}/map")
-        europe = page.get_by_role("region", name="Europe")
-        listed = europe.locator(".map-job strong")
-        expect(listed).to_have_count(len(TITLES))
-        expect(page.locator(".map-total strong")).to_have_text(str(len(TITLES)))
-        # The outlines came as the map's data, not as the page, and were drawn.
-        page.wait_for_function("""() => {
-            const map = document.querySelector(".intel-map canvas");
-            if (!map?.width) return false;
-            const pixels = map.getContext("2d").getImageData(0, 0, map.width, map.height).data;
-            for (let at = 3; at < pixels.length; at += 4) if (pixels[at]) return true;
-            return false;
-        }""")
+        world = page.get_by_role("region", name="The world")
+        expect(world.locator(".map-job")).to_have_count(len(TITLES) + 2)
+        expect(page.locator(".map-total strong")).to_have_text(str(len(TITLES) + 2))
+        # The outlines came as the map's data, not as the page, and were drawn; the continents with jobs lit.
+        page.wait_for_function(drawn, arg=".intel-map canvas")
+        page.wait_for_function(drawn, arg=".intel-map .map-edges")
         page.wait_for_function("() => window.__waiting.size === 0", polling=100, timeout=5000)
+
+        page.get_by_label("Pick a continent").select_option("EU")
+        expect(page.get_by_role("region", name="Europe").locator(".map-job")).to_have_count(len(TITLES) + 1)
+        page.get_by_label("Pick a country").select_option("DE")
+        germany = page.get_by_role("region", name="Germany")
+        listed = germany.locator(".map-job strong")
+        expect(listed).to_have_count(len(TITLES))
 
         page.get_by_label("Search job titles").fill("nurse")
         expect(listed).to_have_text(["Registered Nurse"])
-        europe.get_by_role("button", name=re.compile("^Registered Nurse")).click()
+        germany.get_by_role("button", name=re.compile("^Registered Nurse")).click()
         apply = page.get_by_role("link", name=re.compile("^Apply on"))
         expect(apply).to_have_attribute("href", re.compile("/2$"))
         page.keyboard.press("Escape")
+        page.get_by_label("Search job titles").fill("")
+
+        # Their own words: the two backend jobs their CV's title found, and every job again once taken off.
+        expect(listed).to_have_count(len(TITLES))
+        page.get_by_role("button", name="Filters").click()
+        page.get_by_role("switch", name=re.compile("^Jobs with my words")).check()
+        page.keyboard.press("Escape")
+        expect(listed).to_have_count(2)
+        assert sorted(listed.all_inner_texts()) == ["Backend Engineer", "Senior Backend Engineer"]
+        page.get_by_role("button", name=re.compile("^Take off")).click()
+        expect(listed).to_have_count(len(TITLES))
 
         page.get_by_role("button", name="World").click()
-        expect(page.get_by_role("region", name="The world").locator(".map-job")).to_have_count(1)
+        expect(world.locator(".map-job")).to_have_count(len(TITLES) + 2)
         browser.close()
 
 
@@ -4238,7 +4274,9 @@ def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_f
     never sent it. Its map is a picture (owner, 2026-12-06: "not including the backend jobs being displayed"):
     drawn from the outlines, it asks for no job and no count, which it did for every visitor. Risen, lights
     land on it named by a job anybody might do (owner, 2026-12-07: "we see the actual job title as well, just
-    a general title is enough"), still asking for none."""
+    a general title is enough"), still asking for none. Every light with its title, gone with it: a light
+    landed with none, or a title stayed on after its light had gone (owner, 2026-12-07: "we should have dots
+    with jobs appearing that's it")."""
     base, _, _ = site
 
     def scripts(page) -> list[str]:
@@ -4266,8 +4304,32 @@ def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_f
         assert "/map/world" in asked, "the premise: the map's outlines were asked for"
         visitor.evaluate("scrollTo(0, document.getElementById('map').offsetTop + innerHeight * 0.9)")
         expect(visitor.locator(".lp-board .map-words span").first).not_to_be_empty()
+        visitor.wait_for_function(LIGHTS, timeout=15_000)
+        assert visitor.evaluate("window.lights") == {"landed": 4, "bare": 0, "orphaned": 0}
         assert not {"/map", "/map/pings"} & set(asked)
         browser.close()
+
+
+# The landing map's lights watched until four have landed and one of them has gone: one with no title as it
+# lands (`bare`), or a title still showing once its light has gone out (`orphaned`).
+LIGHTS = """() => {
+  const seen = (window.lights ??= {landed: 0, bare: 0, orphaned: 0});
+  const shown = (element) => +getComputedStyle(element).opacity;
+  for (const light of document.querySelectorAll('.lp-board .map-new.on')) {
+    const words = light.querySelector('.map-words');
+    if (!light.dataset.seen && seen.landed < 4) {
+      light.dataset.seen = 'yes';
+      seen.landed++;
+      if (!words) seen.bare++;
+    }
+    const out = words && shown(words) > 0.5 && shown(light.querySelector('b')) < 0.1;
+    if (light.dataset.seen === 'yes' && out) {
+      light.dataset.seen = 'orphaned';
+      seen.orphaned++;
+    }
+  }
+  return seen.landed === 4 && document.querySelectorAll('.lp-board .map-new[data-seen]').length < 4;
+}"""
 
 
 def test_more_saved_jobs_than_a_page_say_how_many_and_show_more_brings_the_rest(site, db, capsys):

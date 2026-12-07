@@ -13,6 +13,10 @@ import { Error, Field, useAction } from "./ui";
 
 type Receipt = Schema<"ContactReceipt">;
 
+/** The questions shown before "Show all": the ones people ask first, which the dictionaries put first (owner,
+ * 2026-12-07: "if the FAQs become long we can collapse them and offer an extension"). */
+const FIRST = 6;
+
 /** The page: the answers beside the ways to a person on a laptop, one under the other on a phone. */
 export function HelpPage() {
   return (
@@ -41,21 +45,26 @@ function HelpAndContact() {
   });
   const ready = subject.trim().length >= 3 && message.trim().length >= 10;
   const said = t.help;
+  const [all, setAll] = useState(false);
 
   return (
     <div className="help-page">
       <section className="help-answers" aria-labelledby="quick-answers">
         <h2 id="quick-answers" className="help-head">{said.quick}</h2>
-        {/* What a plan gives is `libs.membership.PLANS`, said as the cards say it; and nobody applies through
-            the site (owner, 2026-11-06), said where people look first. */}
-        <div className="answers">
-          {said.answers.map(([question, answer]) => (
+        <div className="answers" id="answers">
+          {(all ? said.answers : said.answers.slice(0, FIRST)).map(([question, answer]) => (
             <details key={question}>
               <summary>{question}</summary>
               <p>{answer}</p>
             </details>
           ))}
         </div>
+        {said.answers.length > FIRST ? (
+          <button type="button" className="secondary small answers-more" aria-expanded={all} aria-controls="answers"
+                  onClick={() => setAll(!all)}>
+            {all ? said.fewer : said.all(said.answers.length)}
+          </button>
+        ) : null}
         {/* The legal pages, as rows (2026-12-04): they were a line of links at the end of Settings. */}
         <h2 className="help-head">{said.smallPrint}</h2>
         <div className="more-group">

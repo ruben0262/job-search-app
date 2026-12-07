@@ -12360,7 +12360,7 @@
     },
     "/map": {
       "get": {
-        "description": "Every job a Jobs page can show with these words in its title, by country and town, and the newest.",
+        "description": "Every job a Jobs page can show, narrowed as asked (`narrowed`), by country and town, and the newest.",
         "operationId": "live_map_map_get",
         "parameters": [
           {
@@ -12378,6 +12378,26 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "remote",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Remote",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
             }
           }
         ],
@@ -12411,26 +12431,9 @@
     },
     "/map/jobs": {
       "get": {
-        "description": "The newest jobs of a country or a continent with these words in their title, as the person's plan shows\nthem: a member's are every one the map shows, a waiting account's the newest it can see (`jobs_as_of`),\nwith how many wait for it.",
+        "description": "The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan\nshows them: a member's are every one the map shows, a waiting account's the newest it can see\n(`jobs_as_of`), with how many wait for it.",
         "operationId": "map_jobs_map_jobs_get",
         "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maxLength": 100,
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
           {
             "in": "query",
             "name": "continent",
@@ -12471,6 +12474,43 @@
                 }
               ],
               "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "remote",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Remote",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
             }
           }
         ],
@@ -12532,6 +12572,26 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "remote",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Remote",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
             }
           }
         ],

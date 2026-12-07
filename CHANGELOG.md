@@ -14,6 +14,108 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-07 — Help answers the questions people ask, six shown and the rest a tap away
+
+The owner: "lets also make sure that the support page has proper questions that real users would ask, and we have
+proper answers appearing there as well ... if the FAQs become long we can collapse them and offer an extension to
+the user if they are browseing there".
+
+- Eighteen questions where there were seven, in the order people ask them: why the Jobs page is empty first, then
+  how jobs are chosen, applying, a CV or a cover letter, new jobs on a phone and what each plan gives; after those,
+  cancelling, an AI account of one's own, saving a job, skipping one, Applied, why a job disappeared, where the jobs
+  come from, the map, the match score, the language, a forgotten password and deleting the account. The seven
+  answers there before are kept word for word.
+- Each answer was read against what the site does, not written from what it should: the plans from
+  `libs.membership.PLANS` (Starter has alerts and match scores, Member CVs and cover letters too, both the paid
+  plans' waits the operator's, so no number of days is typed); cancelling is Settings' "Manage membership", Stripe's
+  portal (`openPortal`), kept to the end of the time paid for as the plan card says ("It won't renew"); deleting is
+  Settings' "Delete my account" with the password, in its own warning's words; the match score is out of 10 against
+  the CV uploaded (`t.jobs.matchHint`). No price, trial length or wait is written into an answer: they are Admin's.
+- The first six show, and "Show all 18 questions" the rest (`help.tsx`'s `FIRST`), "Show fewer questions" back.
+- In Hungarian too, written by the file's rules (titles as nouns, no "te", "kattints"); the eleven new ones are on
+  the native reader's list (ROADMAP 65).
+
+`test_the_menu_in_order_at_every_size_and_what_each_place_is_for` opens "Show all" and finds more questions than
+before it; it fails on the last commit.
+
+## 2026-12-07 — The app's map opens on the world, lights what a tap goes into, and is narrowed as a Jobs page is
+
+The owner: "i think users probably can't percieve or know its interactable ... if its possible to do a top down on
+the jobs they also see in the app, where we select continents first, and then those jobs appear, and then select
+countries after ... perhaps to let users know its an interactive map we can have continents on the whole map ...
+pulsing on the outline ... maybe we can make it like the jobs page where we add the filters too ... with the users
+key words too, but by default it just shows the corpus without the users filters"; and "make sure the app stays
+optimized as well please, without any jitters or lags".
+
+- **It opens on the world**, not on Europe, and goes in a level at a time: a continent, then a country, the list
+  following each (it already did, from Europe). The places a tap goes into pulse three times round their edges as a
+  level is shown, and then stand still: from the world, each continent with jobs as one shape, its edge just outside
+  its coast; from a continent, each of its countries with jobs (`IntelMap.edges`). For somebody who asked for less
+  motion they stay lit, still.
+- **The same places by name beside the list**, "Pick a continent" and then "Pick a country", the most jobs first with
+  their counts: a way in that needs no tap on the map, and a keyboard's, which the map (a picture to a screen
+  reader) never had. Under it, what a tap does from here ("Tap a continent to see its jobs.").
+- **Filters, as on the Jobs page**: the search box and one button, its chips under it. Behind it, "Jobs with my
+  words" (one of the person's green words, `libs.matching.with_words`) and "Remote jobs". Both off by default, so
+  the map is every job coming in; not kept between visits. All three of the map's addresses take them alike
+  (`map_routes.narrowed`): the counts, the lights, the newest arriving and the list. Without one the counts are the
+  stored row as before; with one, counted as asked, 100 to 270 ms on the dev copy's 44,565 open jobs.
+- **"My words" is found as the Jobs page finds a word**: stored on the postings searched for it, and in titles alone
+  for a word not searched for yet (`with_words`, beside `_read`, which brings the text in for such a word: a list of
+  one person's jobs can afford that, a count over every open job cannot). `indexed`, which both now ask, is the one
+  read of which words are searched.
+
+Measured as the map has been (a phone at 4x CPU and a laptop, the app's map opening for 4 s, still for 4 s, and a
+glide from Europe in to a country and out to the world, the same glide both sides; three runs each, alternated,
+medians). The first build painted the edges with the map at every repaint of a glide, a glow stroke and a line:
+the slowed phone's glide went from 42.6 frames a second to 37.4 and opening it had a 333 ms frame where it had 150.
+They are now painted once the camera is still, in a frame of their own, moved after it by the compositor and
+never painted while it moves, as one line at the page's own pixels (probed on the slowed phone at the world's
+view: the glow and the line 295 ms, the map's own paint 95, one line 113, one line at the page's pixels 82, a
+continent's countries 16). Then: the phone's glide 42.8 → 41.5 frames a second, its longest frame 200 → 200 ms and
+blocking 787 → 812 ms; opening the map 53.2 → 51.4 frames a second, its longest frame 150 → 183 ms, blocking 229 →
+351 ms (one more long task: the edges' one paint, opening on the world). Still: unchanged, 60 frames a second and
+nothing blocking. The laptop: unchanged within the runs' spread (glide 53.9 → 54.1, opening 58.6 → 58.3).
+
+`test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and_its_filters_narrow_it` (was
+`test_the_map_draws_every_job_and_lists_a_places`): every job listed as it opens on the world, the edges drawn, a
+continent and then a country picked by name with the list following, the search, a job opened, their words
+narrowing it to the two backend jobs and the chip taking it off, and the crumbs out. `test_map`'s
+`..._narrowed_to_remote_ones_and_the_persons_own_words_when_asked`: the counts, the newest and the list narrowed
+alike, a word found stored and one found in a title, and `mine` refused without a sign-in. Both fail on the last
+commit.
+
+## 2026-12-07 — The landing map's lights each a job, there and gone with its title
+
+The owner: "sometimes we have dots that appear on the map on the landing page that will not have a job, or will have a
+job but the job fades away later, then we also have jobs appear where there are no dots. we should have dots with jobs
+appearing that's it".
+
+Two causes, both in the morning's change. A light landed every 0.6 s but only three were named at once, and a name
+with no room beside it was dropped, so most lights had none. And a light's core faded in 2.4 s while its name stayed
+4.2 s, so a name stood on the map with nothing under it.
+
+- `IntelMap.pulse` lands a light only where its name has room and fewer than the map's names are showing; otherwise
+  it lands nothing that tick. Where the name goes, and whether it covers another's name or light, is one method,
+  `room`, read both by `pulse` before it lands and by `words` as it names, so the two cannot disagree.
+- A named light's core lasts as long as its name and fades with it (`map.css`, `.map-new.named`), on the landing page
+  and on the app's map, where a job's name outlived its light in the same way.
+- How many names at once is the map's `named` prop, a count where it was a yes or no beside a constant: the app's map
+  3 as before, the landing page 5 (`LandingMap.tsx`'s `NAMED`). `IntelMap`'s `NAMED` is gone. A name no longer lands
+  on another job's light either, on both maps.
+
+Sampled 25 times over 7.5 s on a phone and a laptop in each language: a light with no name seen 42 to 51 times before,
+0 after; a name with its light gone 15 to 17 times before, 0 after; names over each other 0 both. Fewer lights land,
+1.6 a second before and 0.93 to 1.2 after, but every one is named, where at most 0.7 a second were before; up to five
+names at once on both a phone and a laptop. Measured as this morning (the risen landing page for 5 s, three runs each,
+alternated, medians): the phone's main thread 558 → 566 ms a second and the laptop's 114 → 100, inside the runs'
+spread (387 to 584 on the phone); frames a second 58 → 59 and 46 → 48; blocking 0 both. The machine was busier than
+this morning, so neither side compares with this morning's figures.
+
+`test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_for_no_job` watches four lights land and
+one go: each with a name as it lands, and no name still showing once its light is out. On the last commit it found 1
+with none and 3 names left standing.
+
 ## 2026-12-07 — Hungarian rewritten the way a Hungarian says it
 
 The owner, reading the Hungarian site: "it smells like strong translation to hungarian, it should be casual

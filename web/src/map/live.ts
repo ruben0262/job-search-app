@@ -14,11 +14,12 @@ const RECOUNT = 300_000;
 /** The most waiting to be shown: of a sweep that reads hundreds at once, the newest. */
 const WAITING = 90;
 
-/** Every job with these words in its title, and each new one passed to `onPing` in turn, spread over the time to
- * the next look, so the map neither stands still nor floods. The newest come first, as the map opens. A new job
- * is shown arriving and is in the counts from the next count on. Nothing is asked while `awake` is false (off the
- * screen, or the tab not shown), and counts older than `RECOUNT` are asked for again on waking. `asking` is
- * whether the counts shown are of another search than this one: over every open job, a search is seconds. */
+/** Every job the map is narrowed to (`q`, the question for `map_routes.narrowed`: "" for every one), and each new
+ * one passed to `onPing` in turn, spread over the time to the next look, so the map neither stands still nor
+ * floods. The newest come first, as the map opens. A new job is shown arriving and is in the counts from the next
+ * count on. Nothing is asked while `awake` is false (off the screen, or the tab not shown), and counts older than
+ * `RECOUNT` are asked for again on waking. `asking` is whether the counts shown are of another question than this
+ * one: over every open job, a search is seconds. */
 export function useLive(q: string, awake: boolean, onPing: (ping: Ping) => void):
     { view: MapView | null; asking: boolean } {
   const [view, setView] = useState<{ q: string; counted: MapView } | null>(null);
@@ -50,7 +51,7 @@ export function useLive(q: string, awake: boolean, onPing: (ping: Ping) => void)
       const before = last.current;
       try {
         if (!before || before.q !== q || Date.now() - before.at > RECOUNT) {
-          const counted = await api.get<MapView>(`/map${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+          const counted = await api.get<MapView>(`/map${q ? `?${q}` : ""}`);
           if (!on) return;
           last.current = { q, at: Date.now(), since: counted.as_of };
           setView({ q, counted });
@@ -58,7 +59,7 @@ export function useLive(q: string, awake: boolean, onPing: (ping: Ping) => void)
           wait(before?.q === q ? counted.pings.filter((ping) => Date.parse(ping.at) > Date.parse(before.since)) : counted.pings);
         } else {
           const read = await api.get<Schema<"Pings">>(
-            `/map/pings?since=${encodeURIComponent(before.since)}${q ? `&q=${encodeURIComponent(q)}` : ""}`);
+            `/map/pings?since=${encodeURIComponent(before.since)}${q ? `&${q}` : ""}`);
           if (!on) return;
           last.current = { ...before, since: read.as_of };
           wait(read.pings);

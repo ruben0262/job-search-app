@@ -115,6 +115,23 @@ ORDERS = {
 _ADDED = ("words", "in_title", "nwords", "ntitle", "when", "_visible", "fit_score")
 
 
+def indexed(db: Database, words: list[str]) -> list[str]:
+    """Those of these words every posting that can be shown has been searched for (`libs.corpus.terms`)."""
+    return sorted(db[Word.COLLECTION].distinct("_id", {"_id": {"$in": words}, "indexed_at": {"$ne": None}}))
+
+
+def with_words(db: Database, words: list[str]) -> dict:
+    """A query condition: a posting has one of a person's words, as `_read` finds one, where it was searched
+    for (`indexed`): from the words stored on it. A word not searched for yet is looked for in titles alone
+    until it is, as a posting's text is not on it: `_read` brings the text in for it, which a list of one
+    person's jobs can afford and a count over every open job (the map's) cannot. No words, no posting."""
+    stored = indexed(db, words)
+    pending = [word for word in words if word not in stored]
+    titled = {"$regex": _UNICODE + pattern(pending).pattern, "$options": "i"} if pending else None
+    either = [*([{"terms": {"$in": stored}}] if stored else []), *([{"title": titled}] if titled else [])]
+    return {"$or": either} if either else {"_id": {"$in": []}}
+
+
 def _has(word: str, stored: str, fields: tuple[str, ...], by_text: bool) -> dict:
     """An expression: whether a posting has one of a person's words, as the words index finds a word
     (`libs.corpus.words.words_in`), each on its own: from the words stored on the posting where it was
@@ -202,8 +219,8 @@ def _read(db: Database, user: User, *, described_since: datetime | None = None,
         where.append({"_id": {"$nin": sorted(skip)}})
     if only is not None:
         where.append({"_id": only})
-    indexed = sorted(db[Word.COLLECTION].distinct("_id", {"_id": {"$in": mine}, "indexed_at": {"$ne": None}}))
-    pending = {word for word in mine if word not in indexed}
+    searched = indexed(db, mine)
+    pending = {word for word in mine if word not in searched}
 
     newest = [{"$sort": {"first_seen_at": -1, "_id": -1}}, {"$limit": scan}]
     # Its words found, and the text they were read in let go: a posting's text is kept beside it (`libs.corpus
@@ -215,14 +232,14 @@ def _read(db: Database, user: User, *, described_since: datetime | None = None,
     searches = [[{"$match": {"$and": [*where, {"terms_at": None}]}}, *JOINED, {"$match": has_any(mine)},
                  *newest, *found_there]]
     how: dict = {}
-    if indexed:
+    if searched:
         # Found by the words stored on it, and with every word of theirs stored, nothing below reads its
         # text: left behind before the newest are sorted and not after, so what is sorted is a tenth the
         # size. 567 ms to 456 for a list of 5,894 (2026-11-21). With a word still pending, the text is read
         # for it, and leaves after.
         early = [{"$unset": left}]
         # First: what the database is told about how to read applies to the question it begins with.
-        searches.insert(0, [{"$match": {"$and": [*where, {"terms": {"$in": indexed}}]}}, *early, *newest,
+        searches.insert(0, [{"$match": {"$and": [*where, {"terms": {"$in": searched}}]}}, *early, *newest,
                             *(JOINED if pending else []), *found_there])
         how = {} if only is not None or described_since is not None else {"hint": WORDS_INDEX}
     if pending:

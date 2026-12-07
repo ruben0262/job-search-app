@@ -12,7 +12,7 @@ import pytest
 from libs.corpus import worldmap
 from libs.corpus.geo import CITIES, PLACES_FILE
 from libs.db import insert, now
-from libs.db.models import CorpusJob, CountedMap, User
+from libs.db.models import CorpusJob, CountedMap, User, UserConfig, Word
 from libs.settings import PLATFORM_TICK_MIN
 from tests.conftest import access_cookie, agreed
 
@@ -41,11 +41,12 @@ def jobs(db, monkeypatch):
     _job(db, "Nurse", "DE", "Berlin", source="typed")
 
 
-def _signed_in(running, db, **plan) -> None:
+def _signed_in(running, db, **plan) -> User:
     user = insert(db, User(email=f"{uuid.uuid4()}@example.com", password_hash="x", status="active",
                            active=True, onboarding_completed_at=now(), **agreed(), **plan))
     running.cookies.clear()
     running.cookies.set("access_token", access_cookie(db, user.id), path="/")
+    return user
 
 
 def _map(running, **params) -> dict:
@@ -120,6 +121,33 @@ def test_the_list_beside_the_map_follows_the_plan(running, db, jobs):
 
     running.cookies.clear()
     assert running.get("/map/jobs").status_code == 401
+
+
+def test_the_map_shows_every_job_and_is_narrowed_to_remote_ones_and_the_persons_own_words_when_asked(
+        running, db, jobs):
+    """Every job coming in, and narrowed only when asked (owner, 2026-12-07: "filtered as well, with the users
+    key words too, but by default it just shows the corpus"): the counts, the newest and the list alike.
+    Remote only; and one of the person's own words, found as their Jobs page finds it: stored on a posting
+    searched for it, in a title where the word is not searched for yet. Their words need them signed in."""
+    _job(db, "Remote Welder", "PL", "Warsaw", is_remote=True)
+    _job(db, "Data Analyst", "FR", "Paris", terms=["sql"])
+    insert(db, Word(id="sql"))
+    user = _signed_in(running, db, subscription_status="active")
+    # "sql" is searched for, and stored on the postings that have it; "welder" not yet.
+    insert(db, UserConfig(user_id=user.id, schema_version=2,
+                          config={"sections": [{"platform": "all", "keywords": ["Welder", "SQL"]}]}))
+    assert _map(running)["total"] == 8
+
+    assert _map(running, remote="true")["countries"] == {"PL": 1}
+    mine = _map(running, mine="true")
+    assert (mine["countries"], mine["total"]) == ({"PL": 2, "FR": 1}, 3)
+    assert {ping["title"] for ping in mine["pings"]} == {"Welder", "Remote Welder", "Data Analyst"}
+    listed = running.get("/map/jobs", params={"mine": "true", "remote": "true"}).json()["jobs"]
+    assert [job["title"] for job in listed] == ["Remote Welder"]
+
+    running.cookies.clear()
+    assert running.get("/map", params={"mine": "true"}).status_code == 401
+    assert _map(running)["total"] == 8, "nobody's words without them: every job"
 
 
 def test_every_town_a_posting_can_be_given_has_its_point_on_the_map():

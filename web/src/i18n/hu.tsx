@@ -330,7 +330,16 @@ export const hu: Messages = {
     whereOnMap: "Hol a térképen",
     world: "Világ",
     theWorld: "A világ",
-    hint: "Kattints egy helyre a térképen az ottani állásokért.",
+    hints: { world: "Kattints egy kontinensre és megjelennek az állásai.",
+             continent: "Kattints egy országra és megjelennek az állásai.", country: "Kattints a tengerre és visszajutsz." },
+    pickContinent: "Kontinens választása",
+    pickCountry: "Ország választása",
+    only: "Csak ezek",
+    onlyHint: "Ha mindkettő ki van kapcsolva minden új állást látsz.",
+    mine: "A kulcsszavaimmal",
+    mineHint: "A Keresésem kulcsszavai.",
+    mineChip: "Kulcsszavaim",
+    remote: "Távmunkás állások",
     waiting: (n: string) => `Itt ${n} újabb állás egyelőre csak tagoknak érhető el.`,
     noneFor: (q: string) => `Itt még nincs állás erre: „${q}”.`,
     none: "Itt még nincs állás.",
@@ -766,37 +775,79 @@ export const hu: Messages = {
     title: "Súgó és támogatás",
     lede: "Elöl a gyors válaszok. Ha nem találod, amit keresel, írj nekünk és válaszolunk.",
     answers: [
+      ["Üres Állások oldal",
+       "Az Állások oldalon azok az állások vannak, amelyekben benne van valamelyik zöld szavad és a Keresésem "
+       + "oldalon kiválasztott országokban és nyelveken vannak. Ha kevés van vagy egy sincs, adj hozzá több szót "
+       + "vagy több országot. Az Ingyenes és az Alap csomaggal az új állások később érnek el hozzád mint a tagokhoz, "
+       + "ezért lassabban telik meg az oldalad."],
       ["Így választjuk ki az állásaidat",
        "Egy állást akkor mutatunk, ha benne van valamelyik zöld szavad, a címében vagy a cég nevében pedig egyik "
        + "piros szavad sincs. A helynek, a nyelvnek és a munkavégzés módjának is egyeznie kell azzal, amit "
        + "kiválasztottál. Mindezt a Keresésem oldalon állíthatod át."],
+      ["Jelentkezés az állásokra",
+       "Az állás saját oldalán jelentkezel, mi csak gyorsabbá tesszük. Kattints az állásnál a „Jelentkezés: …” "
+       + "gombra. Megnyílik az oldal, ahol meghirdették, és ott jelentkezel. Utána kattints a „Jelentkeztem” "
+       + "gombra."],
       ["Önéletrajz és motivációs levél készítése",
        "Ez a tagsággal jár. A Beállításokban kapcsold össze a saját AI-fiókodat: jelentkezz be a Claude-ba vagy "
        + "a ChatGPT-be, vagy adj meg egy API-kulcsot. A Dokumentumaim oldalon töltsd fel az önéletrajzodat. A "
        + "motivációs levelekhez egy korábbi leveledet is. Utána bármelyik állásnál kattints az „Önéletrajz "
        + "készítése” vagy a „Motivációs levél készítése” gombra. A dokumentumot az AI-fiókod írja és PDF-ben "
        + "töltheted le. Ha valami hiányzik, a gomb megmondja, mi az."],
-      ["Jelentkezés az állásokra",
-       "Az állás saját oldalán jelentkezel, mi csak gyorsabbá tesszük. Kattints az állásnál a „Jelentkezés: …” "
-       + "gombra. Megnyílik az oldal, ahol meghirdették, és ott jelentkezel. Utána kattints a „Jelentkeztem” "
-       + "gombra."],
       ["Új állások a telefonodon",
        "Az állásfigyelők a fizetős csomagokkal járnak. Az Állásfigyelők oldalon hozz létre egyet a szavaidra, "
        + "cégekre vagy helyekre. Utána kapcsold be az értesítéseket ezen a telefonon vagy kapcsold össze a "
        + "Telegramot. Egy állásfigyelő reggelente e-mailt is küldhet. Egyik sem kötelező: az Állások oldalad "
        + "enélkül is megtelik. Telefonon előbb kattints az „Alkalmazás telepítése” gombra, mert iPhone-on csak "
        + "az alkalmazásban kapsz értesítést."],
+      ["A csomagok",
+       "Az Ingyenes csomaggal látod a szavaidhoz illő állásokat. Az Alap ehhez állásfigyelőket és illeszkedési "
+       + "pontszámot ad minden állásnál. A Tagsággal minden álláshoz önéletrajzot és motivációs levelet is "
+       + "készíthetsz. A tagok minden új állást azonnal látnak, az Ingyenes és az Alap csomaggal később érkeznek. "
+       + "Az árakat a „Legyél tag” gombra kattintva látod."],
+      ["A tagság lemondása",
+       "A Beállításokban kattints a „Tagság kezelése” gombra. Megnyílik a Stripe, amelyen keresztül fizetsz, és ott "
+       + "lemondhatod. A tagságod a kifizetett időszak végéig megmarad és többé nem vonunk le érte pénzt."],
+      ["Saját AI-fiók",
+       "Csak az önéletrajzhoz és a motivációs levélhez kell. Ezeket a saját Claude- vagy ChatGPT-fiókod írja: "
+       + "kapcsold össze a Beállításokban bejelentkezéssel vagy egy API-kulccsal. Mindegyik egy kicsit használ a "
+       + "fiókodból, mintha magad kérted volna tőle. Minden más nélküle is működik."],
+      ["Állás mentése későbbre",
+       "Kattints az állás tetején a könyvjelzőre. A menüben a Mentett oldalon találod. Ha újra rákattintasz, "
+       + "kikerül onnan."],
       ["Egy állás eltüntetése",
        "Kattints a „Kihagyás” gombra. Az állás eltűnik az Állások oldalról és frissítés után sem jön vissza. Ha "
        + "véletlenül kattintottál rá, a helyén maradó sorban kattints a „Visszavonás” gombra."],
       ["Az állások, amelyekre jelentkeztél",
        "Kattints egy állásnál a „Jelentkeztem” gombra. Az állás átkerül a Jelentkezések közé és ott is marad, "
        + "akkor is, ha már nem felel meg a keresésednek."],
+      ["Eltűnt állások",
+       "Egy állás akkor tűnik el az Állások oldalról, ha a hirdető oldal leveszi, ha már régi vagy ha már nem illik "
+       + "a keresésedhez. Amit kihagytál, az végleg eltűnik. Amire jelentkeztél, az átkerül a Jelentkezések közé."],
+      ["Honnan jönnek az állások",
+       "A LinkedInről, állásoldalakról és a cégek saját karrieroldalairól, amelyeket egész nap újra és újra "
+       + "átnézünk. Minden állás arra az oldalra visz, ahonnan jött, és ott jelentkezel."],
+      ["A térkép használata",
+       "A térképen minden beérkező állást ott látsz, ahol van. Kattints egy kontinensre és megjelennek az állásai, "
+       + "utána egy országra. A tengerre kattintva visszajutsz. A Szűrőkkel csak a kulcsszavaidat tartalmazó vagy a "
+       + "távmunkás állásokat látod."],
+      ["Az illeszkedési pontszám",
+       "Egy 10-es skálán mért szám minden állásnál: mennyire illik a feltöltött önéletrajzodhoz. Az Alap csomaggal "
+       + "és a Tagsággal jár, ha már feltöltötted az önéletrajzodat a Dokumentumaim oldalon. Az Állások oldal "
+       + "Szűrőivel elrejtheted az adott pontszám alatti állásokat."],
+      ["A nyelv átállítása",
+       "A Beállításokban válaszd ki a listából. A kezdőoldal tetején ugyanez a lista van."],
       ["Elfelejtett jelszó",
        "Jelentkezz ki, majd a bejelentkezésnél kattints az „Elfelejtett jelszó” linkre. Küldünk egy e-mailt egy "
        + "linkkel és azzal új jelszót állíthatsz be."],
+      ["Fiókod törlése",
+       "A Beállításokban kattints a „Fiókom törlése” gombra és írd be a jelszavadat. A dokumentumaidat, a szavaidat "
+       + "és a kulcsaidat töröljük. A tagságod azonnal megszűnik és többé nem vonunk le érte pénzt. Ezt nem lehet "
+       + "visszavonni."],
     ],
     quick: "Gyors válaszok",
+    all: (n: number) => `Összes kérdés (${n})`,
+    fewer: "Kevesebb kérdés",
     smallPrint: "Jogi tudnivalók",
     team: "Beszélj velünk",
     teamLede: "Tagoknak szóló csevegés a Mahoraga készítőivel.",

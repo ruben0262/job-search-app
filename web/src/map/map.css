@@ -78,6 +78,13 @@
   transform-origin: 0 0;
 }
 
+/* The edges of the places a tap goes into, faded in and out by the compositor as they pulse (`IntelMap.edges`),
+   unseen between. */
+.map-edges {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* The scan, a line with a trail going down the board, moved by the compositor alone. */
 .map-scan {
   position: absolute;
@@ -131,6 +138,11 @@
   border-radius: 50%;
   background: rgb(var(--m-hot));
   animation: map-out 2.4s linear both;
+}
+
+/* Named, it comes and goes with its words: a light is a job, and words are a job's. */
+.map-new.named > b {
+  animation: map-words 4.2s linear both;
 }
 
 .map-new.on::before,
@@ -489,6 +501,10 @@
   padding: 0 1rem;
 }
 
+.map-find .finder {
+  margin: 0;
+}
+
 .map-crumbs {
   display: flex;
   flex-wrap: wrap;
@@ -579,6 +595,16 @@
   color: var(--accent-text);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+}
+
+/* The places a tap goes into, by name: a list the width of its words, under the place's count. */
+.map-pick {
+  margin: 0.4rem 0 0.15rem;
+}
+
+.map-pick select {
+  width: auto;
+  max-width: 100%;
 }
 
 .map-list header .map-hint {
@@ -721,7 +747,7 @@
   .map-find {
     top: 1rem;
     left: 1rem;
-    width: min(20rem, calc(100% - 2rem));
+    width: min(24rem, calc(100% - 2rem));
   }
 
   .map-hud {
