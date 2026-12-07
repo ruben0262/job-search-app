@@ -138,7 +138,7 @@ export function Demo({ auto = 0 }: { auto?: number }) {
           {shown ? <Paper lines={LINES[shown]} written={written} /> : null}
           <div className="job-bar">
             <span className="asked-what">{t.card.didYouApply}</span>
-            <span className="answers">
+            <span className="replies">
               <button type="button" className="small applied" onClick={() => setMark("applied")}>
                 {PICTURES.applied}{t.card.iApplied}
               </button>

@@ -67,12 +67,21 @@
   gap: 10px;
   height: calc(var(--bar) + env(safe-area-inset-top));
   padding: env(safe-area-inset-top) var(--pad) 0;
+}
+
+/* The bar's ground, a layer of its own under its parts: a filter on the bar itself would hold the dock inside
+   it, and a phone's dock is fixed to the foot of the screen. */
+.lp-top::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   border-bottom: 1px solid transparent;
   transition: background-color 0.5s var(--out), border-color 0.5s var(--out), backdrop-filter 0.5s var(--out),
     -webkit-backdrop-filter 0.5s var(--out);
 }
 
-.landing.scrolled .lp-top {
+.landing.scrolled .lp-top::before {
   background: rgba(var(--bg-rgb), 0.7);
   border-bottom-color: var(--hairline);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
@@ -118,6 +127,17 @@
     --h: var(--circle);
     padding: 0 14px;
     font-size: var(--text-meta);
+  }
+
+  /* The language a circle of its picture beside the theme's: the page is in the one it would say. */
+  .lp-top .language-picker {
+    justify-content: center;
+    width: var(--circle);
+    padding: 0;
+  }
+
+  .lp-top .language-picker span {
+    display: none;
   }
 }
 
@@ -219,17 +239,24 @@
 }
 
 @media (min-width: 1024px) {
-  /* Centred in the bar (--bar), level with its logo and buttons, clear of its line below: the dock is 50px,
-     its 38px links in 5px of room and a 1px edge. */
+  /* In the bar's row, level with its logo and buttons, the room either side of it shared out: centred on the
+     screen it ran under the buttons, whose words are the longer, at 1024px in English and to 1280px in Hungarian
+     (2026-12-07). */
   .dock {
-    top: calc((var(--bar) - 50px) / 2);
-    bottom: auto;
+    position: relative;
+    inset: auto;
+    translate: none;
+    margin: 0 auto;
   }
 
   .landing:not(.past-hero) .dock {
-    translate: -50% 0;
+    translate: none;
     opacity: 1;
     pointer-events: auto;
+  }
+
+  .lp-actions {
+    margin-left: 0;
   }
 
   .dock a {
@@ -239,12 +266,6 @@
     font-size: var(--text-sm);
     font-weight: 500;
     white-space: nowrap;
-  }
-
-  .dock a:first-of-type {
-    display: grid;
-    width: 38px;
-    padding: 0;
   }
 
   .dock a svg:not(.mark) {
@@ -261,6 +282,13 @@
 }
 
 @media (min-width: 1280px) {
+  /* The wheel, back to the top, where there is room for it: below this the name beside it does the same. */
+  .dock a:first-of-type {
+    display: grid;
+    width: 38px;
+    padding: 0;
+  }
+
   .dock .short {
     display: none;
   }
@@ -1950,6 +1978,7 @@
 .lp-foot .foot-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   gap: 12px 24px;
   margin-top: 26px;

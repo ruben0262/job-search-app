@@ -14,8 +14,12 @@ import type { Box, Country, World } from "./world";
 
 type Point = { x: number; y: number };
 /** `plot`: a new job, at its town, named by `words` where the map names jobs, flown in from `from`. `pulse`: a
- * light landing somewhere on the land in view, no job's: the landing page's picture of jobs coming. */
-export type MapHandle = { plot: (at: Point, words?: string, from?: DOMRect) => void; pulse: () => void };
+ * light landing somewhere on the land in view, no job's, named by `title` and the country it lands in: the landing
+ * page's picture of jobs coming. */
+export type MapHandle = {
+  plot: (at: Point, words?: string, from?: DOMRect) => void;
+  pulse: (title?: string) => void;
+};
 /** What the panels over the board cover, so a place is fitted into the rest: top, right, bottom, left (px). */
 export type Inset = [number, number, number, number];
 
@@ -39,7 +43,8 @@ type Props = {
 };
 
 type Camera = { x: number; y: number; k: number; ox: number; oy: number };
-type Arrival = { at: Point; words?: string; named: boolean; element: HTMLElement };
+/** `box`: where its words are on the screen, once they are. */
+type Arrival = { at: Point; words?: string; named: boolean; element: HTMLElement; box?: Box };
 
 const PURPLE = "139, 61, 255";
 const LINE = "186, 140, 255";
@@ -121,6 +126,9 @@ export function tell(where: HTMLElement, text: string, timers: Set<number>) {
   }, 50);
   timers.add(timer);
 }
+
+/** Whether two boxes on the screen overlap. */
+const crosses = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /** Some of a text in random letters, fewer as `done` goes from 0 to 1: words decrypting. */
 function scramble(text: string, done: number): string {
@@ -392,9 +400,7 @@ class Board {
       if (!named && (far || (country.box[2] - country.box[0]) * cam.k < wide * 1.15)) continue;
       const [x, y] = this.toScreen(...country.label, cam);
       const box: Box = [x - wide / 2 - 4, y - 8, x + wide / 2 + 4, y + (named ? 22 : 8)];
-      if (taken.some((other) => box[0] < other[2] && other[0] < box[2] && box[1] < other[3] && other[1] < box[3])) {
-        continue;
-      }
+      if (taken.some((other) => crosses(box, other))) continue;
       taken.push(box);
       write(text, x, y, named ? `rgba(${HOT}, 0.98)` : `rgba(${LINE}, 0.7)`);
       if (named) write(t.map.jobsHere(count(counts[country.id] ?? 0)), x, y + 14, `rgba(${LINE}, 0.9)`);
@@ -514,14 +520,21 @@ class Board {
   }
 
   /** A new job's title and town by it in a box, decrypting into place: to its right, or its left by the board's
-   * edge. */
-  words({ at, words: text = "", element }: Arrival) {
-    const [x] = this.toScreen(at.x, at.y);
+   * edge. Not over another's: two read as neither (2026-12-07), so it lands as a light. */
+  words(arrival: Arrival) {
+    const { at, words: text = "", element } = arrival;
+    const [x, y] = this.toScreen(at.x, at.y);
     this.hit.font = `600 10px ${MONO}`;
     this.hit.letterSpacing = "0.08em";
     const wide = this.width(text, this.hit) + 14;
     const left = x + 18 + wide > this.w - 8;
     const bx = Math.max(8, Math.min(this.w - 8 - wide, left ? x - 18 - wide : x + 18)) - x;
+    const room: Box = [x + bx, y - 27, x + bx + wide, y - 1];
+    if ([...this.arrivals].some((each) => each.box && crosses(each.box, room))) {
+      arrival.named = false;
+      return;
+    }
+    arrival.box = room;
     const [sx, ex] = [left ? -4 : 4, left ? bx + wide : bx];
     const words = document.createElement("div");
     words.className = "map-words";
@@ -534,13 +547,15 @@ class Board {
   }
 
   /** A light landing on the land of the place the map is aimed at, of its continent where one is picked: tried a
-   * few times, as much of a place's box is sea. */
-  pulse() {
+   * few times, as much of a place's box is sea. Named, as a new job is, by `title` and the country it lands in. */
+  pulse(title?: string) {
     const { aim, continent } = this.props.current;
     for (let tries = 0; tries < 12; tries++) {
       const at = { x: aim[0] + Math.random() * (aim[2] - aim[0]), y: aim[1] + Math.random() * (aim[3] - aim[1]) };
       const country = this.at(...this.toScreen(at.x, at.y));
-      if (country && (!continent || country.continent === continent)) return this.plot(at);
+      if (country && (!continent || country.continent === continent)) {
+        return this.plot(at, title && `${title} · ${country.name}`.toUpperCase());
+      }
     }
   }
 
@@ -716,9 +731,9 @@ export function IntelMap(props: Props) {
       const box = root.current!.getBoundingClientRect();
       it.plot(at, words, from && [from.x + from.width / 2 - box.left, from.y + from.height / 2 - box.top]);
     },
-    pulse() {
+    pulse(title) {
       const it = board.current;
-      if (it?.w && !still()) it.pulse();
+      if (it?.w && !still()) it.pulse(title);
     },
   }), []);
 

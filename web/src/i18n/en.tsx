@@ -991,6 +991,9 @@ export const en = {
     },
     map: {
       title: "Every new job, the moment it lands.",
+      // What the lights landing on the map are called: no job's, the kinds of job anybody might do.
+      titles: ["Nurse", "Electrician", "Software engineer", "Accountant", "Sales manager", "Warehouse operative",
+               "Teacher", "Chef", "Truck driver", "Care assistant", "Data analyst", "Mechanic"],
     },
   },
 

@@ -190,6 +190,14 @@ th,
   }
 }
 
+/* Another language is the page loaded again in it (`i18n/index.ts`): the page fades into the new one where the
+   browser can, rather than going blank between them. Any other load skips it. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -2519,8 +2527,9 @@ button.main {
   margin-left: auto;
 }
 
-/* The pictures in the job lists' buttons, in each button's colour. */
-:is(.job-actions, .undo) svg {
+/* The pictures in the job lists' buttons, in each button's colour; a job opened from the map's list too, whose
+   "Apply on" had a picture as big as it could be, in black, its words in three lines beside it (2026-12-07). */
+:is(.job-actions, .undo, .map-open-bar) svg {
   flex: none;
   width: 1.1rem;
   height: 1.1rem;
@@ -2531,16 +2540,29 @@ button.main {
   stroke-linejoin: round;
 }
 
+/* A button's words on one line: one too long for the line goes under the one before it whole. Hungarian's
+   "Jelentkeztem" broke in two at 320px (2026-12-07). */
+.job-bar :is(button, .button) {
+  white-space: nowrap;
+}
+
+/* The question, and its two answers kept together: at the far end of its line where the line holds all three,
+   else under it, the line shared out between them. The answers had the help page's list's box round them
+   (`.answers`), its margin lifting them above the question (2026-12-07). */
 .asked-what {
-  margin-right: auto;
+  flex: 999 1 auto;
   font-size: var(--text-sm);
   font-weight: 600;
 }
 
-/* Its two answers stay together, under it where the line is too short for all three. */
-.job-bar .answers {
+.job-bar .replies {
   display: flex;
+  flex: 1 1 auto;
   gap: 0.5rem;
+}
+
+.job-bar .replies > * {
+  flex: 1 1 0;
 }
 
 /* Being made: the words say what, a light passing over the button says it has not stopped. */
@@ -2684,18 +2706,16 @@ button.making::after {
   transform: none;
 }
 
-.add-word {
-  flex-wrap: nowrap;
-}
-
+/* The box and its "+ Add" on one line while the box keeps room for its words, else the button under it, as wide
+   as it: Hungarian's "+ Hozzáadás" left the box a third of a small phone, its words cut short (2026-12-07). */
 .add-word input {
-  flex: 1;
+  flex: 999 1 12rem;
   min-width: 0;
 }
 
 /* "+ Add" in the colour of the words it adds: plainly a button, plainly for this list. */
 .add-word .add {
-  flex: none;
+  flex: 1 0 auto;
   font-weight: 600;
   color: var(--ink);
   border: 1px solid var(--faint);
@@ -5471,8 +5491,11 @@ input[type="checkbox"]:disabled {
   resize: vertical;
 }
 
+/* The width of its card, its words in the middle of each line where they take two (Hungarian's "Csatlakozz a
+   Discordunkhoz" at 320px). */
 .contact-send {
   width: 100%;
+  text-align: center;
 }
 
 .contact-sent {
@@ -6604,8 +6627,11 @@ button.toggle[aria-pressed="true"]::before {
   margin-top: 0.85rem;
 }
 
+/* The look's picture, and beside it its name and Change, under it where Change has no room: in Hungarian it ran
+   past the card at 320px (2026-12-07). */
 .look {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.9rem;
   align-items: flex-start;
 }
@@ -6622,10 +6648,10 @@ button.toggle[aria-pressed="true"]::before {
 
 .look-about {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.35rem;
-  min-width: 0;
 }
 
 .look-name {
@@ -6943,16 +6969,72 @@ button.toggle[aria-pressed="true"]::before {
   vertical-align: baseline;
 }
 
-/* The language picker (`i18n/offer.tsx`): a plain select, small beside the landing page's buttons. */
+/* The language picker (`i18n/offer.tsx`): a pill of the picture for translating, the language and an arrow, the
+   browser's own list unseen over all of it. In a bar, as tall as the theme's circle beside it, its two letters
+   and no arrow. */
 .language-picker {
-  width: auto;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
   min-height: 2.75rem;
-  padding: 0 0.6rem;
+  padding: 0 0.95rem 0 0.8rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--ink);
   font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--fade) var(--ease);
+}
+
+.language-picker:hover {
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+
+.language-picker:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.2);
+}
+
+.language-picker svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.language-picker:not(.compact)::after {
+  content: "";
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-left: 0.15rem;
+  background: var(--arrow) center / contain no-repeat;
+}
+
+.language-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .language-picker.compact {
-  padding: 0 0.4rem;
+  gap: 0.35rem;
+  min-height: var(--circle);
+  padding: 0 0.7rem 0 0.6rem;
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
 }
 
 /* A language offered in its own words to somebody who never chose one: under the bar up top, over the page,

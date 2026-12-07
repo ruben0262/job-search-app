@@ -4251,8 +4251,10 @@ work, or opening and closing sessions faster, would help):
       Painting it off the main thread (a worker's `OffscreenCanvas`) would take that away, at the cost of a second
       copy of the outlines and a message for every change; not done without your say.
     - **The landing page's line** ("Every new job, the moment it lands.") is yours to change; the count under it
-      went with the jobs. The lights landing under it are made up, and nothing beside them says so: the page names
-      no number and no job by them.
+      went with the jobs. The lights landing under it are made up, and nothing beside them says so; since
+      2026-12-07 each is named by a general title and the country it lands in ("NURSE · GERMANY", twelve titles
+      in `t.landing.map.titles`, Hungarian's for the native reader), which reads as a job found: a line saying it
+      is a picture is yours to want or not.
     - **The map's data is still open to anybody**: `/map` and `/map/pings` (every town's count, the newest jobs'
       titles and towns) answer without a sign-in, and only the app's map, signed in, reads them now. Signed-in only
       would close them to anybody copying them; not done without your say.
@@ -4270,7 +4272,13 @@ work, or opening and closing sessions faster, would help):
     start with hungarian"); then, the same day: "lets make it informal instead, that sounds much better", so
     every language speaks to the reader as a friend would ("te", "du"). **Hungarian built 2026-12-06** (CHANGELOG), not pushed: every page a visitor or a
     member reads, `/hu`, the offer card and the picker; Admin, the legal text and what the platform writes to people
-    (but the sign-in emails) stay English. Next and open:
+    (but the sign-in emails) stay English. Then (owner, 2026-12-07: "the language integration looks terrible ...
+    some text is falling out of place on mobile and maybe on larger screens"; CHANGELOG): the picker a pill, a switch
+    faded, the landing page's sections in the bar's row, and every page walked at five sizes in both languages, the
+    suite's fit check walking the app in Hungarian too. Next and open:
+    - **Three Hungarian phrases made shorter to fit** (2026-12-07), for the native reader: the map's stages
+      "Kódtörés" and "Bemérés" (were "Visszafejtés", "Helymeghatározás"), and "Munkakör vagy készség" (was "...
+      hozzáadása") in My search's box.
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap

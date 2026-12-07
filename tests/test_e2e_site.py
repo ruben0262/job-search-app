@@ -316,7 +316,7 @@ def test_the_discord_is_under_the_landing_pages_question_and_at_its_foot_and_in_
         expect(page.locator("main").locator(elsewhere)).to_have_count(0)
         for width in (320, 390):
             page.set_viewport_size({"width": width, "height": 844})
-            assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"the landing page at {width}px"
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"the landing page at {width}px"
 
         _sign_up(page, base, email, capsys, member=False)
         _onboard(page)
@@ -369,7 +369,7 @@ def test_a_person_links_their_discord_from_the_menu_and_then_joins(site, capsys,
             page.set_viewport_size({"width": width, "height": 844})
             page.get_by_role("button", name="More", exact=True).click()
             expect(more.get_by_role("button", name="Discord")).to_be_visible()
-            assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"More with Discord at {width}px"
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"More with Discord at {width}px"
             page.keyboard.press("Escape")
 
         # Discord's page, saying yes: straight back to the address it was given, with a code and the state.
@@ -431,7 +431,7 @@ def test_the_landing_page_shows_every_source_and_a_phones_bar_is_four_places_and
         expect(top.get_by_role("link", name="Sign in")).to_be_visible()
         for width in (320, 360, 390):
             page.set_viewport_size({"width": width, "height": 844})
-            assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"the bar at {width}px"
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"the bar at {width}px"
         # A review nobody wrote never reaches a visitor: the section waits for the first real one
         # (`web/src/landing/reviews.ts`).
         expect(page.locator("[data-sample]")).to_have_count(0)
@@ -515,7 +515,7 @@ def test_the_legal_pages_are_plain_text_from_the_foot_and_say_who_runs_the_site(
                 expect(doc.locator('a[href="/"]')).to_have_count(1)
                 expect(page.get_by_role("button")).to_have_count(0)
                 expect(page.locator("nav")).to_have_count(0)
-                assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"{title} at {width}px"
+                assert page.evaluate(FAULTS) == NO_FAULTS, f"{title} at {width}px"
             page.goto(f"{base}/#/terms")
             expect(page.locator("main.legal")).to_contain_text("Registration number: [not filled in yet]")
             page.locator("main.legal").get_by_role("link", name="Back").click()
@@ -653,25 +653,30 @@ def test_the_landing_page_offers_free_and_member_and_an_admin_picks_what_each_cr
 
 
 # What a screen of the site gets wrong at one size: anything past the screen's edge that nothing clips or
-# scrolls, and anything in a top bar or the menu sitting on something else there. A phone's menu is fixed to
-# the foot of the screen, a layer of its own, and is left out of the second.
+# scrolls; anything in a top bar, the landing page's sections or the menu sitting on something else there (a
+# phone's menu is fixed to the foot of the screen, a layer of its own, and is left out); a button, a box or a
+# tag past the card it sits in; a word broken across two lines. The last two are what Hungarian's longer words
+# did that the first two could not see: "Módosítás" past its card and "Jelentkeztem" in two at 320px
+# (2026-12-07).
 FAULTS = r"""() => {
   const named = (el) => `${el.tagName.toLowerCase()} "${(el.textContent || "").trim().slice(0, 30)}"`;
+  const clips = (el) => /(hidden|clip|auto|scroll)/.test(getComputedStyle(el).overflowX);
   const clipped = (el) => {
     for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
-      if (/(hidden|clip|auto|scroll)/.test(getComputedStyle(up).overflowX)) return true;
+      if (clips(up)) return true;
     }
     return false;
   };
+  const shown = (el) => !el.closest("svg, [aria-hidden=true]") && el.getClientRects().length;
   const off = [...document.querySelectorAll("body *")]
-    .filter((el) => !el.closest("svg, [aria-hidden=true]") && el.getClientRects().length)
+    .filter(shown)
     .filter((el) => {
       const box = el.getBoundingClientRect();
       return (box.right > innerWidth + 1 || box.left < -1) && !clipped(el);
     })
     .map(named);
   const fixed = (el) => getComputedStyle(el.closest(".menu") ?? el).position === "fixed";
-  const inBar = [...document.querySelectorAll(":is(.topbar, .menu, .lp-top) :is(a, button)")]
+  const inBar = [...document.querySelectorAll(":is(.topbar, .menu, .lp-top, .dock) :is(a, button, select)")]
     .filter((el) => el.getClientRects().length && !fixed(el));
   const across = (p, q) => Math.min(p.right, q.right) - Math.max(p.left, q.left);
   const down = (p, q) => Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
@@ -681,8 +686,46 @@ FAULTS = r"""() => {
     const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
     if (across(p, q) > 1 && down(p, q) > 1) over.push(`${named(a)} over ${named(b)}`);
   }));
-  return {off, over};
+  // The card a control sits in: the nearest box with an edge or a ground of its own, unless something on the
+  // way clips or scrolls it.
+  const card = (el) => {
+    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+      const style = getComputedStyle(up);
+      if (parseFloat(style.borderRightWidth) || style.backgroundColor !== "rgba(0, 0, 0, 0)") return up;
+      if (clips(up)) return null;
+    }
+    return null;
+  };
+  const spill = [...document.querySelectorAll("button, .button, input, select, textarea, .tag, .word")]
+    .filter(shown)
+    .filter((el) => {
+      const box = el.getBoundingClientRect(), up = card(el);
+      if (!up || box.width < 2 || box.height < 2) return false;
+      const edge = up.getBoundingClientRect();
+      return box.right > edge.right + 1 || box.left < edge.left - 1;
+    })
+    .map(named);
+  const split = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node; (node = walk.nextNode());) {
+    const el = node.parentElement;
+    if (!el || !shown(el) || el.closest("textarea, select")) continue;
+    const whole = document.createRange();
+    whole.selectNodeContents(node);
+    if (new Set([...whole.getClientRects()].map((r) => Math.round(r.top))).size < 2) continue;
+    for (const word of node.textContent.matchAll(/[\p{L}\p{N}]{4,}/gu)) {
+      const range = document.createRange();
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      const lines = [...range.getClientRects()].filter((r) => r.width > 1);
+      if (lines.length > 1 && Math.abs(lines[0].top - lines[lines.length - 1].top) > 4) {
+        split.push(`${named(el)}: ${word[0]}`);
+      }
+    }
+  }
+  return {off, over, spill, split};
 }"""
+NO_FAULTS = {"off": [], "over": [], "spill": [], "split": []}
 
 
 # A pricing card past the screen's edge. The landing page clips sideways, so FAULTS passes it: the Hungarian
@@ -698,9 +741,12 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
     """A phone, a tablet and a laptop: on the landing page and the Jobs page, nothing past the screen's
     edge, and nothing in the top bar on top of anything else in it. A tablet held upright had the laptop's
     bar of words, which ran under its own buttons at 768px and 820px (2026-11-06). The Hungarian landing page
-    too, whose longer words ran the bar off a phone and the price lines onto two (2026-12-05)."""
+    too, whose longer words ran the bar off a phone and the price lines onto two (2026-12-05), and whose
+    sections, centred on the screen, ran under the bar's buttons from 1024px to 1280px (2026-12-07). And the
+    app in Hungarian: a card asking whether they applied, its answer's word in two at 320px, and a look's
+    Change past its card (2026-12-07)."""
     base, email, _ = site
-    sizes = (320, 360, 390, 768, 820, 1024, 1440)
+    sizes = (320, 360, 390, 768, 820, 1024, 1280, 1440)
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
         # In a browser of its own: the language it is read in is kept.
@@ -709,7 +755,7 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
         expect(hungarian.locator("h1")).to_be_visible()
         for width in sizes:
             hungarian.set_viewport_size({"width": width, "height": 900})
-            assert hungarian.evaluate(FAULTS) == {"off": [], "over": []}, f"Hungarian landing at {width}px"
+            assert hungarian.evaluate(FAULTS) == NO_FAULTS, f"Hungarian landing at {width}px"
             assert hungarian.evaluate(CARDS_OFF) == [], f"Hungarian landing at {width}px"
             _one_line_each(hungarian)
 
@@ -718,7 +764,7 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
         expect(page.locator("h1")).to_be_visible()
         for width in sizes:
             page.set_viewport_size({"width": width, "height": 900})
-            assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"landing at {width}px"
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"landing at {width}px"
             assert page.evaluate(CARDS_OFF) == [], f"landing at {width}px"
 
         _sign_up(page, base, email, capsys, member=False)
@@ -726,14 +772,29 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
         expect(page.get_by_role("heading", name="Become a member")).to_be_visible()
         for width in sizes:
             page.set_viewport_size({"width": width, "height": 900})
-            assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"the membership's page at {width}px"
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"the membership's page at {width}px"
         _member(page, email)
         page.goto(f"{base}/#/")
         _onboard(page)
         expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
         for width in sizes:
             page.set_viewport_size({"width": width, "height": 900})
-            assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"jobs at {width}px"
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"jobs at {width}px"
+
+        page.evaluate("localStorage.setItem('language', 'hu')")
+        page.goto(f"{base}/jobs")
+        with page.context.expect_page() as posting:
+            page.locator("article.job-card .apply").first.click()
+        posting.value.close()
+        expect(page.locator("article.job-card .replies")).to_be_visible()
+        for width in sizes:
+            page.set_viewport_size({"width": width, "height": 900})
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"Hungarian jobs, a posting opened, at {width}px"
+        page.goto(f"{base}/documents")
+        expect(page.locator(".look").first).to_be_visible()
+        for width in sizes:
+            page.set_viewport_size({"width": width, "height": 900})
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"Hungarian documents at {width}px"
         browser.close()
 
 
@@ -788,7 +849,7 @@ def test_setting_up_is_two_screens_and_the_second_reads_the_search_off_the_cv(si
         # Remote and hybrid are on to begin with; one more switch, and on-site jobs are theirs too.
         expect(page.get_by_role("switch", name=re.compile("^Hybrid"))).to_be_checked()
         page.get_by_role("switch", name=re.compile("^On-site")).click()
-        assert page.evaluate(FAULTS) == {"off": [], "over": []}, "the second screen at 390px"
+        assert page.evaluate(FAULTS) == NO_FAULTS, "the second screen at 390px"
 
         page.get_by_role("button", name="Show me my jobs").click()
         expect(page.locator(".menu")).to_be_visible()
@@ -1441,7 +1502,7 @@ def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
         page.goto(f"{base}/jobs")
         expect(shown).to_have_text(everything, use_inner_text=True)
         expect(page.get_by_role("button", name="More", exact=True)).to_be_hidden()
-        assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"the rail at {width}x{height}"
+        assert page.evaluate(FAULTS) == NO_FAULTS, f"the rail at {width}x{height}"
     menu.get_by_role("link", name="Help").click()
     expect(page.get_by_role("heading", name="Help and support", level=1)).to_be_visible()
     expect(menu.locator("a[aria-current=page]")).to_have_attribute("href", "/help")
@@ -1638,7 +1699,7 @@ def test_a_person_picks_how_their_cvs_and_letters_look_and_it_stays_picked(site,
         expect(popular.first).to_have_text("Meridian · In use")
         for width in (320, 390):
             page.set_viewport_size({"width": width, "height": 844})
-            assert page.evaluate(FAULTS) == {"off": [], "over": []}, f"the shelf at {width}px"
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"the shelf at {width}px"
 
         sheet.get_by_role("region", name="Finance and accounting").get_by_role(
             "button", name="Ledger", exact=True).click()
@@ -1648,7 +1709,7 @@ def test_a_person_picks_how_their_cvs_and_letters_look_and_it_stays_picked(site,
         expect(looks.locator(".look-name")).to_have_text(["Ledger", "Meridian"])
         page.reload()
         expect(looks.locator(".look-name")).to_have_text(["Ledger", "Meridian"])
-        assert page.evaluate(FAULTS) == {"off": [], "over": []}, "My documents at 390px"
+        assert page.evaluate(FAULTS) == NO_FAULTS, "My documents at 390px"
 
         # One colour for both, beside the looks (owner, 2026-11-17): a tap draws both pictures in it, the
         # looks stay as they were, and it stays picked.
@@ -1765,7 +1826,7 @@ def test_a_claude_sign_in_shows_its_plans_limits_in_settings(site, capsys, monke
         expect(row).to_contain_text("Weekly limit: 91% used")
         expect(row.locator(".ai-limit .storage-bar span")).to_have_count(2)
         expect(row.locator(".ai-limit .storage-bar span.full")).to_have_count(1)
-        assert page.evaluate(FAULTS) == {"off": [], "over": []}, "Settings at 390px"
+        assert page.evaluate(FAULTS) == NO_FAULTS, "Settings at 390px"
         browser.close()
 
 
@@ -1812,7 +1873,7 @@ def test_an_ai_account_linked_in_settings_is_what_the_make_buttons_were_missing(
         expect(rows.first).to_contain_text("Writes with claude-haiku-5-5")  # the model Admin picked for it
         expect(accounts.get_by_role("switch", name="Use Claude API key")).to_be_checked()
         assert key not in page.content() and key[-4:] not in accounts.inner_text(), "never shown back"
-        assert page.evaluate(FAULTS) == {"off": [], "over": []}, "Settings at 390px"
+        assert page.evaluate(FAULTS) == NO_FAULTS, "Settings at 390px"
 
         # A second goes in use at once. Switching back is seen moving, and moves no row.
         _add_key(accounts, "OpenAI API key", "sk-proj-" + "Qw7" * 12)
@@ -3606,7 +3667,9 @@ def test_a_visitor_is_offered_their_language_and_the_site_stays_in_the_one_they_
     """Hungarian first (owner, 2026-12-05): a browser that reads Hungarian is offered it over the page, the
     site is read in it from then on, and the picker takes it back to English, which is kept too; `/hu` is the
     Hungarian page at an address of its own, for anybody. No words are pinned: a page in another language is
-    one whose root names it and whose headline is not the English one."""
+    one whose root names it and whose headline is not the English one. Where motion is allowed, a switch fades
+    the page into the new language (owner, 2026-12-07: "smoother"), and a page loaded any other way does not
+    fade."""
     base, _, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -3617,7 +3680,10 @@ def test_a_visitor_is_offered_their_language_and_the_site_stays_in_the_one_they_
         expect(english.locator(".language-offer")).to_have_count(0)
         said_in_english = headline.inner_text()
 
-        page = browser.new_page(locale="hu-HU", **STILL)
+        page = browser.new_page(locale="hu-HU")
+        # Whether the browser faded into the page it loaded, as it says to the page itself.
+        page.add_init_script(
+            "addEventListener('pagereveal', (event) => { window.faded = !!event.viewTransition; })")
         page.goto(base)
         offer = page.locator(".language-offer")
         expect(offer).to_be_visible()
@@ -3625,9 +3691,15 @@ def test_a_visitor_is_offered_their_language_and_the_site_stays_in_the_one_they_
         page.wait_for_url(f"{base}/hu")
         expect(page.locator("html")).to_have_attribute("lang", "hu")
         expect(page.locator(".hero-title")).not_to_have_text(said_in_english)
+        page.wait_for_function("window.faded !== undefined")
+        assert page.evaluate("window.faded"), "the switch faded into the new language"
 
-        # Chosen once, kept: the plain address is in it too, and nothing is offered again.
-        page.goto(base)
+        # Chosen once, kept: the plain address is in it too, and nothing is offered again. Loaded by the page,
+        # not chosen: not faded.
+        page.evaluate("setTimeout(() => location.assign('/'))")
+        page.wait_for_url(f"{base}/")
+        page.wait_for_function("window.faded !== undefined")
+        assert page.evaluate("window.faded") is False, "a load that is not a switch is not faded"
         expect(page.locator(".hero-title")).not_to_have_text(said_in_english)
         expect(page.locator("html")).to_have_attribute("lang", "hu")
         expect(offer).to_have_count(0)
@@ -4164,7 +4236,9 @@ def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_f
     page its own file"). A visitor's browser asks for it from the page itself, before the site's script has
     run, so it costs no round trip (measured: 3.04 s either way on a slow connection); somebody signed in is
     never sent it. Its map is a picture (owner, 2026-12-06: "not including the backend jobs being displayed"):
-    drawn from the outlines, it asks for no job and no count, which it did for every visitor."""
+    drawn from the outlines, it asks for no job and no count, which it did for every visitor. Risen, lights
+    land on it named by a job anybody might do (owner, 2026-12-07: "we see the actual job title as well, just
+    a general title is enough"), still asking for none."""
     base, _, _ = site
 
     def scripts(page) -> list[str]:
@@ -4180,7 +4254,8 @@ def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_f
         assert [path for path in asked if path.endswith(".js")], "the premise: the site's script was asked"
         assert not [path for path in asked if "/assets/Landing-" in path]
 
-        visitor = browser.new_context(**STILL).new_page()
+        # With motion allowed: the lights land only then.
+        visitor = browser.new_context().new_page()
         asked = scripts(visitor)
         visitor.goto(base)
         expect(visitor.locator(".landing")).to_be_visible()
@@ -4189,6 +4264,8 @@ def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_f
         assert asked.count(named) == 1
         expect(visitor.locator(".lp-board .intel-map")).to_be_attached()
         assert "/map/world" in asked, "the premise: the map's outlines were asked for"
+        visitor.evaluate("scrollTo(0, document.getElementById('map').offsetTop + innerHeight * 0.9)")
+        expect(visitor.locator(".lp-board .map-words span").first).not_to_be_empty()
         assert not {"/map", "/map/pings"} & set(asked)
         browser.close()
 

@@ -342,6 +342,7 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  column-gap: 0.3rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -365,10 +366,14 @@
   text-align: center;
 }
 
+/* A name too long for its column ends in "…", apart from the next: cut where the column ended, Hungarian's ran
+   into each other on a phone, and a line as tall as its capitals cut their accents off (2026-12-07). */
 .pipeline li span {
   max-width: 100%;
+  margin-top: -0.25em;
+  padding-top: 0.25em;
   overflow: hidden;
-  text-overflow: clip;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

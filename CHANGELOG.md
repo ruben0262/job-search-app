@@ -14,6 +14,93 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-07 — The landing page's lights named, and more of them
+
+The owner: "for the map on the landing page should be slightly tweaked so we see the spots appear more frequently and
+we see the actual job title as well, just a general title is enough as well".
+
+A light lands on the risen map every 0.6 s, not every 1 s (`LandingMap.tsx`'s `PULSE`), each named, as a new job is
+on the app's map, by a general title and the country it lands in, decrypting into place ("NURSE · GERMANY"):
+twelve titles of jobs anybody might do, in both languages (`t.landing.map.titles`; Hungarian's for the native
+reader). Still no job's: the page asks for nothing but the outlines. As many as three are named at once
+(`NAMED`), and a name never lands over another's (`IntelMap.words`, `crosses`, which the country names' own
+check now shares): the first look had two on top of each other. The app's map gains the same.
+
+Measured as before (the risen landing page for 5 s once full, a phone at 4x CPU and a laptop; three runs each,
+alternated; medians): the main thread on the phone 308 → 366 ms a second, the laptop 48 → 93; frames a second 59
+→ 60 and 31 → 53 (the headless renderer's compositor, full both ways, is no guide to a real one); blocking 0 → 0,
+but one of the three phone runs had one 53 ms task. Sampled 25 times over 7.5 s on a phone and a laptop in each
+language: up to three names and eight lights at once, no two names over each other.
+
+`test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_for_no_job`'s visitor has motion
+allowed, scrolls to the map and waits for a light's name, still asking for no job; it fails on the last commit.
+
+## 2026-12-07 — The language picker a pill, a switch faded; Hungarian fitted at every size; the card's question and the map's Apply laid out
+
+The owner: "currently the language integration looks terrible, lets make the design for switching languages
+smoother, and better looking on all devices please. Also the langauge change to hungarian is great, but lets make
+sure wireframes and breakpoints are paid attention too becuase right now some text is falling out of place on mobile
+and maybe on larger screens as well. the 'did you apply' looks a bit out of place or the button after it once someone
+has visite a website ... then on the maps, when we click a job on the side, the apply button has some horrible
+outlook".
+
+Every page in English and Hungarian was walked at 320, 390, 768, 1024 and 1440 px (a scratch script: a screenshot
+each, and every text past its box, button past its card, button's words on two lines and word broken across lines).
+
+**The picker** (`i18n/offer.tsx`, `styles.css`): a pill of the picture for translating, the language's name and an
+arrow (Settings, the landing page's foot); in the landing page's bar its two letters, and on a phone a circle beside
+the theme's. The browser's own list lies unseen over it, so a phone opens its own picker, each language named in
+its own words. It was a bare select, the arrow every select draws sitting under its "U" ("HU"), taller than the
+buttons beside it, and in the foot lower than the links.
+
+**A switch is faded** (`i18n/index.ts`, `styles.css`): another language is the page loaded again, which went blank
+between the two; now the page fades into the new one (a cross-document view transition), where the browser can
+(Chrome, Edge and Safari; Firefox loads it as before) and motion is allowed. Only a switch: `choose` marks the
+leaving page and any other load skips it. It loads the same address again rather than reloading, which a browser
+never fades. Checked with motion allowed: a first visit and a load by the page not faded, a switch on the landing
+page and in Settings faded.
+
+**The landing page's sections in the bar's row** (`Landing.tsx`, `landing.css`): centred on the screen, they ran
+under the bar's buttons, whose words are the longer. The room left of them and right of them, px (negative: on top):
+
+| | 1024 | 1152 | 1280 | 1440 |
+|---|---|---|---|---|
+| English, before | 123 / −10 | 187 / 54 | 146 / 12 | 226 / 92 |
+| English, now | 63 / 63 | 127 / 127 | 65 / 65 | 145 / 145 |
+| Hungarian, before | 91 / −69 | 155 / −5 | 145 / −15 | 225 / 65 |
+| Hungarian, now | 16 / 16 | 80 / 80 | 50 / 50 | 130 / 130 |
+
+The bar's ground (the blur once scrolled) is a layer of its own under it, as a filter on the bar would hold the dock,
+fixed to a phone's foot, inside it. The dock's wheel shows from 1280 px: below that, the name beside it does the
+same, and the wider picker took the room.
+
+**"Did you apply?"** (`JobsPage.tsx`, `Demo.tsx`): its answers were in a `span.answers`, the class of the help page's
+list of questions, whose box, ground and margin they took: a frame round them, lifted above the question. Now
+`.replies`: at the far end of the question's line where the line holds all three, else under it, sharing the line.
+A job card's buttons keep their words on one line (Hungarian's "Jelentkeztem" broke in two at 320 px).
+
+**The map's opened job**: its "Apply on" had the job cards' picture rule missing, so its picture was as big as it
+could be, in black, the words in three lines beside it. It has the rule.
+
+**Hungarian at every size**: a look's Change ran past its card at 320 px (the name and Change now go under the
+picture where there is no room); the "+ Add" beside a box left the box a third of a small phone (the button goes
+under it, as wide); the map's stage names ran into each other on a phone and lost their accents, cut by a line as
+tall as the capitals (a gap between them, "…" where one is too long, room above). Three Hungarian phrases made
+shorter, for the native reader to judge: the stages "Visszafejtés" and "Helymeghatározás" are "Kódtörés" and
+"Bemérés", and the jobs box's hint drops "hozzáadása" ("Munkakör vagy készség"), which its button says. The contact
+buttons' words are centred where they take two lines (Help's "Csatlakozz a Discordunkhoz" at 320 and 1024 px).
+
+**Tests** (`test_e2e_site.py`): `FAULTS`, run at every size, also finds the landing page's sections and any select
+over the bar's parts, a button, box or tag past its card, and a word broken across lines (`NO_FAULTS`); the sizes
+take 1280 px, and the app is walked in Hungarian: Jobs with a posting opened, and My documents. The language test
+asks, with motion allowed, that a switch fades and a load by the page does not. On the last commit (37e9ba1) they
+fail: the Hungarian landing at 1024 px (its sections over the bar), the switch not faded, "Jelentkeztem" in two and
+"Módosítás" past its card at 320 px.
+
+What did not move: the help page's Discord button is still two lines in Hungarian at 320 and 1024 px, centred now;
+the question and its answers being level has no test of its own (the cause was two parts sharing a class name, and
+nothing can find the next one by looking); a job card's Skip still goes under Apply on a 320 px phone.
+
 ## 2026-12-06 — The landing page's map a picture; the app's as many lights as the board has room for
 
 The owner, the same day: "how about we improve the landing page one by not including the backend jobs being

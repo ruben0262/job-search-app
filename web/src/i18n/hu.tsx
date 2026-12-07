@@ -335,7 +335,7 @@ export const hu: Messages = {
     noneFor: (q: string) => `Itt még nincs állás erre: „${q}”.`,
     none: "Itt még nincs állás.",
     jobsHere: (n: string) => `${n} ÁLLÁS`,
-    stages: ["Elfogás", "Visszafejtés", "Ellenőrzés", "Helymeghatározás", "Térképre"],
+    stages: ["Elfogás", "Kódtörés", "Ellenőrzés", "Bemérés", "Térképre"],
     places: "Helyek",
     outlines: "Körvonalak",
   },
@@ -1022,7 +1022,7 @@ export const hu: Messages = {
     wanted: "A keresett állások",
     wantedHint: (n: number) => `Munkakörök vagy készségek, legalább ${n}. A szám azt mutatja, a listádon hány állásban `
       + "szerepel.",
-    wantedPlaceholder: "Munkakör vagy készség hozzáadása",
+    wantedPlaceholder: "Munkakör vagy készség",
     suggestedForYou: "Javaslatok neked: koppints egyre a hozzáadáshoz",
     countries: "Országok",
     countriesHint: (n: number) => `Hol szeretnél dolgozni, legfeljebb ${n}.`,
@@ -1176,6 +1176,8 @@ export const hu: Messages = {
     },
     map: {
       title: "Minden új állás, abban a percben, amikor megjelenik.",
+      titles: ["Ápoló", "Villanyszerelő", "Szoftvermérnök", "Könyvelő", "Értékesítési vezető", "Raktári munkatárs",
+               "Tanár", "Szakács", "Kamionsofőr", "Gondozó", "Adatelemző", "Autószerelő"],
     },
   },
 

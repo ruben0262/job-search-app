@@ -648,7 +648,7 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
       {documents}
       <div className="job-bar">
         <span className="asked-what">{t.card.didYouApply}</span>
-        <span className="answers">
+        <span className="replies">
           {applied(true)}
           <button type="button" className="secondary small" onClick={() => setAway(false)}>{t.card.notYet}</button>
         </span>

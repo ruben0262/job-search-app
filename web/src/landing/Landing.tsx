@@ -202,6 +202,9 @@ export function Landing() {
         <a className="brand" href="#top" aria-label="Mahoraga" onClick={jump("top")}>
           <Mark /><span className="brand-name">Mahoraga</span>
         </a>
+        {/* In the bar's own row on a laptop, between the name and the buttons however long their words are; at a
+            phone's foot below it. */}
+        <Dock at={at} jump={jump} />
         <div className="lp-actions">
           <LanguagePicker compact />
           <a className="lp-link" href="/signin">{t.landing.signIn}</a>
@@ -209,8 +212,6 @@ export function Landing() {
           <ThemeToggle />
         </div>
       </header>
-
-      <Dock at={at} jump={jump} />
 
       <main>
         <section id="top" className="hero">

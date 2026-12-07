@@ -78,13 +78,21 @@ export const t: Messages = words;
 export const locale: string | undefined = lang === "en" ? undefined : lang;
 document.documentElement.lang = lang;
 
-/** Read the site in another language, from here on: the landing page at its address, any other page again. */
+/** Read the site in another language, from here on: the landing page at its address, any other page again, faded
+ * into from this one where the browser can (`styles.css`), not blank between them. Loaded again as a visit to the
+ * same address: a reload is never faded. */
+let switching = false;
 export function choose(language: Language): void {
   remember(language);
+  switching = true;
   const path = window.location.pathname;
-  if (path === "/" || named(path)) window.location.assign(home(language));
-  else window.location.reload();
+  window.location.assign(path === "/" || named(path) ? home(language) : path + window.location.search);
 }
+
+// Any other page loaded after this one is shown as it always was.
+addEventListener("pageswap", (event) => {
+  if (!switching) event.viewTransition?.skipTransition();
+});
 
 /** The language to offer somebody who has never chosen one, if it is not the one they are reading: their
  * browser's, or their country's. */

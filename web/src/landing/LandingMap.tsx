@@ -3,7 +3,9 @@
  * in to the background. Or it can end when we leave the section"; picked that day: faint behind the hero, risen
  * in its own section, gone after it). A picture, not the jobs (owner, 2026-12-06: "not including the backend jobs
  * being displayed its just a simple animation"): the outlines, and lights landing on them once it has risen, none
- * of them a job's, so it asks the server for nothing but the outlines. The jobs themselves are the app's map. The
+ * of them a job's, each named by a job anybody might do (owner, 2026-12-07: "we see the spots appear more
+ * frequently and we see the actual job title as well, just a general title is enough"), so it asks the server for
+ * nothing but the outlines. The jobs themselves are the app's map. The
  * scroll is written onto the section as `--rise` (how far the board has come forward) and `--shown` (how much of
  * it is left), and `map.css` does the rest. Loaded after the page, in a file of its own (`Landing.tsx`), and
  * started once the page has been drawn and the browser has nothing else to do: its outlines and its first
@@ -16,8 +18,9 @@ import { useWorld } from "../map/world";
 import "../map/map.css";
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
-/** How often a light lands on the risen map, in ms. */
-const PULSE = 1000;
+/** How often a light lands on the risen map, in ms. As many as three are named at once (`IntelMap`'s `NAMED`), a name
+ * stays 4.2 s: the rest land as lights. */
+const PULSE = 600;
 
 /** Whether the page has opened and the browser is idle: at the latest `IDLE` ms on, and where a browser cannot say
  * (Safari), that long. */
@@ -51,7 +54,9 @@ export default function LandingMap() {
   // page did while it is read (2026-12-06).
   useEffect(() => {
     if (!awake || !risen) return;
-    const pulse = window.setInterval(() => map.current?.pulse(), PULSE);
+    const titles = t.landing.map.titles;
+    const pulse = window.setInterval(() => map.current?.pulse(titles[Math.floor(Math.random() * titles.length)]),
+                                     PULSE);
     return () => clearInterval(pulse);
   }, [awake, risen]);
 
