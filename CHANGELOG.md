@@ -14,6 +14,46 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-07 — The boards checked: Czechia's and Croatia's files read by their own tags, Reed's net no longer holds its read
+
+The owner: "run a check to make sure that sources are working correctly and to inspect the logs to make sure
+everything is fine, once that is done we can add sources once again".
+
+**Checked.** Production, read only: each board's new jobs a day for five days, its last full read, and the
+completeness check (`check_sources.py --complete 24`, from here against server_db). The harvester's own log is on
+the server and was not read. Most boards are whole: of what each listed in the day, the agency, Arbeitnow,
+Net-Empregos, No Fluff Jobs, Ashby, Lever, Breezy, Recruitee and Personio held all, Just Join IT, SmartRecruiters,
+Platsbanken and Himalayas 99% and more, Profession, Teaching Vacancies, Workday and Teamtailor 91 to 97% (jobs listed
+too lately for a run to have come). Jobicy's 79% were jobs listed after the check read them, held by the next run.
+The check's own 429s from Greenhouse, Personio and Recruitee came from asking every board at once from the address
+production's runs use. Three were broken:
+
+**Czechia's labour office** stored 229 jobs on 2 December and none after, though the day files of 2, 3 and 4
+December held 241, 140 and 143 new ads with their text, and none of the 229 was ever closed by the withdrawals they
+list: no file was read. Each was asked as changed since our last run (If-Modified-Since). MPSV answers that
+correctly, but a file comes out after the time it says it was written, so the run after it was out asked from past
+that time and was told 304. **Croatia's employment service** the same: nothing from 5 to 7 December. Each now asks
+for each file with the ETag of the copy it last read (If-None-Match), from a store the run hands every board
+(`validators`, the company boards' `ats_etags` by the board's name): one read already answers 304, one never read
+comes whole whatever its time, and its tag is kept once its jobs are stored; a Czech day past the window is
+forgotten. Both are a week wide (168 hours, was 96 and 48): a Monday's Croatian feeds carry Friday's ads, all of
+them past two days, and Croatia's open ads dated 3 and 30 November and 25 to 27 November were all missing. On the dev
+copy: 1,249 Croatian and 500 Czech jobs, then nothing in 1.1 s and 1.3 s.
+
+**Reed** stored nothing in production after 1 December at 20:15, and has no last full read there. Its reader works
+from here: 446 jobs from an hour in 11 s. On the dev copy, a mark three days old had the list read back as far as it
+goes and its sitemaps' net left 39,946 job pages to read one at a time; Reed refused them (429), the read ended
+unfinished, the mark stayed, and every run met the same net and the same refusal. The net now reads the newest
+changed 100 a run (`REED_NET_MOST`; 80 in 23 s were never refused), and a refusal, or the run's time spent, ends the
+net and not the read: the list's read stands and is the next run's start. Two runs on the dev copy: 10,100 listed,
+then 150 in 2.6 s. **Whether production's Reed ended this way or is not read at all (its key unset on the server:
+Reed is read only with `REED_API_KEY`) is in the server's harvester log**, `source reed stopped ...`, or Admin's
+sources: the owner's to look at.
+
+**Collected whole.** No board is asked for one kind or language of job: each is read whole for its window, and
+the only rule before storing is a country somebody picked (owner, 2026-11-04). No Fluff Jobs' `region` changes
+nothing: asked for each of seven, it answered the same 18,732 jobs.
+
 ## 2026-12-07 — Help answers the questions people ask, six shown and the rest a tap away
 
 The owner: "lets also make sure that the support page has proper questions that real users would ask, and we have

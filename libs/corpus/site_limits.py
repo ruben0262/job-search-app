@@ -118,6 +118,9 @@ REED_PAGE = 25
 # refused (403) after about 1,390 reads in a burst, for an hour, with no limit published: it is left to the
 # describer.
 REED_AT_ONCE = 1
+# Job pages its sitemaps' net reads in a run, the newest first: 80 in 23 s were never refused, and a net with
+# no end was refused every run (2026-12-07).
+REED_NET_MOST = 100
 
 # ── Teaching Vacancies ───────────────────────────────────────────────
 

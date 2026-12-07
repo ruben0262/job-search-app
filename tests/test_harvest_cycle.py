@@ -56,6 +56,27 @@ def test_a_cycle_ingests_and_dedups(ctx):
     assert s[CorpusJob.COLLECTION].distinct("url") == sorted(link.url for link in found)
 
 
+def test_a_board_finds_the_tags_it_kept_for_its_files_on_the_next_run(ctx):
+    """The tag a board keeps for a file it has read (Czechia's day files, Croatia's county feeds) is the one
+    the next run hands it: asked with it, a file read already answers 304, and one published after the time
+    it says it was written is still read once (2026-12-07: none was, asked as changed since our run)."""
+    s = ctx
+    _active_user(s)
+    seen: list[dict] = []
+
+    def board(source, cfg, repo):
+        known, keep = cfg["validators"]
+        seen.append(known())
+        keep([("2026-12-04", '"a"', True)])
+        return []
+
+    for _ in range(2):
+        run_cycle(s, source_configs=_sources(himalayas={}, remoteok={}), run_source=board, describe=False)
+
+    assert seen[:2] == [{}, {}], "nothing kept before"
+    assert seen[2:] == [{"2026-12-04": '"a"'}] * 2, "each board its own, the next run"
+
+
 def test_a_board_keeps_only_jobs_in_a_country_somebody_picked_and_any_it_cannot_place(ctx):
     """Nobody's search shows a job in a country nobody picked, so it is not stored (owner, 2026-11-04).
     One whose country cannot be told, "Remote", is kept, as the jobs page keeps it."""

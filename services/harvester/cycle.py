@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from time import monotonic
 
 from pymongo.database import Database
@@ -238,7 +239,10 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
     storing = threading.Lock()
 
     def read(source: Source) -> None:
-        cfg = {**source_configs[source.key], "until": until, "stored": corpus.stored_urls}
+        # A board's own validators for the files it reads, the company boards' store by its name: Czechia's
+        # day files, Croatia's county feeds, each asked with the ETag of the copy last read.
+        cfg = {**source_configs[source.key], "until": until, "stored": corpus.stored_urls,
+               "validators": (partial(ats.etags, source.key), partial(ats.record_polls, source.key))}
         marked = source.key not in ATS_SOURCES
         if marked:
             most = float(cfg.get("max_age_hours") or DEFAULT_HARVEST_WINDOW_HOURS)

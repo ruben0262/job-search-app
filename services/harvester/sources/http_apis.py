@@ -80,6 +80,7 @@ from libs.corpus.site_limits import (
     PLATSBANKEN_PAGE,
     PROFESSION_AT_ONCE,
     REED_AT_ONCE,
+    REED_NET_MOST,
     REED_PAGE,
     TEACHING_PAGE,
 )
@@ -657,10 +658,15 @@ def _reed_sitemaps(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink
     """Reed's live-jobs sitemaps, every job it has open (111,308 in three files, 1.9 MB, 2026-12-01), said to be
     rebuilt about twice a day (they say when; a 12-hour cache), and read once after each rebuild: every job changed
     inside the window that is not held is read from its own page, whose JobPosting has its title, company, place and
-    whole text (`job_pages`), one at a time. The safety net behind the list, for a stoppage longer than the list
-    reaches or a job it let past. Not from its API, which read them first: after 1,390 in one run it refused (403) the describer's reads
-    of the list's jobs too, for an hour, and those are not shown until read (2026-12-01). What they list lags: a file
-    said rebuilt at 17:25 held nothing changed after 11:02."""
+    whole text (`job_pages`), one at a time, the newest changed first, `REED_NET_MOST` a run. The safety net behind
+    the list, for a stoppage longer than the list reaches or a job it let past. Not from its API, which read them
+    first: after 1,390 in one run it refused (403) the describer's reads of the list's jobs too, for an hour, and
+    those are not shown until read (2026-12-01). What they list lags: a file said rebuilt at 17:25 held nothing
+    changed after 11:02.
+
+    Its refusal (429), or the run's time spent, ends the net and not the run: the list's read stands and is the next
+    run's start. Ending the run with it left the mark where it was, so each run read the whole list again and met a
+    net of 39,946 pages it could never read before being refused (2026-12-07, the dev copy)."""
     since, until, max_age = since_of(cfg), cfg.get("until"), cfg.get("max_age_hours", 24)
     stored = cfg.get("stored") or (lambda urls: set())
     files = [address for address, _ in sitemap_entries(client, f"{REED}/sitemap.xml", "sitemap") if "/live-jobs-" in address]
@@ -671,13 +677,17 @@ def _reed_sitemaps(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink
     changed = {url: at for address in rebuilt for url, at in sitemap_entries(client, address, "url")
                if url and is_within_hours(at, max_age)}
     known = stored(list(changed))
-    missing = [url for url in changed if url not in known]
-    for url, posting in job_pages(client, missing, at_once=REED_AT_ONCE, until=until, logger=logger):
-        yield [JobLink(url=url, title=posting["title"], company=posting["company"],
-                       location=_in_uk(posting["location"]), source="reed", date_posted=posting["posted"],
-                       snippet=posting["description"])]
-    logger.info("reed: its sitemaps were rebuilt; %d jobs changed in the window, %d the list had not given, read "
-                "from their pages", len(changed), len(missing))
+    missing = sorted((url for url in changed if url not in known), key=lambda url: changed[url] or "", reverse=True)
+    try:
+        for url, posting in job_pages(client, missing[:REED_NET_MOST], at_once=REED_AT_ONCE, until=until,
+                                      logger=logger):
+            yield [JobLink(url=url, title=posting["title"], company=posting["company"],
+                           location=_in_uk(posting["location"]), source="reed", date_posted=posting["posted"],
+                           snippet=posting["description"])]
+    except Unfinished as stop:
+        logger.warning("reed: its sitemaps' net stopped, %s; the list's read stands", stop)
+    logger.info("reed: its sitemaps were rebuilt; %d jobs changed in the window, %d the list had not given, the "
+                "newest %d read from their pages", len(changed), len(missing), min(len(missing), REED_NET_MOST))
 
 
 def _in_uk(where: str | None) -> str:
@@ -803,24 +813,29 @@ def gather_uradprace(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Every vacancy Czechia's labour office publishes, from MPSV's open data: one file a day of the day's changes,
     each new, changed or withdrawn ad whole (Monday 2026-11-30: 421 new, 569 changed, 978 withdrawn, 9.9 MB). No
     key, and no rights kept: "neobsahuje autorská díla … není autorskoprávně chráněnou databází" (data.mpsv.cz,
-    podmínky užití). Each day's file in the window is asked for every run as changed since the last full read
-    (If-Modified-Since): one already read answers 304, one not made yet 404. They come late: the 30 November file
-    was written at 22:05 UTC that day, the 1 December one was still missing at 09:40 UTC the next morning.
+    podmínky užití). Each day's file in the window is asked for every run with the ETag of the copy last read
+    (`validators`): one read already answers 304, one not made yet 404, and its tag is kept once its jobs are
+    stored. Not as changed since our last run: a file is published after the time it says it was written, so
+    every one from 2 to 5 December answered 304 to that, and none of their 737 new ads was read. They come late:
+    the 30 November file was written at 22:05 UTC that day; the 1 December one never came.
 
     A withdrawn ad is passed on closed, and one its employer asked not to publish is passed over. Each ad's page
     is drawn by a script, so its text is the record's own: what the employer wrote, the skills and benefits it
     lists, then its pay and hours as the record states them. One shorter than a job is shown with
     (`MIN_DESCRIPTION`) is passed over, as its page would give the describer the site's menus instead: 129 of 421
     new ads, 2026-11-30. Its contact people's names, mail addresses and telephones are never read."""
-    since, max_age, until = since_of(cfg), float(cfg.get("max_age_hours", 96)), cfg.get("until")
-    asked = {"If-Modified-Since": format_datetime(since.astimezone(UTC), usegmt=True)}
+    max_age, until = float(cfg.get("max_age_hours", 96)), cfg.get("until")
+    known, keep = cfg.get("validators") or (dict, _forget)
+    tags = known()
     today, towns, short = datetime.now(_PRAGUE).date(), None, 0
+    days = [f"{today - timedelta(days=back)}" for back in range(math.ceil(max_age / 24), -1, -1)]
+    keep([(day, None, False) for day in tags if day not in days])
     with make_shared_client(headers=_JSON) as client:
-        for back in range(math.ceil(max_age / 24), -1, -1):
+        for left, day in enumerate(days):
             if until is not None and monotonic() >= until:
-                raise Unfinished(f"the run's time ran out with {back + 1} day files to ask for")
-            day = today - timedelta(days=back)
-            response = client.get(f"{UP_CZ}/volna-mista-prirustek/volna-mista-prirustek-{day}.json", headers=asked)
+                raise Unfinished(f"the run's time ran out with {len(days) - left} day files to ask for")
+            response = client.get(f"{UP_CZ}/volna-mista-prirustek/volna-mista-prirustek-{day}.json",
+                                  headers={"If-None-Match": tags[day]} if day in tags else {})
             if response.status_code in (304, 404):
                 continue
             ads = response.raise_for_status().json().get("polozky") or []
@@ -849,9 +864,15 @@ def gather_uradprace(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                                    location=f"{town}, Czechia".lstrip(", "), source="uradprace", date_posted=posted,
                                    snippet=text, application_url=apply if apply.startswith("http") else None))
             yield out
+            # Its jobs are stored once the run asks for the next batch: only then is the file read.
+            keep([(day, response.headers.get("etag"), True)])
     if short:
         logger.info("uradprace: %d ads in the window passed over, under %d characters of their own text",
                     short, MIN_DESCRIPTION)
+
+
+def _forget(_polls) -> None:
+    """Where a run keeps no validators (the completeness check): every file is read whole."""
 
 
 def _cz_code(ad: dict, field: str) -> str:
@@ -955,21 +976,26 @@ HZZ_FEEDS = (*range(1, 22),)
 
 def gather_hzz(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Every vacancy Croatia's employment service publishes (5,645 in its 21 county feeds on 2026-12-02), the owner's
-    permission given (2026-12-02): each county's feed, made once a day (03:31 UTC), asked as changed since the last
-    full read, so a run with nothing new reads nothing; each ad dated inside the window and not held yet read from
-    its printed page: its title, its employer, and its own two parts, the post and what it asks for, without its
-    employer's contact. The feed's own text is cut short and its title empty. Dated without a time."""
-    since, max_age, until = since_of(cfg), cfg.get("max_age_hours", 48), cfg.get("until")
+    permission given (2026-12-02): each county's feed, made once a day (about 03:30 UTC), asked with the ETag of the
+    copy last read (`validators`), so a run with nothing new reads nothing, and its tag kept once its ads are
+    stored; each ad dated inside the window and not held yet read from its printed page: its title, its employer,
+    and its own two parts, the post and what it asks for, without its employer's contact. The feed's own text is cut
+    short and its title empty. Dated without a time. Not as changed since our last run: a feed comes out after the
+    time it says it was made, and nothing was read from 5 to 7 December that way."""
+    max_age, until = cfg.get("max_age_hours", 48), cfg.get("until")
     stored = cfg.get("stored") or (lambda urls: set())
-    asked = {"If-Modified-Since": format_datetime(since.astimezone(UTC), usegmt=True)}
+    known, keep = cfg.get("validators") or (dict, _forget)
+    tags, read = known(), []
     listed: dict[str, str] = {}
     with make_shared_client() as client:
-        for feed in HZZ_FEEDS:
+        for feed in map(str, HZZ_FEEDS):
             if until is not None and monotonic() >= until:
                 raise Unfinished(f"the run's time ran out at its feed {feed}")
-            response = client.get(f"{HZZ}/rss/rsszup{feed}.xml", headers=asked)
+            response = client.get(f"{HZZ}/rss/rsszup{feed}.xml",
+                                  headers={"If-None-Match": tags[feed]} if feed in tags else {})
             if response.status_code == 304:
                 continue
+            read.append((feed, response.headers.get("etag"), True))
             for item in ET.fromstring(response.raise_for_status().content).iter("item"):
                 number = re.search(r"WebSifra=(\d+)", item.findtext("link") or "")
                 day = (item.findtext("pubDate") or "").strip().rstrip(".").split(".")
@@ -985,6 +1011,7 @@ def gather_hzz(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                 continue
             yield [JobLink(url=url, title=ad["title"], company=ad["company"], location=ad["location"], source="hzz",
                            date_posted=listed[url], snippet=ad["description"])]
+    keep(read)
     if short:
         logger.info("hzz: %d new ads passed over, under %d characters", short, MIN_DESCRIPTION)
 

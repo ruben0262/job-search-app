@@ -471,24 +471,41 @@ def test_reeds_sitemaps_bring_each_job_the_list_did_not_once_they_are_rebuilt(mo
     assert job.snippet == "Cook for the residents." and job.date_posted == "2026-12-01T01:41:08.907Z"
 
 
-def test_a_refusal_ends_reeds_safety_net_unfinished_and_asks_no_more(monkeypatch):
-    """A refusal is a 403. Every job behind the first its API refused was asked anyway, each refused in turn,
-    which kept its limit on for hours (2026-12-01). The first refusal ends the read, unfinished, so the next
-    run reads it again from the last full read."""
+def test_a_refusal_ends_reeds_safety_net_and_not_its_read_and_asks_no_more(monkeypatch):
+    """Every job behind the first a site refused was asked anyway, each refused in turn, which kept its
+    limit on for hours (2026-12-01): the first refusal ends the net. It ends the net only: the list's
+    read stands, so the next run starts from it. Ending the read with it, every run read the whole list
+    again and was refused again in the same net (39,946 pages, 2026-12-07)."""
     from datetime import UTC, datetime, timedelta
 
     from services.harvester.sources import http_apis
-    from services.harvester.sources.base import Unfinished
 
     monkeypatch.setattr(http_apis, "REED_AT_ONCE", 1)
-    asked = _reed_site(monkeypatch, {1: []}, sitemap=[(n, 0.5) for n in range(10, 40)],
+    asked = _reed_site(monkeypatch, {1: [(1, 0.2)]}, sitemap=[(n, 0.5) for n in range(10, 40)],
                        rebuilt_hours_ago=0.2, page_answers=403)
     cfg = {"since": datetime.now(UTC) - timedelta(hours=1), "max_age_hours": 24}
-    with pytest.raises(Unfinished, match="refused"):
-        _read(http_apis.gather_reed(cfg, logging.getLogger("test")))
+    jobs = _read(http_apis.gather_reed(cfg, logging.getLogger("test")))
 
+    assert [job.url.rsplit("/", 1)[1] for job in jobs] == ["1"], "the list's job, the read ended well"
     pages = [path for path in asked if path.startswith("GET /jobs/support-worker/")]
     assert len(pages) <= 2, "one refused, the rest unasked"
+
+
+def test_reeds_safety_net_reads_its_newest_missing_jobs_and_no_more_than_a_runs_share(monkeypatch):
+    """A net of every job changed since a long stoppage was too many pages for one run, and the next began
+    it again (2026-12-07): it reads the newest changed first, `REED_NET_MOST` a run."""
+    from datetime import UTC, datetime, timedelta
+
+    from services.harvester.sources import http_apis
+
+    monkeypatch.setattr(http_apis, "REED_NET_MOST", 3)
+    asked = _reed_site(monkeypatch, {1: []}, sitemap=[(n, n / 10) for n in range(10, 20)],
+                       rebuilt_hours_ago=0.2)
+    cfg = {"since": datetime.now(UTC) - timedelta(hours=1), "max_age_hours": 24}
+    _read(http_apis.gather_reed(cfg, logging.getLogger("test")))
+
+    pages = [path for path in asked if path.startswith("GET /jobs/support-worker/")]
+    assert pages == [f"GET /jobs/support-worker/{n}" for n in (10, 11, 12)], "the three changed last"
 
 
 def test_teaching_vacancies_is_read_newest_first_back_to_the_day_of_the_last_full_read(monkeypatch):
@@ -684,10 +701,13 @@ def test_platsbanken_reads_what_went_up_inside_the_window_in_stockholm_time(monk
     assert one.snippet == "Vi söker en undersköterska.\nHeltid, dagtid."
 
 
-def test_czechias_labour_office_is_read_from_each_days_file_changed_since_the_last_full_read(monkeypatch):
-    """MPSV writes a file of each day's changes to the labour office's ads, late and at no set time, and
-    answers one not changed since a moment with 304 and one not made yet with 404. Every run asks for each day
-    of its window as changed since its last full read. A new ad in the window is passed on with its own text,
+def test_czechias_labour_office_is_read_from_each_days_file_not_read_yet_however_late_it_came(monkeypatch):
+    """MPSV writes a file of each day's changes to the labour office's ads, late, and after the time it says
+    it was written. Every run asks for each day of its window with the ETag of the copy it last read: one read
+    already answers 304, one not made yet 404, and one never read comes whole whatever its time, its tag kept
+    once its jobs are stored; a day past the window is forgotten (2026-12-07: nothing was read from 2 to 5
+    December when the files were asked as changed since our own last run). A new ad in the window is passed on
+    with its own text,
     its pay and hours, its town and the moment it went up in Prague; a withdrawn one closed; one its employer
     asked not to publish, one too short to be shown and one from before the window are not; and its contact
     people never are (2026-12-02)."""
@@ -722,10 +742,13 @@ def test_czechias_labour_office_is_read_from_each_days_file_changed_since_the_la
                 "prvniKontaktSeZamestnavatelem": {"komuSeHlasit": {"jmeno": "Petra", "prijmeni": "Bastlová",
                                                                    "email": "petra@ronelt.cz"}}}
 
-    today = f"{now:%Y-%m-%d}"
+    today, yesterday, earlier = (f"{now - timedelta(days=back):%Y-%m-%d}" for back in (0, 1, 2))
     files = {today: [ad(1), ad(2, kind="zruseny"), ad(3, published="ne"), ad(4, words="Pomocné práce."),
-                     ad(5, inserted=went_up - timedelta(days=30))]}
+                     ad(5, inserted=went_up - timedelta(days=30))],
+             yesterday: [ad(7)], earlier: [ad(6)]}
+    tags = {yesterday: '"read"', "2020-01-01": '"old"'}
     asked: list[tuple[str, str | None]] = []
+    kept: list[tuple] = []
 
     def site(request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -733,21 +756,25 @@ def test_czechias_labour_office_is_read_from_each_days_file_changed_since_the_la
             town = {"id": "Obec/500011", "nazev": {"cs": "Želechovice nad Dřevnicí"}}
             return httpx.Response(200, json={"polozky": [town]})
         day = path.rsplit("-prirustek-", 1)[1].removesuffix(".json")
-        asked.append((day, request.headers.get("if-modified-since")))
+        asked.append((day, request.headers.get("if-none-match")))
+        if day in tags and request.headers.get("if-none-match") == tags[day]:
+            return httpx.Response(304)
         if day in files:
-            return httpx.Response(200, json={"polozky": files[day]})
-        return httpx.Response(304 if day < today else 404)
+            return httpx.Response(200, json={"polozky": files[day]}, headers={"etag": f'"{day}"'})
+        return httpx.Response(404)
 
     monkeypatch.setattr(http_apis, "make_shared_client",
                         lambda **_: httpx.Client(transport=httpx.MockTransport(site)))
-    cfg = {"since": since, "max_age_hours": 96}
+    cfg = {"since": since, "max_age_hours": 96, "validators": (lambda: dict(tags), kept.extend)}
     links = _read(http_apis.gather_uradprace(cfg, logging.getLogger("test")))
 
     assert len(asked) == 5 and asked[-1][0] == today, "today and each of the four days before it"
-    assert {header for _, header in asked} == {since.strftime("%a, %d %b %Y %H:%M:%S GMT")}
+    assert dict(asked)[yesterday] == '"read"' and dict(asked)[today] is None, "its own copy's tag, or none"
     page = "https://up.gov.cz/volna-mista-v-cr#/volna-mista-detail/"
-    assert [(link.url, link.closed) for link in links] == [(f"{page}1", False), (f"{page}2", True)]
-    job = links[0]
+    assert [(link.url, link.closed) for link in links] == [
+        (f"{page}6", False), (f"{page}1", False), (f"{page}2", True)], "the older file never read, read now"
+    assert kept == [("2020-01-01", None, False), (earlier, f'"{earlier}"', True), (today, f'"{today}"', True)]
+    job = links[1]
     assert (job.title, job.company, job.location, job.application_url) == (
         "SVÁŘEČ MIG/MAG", "RONELT s.r.o.", "Želechovice nad Dřevnicí, Czechia", "https://ronelt.cz/kariera/")
     assert posting_country(job.location) == "CZ"
@@ -811,11 +838,12 @@ def test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job
     assert parse_date(one.date_posted) == now.replace(tzinfo=berlin)
 
 
-def test_croatias_county_feeds_are_asked_as_changed_and_each_new_ad_read_from_its_printed_page(monkeypatch):
-    """Croatia's employment service makes a feed a county once a day: each is asked as changed since the
-    last full read, and each ad dated inside the window is read from its printed page, its title its
-    heading, its employer's name without its address or contact (2026-12-02). The feed of jobs abroad is
-    not asked."""
+def test_croatias_county_feeds_are_asked_with_their_own_tags_and_each_new_ad_read_from_its_page(monkeypatch):
+    """Croatia's employment service makes a feed a county once a day: each is asked with the ETag of the copy
+    last read, its tag kept once its ads are stored (asked as changed since our own last run, none was read
+    from 5 to 7 December), and each ad dated inside the window is read from its printed page, its title its
+    heading, its employer's name without its address or contact (2026-12-02). The feed of jobs abroad is not
+    asked."""
     from datetime import UTC, datetime, timedelta
 
     from services.harvester.sources import http_apis
@@ -836,22 +864,27 @@ def test_croatias_county_feeds_are_asked_as_changed_and_each_new_ad_read_from_it
                "Kontakt: e-mailom: komercijala@sostaric.com</p>"
                "</body></html>")
     feeds: list[tuple[str, str | None]] = []
+    kept: list[tuple] = []
 
     def site(request: httpx.Request) -> httpx.Response:
         if request.url.path.startswith("/rss/"):
-            feeds.append((request.url.path, request.headers.get("if-modified-since")))
-            if request.url.path == "/rss/rsszup21.xml":
-                return httpx.Response(200, text=feed)
-            return httpx.Response(304)
+            feeds.append((request.url.path, request.headers.get("if-none-match")))
+            number = request.url.path.removeprefix("/rss/rsszup").removesuffix(".xml")
+            if request.headers.get("if-none-match") == '"five"':
+                return httpx.Response(304)
+            body = feed if number == "21" else "<rss><channel></channel></rss>"
+            return httpx.Response(200, text=body, headers={"etag": f'"{number}"'})
         return httpx.Response(200, text=printed)
 
     monkeypatch.setattr(http_apis, "make_shared_client",
                         lambda **_: httpx.Client(transport=httpx.MockTransport(site)))
     since = datetime.now(UTC) - timedelta(hours=3)
-    links = _read(http_apis.gather_hzz({"since": since, "max_age_hours": 48}, logging.getLogger("test")))
+    cfg = {"since": since, "max_age_hours": 48, "validators": (lambda: {"5": '"five"'}, kept.extend)}
+    links = _read(http_apis.gather_hzz(cfg, logging.getLogger("test")))
 
     assert len(feeds) == 21 and "/rss/rsszup1000.xml" not in [path for path, _ in feeds]
-    assert {header for _, header in feeds} == {since.strftime("%a, %d %b %Y %H:%M:%S GMT")}
+    assert dict(feeds)["/rss/rsszup5.xml"] == '"five"' and dict(feeds)["/rss/rsszup21.xml"] is None
+    assert kept == [(str(n), f'"{n}"', True) for n in range(1, 22) if n != 5], "each feed read, once stored"
     assert [link.url for link in links] == ["https://burzarada.hzz.hr/RadnoMjesto_Ispis.aspx?WebSifra=1"]
     one = links[0]
     assert (one.title, one.company, one.location) == (

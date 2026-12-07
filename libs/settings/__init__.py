@@ -48,13 +48,14 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     "feinaactiva": 48,
     # NAV's feed is asked for what changed since then, every fifteen minutes: two hours of overlap.
     "nav": 2,
-    # Czechia's labour office writes a file of each day's changes, dated without a time, and late: the 1
-    # December file was still missing at 09:40 UTC on the 2nd (2026-12-02). Four days take in one a day and a
-    # half late.
-    "uradprace": 96,
+    # Czechia's labour office and Croatia's employment service write a file a day, dated without a time, and
+    # late: a Monday's Croatian feeds carry Friday's ads, and the Czech day files come a day or more after
+    # (2026-12-07). A week takes in a weekend and a file that came late; what is held already is not read
+    # again.
+    "uradprace": 168, "hzz": 168,
     # Jobs first published inside it, a day's date: two days hold today's and yesterday's. Its list is read
     # back to the last full read whatever this says.
-    "arbeitsagentur": 48, "hzz": 48,
+    "arbeitsagentur": 48,
     # Its feed holds its 1,000 newest jobs, a day and a quarter (2026-12-02).
     "netempregos": 48,
     # Company boards, reached when our token list gets there.
