@@ -62,6 +62,9 @@ _NOFLUFF_SLUG = re.compile(r"^https?://(?:www\.)?nofluffjobs\.com/(?:[a-z]{2}/)?
 # Reed job's, which Reed's does.
 _PLATSBANKEN_ID = re.compile(r"^https?://(?:www\.)?arbetsformedlingen\.se/platsbanken/annonser/(\d+)")
 _REED_ID = re.compile(r"^https?://(?:www\.)?reed\.co\.uk/jobs/[^/?#]+/(\d+)")
+# A Workday job: its company, its server, its site and its path, as its own job-board API names them.
+_WORKDAY_JOB = re.compile(
+    r"^https://([^./]+)\.(wd\d+)\.myworkdayjobs\.com/(?:[a-z]{2}-[A-Z]{2}/)?([^/?#]+)(/job/[^?#]+)")
 # A NAV ad's id, which its feed's entry answers for.
 _NAV_ID = re.compile(r"^https?://arbeidsplassen\.nav\.no/stillinger/stilling/([0-9a-f-]{36})")
 _LINKEDIN_HOSTS = {"linkedin.com", "www.linkedin.com"}
@@ -519,7 +522,7 @@ def fetch_job(url: str, *, client: httpx.Client, snippet: str = "", title: str =
 
     for board, posting_address, api, read in _FROM_API:
         if (found := posting_address.search(url or "")) is not None:
-            return _from_api(board, api.format(found.group(1)), read, client=client, snippet=snippet,
+            return _from_api(board, api.format(*found.groups()), read, client=client, snippet=snippet,
                              title=title, out=out, tally=tally)
     if not job_id:
         return _fetch_board(url, client=client, snippet=snippet, title=title, out=out, tally=tally)
@@ -634,6 +637,13 @@ def _reed_job(job: dict, out: Posting) -> str | None:
     return strip_html(job.get("jobDescription") or "")
 
 
+def _workday_job(answer: dict, _out: Posting) -> str | None:
+    """A job from Workday's own job-board API, the one its list is read from: `None` for one it no longer
+    has."""
+    info = answer.get("jobPostingInfo") or {}
+    return strip_html(info.get("jobDescription") or "") if info else None
+
+
 def _nofluff_text(posting: dict) -> str:
     """A No Fluff Jobs posting as one text: the pay first, so the salary is read off it, then the job,
     what it asks for and what the days hold."""
@@ -668,6 +678,9 @@ _FROM_API = (
     ("platsbanken", _PLATSBANKEN_ID, "https://jobsearch.api.jobtechdev.se/ad/{}", _platsbanken_ad),
     ("reed", _REED_ID, "https://www.reed.co.uk/api/1.0/jobs/{}", _reed_job),
     ("nav", _NAV_ID, "https://pam-stilling-feed.nav.no/api/v1/feedentry/{}", _nav_ad),
+    # Its job page is a whole site for one text, and Workday's Cloudflare refused it (429) to 37 jobs every
+    # run (2026-12-07): its details, the JSON its own pages read, are the text alone.
+    ("workday", _WORKDAY_JOB, "https://{0}.{1}.myworkdayjobs.com/wday/cxs/{0}/{2}{3}", _workday_job),
 )
 
 

@@ -368,7 +368,7 @@
 .landing h2 {
   max-width: 18ch;
   margin-bottom: 18px;
-  font: 600 clamp(2.3rem, min(9.5vw, 12svh), 4.2rem)/1.02 var(--font-display);
+  font: 600 clamp(2.3rem, min(9.5vw, 12svh), 4.2rem)/1.02 var(--font-body);
   letter-spacing: -0.04em;
 }
 
@@ -519,7 +519,7 @@
    does. */
 .landing .hero-title {
   margin: 0;
-  font: 600 clamp(2.6rem, min(15vw, 13svh), 7.5rem)/0.92 var(--font-display);
+  font: 600 clamp(2.6rem, min(15vw, 13svh), 7.5rem)/0.92 var(--font-body);
   letter-spacing: -0.06em;
 }
 
@@ -537,7 +537,7 @@
 
 .landing .hero-tag {
   margin-top: 14px;
-  font: 500 clamp(1.25rem, min(5.6vw, 5.2svh), 2.2rem)/1.15 var(--font-display);
+  font: 500 clamp(1.25rem, min(5.6vw, 5.2svh), 2.2rem)/1.15 var(--font-body);
   letter-spacing: -0.035em;
 }
 
@@ -610,7 +610,7 @@
 .landing .source-strip h2 {
   max-width: none;
   margin: 0 auto 22px;
-  font: 600 clamp(var(--text-xl), 3.4vw, var(--text-title))/1.2 var(--font-display);
+  font: 600 clamp(var(--text-xl), 3.4vw, var(--text-title))/1.2 var(--font-body);
   letter-spacing: -0.03em;
 }
 
@@ -707,7 +707,7 @@
 
 .landing .tile h3 {
   margin-bottom: 8px;
-  font: 600 var(--text-xl)/1.2 var(--font-display);
+  font: 600 var(--text-xl)/1.2 var(--font-body);
   letter-spacing: -0.03em;
 }
 
@@ -757,7 +757,7 @@
 
 .landing .flow-step h3 {
   margin-bottom: 8px;
-  font: 600 clamp(1.7rem, 6.4vw, 2.2rem)/1.06 var(--font-display);
+  font: 600 clamp(1.7rem, 6.4vw, 2.2rem)/1.06 var(--font-body);
   letter-spacing: -0.04em;
 }
 
@@ -861,7 +861,7 @@
   border: 1px solid var(--glass-line);
   border-radius: 14px;
   background: rgba(var(--bg-rgb), 0.55);
-  font: 600 var(--text-base) var(--font-display);
+  font: 600 var(--text-base) var(--font-body);
   letter-spacing: -0.02em;
 }
 
@@ -961,7 +961,7 @@
 }
 
 .landing .flow-list b {
-  font: 600 var(--text-control) var(--font-display);
+  font: 600 var(--text-control) var(--font-body);
   letter-spacing: -0.02em;
 }
 
@@ -1036,7 +1036,7 @@
 
 .landing .perk h3 {
   margin: 0;
-  font: 600 clamp(1.6rem, 6.4vw, 2.2rem)/1.06 var(--font-display);
+  font: 600 clamp(1.6rem, 6.4vw, 2.2rem)/1.06 var(--font-body);
   letter-spacing: -0.04em;
 }
 
@@ -1187,7 +1187,7 @@
 
 .landing .phone-title {
   margin-bottom: 6px;
-  font: 600 22px/1.15 var(--font-display);
+  font: 600 22px/1.15 var(--font-body);
   letter-spacing: -0.04em;
 }
 
@@ -1378,7 +1378,7 @@
 }
 
 .landing .paper .paper-h {
-  font: 600 17px var(--font-display);
+  font: 600 17px var(--font-body);
   letter-spacing: -0.02em;
 }
 
@@ -1519,7 +1519,7 @@
 }
 
 .landing .alert-title {
-  font: 600 16px var(--font-display);
+  font: 600 16px var(--font-body);
   letter-spacing: -0.02em;
 }
 
@@ -1549,7 +1549,7 @@
 /* The alert's own title, beside the phone: what it gives, in the size of a heading. */
 .landing .side-title {
   margin-bottom: 10px;
-  font: 600 clamp(1.7rem, 6vw, 2.4rem)/1.06 var(--font-display);
+  font: 600 clamp(1.7rem, 6vw, 2.4rem)/1.06 var(--font-body);
   letter-spacing: -0.04em;
 }
 
@@ -1577,7 +1577,7 @@
 
 .landing .reviews-score strong {
   color: var(--ink);
-  font: 600 var(--text-xl)/1 var(--font-display);
+  font: 600 var(--text-xl)/1 var(--font-body);
 }
 
 .landing .review-stars {
@@ -1686,7 +1686,7 @@
   border-radius: 50%;
   background: linear-gradient(135deg, var(--accent), #c79bff);
   color: #fff;
-  font: 600 var(--text-sm)/1 var(--font-display);
+  font: 600 var(--text-sm)/1 var(--font-body);
 }
 
 .landing .review footer strong,
@@ -1745,7 +1745,7 @@
   border: 2px solid rgba(var(--accent-rgb), 0.6);
   border-radius: 50%;
   color: var(--accent-text);
-  font: 600 var(--text-title)/1 var(--font-display);
+  font: 600 var(--text-title)/1 var(--font-body);
 }
 
 /* The second, what it gives, lit: the first is the work, once. */
@@ -1764,7 +1764,7 @@
 
 .landing .path h3 {
   margin: 2px 0 0;
-  font: 600 clamp(1.8rem, 6.6vw, 2.6rem)/1.04 var(--font-display);
+  font: 600 clamp(1.8rem, 6.6vw, 2.6rem)/1.04 var(--font-body);
   letter-spacing: -0.04em;
 }
 
@@ -1830,7 +1830,7 @@
 .landing .cta p {
   position: relative;
   max-width: 26ch;
-  font: 600 clamp(1.5rem, 6vw, 2.4rem)/1.12 var(--font-display);
+  font: 600 clamp(1.5rem, 6vw, 2.4rem)/1.12 var(--font-body);
   letter-spacing: -0.035em;
 }
 
@@ -1869,7 +1869,7 @@
 }
 
 .landing .ask-sent h3 {
-  font: 600 clamp(1.6rem, 6vw, 2.2rem)/1.1 var(--font-display);
+  font: 600 clamp(1.6rem, 6vw, 2.2rem)/1.1 var(--font-body);
 }
 
 .landing .ask-sent .btn {
@@ -1916,7 +1916,7 @@
 
 .landing .community h3 {
   margin: 0;
-  font: 600 var(--text-xl)/1.2 var(--font-display);
+  font: 600 var(--text-xl)/1.2 var(--font-body);
 }
 
 .landing .community p {
@@ -1971,7 +1971,7 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font: 600 clamp(3rem, 15vw, 9rem)/0.9 var(--font-display);
+  font: 600 clamp(3rem, 15vw, 9rem)/0.9 var(--font-body);
   letter-spacing: -0.065em;
 }
 
@@ -2056,7 +2056,7 @@
 
 .landing .score-row b {
   overflow: hidden;
-  font: 600 15px/1.25 var(--font-display);
+  font: 600 15px/1.25 var(--font-body);
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2125,7 +2125,7 @@
 
 .landing .track-art b {
   overflow: hidden;
-  font: 600 15px/1.25 var(--font-display);
+  font: 600 15px/1.25 var(--font-body);
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2362,7 +2362,7 @@
 }
 
 .landing .alert-clock {
-  font: 600 42px/1 var(--font-display);
+  font: 600 42px/1 var(--font-body);
   letter-spacing: -0.04em;
 }
 
@@ -2440,7 +2440,7 @@
 
 .landing .alert-note b {
   overflow: hidden;
-  font: 600 15px/1.3 var(--font-display);
+  font: 600 15px/1.3 var(--font-body);
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2487,7 +2487,7 @@
 }
 
 .landing .bookmark-card b {
-  font: 600 16px/1.25 var(--font-display);
+  font: 600 16px/1.25 var(--font-body);
   letter-spacing: -0.02em;
 }
 
@@ -2692,7 +2692,7 @@
 
 .landing .price-card .price-name {
   margin: 0;
-  font: 600 var(--text-2xl)/1.1 var(--font-display);
+  font: 600 var(--text-2xl)/1.1 var(--font-body);
   letter-spacing: -0.03em;
 }
 
@@ -2720,7 +2720,7 @@
 .landing .price-was s {
   position: relative;
   color: var(--ink);
-  font: 600 var(--text-2xl)/1.1 var(--font-display);
+  font: 600 var(--text-2xl)/1.1 var(--font-body);
   letter-spacing: -0.02em;
   text-decoration: none;
   opacity: 0.82;
@@ -2782,7 +2782,7 @@
 }
 
 .landing .price-amount strong {
-  font: 600 clamp(2.8rem, 9cqi, 4rem)/1 var(--font-display);
+  font: 600 clamp(2.8rem, 9cqi, 4rem)/1 var(--font-body);
   letter-spacing: -0.05em;
 }
 

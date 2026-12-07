@@ -4364,11 +4364,11 @@ def test_more_saved_jobs_than_a_page_say_how_many_and_show_more_brings_the_rest(
         browser.close()
 
 
-def test_the_fonts_the_site_is_set_in_are_asked_for_from_the_page_itself(site):
-    """A font was asked for only when the first words were drawn, so they were drawn in another font and
-    again in their own a moment later, and the page moved (layout shift 0.021 on a slow connection). Sora, the
-    one titles are set in, is named in the page and asked for before the site's script has run, once; text is
-    in the device's own letters (owner, 2026-12-03), asked for from nowhere."""
+def test_the_site_is_drawn_in_the_devices_own_letters_and_asks_for_no_font(site):
+    """Everything, titles too, is in the device's own letters: Sora for titles and a typewriter face for
+    small labels read as hard to read (owner, 2026-12-07), and a font asked for drew the words twice, in
+    another font first (layout shift 0.021 on a slow connection, 2026-11-21). The page asks for no font, and
+    a title is set in the same letters as the text under it."""
     base, _, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -4379,13 +4379,10 @@ def test_the_fonts_the_site_is_set_in_are_asked_for_from_the_page_itself(site):
         expect(page.locator(".landing .hero-title")).to_be_visible()
         page.evaluate("() => document.fonts.ready")
 
-        named = page.locator('link[rel="preload"][as="font"]').evaluate_all(
-            "(links) => links.map((link) => new URL(link.href).pathname)")
-        assert sorted(name.split("/")[-1].split("-")[0] for name in named) == ["sora"], named
-        assert sorted(path for path in asked if path.endswith(".woff2")) == sorted(named), (
-            "the one the page is drawn in, asked for once, and no other")
-        assert all(asked.index(font) < asked.index("/dashboard") for font in named), (
-            "before the script that draws the page had asked for anything")
+        assert [path for path in asked if path.endswith((".woff2", ".woff", ".ttf"))] == []
+        faces = page.evaluate("""() => [document.querySelector('.landing .hero-title'), document.body]
+            .map((element) => getComputedStyle(element).fontFamily)""")
+        assert faces[0] == faces[1], faces
         browser.close()
 
 

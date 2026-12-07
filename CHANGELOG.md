@@ -14,6 +14,51 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-07, evening — Workday's texts from its own API, a refusing board asked once a pass; NHS Jobs and England's apprenticeships; every title in the device's own letters
+
+The owner: "Lets go forward with the apprenticeships ... and nhs jobs as well. right now we are also getting a lot
+of text read problems in the pipeline in admin, lets look into why this happens please to make sure no job is
+waiting for a read. lets also change that font because it makes it unreadable".
+
+**Why jobs waited for their text.** Production's text queue, by board, over two days: every board's jobs read
+within three minutes but Workday's, 325 of 709 more than an hour late (median 49 minutes, one in ten six hours
+and more) and 37 never; LinkedIn's 510 without text are closed postings or pages given up, as ever. Workday sits
+behind Cloudflare, which answered our address with 429 for most of its companies, its job pages and its own API
+alike, in 0.1 s; the describer asked every waiting Workday job's page every run, each refused in turn. Now:
+
+- A Workday job's text is read from the details Workday's own job-board pages read (`postings._FROM_API`, its
+  company, server, site and path), the text alone, not a whole site's page. The table's address is formatted
+  from every part of a job's address, not its first.
+- A board that refuses a page is not asked for its other jobs in the same pass (`describe.describe_pending`):
+  they wait for the next, unasked, and one a day unanswered counts as refused with it, so it still leaves the
+  queue. Another board's are all read.
+
+Workday's own list is still the heavy part: its 39 companies' three days of jobs, about 112 pages every run,
+10,750 a day, for a list dated only by day. Read to the first page of jobs held, it would be about a third of that;
+not done here, as Workday's order within a day is unmeasured.
+
+**NHS Jobs** (`nhsjobs`). The feed NHSBSA documents for reuse ("intended that this end point can be used by website
+developers wishing to embed results within their own pages or make use of the data in some other way"), newest first,
+100 a page, back to the last full read: 11,856 jobs, 500 posted between noon and 16:16 that Monday. Its text is a
+cut of the advert, 142 to 153 characters, and its pages' terms forbid copying them, so they are never read: a job's
+text is the cut and its facts, its pay ("a year" over £10,000, "an hour" under £100, of 500: 419 and 34; the 7
+between without a period), contract and closing date. One still under 200 characters is passed over. Dev: 800 new,
+85 passed over, pay read for 745 of 801; then 1 new in 1.2 s.
+
+**Find an apprenticeship** (`apprenticeships`). The Department for Education's Display Advert API, newest first, 100
+a page with each advert's whole text, under the Open Government Licence: 3,726 live, 60 to 100 a working day, 28% in
+construction, engineering and care. It needs a key the owner makes (a name, an email and a password); read only with
+`APPRENTICESHIPS_API_KEY`, passed to the harvester by `deploy/compose.yml`. Built from its published specification:
+unmeasured until the key is made, what its address lines hold most of all.
+
+Both are drawn on the landing strip as plain marks: the NHS logo is for NHS organisations alone, and the crown is
+the government's.
+
+**One font.** Titles were in Sora and small labels in a typewriter face (Admin's tiles, tables and charts, the map's
+labels); the owner found them hard to read. Everything is in the device's own letters now, as text already was:
+the labels keep even-width figures (`tabular-nums`), and the site asks for no font at all (`main.tsx`, `vite.config.ts`).
+Both font packages stay for `branding/build.py`'s logo pictures.
+
 ## 2026-12-07 — The boards checked: Czechia's and Croatia's files read by their own tags, Reed's net no longer holds its read
 
 The owner: "run a check to make sure that sources are working correctly and to inspect the logs to make sure

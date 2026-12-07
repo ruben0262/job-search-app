@@ -76,8 +76,9 @@ phone on its side shows the title and a 720px-tall laptop the buttons. Checked a
 **No component library and no router.** This is a wizard of two screens and a dozen places: `react-router` would be
 more configuration than routing, and a component library would be a build-time dependency and a lot
 of generated markup for markup that is already written. What the site loads: `react`, `react-dom`, Stripe's
-loader and Sora for titles, served with the site so no page asks a font host; text is in the device's own
-letters (Inter left the site on 2026-12-03; the package stays for `branding/build.py`'s brand-kit pictures). 108 kB of gzipped script and 15 kB of style (2026-11-06).
+loader, and no font: everything, titles too, is in the device's own letters (Inter left the site on 2026-12-03,
+Sora and the typewriter face for labels on 2026-12-07; both packages stay for `branding/build.py`'s brand-kit
+pictures). 108 kB of gzipped script and 15 kB of style (2026-11-06).
 
 **The address is the page, through the browser's history** (`route.ts`, since 2026-11-21: `/jobs`, not `/#/jobs`;
 the server gives the one page for any of them). Whatever is open over a page is a step of it too, so Back closes

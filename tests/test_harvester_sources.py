@@ -936,6 +936,100 @@ def test_net_empregos_is_read_from_its_feed_alone_each_job_in_its_window_not_hel
     assert offer.strip() in one.snippet and "Zona: Porto" in one.snippet
 
 
+def test_nhs_jobs_is_read_newest_first_from_its_feed_alone_its_text_with_its_facts(monkeypatch):
+    """NHS Jobs' feed cuts each advert's text to 153 characters, and its pages' terms forbid copying them: a
+    job's text is the cut and its facts, its pay with the period its size says, its contract and its closing
+    date, and its page is never asked; one still too short is not kept; the list is read back to the last full
+    read (2026-12-07)."""
+    from datetime import UTC, datetime, timedelta
+
+    from libs.corpus.filters import parse_date
+    from libs.corpus.geo import posting_country
+    from services.harvester.sources import http_apis
+
+    now = datetime.now(UTC).replace(microsecond=0, tzinfo=None)
+    cut = ("Right to work: we actively promote diversity and inclusion. This role may be eligible for "
+           "sponsorship under the Skilled Worker route. We recommend tha...")
+
+    def vacancy(ref: str, hours: float, salary: str = "£32073.00 to £39043.00", words: str = cut) -> str:
+        posted = f"{now - timedelta(hours=hours):%Y-%m-%dT%H:%M:%S}.581746258"
+        return (f"<vacancyDetails><id>{ref}</id><title>Porter</title><description>{words}</description>"
+                f"<employer>Leeds Teaching Hospitals</employer><type>Permanent</type>"
+                f"<salary>{salary}</salary><closeDate>2026-12-21</closeDate><postDate>{posted}</postDate>"
+                f"<url>https://beta.jobs.nhs.uk/candidate/jobadvert/{ref}</url>"
+                "<locations><location>Leeds, LS9 7TA</location></locations></vacancyDetails>")
+
+    pages = {1: vacancy("A1", 0.2) + vacancy("A2", 0.3, salary="£12.50 to £13.80")
+             + vacancy("A3", 0.4, "", "x"), 2: vacancy("A4", 9) + vacancy("A5", 60)}
+    asked: list[str] = []
+
+    def feed(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path + "?page=" + request.url.params.get("page", ""))
+        body = pages.get(int(request.url.params["page"]), "")
+        return httpx.Response(200, text=f"<nhsJobs>{body}</nhsJobs>")
+
+    monkeypatch.setattr(http_apis, "NHS_PAGE", 3)
+    monkeypatch.setattr(http_apis, "make_shared_client",
+                        lambda **_: httpx.Client(transport=httpx.MockTransport(feed)))
+    cfg = {"since": datetime.now(UTC) - timedelta(hours=1), "max_age_hours": 48}
+    jobs = _read(http_apis.gather_nhsjobs(cfg, logging.getLogger("test")))
+
+    assert asked == ["/api/v1/search_xml?page=1", "/api/v1/search_xml?page=2"], "its feed, to the last read"
+    assert [job.url.rsplit("/", 1)[1] for job in jobs] == ["A1", "A2", "A4"], "not the short one, nor the old"
+    one, two = jobs[:2]
+    assert (one.title, one.company, one.location) == (
+        "Porter", "Leeds Teaching Hospitals", "Leeds, United Kingdom")
+    assert posting_country(one.location) == "GB"
+    assert one.snippet.startswith(cut)
+    assert "Salary: £32,073 to £39,043 a year. Contract: Permanent. Closes 2026-12-21." in one.snippet
+    assert "Salary: £12.50 to £13.80 an hour." in two.snippet
+    went_up = now - timedelta(hours=0.2) + timedelta(microseconds=581746)
+    assert parse_date(one.date_posted) == went_up.replace(tzinfo=UTC)
+
+
+def test_englands_apprenticeships_are_read_newest_first_with_their_whole_text_by_their_key(monkeypatch):
+    """The Department for Education's Display Advert API, by the key the owner makes: newest first, each with
+    its whole text, back to the last full read (2026-12-07)."""
+    from datetime import UTC, datetime, timedelta
+
+    from services.harvester.sources import http_apis
+
+    now = datetime.now(UTC)
+    monkeypatch.setenv("APPRENTICESHIPS_API_KEY", "the-key")
+    monkeypatch.setattr(http_apis, "APPRENTICESHIPS_PAGE", 2)
+
+    def ad(ref: str, hours: float) -> dict:
+        whole = "<p>Wire new homes with a qualified electrician.</p>" * 5
+        return {"vacancyReference": ref, "title": "Electrical installation apprentice",
+                "employerName": "Sparks Ltd",
+                "postedDate": f"{now - timedelta(hours=hours):%Y-%m-%dT%H:%M:%S}Z",
+                "description": "Short.", "fullDescription": whole,
+                "vacancyUrl": f"https://www.findapprenticeship.service.gov.uk/apprenticeship/{ref}",
+                "applicationUrl": "https://sparks.example/apply",
+                "addresses": [{"addressLine1": "Unit 5", "addressLine3": "Coventry", "postcode": "CV1 2AB"}]}
+
+    pages = {1: [ad("VAC1", 0.2), ad("VAC2", 0.5)], 2: [ad("VAC3", 9), ad("VAC4", 60)]}
+    asked: list[httpx.Request] = []
+
+    def api(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(200, json={"vacancies": pages.get(int(request.url.params["PageNumber"]), [])})
+
+    monkeypatch.setattr(http_apis, "make_shared_client", lambda **kw: httpx.Client(
+        headers=kw.get("headers"), transport=httpx.MockTransport(api)))
+    cfg = {"since": now - timedelta(hours=1), "max_age_hours": 48}
+    jobs = _read(http_apis.gather_apprenticeships(cfg, logging.getLogger("test")))
+
+    assert [job.url.rsplit("/", 1)[1] for job in jobs] == ["VAC1", "VAC2", "VAC3"], "inside the window"
+    first = asked[0]
+    assert (first.headers["ocp-apim-subscription-key"], first.headers["x-version"]) == ("the-key", "2")
+    assert (first.url.params["Sort"], first.url.params["IncludeDetails"]) == ("AgeDesc", "true")
+    assert len(asked) == 2, "to the first page with nothing since the last full read"
+    job = jobs[0]
+    assert job.snippet.startswith("Wire new homes with a qualified electrician.")
+    assert (job.location, job.application_url) == (
+        "Coventry, United Kingdom", "https://sparks.example/apply")
+
 def test_a_job_carries_its_companys_own_name_where_the_board_does_not_say_it(monkeypatch):
     """Ashby and Lever name no company, so cards read "Openai" and "Elevenlabs". The name the board was
     stored with fills it; a board found from a link has its address in words. SmartRecruiters says

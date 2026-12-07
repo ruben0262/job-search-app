@@ -72,10 +72,12 @@ from libs.corpus.site_limits import (
     ARBEITSAGENTUR_AT_ONCE,
     ARBEITSAGENTUR_PAGE,
     ARBEITSAGENTUR_PAGES,
+    APPRENTICESHIPS_PAGE,
     HIMALAYAS_LATE,
     HIMALAYAS_PAGE,
     HZZ_AT_ONCE,
     JOBICY_MOST,
+    NHS_PAGE,
     PLATSBANKEN_LAST,
     PLATSBANKEN_PAGE,
     PROFESSION_AT_ONCE,
@@ -1074,3 +1076,104 @@ def _rfc822(when: str | None) -> str | None:
         return parsedate_to_datetime(when).isoformat() if when else None
     except (TypeError, ValueError):
         return None
+
+
+# ── NHS Jobs (England and Wales) ─────────────────────────────────────
+
+NHS_JOBS = "https://www.jobs.nhs.uk/api/v1/search_xml"
+
+
+def gather_nhsjobs(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Every vacancy NHS Jobs advertises (11,856 on 2026-12-07; 500 went up between noon and 16:16 that Monday),
+    from the feed NHSBSA documents for reuse: "it is intended that this end point can be used by website developers
+    wishing to embed results within their own pages or make use of the data in some other way" (its spec, V1.07).
+    Newest first, 100 a page, back to the last full read. Its text is a cut of the advert, 142 to 153 characters,
+    and its pages' terms forbid copying them without an agreement, so they are never read: a job's text is that cut
+    and the facts its feed gives, pay, contract and closing date (owner, 2026-12-07), and one still too short to be
+    shown is passed over. Times are London's, written without an offset, to the nanosecond."""
+    since, max_age, until = since_of(cfg), cfg.get("max_age_hours", 48), cfg.get("until")
+    short = 0
+    with make_shared_client() as client:
+        def page(number: int) -> list:
+            return list(ET.fromstring(client.get(NHS_JOBS, params={
+                "sort": "publicationDateDesc", "limit": NHS_PAGE, "page": number + 1,
+            }).raise_for_status().content).iter("vacancyDetails"))
+
+        for items in newest_first(page, _nhs_posted, since, size=NHS_PAGE, until=until):
+            out = []
+            for item in items:
+                posted, text, url = _nhs_posted(item), _nhs_text(item), (item.findtext("url") or "").strip()
+                if not url.startswith("https://") or not is_within_hours(posted, max_age):
+                    continue
+                if len(text) < MIN_DESCRIPTION:
+                    short += 1
+                    continue
+                town = (item.findtext("locations/location") or item.findtext("location") or "").split(",")[0]
+                out.append(JobLink(url=url, title=(item.findtext("title") or "").strip(),
+                                   company=(item.findtext("employer") or "").strip(), location=_in_uk(town.strip()),
+                                   source="nhsjobs", date_posted=posted, snippet=text))
+            yield out
+    if short:
+        logger.info("nhsjobs: %d jobs passed over, under %d characters with their facts", short, MIN_DESCRIPTION)
+
+
+def _nhs_posted(item) -> str | None:
+    """When it went up, in London's time: its nine digits of a second cut to six."""
+    when = (item.findtext("postDate") or "").strip()
+    return _local(re.sub(r"(\.\d{6})\d+$", r"\1", when), _LONDON) if when else None
+
+
+def _nhs_text(item) -> str:
+    """The cut of its advert, then its pay, contract and closing date as its feed states them. Its pay has no
+    period: of 500, 419 topped £10,000, a year's, and 34 were under £100, an hour's; the 7 between are left
+    without one."""
+    pay = [float(n) for n in re.findall(r"£([\d.]+)", item.findtext("salary") or "")]
+    facts = []
+    if pay:
+        period = " a year" if max(pay) >= 10_000 else " an hour" if max(pay) < 100 else ""
+        facts.append(f"Salary: {' to '.join(f'£{n:,.2f}'.removesuffix('.00') for n in pay)}{period}.")
+    if (kind := (item.findtext("type") or "").strip()):
+        facts.append(f"Contract: {kind}.")
+    if (closes := (item.findtext("closeDate") or "").strip()):
+        facts.append(f"Closes {closes}.")
+    return "\n\n".join(part for part in ((item.findtext("description") or "").strip(), " ".join(facts)) if part)
+
+
+# ── Find an apprenticeship (England) ─────────────────────────────────
+
+APPRENTICESHIPS = "https://api.apprenticeships.education.gov.uk/vacancies/vacancy"
+# Its key, made by the owner with a name, an email and a password; without it the board is not read.
+APPRENTICESHIPS_KEY = "APPRENTICESHIPS_API_KEY"
+
+
+def gather_apprenticeships(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """England's apprenticeships, from the Department for Education's Display Advert API, which Find an
+    apprenticeship's adverts come from (3,726 live on 2026-12-07, 60 to 100 a working day, 28% in construction,
+    engineering and care): newest first ("AgeDesc ... from newest to oldest"), 100 a page, each with its whole
+    text (`IncludeDetails`), back to the last full read. "All content is available under the Open Government
+    Licence v3.0." Built from its published specification before a key was made: what each address line holds
+    is unmeasured, so a town is the first of the last lines given."""
+    since, max_age, until = since_of(cfg), cfg.get("max_age_hours", 48), cfg.get("until")
+    key = os.environ.get(APPRENTICESHIPS_KEY, "").strip()
+    with make_shared_client(headers={**_JSON, "X-Version": "2", "Ocp-Apim-Subscription-Key": key}) as client:
+        def page(number: int) -> list[dict]:
+            return client.get(APPRENTICESHIPS, params={
+                "Sort": "AgeDesc", "PageSize": APPRENTICESHIPS_PAGE, "PageNumber": number + 1, "IncludeDetails": "true",
+            }).raise_for_status().json().get("vacancies") or []
+
+        for ads in newest_first(page, lambda ad: ad.get("postedDate"), since, size=APPRENTICESHIPS_PAGE,
+                                until=until):
+            yield [JobLink(url=ad["vacancyUrl"], title=(ad.get("title") or "").strip(),
+                           company=(ad.get("employerName") or "").strip(), location=_in_uk(_apprenticeship_town(ad)),
+                           source="apprenticeships", date_posted=ad.get("postedDate"),
+                           snippet=strip_html(ad.get("fullDescription") or ad.get("description") or ""),
+                           application_url=ad["applicationUrl"] if str(ad.get("applicationUrl") or "").startswith(
+                               "http") else None)
+                   for ad in ads if ad.get("vacancyUrl") and is_within_hours(ad.get("postedDate"), max_age)]
+
+
+def _apprenticeship_town(ad: dict) -> str:
+    """Its first address's last line given, before the postcode: a town or a county."""
+    where = (ad.get("addresses") or [{}])[0] or {}
+    return next((where[line].strip() for line in ("addressLine4", "addressLine3", "addressLine2", "addressLine1")
+                 if (where.get(line) or "").strip()), "")

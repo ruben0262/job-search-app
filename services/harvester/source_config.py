@@ -10,6 +10,7 @@ from libs.contracts.config import migrate_config
 from libs.corpus.geo import allows, wanted_countries
 from services.harvester.fetch import NAV_KEY, REED_KEY
 from services.harvester.sources import REGISTRY
+from services.harvester.sources.http_apis import APPRENTICESHIPS_KEY
 
 # Removed 2026-08-04, with the measurement that removed them. Arbeitnow and Remote OK came back as feeds on
 # 2026-11-22, no board being asked a word since 2026-11-04. The Muse went on 2026-11-23: its public API
@@ -38,13 +39,15 @@ KEY_GATED = {
     "adzuna": "ADZUNA_APP_ID",
     "reed": REED_KEY,
     "nav": NAV_KEY,
+    "apprenticeships": APPRENTICESHIPS_KEY,
 }
 
 # Boards that list one country's jobs alone, each read only while somebody has picked that country, the only
 # one whose jobs would be kept (owner, 2026-11-04; `cycle._ingest`). The others list many countries at once.
 ONE_COUNTRY = {"reed": "GB", "teachingvacancies": "GB", "platsbanken": "SE", "nav": "NO", "feinaactiva": "ES",
                "profession": "HU", "nofluffjobs": "PL", "justjoinit": "PL", "uradprace": "CZ",
-               "arbeitsagentur": "DE", "hzz": "HR", "netempregos": "PT"}
+               "arbeitsagentur": "DE", "hzz": "HR", "netempregos": "PT",
+               "nhsjobs": "GB", "apprenticeships": "GB"}
 
 # Endpoints and rate limits: genuinely platform-level, lifted from the reference's config.yaml.
 PLATFORM_DEFAULTS: dict[str, dict] = {

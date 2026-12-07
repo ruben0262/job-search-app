@@ -95,6 +95,12 @@ ARBEITSAGENTUR_AT_ONCE = 8
 # Its ads' printed pages read at once: one takes 0.2 s, 28 KB (2026-12-02).
 HZZ_AT_ONCE = 4
 
+# ── NHS Jobs and Find an apprenticeship (England) ───────────────────
+
+# A page of each, the most each gives: NHS Jobs' `limit` and the apprenticeships API's `PageSize` ("max is
+# 100").
+NHS_PAGE, APPRENTICESHIPS_PAGE = 100, 100
+
 # ── Arbeitnow ────────────────────────────────────────────────────────
 
 # Seconds between its API's pages. Its limit says 50 (its x-ratelimit-limit) and not over what time: read

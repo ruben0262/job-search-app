@@ -37,9 +37,6 @@
   /* What everything is read in: the phone's or the computer's own letters (owner, 2026-12-03), San Francisco on
      an iPhone or a Mac, Roboto on Android, Segoe UI on Windows. Already there: nothing to download. */
   --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Sora Variable", var(--font-body);
-  --font-mono:
-    "Cascadia Code", "SF Mono", Consolas, "Liberation Mono", monospace;
 
   --radius: 14px;
   --radius-lg: 22px;
@@ -302,7 +299,7 @@ body {
   align-items: center;
   gap: 0.6rem;
   color: var(--ink);
-  font: 600 var(--text-lg)/1 var(--font-display);
+  font: 600 var(--text-lg)/1 var(--font-body);
   letter-spacing: -0.02em;
   text-decoration: none;
 }
@@ -365,7 +362,7 @@ body {
   min-width: 0;
   overflow: hidden;
   color: var(--ink);
-  font: 600 var(--text-lg)/1.2 var(--font-display);
+  font: 600 var(--text-lg)/1.2 var(--font-body);
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -755,12 +752,11 @@ body {
 
 /* ── type ────────────────────────────────────────────────────────────────────────────────── */
 
-/* Titles in Sora, set tight, in lines of even length, served with the site (`main.tsx`); everything else in the
-   device's own letters (`--font-body`). */
+/* Everything in the device's own letters (`--font-body`), titles too, in lines of even length: Sora for titles and a
+   typewriter face for small labels read as hard to read (owner, 2026-12-07), and the site asks for no font. */
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
   text-wrap: balance;
 }
 
@@ -1326,7 +1322,7 @@ button[disabled] {
 /* What the membership costs, large, over Stripe's checkout, which says it smaller. */
 .plan-price {
   margin: 0 0 0.5rem;
-  font: 600 clamp(1.6rem, 4.5vw, 2.25rem)/1.2 var(--font-display);
+  font: 600 clamp(1.6rem, 4.5vw, 2.25rem)/1.2 var(--font-body);
   letter-spacing: -0.02em;
 }
 
@@ -1735,7 +1731,6 @@ td.num {
 }
 
 .stat dt {
-  font-family: var(--font-display);
   font-size: var(--text-2xl);
   font-weight: 600;
   letter-spacing: -0.04em;
@@ -3444,7 +3439,7 @@ button.toast-close:hover:not([disabled]) {
   padding: 0.5rem 0.9rem 0.5rem 0;
   border-bottom: 1px solid var(--hairline);
   color: var(--muted);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-2xs);
   font-weight: 400;
   letter-spacing: 0.1em;
@@ -3554,7 +3549,7 @@ button.toast-close:hover:not([disabled]) {
 }
 
 .source-name {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
   color: var(--muted);
   overflow: hidden;
@@ -3596,7 +3591,7 @@ button.toast-close:hover:not([disabled]) {
   align-items: center;
   gap: 0.4rem;
   cursor: pointer;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -3807,7 +3802,7 @@ button.ai-provider {
 /* The code OpenAI's page asks for, large enough to copy by eye. */
 .device-code {
   margin: 0.3rem 0;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-2xl);
   letter-spacing: 0.12em;
 }
@@ -4198,7 +4193,7 @@ button.ai-provider {
   min-width: 0;
 }
 .stat-label {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-2xs);
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -4238,13 +4233,13 @@ button.ai-provider {
   fill: var(--ink);
 }
 .spark-label {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 9px;
   letter-spacing: 0.06em;
   fill: var(--dim);
 }
 .spark-peak {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   fill: var(--muted);
 }
@@ -4336,7 +4331,6 @@ button.ai-provider {
   background: rgba(var(--accent-rgb), 0.18);
   border: 1px solid rgba(var(--accent-rgb), 0.5);
   color: var(--accent-text);
-  font-family: var(--font-display);
   font-size: var(--text-2xl);
   font-weight: 600;
   text-transform: uppercase;
@@ -4410,7 +4404,6 @@ button.ai-provider {
   display: block;
   margin: 0.2rem 0 0.1rem;
   color: var(--ink);
-  font-family: var(--font-display);
   font-size: var(--text-2xl);
   font-weight: 600;
   letter-spacing: -0.03em;
@@ -4439,7 +4432,6 @@ button.ai-provider {
   border: 1px solid var(--hairline);
 }
 .funnel strong {
-  font-family: var(--font-display);
   font-size: var(--text-2xl);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -4626,7 +4618,6 @@ button.ai-provider {
 .sub-dates dd {
   display: grid;
   margin: 0.2rem 0 0;
-  font-family: var(--font-display);
   font-size: var(--text-base);
   font-weight: 600;
 }
@@ -4726,7 +4717,6 @@ button.ai-provider {
 }
 
 .plan-kinds strong {
-  font-family: var(--font-display);
   font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
 }
@@ -4760,7 +4750,6 @@ button.ai-provider {
 }
 
 .plan-facts strong {
-  font-family: var(--font-display);
   font-size: var(--text-2xl);
 }
 
@@ -4825,7 +4814,7 @@ button.ai-provider {
   touch-action: pan-y;
 }
 .trend-axis {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   fill: var(--dim);
 }
@@ -4834,7 +4823,7 @@ button.ai-provider {
   fill: var(--muted);
 }
 .trend-peak {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   fill: var(--muted);
 }
@@ -4989,7 +4978,7 @@ button.ai-provider {
    currently asking for. Four columns rather than two, because a ceiling means nothing until you can
    see the demand beside it. */
 .source-head {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-2xs);
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -5530,7 +5519,7 @@ input[type="checkbox"]:disabled {
   border-radius: 6px;
   background: rgba(var(--ink-rgb), 0.06);
   color: var(--ink);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .contact-mail {
@@ -6089,7 +6078,6 @@ button.calendar-day .calendar-date {
 }
 
 .calendar-count {
-  font-family: var(--font-display);
   font-size: var(--text-base);
   font-weight: 700;
 }
@@ -6119,7 +6107,6 @@ button.calendar-day .calendar-date {
 
 .calendar-sums dd {
   margin: 0;
-  font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: 650;
 }

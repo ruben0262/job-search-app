@@ -50,7 +50,8 @@ const PURPLE = "139, 61, 255";
 const LINE = "186, 140, 255";
 const HOT = "238, 228, 255";
 const INK = "7, 5, 16";
-const MONO = '"Cascadia Code", "SF Mono", Consolas, "Liberation Mono", monospace';
+// The device's own letters, as the page's (`--font-body` in styles.css).
+const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, "Helvetica Neue", Arial, sans-serif';
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@/<>*+=";
 /** A new job's flight in from the pipeline, in ms; its ring and its words are `map.css`'s. */
 const FLIGHT = 800;
@@ -388,7 +389,7 @@ class Board {
       s.fillText(text, x, y);
     };
     if (far) {
-      s.font = `600 11px ${MONO}`;
+      s.font = `600 11px ${FONT}`;
       s.letterSpacing = "0.4em";
       for (const continent of world.continents) {
         const [x, y] = this.toScreen((continent.box[0] + continent.box[2]) / 2, (continent.box[1] + continent.box[3]) / 2,
@@ -396,7 +397,7 @@ class Board {
         write(continent.name.toUpperCase(), x, y, `rgba(${LINE}, 0.55)`);
       }
     }
-    s.font = `600 10px ${MONO}`;
+    s.font = `600 10px ${FONT}`;
     s.letterSpacing = "0.14em";
     const taken: Box[] = [];
     const order = world.countries.filter((country) => country.id)
@@ -606,7 +607,7 @@ class Board {
    * would cover another's words or light, or its light another's words: two read as neither (2026-12-07). */
   room(at: Point, text: string) {
     const [x, y] = this.toScreen(at.x, at.y);
-    this.hit.font = `600 10px ${MONO}`;
+    this.hit.font = `600 10px ${FONT}`;
     this.hit.letterSpacing = "0.08em";
     const wide = this.width(text, this.hit) + 14;
     const left = x + 18 + wide > this.w - 8;

@@ -8,6 +8,7 @@ an SVG could carry script. The logos are their owners' trademarks, shown to say 
 | Board | From |
 | --- | --- |
 | `adzuna` | https://www.google.com/s2/favicons?domain=www.adzuna.co.uk&sz=256 |
+| `apprenticeships` | drawn here, three rising steps on a square: the crown is the government's own (2026-12-07) |
 | `arbeitnow` | its favicon's dot (https://www.arbeitnow.com/), drawn again in its colour, #0891b2 |
 | `arbeitsagentur` | https://web.arbeitsagentur.de/design/dpl/assets/favicons/apple-touch-icon.png (2026-12-02) |
 | `ashby` | https://www.ashbyhq.com/icon.png |
@@ -23,6 +24,7 @@ an SVG could carry script. The logos are their owners' trademarks, shown to say 
 | `linkedin` | https://unavatar.io/linkedin.com?fallback=false |
 | `nav` | https://www.nav.no/apple-touch-icon.png |
 | `netempregos` | https://www.net-empregos.com/apple-touch-icon.png (2026-12-02) |
+| `nhsjobs` | drawn here, a white cross on a square: the NHS logo is for NHS organisations alone (NHS identity rules) (2026-12-07) |
 | `nofluffjobs` | https://nofluffjobs.com/assets/icons/192x192.png |
 | `personio` | Simple Icons 16.38.0 (CC0), icons/personio.svg |
 | `platsbanken` | https://arbetsformedlingen.se/webdav/files/favicons/favicon-196.png |

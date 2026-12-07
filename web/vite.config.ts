@@ -39,10 +39,6 @@ const pageAsked = (method: string | undefined, accept: string | undefined, url: 
 // The landing page is a file of its own: the page says where it is (`<meta name="landing">`), and
 // `public/theme.js`, which runs before anything is drawn, asks for it there and then for a visitor: beside the
 // site's script, not a round trip after it.
-// Sora, the font titles are set in, was asked for only once the first words were drawn, in another font, and the
-// page was drawn again in its own when it came (text is the device's own font since 2026-12-03, Inter with it). Asked for from the
-// page itself, a visitor's headline is there in its font 0.3 s sooner on a slow connection (3.73 s to 3.42)
-// and nothing moves when it comes (layout shift 0.021 to 0; 2026-11-21).
 // The words of each language but English, files of their own (`src/i18n`), each named the same way, so that
 // `theme.js` asks for the one the page is read in beside the site's script: the site waits for its words before
 // it draws anything.
@@ -54,7 +50,6 @@ const hints = (): Plugin => ({
       const files = Object.values(bundle ?? {});
       const landing = files.find((each) => each.type === "chunk"
         && each.facadeModuleId?.endsWith("/landing/Landing.tsx"));
-      const fonts = files.filter((each) => /-latin-wght-normal-[^/]*\.woff2$/.test(each.fileName));
       const words = files.flatMap((each) => {
         const language = each.type === "chunk" && each.facadeModuleId?.match(/\/i18n\/(\w+)\.tsx$/)?.[1];
         return language && language !== "en" ? [`<meta name="words-${language}" content="/${each.fileName}" />`] : [];
@@ -62,8 +57,6 @@ const hints = (): Plugin => ({
       return html.replace("<head>", ["<head>",
         ...(landing ? [`<meta name="landing" content="/${landing.fileName}" />`] : []),
         ...words,
-        ...fonts.map((font) =>
-          `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font.fileName}" />`),
       ].join("\n    "));
     },
   },

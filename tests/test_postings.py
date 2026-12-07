@@ -312,6 +312,27 @@ def test_a_reed_job_is_read_whole_from_its_details_api_with_where_it_is_applied_
     assert result["application_url"] == "https://careers.example.co.uk/apply/1"
 
 
+def test_a_workday_job_is_read_from_its_own_job_board_api_never_its_page():
+    """Its job page is a whole site for one text, and Workday's wall refused it to the same jobs every run
+    (2026-12-07): the details its own pages read, by its company, server, site and path, are the text
+    alone."""
+    asked: list[str] = []
+
+    def workday(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        if request.url.path.startswith("/wday/cxs/"):
+            return httpx.Response(200, json={"jobPostingInfo": {
+                "jobDescription": "<p>Run the forklift and keep the yard in order.</p>" * 10}})
+        return httpx.Response(200, text="<html><body>Workday</body></html>")
+
+    client = httpx.Client(transport=httpx.MockTransport(workday))
+    job = "https://circlek.wd3.myworkdayjobs.com/en-US/Global_Careers/job/Oslo/Lagermedarbeider_R123"
+    result = postings.fetch_job(job, client=client, title="Lagermedarbeider")
+    assert asked == ["https://circlek.wd3.myworkdayjobs.com/wday/cxs/circlek/Global_Careers/job/Oslo/"
+                     "Lagermedarbeider_R123"]
+    assert result.description.startswith("Run the forklift and keep the yard in order.")
+
+
 def test_a_reed_job_its_api_refuses_is_asked_again_not_given_up():
     """Its API's limit is a 403: 158 of a run's jobs refused, every one read whole an hour later (2026-12-01).
     Counted against the job, two gave it up for good."""

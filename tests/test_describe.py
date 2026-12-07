@@ -346,6 +346,29 @@ def test_the_pass_stops_when_a_whole_round_of_readers_is_refused(repo):
     assert all(get(session, CorpusJob, i).describe_failures == 0 for i in ids)
 
 
+def test_a_board_that_refuses_is_asked_once_a_pass_and_the_others_are_all_read(repo):
+    """Workday's wall refused every waiting Workday job every run, each in turn (2026-12-07). A board that
+    refuses a page is not asked for its others in the pass; another board's jobs are all read."""
+    corpus, session = repo
+    walled = [corpus.add(url=f"https://acme.wd3.myworkdayjobs.com/careers/job/Oslo/Picker_R{n}",
+                         source="workday", title="Picker", company="Acme") for n in range(5)]
+    read = [_board(corpus) for _ in range(3)]
+
+    class Walled(FakeClient):
+        def get(self, url, **kwargs):
+            self.requested.append(url)
+            return FakeResponse("", 429) if "myworkdayjobs" in url else FakeResponse(JD, 200)
+
+    client = Walled()
+    report = describe_pending(corpus, client, linkedin=False)
+
+    assert sum("myworkdayjobs" in url for url in client.requested) == 1, "asked once, refused, left"
+    assert report.described == 3 and all("A real description." in _text(session, i) for i in read)
+    waiting = [job.id for job in corpus.awaiting_description(linkedin=False)]
+    assert sorted(waiting) == sorted(walled), "the walled ones wait for the next pass, nothing counted"
+    assert all(get(session, CorpusJob, i).describe_failures == 0 for i in walled)
+
+
 def test_pages_are_fetched_several_at_a_time_and_every_one_is_stored(repo):
     """Each page is a second or more through the proxy, so four go at once."""
     import threading
@@ -400,12 +423,14 @@ def test_a_board_posting_that_says_it_is_closed_is_marked_closed(repo):
 def test_a_board_that_did_not_answer_is_asked_again_however_often(repo, answer):
     """A refusal, a server's failure or no answer at all counted as a page with no text, and two gave a live
     job up for good: 1,398 of server_db's 2,417 Workday jobs, whose pages all read whole when asked again
-    (2026-12-01). None of them says anything about the posting, for a day; nor does one board's stop the
-    rest."""
+    (2026-12-01). None of them says anything about the posting, for a day; nor does one board's stop
+    another's."""
     import httpx
 
     corpus, session = repo
-    job_id, other = _board(corpus), _board(corpus)
+    job_id = _board(corpus)
+    other = corpus.add(url=f"https://jobs.lever.co/acme/{uuid.uuid4()}", source="lever", title="Engineer",
+                       company="Acme")
 
     class NoAnswer(FakeClient):
         def get(self, url: str, **_: object) -> FakeResponse:
@@ -418,7 +443,7 @@ def test_a_board_that_did_not_answer_is_asked_again_however_often(repo, answer):
         client = NoAnswer()
         report = describe_pending(corpus, client, linkedin=False)
         assert (report.throttled, report.still_thin, report.abandoned) == (2, 0, 0)
-        assert len(client.requested) == 2, "one board's refusal did not stop the pass"
+        assert len(client.requested) == 2, "one board's refusal did not stop the other's"
     assert {job.id for job in corpus.awaiting_description(linkedin=False)} == {job_id, other}
     assert get(session, CorpusJob, job_id).describe_failures in (None, 0)
 

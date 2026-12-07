@@ -204,7 +204,7 @@
   border: 1px solid rgba(var(--accent-rgb), 0.9);
   background: rgba(7, 5, 16, 0.88);
   color: rgb(var(--m-hot));
-  font: 600 10px / 16px var(--font-mono);
+  font: 600 10px / 16px var(--font-body);
   letter-spacing: 0.08em;
   white-space: nowrap;
 }
@@ -247,7 +247,7 @@
   top: 0;
   left: 0;
   color: rgba(var(--m-line), 0.8);
-  font: 500 10px / 1 var(--font-mono);
+  font: 500 10px / 1 var(--font-body);
   white-space: nowrap;
 }
 
@@ -257,7 +257,7 @@
 .pipeline,
 .map-log,
 .map-list header p {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   text-transform: uppercase;
   letter-spacing: 0.14em;
 }
@@ -484,7 +484,7 @@
 .map-credit {
   margin: 0.5rem 0 0;
   color: rgba(var(--m-line), 0.5);
-  font: 500 0.5625rem / 1.4 var(--font-mono);
+  font: 500 0.5625rem / 1.4 var(--font-body);
   letter-spacing: 0.06em;
   text-align: right;
 }
@@ -548,7 +548,7 @@
 
 .map-list h2 {
   margin: 0;
-  font: 650 var(--text-xl) / 1.15 var(--font-display);
+  font: 650 var(--text-xl) / 1.15 var(--font-body);
   letter-spacing: -0.01em;
   animation: map-glitch 0.55s steps(1, end);
 }
@@ -665,7 +665,7 @@
   grid-row: 1;
   grid-column: 2;
   color: var(--dim);
-  font: 500 var(--text-2xs) / 1.9 var(--font-mono);
+  font: 500 var(--text-2xs) / 1.9 var(--font-body);
   white-space: nowrap;
 }
 
@@ -911,7 +911,7 @@
 
 .landing .lp-map h2 {
   max-width: 34rem;
-  font: 700 clamp(2rem, 6vw, 3.5rem) / 1.05 var(--font-display);
+  font: 700 clamp(2rem, 6vw, 3.5rem) / 1.05 var(--font-body);
   letter-spacing: -0.03em;
   text-shadow: 0 2px 12px #000;
 }

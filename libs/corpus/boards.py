@@ -19,7 +19,8 @@ BOARD_NAMES = {"linkedin": "LinkedIn", "justjoinit": "Just Join IT", "nofluffjob
                # Germany's employment agency, Croatia's employment service and Portugal's largest board, by
                # their own names: letters the landing page's font has already.
                "arbeitsagentur": "Bundesagentur für Arbeit", "hzz": "HZZ Burza rada",
-               "netempregos": "Net-Empregos"}
+               "netempregos": "Net-Empregos", "nhsjobs": "NHS Jobs",
+               "apprenticeships": "Find an apprenticeship"}
 
 
 def board_name(source: str) -> str:
