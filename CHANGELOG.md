@@ -14,6 +14,26 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-07 — Hungarian rewritten the way a Hungarian says it
+
+The owner, reading the Hungarian site: "it smells like strong translation to hungarian, it should be casual
+conversational langauge instead", with the rules to write it by: fewer commas, no full stop on a title, no question or
+exclamation mark on a title or a button, no "te" (person and number told by the endings), "kattints" and never
+"koppints", second person singular throughout, and nothing saying we answer in English.
+
+- `web/src/i18n/hu.tsx`, every message read again and rewritten from what it says, not from the English sentence:
+  shorter sentences, titles as nouns where Hungarian sites use them ("Fiókod törlése", "Eltávolítás: …", "Elfelejtett
+  jelszó"), the Help page's questions as headings ("Elfelejtett jelszó", "Egy állás eltüntetése"). Two landing lines
+  are the owner's own words: the alerts perk ("Azonnal fogsz tudni minden új hirdetésről, kövess akár céget, várost
+  vagy munkakört, vagy ezek kombinációit") and the CV perk ("Az alkalmazás egy kattintással elkészíti az önéletrajzot
+  és a motivációs levelet az adott álláshoz a saját önéletrajzodból, és a Rólad részben mentett adataidból"). The
+  rules are the file's header, so the next phrase is written the same way. The made-up cover letter stays formal: it
+  is written to an employer.
+- `libs/mail/templates.py`: the Hungarian sign-up emails the same way ("Szia,", no "te", "kattints").
+- `web/src/landing/reviews.ts`: two Hungarian quotes said "koppint"; now "kattint". Nothing else in them changed.
+- Left as Hungarian writes it: "neked" and "hozzád" where they are the idiom ("egy neked való állás"), and a question
+  inside a sentence that leads to a link ("Új vagy itt? Regisztráció").
+
 ## 2026-12-07 — The landing page's lights named, and more of them
 
 The owner: "for the map on the landing page should be slightly tweaked so we see the spots appear more frequently and
