@@ -4,10 +4,12 @@
  * How it is written, so the next phrase reads like the last (the owner's rules, 2026-12-06 and 2026-12-07):
  * - Casual and conversational, the way a Hungarian would say it to a friend: never a translation of the English
  *   sentence. Second person singular ("Töltsd fel", "az önéletrajzod"), told by the endings alone: no "te".
- * - Few commas: short sentences, and no comma before an "és" or a "vagy" the reader does not need.
+ * - Few commas: short sentences, and no comma before an "és" or a "vagy" the reader does not need. A comma the
+ *   grammar requires stays: around a clause of "ha", "hogy", "mert", "ami", "ahol", "amint" and the like.
  * - A title has no full stop, and neither a title nor a button has a question or an exclamation mark.
  * - "Kattints" and "kattintás", never "koppints".
  * - A short button is a noun where Hungarian sites use one ("Mentés", "Jelentkezés").
+ * - Never tell the reader we answer in English: support does, and the page does not say so.
  * - The made-up cover letter stays formal: it is written to an employer.
  * - The words the site uses for its own things, the same everywhere: állás (job), álláshirdetés (posting),
  *   önéletrajz (CV), motivációs levél (cover letter), jelentkezés (applying, an application), mentett (saved),
@@ -311,7 +313,7 @@ export const hu: Messages = {
     onlyWith: "Csak ezeket tartalmazó állások",
     howMany: "Hány szavadat tartalmazza legalább egy állás",
     anyOne: "Bármelyiket",
-    atLeast: (n: number) => `Legalább ${n}-t`,
+    atLeast: (n: number) => `Legalább ${n}`,
     yourCv: "Önéletrajzod",
     noCvYet: "Csak ahol még nincs önéletrajzod",
     sortBy: "Rendezés",
@@ -335,7 +337,7 @@ export const hu: Messages = {
     pickContinent: "Kontinens választása",
     pickCountry: "Ország választása",
     only: "Csak ezek",
-    onlyHint: "Ha mindkettő ki van kapcsolva minden új állást látsz.",
+    onlyHint: "Ha mindkettő ki van kapcsolva, minden új állást látsz.",
     mine: "A kulcsszavaimmal",
     mineHint: "A Keresésem kulcsszavai.",
     mineChip: "Kulcsszavaim",
