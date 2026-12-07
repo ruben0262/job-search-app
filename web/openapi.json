@@ -4224,6 +4224,13 @@
             ],
             "title": "Country"
           },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/JobDocument"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -4246,7 +4253,8 @@
           "at",
           "url",
           "apply_on",
-          "bookmarked"
+          "bookmarked",
+          "documents"
         ],
         "title": "MapJob",
         "type": "object"
@@ -12431,7 +12439,7 @@
     },
     "/map/jobs": {
       "get": {
-        "description": "The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan\nshows them: a member's are every one the map shows, a waiting account's the newest it can see\n(`jobs_as_of`), with how many wait for it.",
+        "description": "The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan\nshows them: a member's are every one the map shows, a waiting account's the newest it can see\n(`jobs_as_of`), with how many wait for it. Less one they skipped or applied to, which leaves their Jobs\npage for good (`libs.matching.their_jobs`) and so this list too, now that it has the same buttons.",
         "operationId": "map_jobs_map_jobs_get",
         "parameters": [
           {

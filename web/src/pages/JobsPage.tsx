@@ -580,14 +580,8 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   fresh: boolean;
   onMark: (job: Job, kind: Mark, on: boolean) => void;
 }) {
-  // Held here, so the card and its open view are one build each: made in one, ready in both.
-  const cv = useBuild(job.id, "cv");
-  const cover = useBuild(job.id, "cover");
+  const { cv, cover, away, setAway, documents, apply, skip, applied, everything } = useButtons(job, onMark);
   const [open, setOpen] = useState(false);
-  // Its posting opened to apply there: the card turns to what applying takes (owner, 2026-12-05: "after we click
-  // on the apply on ... offer to make the cv or cover and mark it as applied"), so nobody has to remember to find
-  // "I applied".
-  const [away, setAway] = useState(false);
   // In the card's corner (owner, 2026-11-15), its picture alone (owner, 2026-12-05: "save doesn't need to have the
   // word save next to it nor does it need a container"): tapped, the job is kept under Saved too.
   const [saved, setSaved] = useState(() => bookmarked(job));
@@ -601,48 +595,12 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   if (cv.build?.state === "ready") made.add("cv");
   if (cover.build?.state === "ready") made.add("cover");
 
-  // Marked applied or skipped a moment ago: said in a line, with an Undo that is a button like any other (owner,
-  // 2026-11-16: "when we undo its a writing or a hyperlink"). A skip asked "Skip this job?" first, until the owner
-  // chose the Undo (2026-12-04): one box less, and a wrong tap is taken back the same way.
-  if (done) {
-    return (
-      <article className={done === "applied" ? "job-card gone" : "job-card gone skipped"}>
-        <span className="gone-mark">{done === "applied" ? PICTURES.applied : PICTURES.skip}</span>
-        <p><strong>{done === "applied" ? t.card.movedToApplied : t.card.skipped}:</strong> {job.title}</p>
-        <button type="button" className="secondary small undo" onClick={() => onMark(job, done, false)}>
-          {MORE_PICTURES.undo}{t.common.undo}
-        </button>
-      </article>
-    );
-  }
+  // Marked applied or skipped a moment ago: its line and its Undo.
+  if (done) return <Gone title={job.title} done={done} onUndo={() => onMark(job, done, false)} />;
 
-  // For everyone (owner, 2026-11-10): pressed without what a document needs, a toast says what.
-  const existing = latest(job.documents);
-  const documents = (
-    <div className="job-docs">
-      <MakeDocument doc={cv} kind="cv" existing={existing.cv} />
-      <MakeDocument doc={cover} kind="cover" existing={existing.cover} />
-    </div>
-  );
-  // Nobody applies here: the job opens where it was posted, and they apply there, then say so here (owner,
-  // 2026-11-06). The card has two buttons (owner, 2026-12-05: "keeping save or bookmark, apply on ... and skip"):
-  // "Apply on …", its one main button, and Skip, apart at the far end. Once the posting is opened, in their place
-  // its CV and cover letter, and whether they applied. The whole job, opened here, has all of them.
-  const apply = (
-    <a className="button small apply" href={job.url} target="_blank" rel="noreferrer" onClick={() => setAway(true)}>
-      {t.card.applyOn(job.apply_on)}{PICTURES.apply}
-    </a>
-  );
-  const skip = (
-    <button type="button" className="bar-action skip" onClick={() => onMark(job, "hidden", true)}>
-      {PICTURES.skip}{t.card.skip}
-    </button>
-  );
-  const applied = (main: boolean) => (
-    <button type="button" className={main ? "small" : "secondary small"} onClick={() => onMark(job, "applied", true)}>
-      {PICTURES.applied}{t.card.iApplied}
-    </button>
-  );
+  // The card has two buttons (owner, 2026-12-05: "keeping save or bookmark, apply on ... and skip"): "Apply on
+  // …", its one main button, and Skip, apart at the far end. Once the posting is opened, in their place its CV
+  // and cover letter, and whether they applied. The whole job, opened here, has all of them (`everything`).
   const foot = away ? (
     <div className="job-actions" role="group" aria-label={t.card.didYouApply}>
       {documents}
@@ -656,9 +614,6 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
     </div>
   ) : (
     <div className="job-actions"><div className="job-bar">{apply}{skip}</div></div>
-  );
-  const everything = (
-    <div className="job-actions">{documents}<div className="job-bar">{apply}{applied(false)}{skip}</div></div>
   );
   // Who, where and when, then what is worth a glance, each in a tag: how well it fits, whether it is new, the
   // pay.
@@ -712,6 +667,64 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
           {everything}
         </JobView>
       ) : null}
+    </article>
+  );
+}
+
+/** A job's buttons, on its card and opened, on Jobs and on the map alike (owner, 2026-12-07: "the same buttons on
+ * the map when we click a job ... as on the job page"): its CV and cover letter, "Apply on …", "I applied" and
+ * Skip, and `everything`, all of them as the whole job opened shows them. */
+export function useButtons<J extends Pick<Job, "id" | "url" | "apply_on" | "documents">>(
+  job: J, onMark: (job: J, kind: Mark, on: boolean) => void) {
+  // Held here, so the card and its open view are one build each: made in one, ready in both.
+  const cv = useBuild(job.id, "cv");
+  const cover = useBuild(job.id, "cover");
+  // Its posting opened to apply there: the card turns to what applying takes (owner, 2026-12-05: "after we click
+  // on the apply on ... offer to make the cv or cover and mark it as applied"), so nobody has to remember to find
+  // "I applied".
+  const [away, setAway] = useState(false);
+  // For everyone (owner, 2026-11-10): pressed without what a document needs, a toast says what.
+  const existing = latest(job.documents);
+  const documents = (
+    <div className="job-docs">
+      <MakeDocument doc={cv} kind="cv" existing={existing.cv} />
+      <MakeDocument doc={cover} kind="cover" existing={existing.cover} />
+    </div>
+  );
+  // Nobody applies here: the job opens where it was posted, and they apply there, then say so here (owner,
+  // 2026-11-06).
+  const apply = (
+    <a className="button small apply" href={job.url} target="_blank" rel="noreferrer" onClick={() => setAway(true)}>
+      {t.card.applyOn(job.apply_on)}{PICTURES.apply}
+    </a>
+  );
+  const skip = (
+    <button type="button" className="bar-action skip" onClick={() => onMark(job, "hidden", true)}>
+      {PICTURES.skip}{t.card.skip}
+    </button>
+  );
+  const applied = (main: boolean) => (
+    <button type="button" className={main ? "small" : "secondary small"} onClick={() => onMark(job, "applied", true)}>
+      {PICTURES.applied}{t.card.iApplied}
+    </button>
+  );
+  const everything = (
+    <div className="job-actions">{documents}<div className="job-bar">{apply}{applied(false)}{skip}</div></div>
+  );
+  return { cv, cover, away, setAway, documents, apply, skip, applied, everything };
+}
+
+/** A job marked applied or skipped a moment ago: said in a line, with an Undo that is a button like any other
+ * (owner, 2026-11-16: "when we undo its a writing or a hyperlink"). A skip asked "Skip this job?" first, until the
+ * owner chose the Undo (2026-12-04): one box less, and a wrong tap is taken back the same way. */
+export function Gone({ title, done, onUndo }: { title: string; done: Mark; onUndo: () => void }) {
+  return (
+    <article className={done === "applied" ? "job-card gone" : "job-card gone skipped"}>
+      <span className="gone-mark">{done === "applied" ? PICTURES.applied : PICTURES.skip}</span>
+      <p><strong>{done === "applied" ? t.card.movedToApplied : t.card.skipped}:</strong> {title}</p>
+      <button type="button" className="secondary small undo" onClick={onUndo}>
+        {MORE_PICTURES.undo}{t.common.undo}
+      </button>
     </article>
   );
 }

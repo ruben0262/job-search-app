@@ -248,7 +248,7 @@ export function App() {
             <AppliedPage />
           ) : section === "map" ? (
             <Suspense fallback={null}>
-              <MapPage starter={dashboard.plan === "starter"} />
+              <MapPage starter={dashboard.plan === "starter"} onChanged={reload} />
             </Suspense>
           ) : section === "words" ? (
             <WordsPage />

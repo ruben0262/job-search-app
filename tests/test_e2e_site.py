@@ -4169,7 +4169,7 @@ def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and
     opens, and a tap in to a continent and then a country, the list following (owner, 2026-12-07: "where we
     select continents first, and then those jobs appear, and then select countries after"), the places a tap
     goes into lit round their edges ("users probably can't percieve or know its interactable"); a search
-    narrowing them, a job opened with its way to apply, the person's own words narrowing it and taken off
+    narrowing them, a job opened with a Jobs page's buttons, the person's own words narrowing it and taken off
     again ("by default it just shows the corpus"), and the crumbs out to the whole world. Drawn, with nothing
     on it moving, it asks the browser for no more frames: it drew every frame whatever, most of a phone's main
     thread (2026-12-06)."""
@@ -4221,21 +4221,32 @@ def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and
         germany.get_by_role("button", name=re.compile("^Registered Nurse")).click()
         apply = page.get_by_role("link", name=re.compile("^Apply on"))
         expect(apply).to_have_attribute("href", re.compile("/2$"))
+        # The buttons a Jobs page's job has opened (owner, 2026-12-07: "the same buttons on the map ... with
+        # cv or cover making or skip or applied"): skipped and taken back, then applied to, it leaves the
+        # list.
+        opened = page.get_by_role("dialog")
+        for name in ("Make my CV", "Make my cover letter", "I applied"):
+            expect(opened.get_by_role("button", name=name)).to_be_visible()
+        opened.get_by_role("button", name="Skip").click()
+        opened.get_by_role("button", name="Undo").click()
+        opened.get_by_role("button", name="I applied").click()
+        expect(opened.get_by_role("button", name="Undo")).to_be_visible()
         page.keyboard.press("Escape")
+        expect(listed).to_have_count(0)
         page.get_by_label("Search job titles").fill("")
 
         # Their own words: the two backend jobs their CV's title found, and every job again once taken off.
-        expect(listed).to_have_count(len(TITLES))
+        expect(listed).to_have_count(len(TITLES) - 1)
         page.get_by_role("button", name="Filters").click()
         page.get_by_role("switch", name=re.compile("^Jobs with my words")).check()
         page.keyboard.press("Escape")
         expect(listed).to_have_count(2)
         assert sorted(listed.all_inner_texts()) == ["Backend Engineer", "Senior Backend Engineer"]
         page.get_by_role("button", name=re.compile("^Take off")).click()
-        expect(listed).to_have_count(len(TITLES))
+        expect(listed).to_have_count(len(TITLES) - 1)
 
         page.get_by_role("button", name="World").click()
-        expect(world.locator(".map-job")).to_have_count(len(TITLES) + 2)
+        expect(world.locator(".map-job")).to_have_count(len(TITLES) + 1)
         browser.close()
 
 

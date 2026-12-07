@@ -1764,7 +1764,8 @@ export interface paths {
          * Map Jobs
          * @description The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan
          *     shows them: a member's are every one the map shows, a waiting account's the newest it can see
-         *     (`jobs_as_of`), with how many wait for it.
+         *     (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to, which leaves their Jobs
+         *     page for good (`libs.matching.their_jobs`) and so this list too, now that it has the same buttons.
          */
         get: operations["map_jobs_map_jobs_get"];
         put?: never;
@@ -3786,6 +3787,8 @@ export interface components {
             company: string | null;
             /** Country */
             country: string | null;
+            /** Documents */
+            documents: components["schemas"]["JobDocument"][];
             /** Id */
             id: number;
             /** Title */

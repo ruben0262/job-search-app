@@ -14,6 +14,24 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-07 — A job opened on the map has a Jobs page's buttons
+
+The owner: "lets make sure quickly that we see the same buttons on the map when we click a job ... as on the job page,
+so with cv or cover making or skip or applied buttons, because on the map right now that does not appear".
+
+- A job opened from the map's list has what one opened on the Jobs page has: its CV and cover letter (made, or to
+  download again), "Apply on …", "I applied" and Skip, then the line and Undo once marked. They are one piece now,
+  `JobsPage.useButtons` and `Gone`, which the Jobs page's card and the map both use; the map's own Apply link is
+  gone with it. "I applied" on the map refreshes the menu's counts as it does from Jobs.
+- `/map/jobs` gives each job its documents (`for_jobs`, as the Jobs page's) and leaves out a job the person skipped
+  or applied to (`libs.matching.marks`), which leaves their Jobs page for good and now this list too; the counts
+  and lights are every job, as before. On the dev copy the list answers in 10-20 ms; the two reads added are under
+  1 ms of it.
+
+`test_map`'s `test_the_list_beside_the_map_follows_the_plan` (a made CV listed, a skipped and an applied job gone)
+and the browser map test (the buttons there, Skip and its Undo, "I applied" taking the job off the list) each fail
+on 08cb19d.
+
 ## 2026-12-07, evening — Workday's texts from its own API, a refusing board asked once a pass; NHS Jobs and England's apprenticeships; every title in the device's own letters
 
 The owner: "Lets go forward with the apprenticeships ... and nhs jobs as well. right now we are also getting a lot

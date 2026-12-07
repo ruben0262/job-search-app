@@ -676,6 +676,10 @@
   margin: 0.25rem 0 1.25rem;
 }
 
+.map-open-bar .job-meta {
+  flex: 1;
+}
+
 .app .map-open-bar .bookmark {
   padding: 0.6rem;
   border: none;

@@ -19,10 +19,10 @@ import { Credit, IntelMap, called, type Inset, type MapHandle } from "../map/Int
 import { useLive, type Ping } from "../map/live";
 import { Pipeline, type PipeHandle } from "../map/Pipeline";
 import { useWorld, type Box, type Country, type World } from "../map/world";
-import { bookmark, bookmarked } from "../marks";
+import { type Mark, bookmark, bookmarked, mark as record } from "../marks";
 import { MemberLock } from "../membership";
 import { ago, useNow } from "../time";
-import { PICTURES } from "./JobsPage";
+import { Gone, PICTURES, useButtons } from "./JobsPage";
 import "../map/map.css";
 
 type MapJobs = Schema<"MapJobs">;
@@ -129,16 +129,20 @@ function Clock() {
   return <time>{now.toISOString().slice(11, 19)} UTC</time>;
 }
 
-/** A job of the list, opened: the posting, its way to apply, and its bookmark. */
-function Opened({ job, onClose }: { job: MapJob; onClose: () => void }) {
+/** A job of the list, opened: the posting, its bookmark, and the buttons a Jobs page's job has opened
+ * (`useButtons`): its CV and cover letter, "Apply on …", "I applied" and Skip, then its Undo once marked. */
+function Opened({ job, done, onMark, onClose }: {
+  job: MapJob;
+  done?: Mark;
+  onMark: (job: MapJob, kind: Mark, on: boolean) => void;
+  onClose: () => void;
+}) {
   const [saved, setSaved] = useState(() => bookmarked(job));
+  const { everything } = useButtons(job, onMark);
   return (
     <JobView id={job.id} title={job.title} onClose={onClose}>
-      <p className="job-meta">{[job.company, job.city].filter(Boolean).join(" · ")}</p>
       <div className="map-open-bar">
-        <a className="button small apply" href={job.url} target="_blank" rel="noreferrer">
-          {t.card.applyOn(job.apply_on)}{PICTURES.apply}
-        </a>
+        <p className="job-meta">{[job.company, job.city].filter(Boolean).join(" · ")}</p>
         <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved}
                 aria-label={saved ? t.card.unsave : t.card.save} title={saved ? t.card.savedTitle : t.card.save}
                 onClick={() => {
@@ -148,11 +152,12 @@ function Opened({ job, onClose }: { job: MapJob; onClose: () => void }) {
           {PICTURES.bookmark}
         </button>
       </div>
+      {done ? <Gone title={job.title} done={done} onUndo={() => onMark(job, done, false)} /> : everything}
     </JobView>
   );
 }
 
-export function MapPage({ starter }: { starter: boolean }) {
+export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: () => void }) {
   const world = useWorld();
   const shown = useShown();
   const page = useRef<HTMLDivElement>(null);
@@ -166,6 +171,17 @@ export function MapPage({ starter }: { starter: boolean }) {
   const [place, setPlace] = useState<Place>(null);
   const [jobs, setJobs] = useState<MapJobs | null>(null);
   const [open, setOpen] = useState<MapJob | null>(null);
+  // Skipped or applied to here: gone from the list, as from a Jobs page, and its Undo while it is open.
+  const [marked, setMarked] = useState<Map<number, Mark>>(new Map());
+  const onMark = (job: MapJob, kind: Mark, on: boolean) => {
+    const next = new Map(marked);
+    if (on) next.set(job.id, kind);
+    else next.delete(job.id);
+    setMarked(next);
+    void record(job.id, kind, on).then(() => {
+      if (kind === "applied") onChanged();
+    });
+  };
   const [log, setLog] = useState<Ping[]>([]);
   const now = useNow();
   // The question every part of the map asks: the search and the filters on.
@@ -269,7 +285,7 @@ export function MapPage({ starter }: { starter: boolean }) {
           <p className="muted">{q ? t.map.noneFor(q) : t.map.none}</p>
         ) : null}
         <ol className="map-jobs">
-          {jobs?.jobs.map((job) => (
+          {jobs?.jobs.filter((job) => !marked.has(job.id)).map((job) => (
             <li key={job.id}>
               <button type="button" className="map-job" onClick={() => setOpen(job)}>
                 <strong>{job.title}</strong>
@@ -280,7 +296,7 @@ export function MapPage({ starter }: { starter: boolean }) {
           ))}
         </ol>
       </section>
-      {open ? <Opened job={open} onClose={() => setOpen(null)} /> : null}
+      {open ? <Opened job={open} done={marked.get(open.id)} onMark={onMark} onClose={() => setOpen(null)} /> : null}
       {filtering ? (
         <FilterSheet on={on.length > 0} clear={() => setNarrow(WIDE)} showing={showing(asking, jobsHere ?? 0)}
                      onClose={() => setFiltering(false)}>

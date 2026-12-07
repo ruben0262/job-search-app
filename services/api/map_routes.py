@@ -22,13 +22,15 @@ from libs.corpus.freshness import platform_windows
 from libs.corpus.geo import CONTINENTS, countries_in
 from libs.db import get, now
 from libs.db.models import CorpusJob, CountedMap, User
-from libs.matching import green_words, with_words
+from libs.documents.saved import for_jobs
+from libs.matching import green_words, marks, with_words
 from libs.membership import jobs_as_of
 from libs.settings import PLATFORM_TICK_MIN
 from libs.tenant.filters import UserFilters, candidate_conditions
 from libs.tenant.repository import TenantRepository
 from services.api.dashboard_routes import bookmarked
 from services.api.deps import current_user, get_db
+from services.api.saved_routes import JobDocument, job_document
 
 router = APIRouter(tags=["map"])
 
@@ -80,6 +82,8 @@ class MapJob(BaseModel):
     url: str
     apply_on: str
     bookmarked: bool
+    # Its CV and cover letter made before, newest first, as a Jobs page's card has them.
+    documents: list[JobDocument]
 
 
 class MapJobs(BaseModel):
@@ -184,8 +188,12 @@ def map_jobs(narrow: list[dict] = Depends(narrowed),
              db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(current_user)) -> MapJobs:
     """The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan
     shows them: a member's are every one the map shows, a waiting account's the newest it can see
-    (`jobs_as_of`), with how many wait for it."""
+    (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to, which leaves their Jobs
+    page for good (`libs.matching.their_jobs`) and so this list too, now that it has the same buttons."""
     shown = _open(db, narrow)
+    skipped, applied = marks(db, user_id)
+    if skipped or applied:
+        shown.append({"_id": {"$nin": [*skipped, *applied]}})
     if country or continent:
         shown.append({"country": country or {"$in": countries_in([continent])}})
     waiting = 0
@@ -195,9 +203,11 @@ def map_jobs(narrow: list[dict] = Depends(narrowed),
         shown.append({"described_at": {"$lte": behind}})
     listed = {**_SHOWN, "company": 1, "url": 1, "source": 1}
     rows = list(db[CorpusJob.COLLECTION].find({"$and": shown}, listed).sort("described_at", -1).limit(LISTED))
-    kept = bookmarked(db, user_id, [row["_id"] for row in rows]) if rows else set()
+    ids = [row["_id"] for row in rows]
+    kept, made = (bookmarked(db, user_id, ids), for_jobs(db, user_id, ids)) if rows else (set(), {})
     return MapJobs(waiting=waiting, jobs=[
         MapJob(id=row["_id"], title=row["title"], company=row.get("company"), city=row.get("city"),
                country=row.get("country"), at=row["described_at"], url=row["url"],
-               apply_on=apply_on(row["source"]), bookmarked=row["_id"] in kept)
+               apply_on=apply_on(row["source"]), bookmarked=row["_id"] in kept,
+               documents=[job_document(each) for each in made.get(row["_id"], [])])
         for row in rows])

@@ -12,7 +12,7 @@ import pytest
 from libs.corpus import worldmap
 from libs.corpus.geo import CITIES, PLACES_FILE
 from libs.db import insert, now
-from libs.db.models import CorpusJob, CountedMap, User, UserConfig, Word
+from libs.db.models import BuiltDocument, CorpusJob, CountedMap, User, UserConfig, Word
 from libs.settings import PLATFORM_TICK_MIN
 from tests.conftest import access_cookie, agreed
 
@@ -101,9 +101,10 @@ def test_a_job_read_since_the_last_look_comes_next(running, db, jobs):
 
 
 def test_the_list_beside_the_map_follows_the_plan(running, db, jobs):
-    """A member's list is every job the map shows; a free account's the newest it can see, and how many
+    """A member's list is every job the map shows, each with the CV or letter made for it, less one they
+    skipped or applied to, as on their Jobs page; a free account's the newest it can see, and how many
     wait."""
-    _signed_in(running, db, subscription_status="active")
+    member_user = _signed_in(running, db, subscription_status="active")
     member = running.get("/map/jobs", params={"country": "DE"}).json()
     assert ([job["title"] for job in member["jobs"]], member["waiting"]) == (
         ["Registered Nurse", "Backend Engineer", "Nurse", "Night Nurse"], 0)
@@ -114,6 +115,16 @@ def test_the_list_beside_the_map_follows_the_plan(running, db, jobs):
         "a job saved from the map shows saved there"
     europe = running.get("/map/jobs", params={"continent": "EU", "q": "nurse"}).json()
     assert [job["title"] for job in europe["jobs"]] == ["Registered Nurse", "Nurse", "Nurse", "Night Nurse"]
+
+    engineer, nurse, night = (job["id"] for job in member["jobs"][1:])
+    insert(db, BuiltDocument(id=998, user_id=member_user.id, job_id=engineer, kind="cv", mode="ai",
+                             filename="cv.pdf", content=b"%PDF", size=4, saved=True))
+    assert running.put(f"/jobs/{nurse}/hidden").status_code < 300
+    assert running.put(f"/jobs/{night}/applied").status_code < 300
+    marked = running.get("/map/jobs", params={"country": "DE"}).json()["jobs"]
+    assert [job["title"] for job in marked] == ["Registered Nurse", "Backend Engineer"], \
+        "a job skipped or applied to leaves the map's list as it leaves the Jobs page"
+    assert [made["kind"] for made in marked[1]["documents"]] == ["cv"], "its CV, to download again"
 
     _signed_in(running, db)
     free = running.get("/map/jobs", params={"country": "DE"}).json()
