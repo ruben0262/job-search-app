@@ -57,9 +57,10 @@ function Run({ onDone }: { onDone: () => void }) {
 
 export function Pipeline({ handle, onPlot }: {
   handle: Ref<PipeHandle>;
-  /** A job at the end of the line, and where the end is. */
-  onPlot: (ping: Ping, from: DOMRect) => void;
+  /** A job at the end of the line, and where the end is; straight in, no end. */
+  onPlot: (ping: Ping, from?: DOMRect) => void;
 }) {
+  const root = useRef<HTMLDivElement>(null);
   const [line, setLine] = useState<{ key: number; ping: Ping }[]>([]);
   const stages = useRef<(HTMLElement | null)[]>([]);
   const said = useRef<(HTMLElement | null)[]>([]);
@@ -77,8 +78,10 @@ export function Pipeline({ handle, onPlot }: {
 
   useImperativeHandle(handle, () => ({
     add(ping) {
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        plot.current(ping, end());
+      // Not drawn (a phone's map has no room for it, `map.css`), or for somebody who asked for less motion: the
+      // job goes straight on the map, and nothing runs along a line nobody sees.
+      if (!root.current?.getClientRects().length || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        plot.current(ping);
         return;
       }
       const key = ++made.current;
@@ -98,7 +101,7 @@ export function Pipeline({ handle, onPlot }: {
   }), []);
 
   return (
-    <div className="pipeline" aria-hidden="true">
+    <div className="pipeline" ref={root} aria-hidden="true">
       <ol>
         {STAGES.map(([name], at) => (
           <li key={name}>

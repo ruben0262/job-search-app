@@ -60,8 +60,10 @@ function useLanding(wanted: boolean): LandingPage | null {
 const admin = () => import("./pages/AdminPage");
 const AdminPage = lazy(() => admin().then((pages) => ({ default: pages.AdminPage })));
 const AdminUserPage = lazy(() => import("./pages/AdminUserPage").then((pages) => ({ default: pages.AdminUserPage })));
-// The map comes in a file of its own too, to somebody who opens it: a canvas and its feed nobody else downloads.
-const MapPage = lazy(() => import("./pages/MapPage").then((pages) => ({ default: pages.MapPage })));
+// The map comes in a file of its own too: a canvas and its feed nobody downloads as the site opens. Read ahead with
+// its outlines once the first page has its answer (`ahead`), so the first tap on Map draws it at once.
+const map = () => import("./pages/MapPage");
+const MapPage = lazy(() => map().then((pages) => ({ default: pages.MapPage })));
 
 /** What the pages kept dies with the session: the next account must not be drawn this one's, or send its marks. */
 function forget(): void {
@@ -162,6 +164,9 @@ export function App() {
       readAhead([ADDED, BOOKMARKED, APPLIED, REVIEW, ALERTS, DOCUMENTS, SAVED, HISTORY, IDENTITY, TEMPLATES, ACCOUNT,
                  MEMBERSHIP]);
       readLimitsAhead();
+      // The map's page and its outlines, most of what its first opening waited for on a slow connection (owner,
+      // 2026-12-08: "loading the map data while on other pages"). A read that fails here is read again by the map.
+      void map().then((pages) => pages.readWorld()).catch(() => undefined);
       // An admin's own pages too, so Admin opens as any other tab does.
       if (isAdmin) void admin();
     }

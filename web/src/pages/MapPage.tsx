@@ -1,8 +1,9 @@
 /** The map (owner, 2026-12-05: "a world map, where we can select continents and countries too by hovering, and
  * we can see where all the jobs are listed around the world ... a digital intel board where we can constantly see
- * jobs moving and being plotted"; that evening, every job a Jobs page can show, each at its town). A laptop's and
- * a tablet's is the whole page, with the search, the live count, the pipeline and the place's jobs floating over
- * the map; a phone's is the map on top and the list under it (owner, the same day). It opens on the world, and a
+ * jobs moving and being plotted"; that evening, every job a Jobs page can show, each at its town). The map is the
+ * whole page: on a laptop and a tablet the search, the live count, the pipeline and the place's jobs float over it;
+ * on a phone the search and the jobs are a drawer dragged up over it, and there is no pipeline (owner, 2026-12-08:
+ * "the map takes up the entire screen and we can drag up to see the jobs"). It opens on the world, and a
  * tap goes in a level, to a continent and then a country, the list following (owner, 2026-12-07: "a top down on
  * the jobs ... where we select continents first, and then those jobs appear, and then select countries after");
  * the places a tap goes into pulse round their edges as a level is shown, and are offered by name beside the
@@ -13,6 +14,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { api, type Schema } from "../api";
+import { draggable, useDrawer } from "../drag";
 import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, ScoreSection, SitesSection, WhereSection,
          folded, narrowing, showing, toggled } from "../finder";
 import { count, t } from "../i18n";
@@ -26,6 +28,9 @@ import { MemberLock } from "../membership";
 import { ago, useNow } from "../time";
 import { Gone, PICTURES, useButtons } from "./JobsPage";
 import "../map/map.css";
+
+// Read ahead with this page (`App.tsx`).
+export { readWorld } from "../map/world";
 
 type MapJobs = Schema<"MapJobs">;
 type MapJob = Schema<"MapJob">;
@@ -52,17 +57,22 @@ function useShown(): boolean {
 }
 
 /** What the panels floating over the board cover, measured, so a place is fitted into what is left: a band
- * across it covers its top or its foot, a column down it a side, and a corner's panel the top or the foot. A
- * panel not over the board (a phone's list, under it) covers nothing. The layout is `map.css`'s alone. */
+ * across it covers its top or its foot, a column down it a side, and a corner's panel the top or the foot. On a
+ * phone the search and the list are in a drawer dragged up over the board, and it covers what it shows when down
+ * (`.map-peek`), however far up it is: the map is not fitted again as a finger moves it. The layout is
+ * `map.css`'s alone. */
 function useInset(page: RefObject<HTMLElement | null>): Inset {
   const [inset, setInset] = useState<Inset>([0, 0, 0, 0]);
   useEffect(() => {
     const element = page.current!;
     const board = element.querySelector<HTMLElement>(".map-board")!;
+    const drawer = element.querySelector<HTMLElement>(".map-drawer")!;
     const measure = () => {
       const room = board.getBoundingClientRect();
       const edge: Inset = [0, 0, 0, 0];
+      const dragged = draggable(drawer);
       element.querySelectorAll<HTMLElement>("[data-panel]").forEach((panel) => {
+        if (dragged && drawer.contains(panel)) return;
         const box = panel.getBoundingClientRect();
         if (!box.width || box.top >= room.bottom - 1 || box.bottom <= room.top + 1) return;
         if (box.height > room.height * 0.6 && box.width < room.width * 0.6) {
@@ -168,6 +178,11 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
   const shown = useShown();
   const page = useRef<HTMLDivElement>(null);
   const inset = useInset(page);
+  const drawer = useRef<HTMLDivElement>(null);
+  const grip = useRef<HTMLButtonElement>(null);
+  // Down, the drawer shows its grip and the search: down to where the list starts.
+  const { up, toggle } = useDrawer(drawer, grip,
+                                   () => drawer.current!.querySelector<HTMLElement>(".map-list")!.offsetTop);
   const map = useRef<MapHandle>(null);
   const pipe = useRef<PipeHandle>(null);
   const [typed, setTyped] = useState("");
@@ -267,50 +282,60 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
         </div>
       </div>
 
-      <section className="map-find" data-panel aria-label={t.map.find}>
-        <Finder query={typed} onQuery={setTyped} label={t.map.searchTitles} on={on.length}
-                onOpen={() => setFiltering(true)} />
-        <FiltersOn on={on} set={set} clear={() => setNarrow(WIDE)} />
-        <nav className="map-crumbs" aria-label={t.map.whereOnMap}>
-          <button type="button" aria-current={!place ? "location" : undefined} onClick={() => setPlace(null)}>
-            {t.map.world}
-          </button>
-          {world && continent ? (
-            <button type="button" aria-current={place?.kind === "continent" ? "location" : undefined}
-                    onClick={() => setPlace(continent)}>
-              {world.continents.find((each) => each.id === continent.code)?.name}
+      {/* On a phone, what the drawer covers when it is down; nothing wider. */}
+      <div className="map-peek" data-panel aria-hidden="true" />
+      {/* On a phone, the search and the list in one drawer over the whole-screen map (owner, 2026-12-08); wider,
+          each a panel of its own. */}
+      <div className="map-drawer" ref={drawer}>
+        <button type="button" className="map-grip" ref={grip} aria-expanded={up}
+                aria-label={up ? t.map.showMap : t.map.showJobs} onClick={toggle} />
+        <section className="map-find" data-panel aria-label={t.map.find}>
+          <Finder query={typed} onQuery={setTyped} label={t.map.searchTitles} on={on.length}
+                  onOpen={() => setFiltering(true)} />
+          <FiltersOn on={on} set={set} clear={() => setNarrow(WIDE)} />
+          <nav className="map-crumbs" aria-label={t.map.whereOnMap}>
+            <button type="button" aria-current={!place ? "location" : undefined} onClick={() => setPlace(null)}>
+              {t.map.world}
             </button>
-          ) : null}
-          {here?.country ? <button type="button" aria-current="location">{here.country.name}</button> : null}
-        </nav>
-      </section>
-
-      <section className="map-list" data-panel aria-labelledby="map-place">
-        <header>
-          {/* Keyed by the place, so its name comes in again, glitching, at each new one. */}
-          <h2 key={here?.name} id="map-place">{here?.name ?? t.map.theWorld}</h2>
-          <p><strong>{jobsHere === null ? "—" : count(jobsHere)}</strong> {asking ? t.map.searching : t.map.jobs}</p>
-          {world ? <PlacePick world={world} counts={counts} place={place} onPlace={setPlace} /> : null}
-          <p className="map-hint">{t.map.hints[here?.country ? "country" : place ? "continent" : "world"]}</p>
-        </header>
-        {jobs?.waiting ? (
-          <MemberLock starter={starter}>{t.map.waiting(count(jobs.waiting))}</MemberLock>
-        ) : null}
-        {jobs && !jobs.jobs.length ? (
-          <p className="muted">{q ? t.map.noneFor(q) : t.map.none}</p>
-        ) : null}
-        <ol className="map-jobs">
-          {jobs?.jobs.filter((job) => !marked.has(job.id)).map((job) => (
-            <li key={job.id}>
-              <button type="button" className="map-job" onClick={() => setOpen(job)}>
-                <strong>{job.title}</strong>
-                <span>{[job.company, job.city].filter(Boolean).join(" · ")}</span>
-                <time dateTime={job.at}>{ago(job.at, now)}</time>
+            {world && continent ? (
+              <button type="button" aria-current={place?.kind === "continent" ? "location" : undefined}
+                      onClick={() => setPlace(continent)}>
+                {world.continents.find((each) => each.id === continent.code)?.name}
               </button>
-            </li>
-          ))}
-        </ol>
-      </section>
+            ) : null}
+            {here?.country ? <button type="button" aria-current="location">{here.country.name}</button> : null}
+          </nav>
+        </section>
+
+        <section className="map-list" data-panel aria-labelledby="map-place">
+          <header>
+            {/* Keyed by the place, so its name comes in again, glitching, at each new one. */}
+            <h2 key={here?.name} id="map-place">{here?.name ?? t.map.theWorld}</h2>
+            <p>
+              <strong>{jobsHere === null ? "—" : count(jobsHere)}</strong> {asking ? t.map.searching : t.map.jobs}
+            </p>
+            {world ? <PlacePick world={world} counts={counts} place={place} onPlace={setPlace} /> : null}
+            <p className="map-hint">{t.map.hints[here?.country ? "country" : place ? "continent" : "world"]}</p>
+          </header>
+          {jobs?.waiting ? (
+            <MemberLock starter={starter}>{t.map.waiting(count(jobs.waiting))}</MemberLock>
+          ) : null}
+          {jobs && !jobs.jobs.length ? (
+            <p className="muted">{q ? t.map.noneFor(q) : t.map.none}</p>
+          ) : null}
+          <ol className="map-jobs">
+            {jobs?.jobs.filter((job) => !marked.has(job.id)).map((job) => (
+              <li key={job.id}>
+                <button type="button" className="map-job" onClick={() => setOpen(job)}>
+                  <strong>{job.title}</strong>
+                  <span>{[job.company, job.city].filter(Boolean).join(" · ")}</span>
+                  <time dateTime={job.at}>{ago(job.at, now)}</time>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
       {open ? <Opened job={open} done={marked.get(open.id)} onMark={onMark} onClose={() => setOpen(null)} /> : null}
       {filtering ? (
         <FilterSheet on={on.length > 0} clear={() => setNarrow(WIDE)} showing={showing(asking, jobsHere ?? 0)}

@@ -14,6 +14,64 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-08 — On a phone: a page from More opens at once, sheets and the map's jobs drag by their top, the map read ahead
+
+The owner: "if we pull up the more menu and click a page you can see a load bar at the top momentarily and the page
+loading isn't so smooth ... there are multple models that appear from the bottom like filters or alerts ... lets make
+sure we can drag them down or fully up with a draggable from the top of the modal and make it smooth just like all
+the mobile applications have nowadays ... the map takes up the entire screen and we can drag up to see the jobs and
+search and filter and drag down to see the whole screen again".
+
+- **A page picked in More loaded the whole site again.** `Sheet` stopped every click inside it, so the router's
+  listener on the document never saw a link in one, and the browser followed it: the loading bar, a blank screen,
+  the app started from nothing. The stop is gone (the job cards under a sheet already ignore a click from a
+  dialog, `closest("dialog")`). And the router takes a link's click on the way down: shutting More first gave its
+  step back to the history and the page waited for that, a frame or two of the old page. Recorded on a phone at a
+  quarter CPU speed, a page from More now draws whole in one step, about 150 ms after the tap.
+- **Every bottom sheet drags by its title bar** (`drag.ts`, `useSheetDrag`): down (or flicked) it shuts, let go
+  short of that it springs back. One taller than 70% of the screen opens at 70% and drags up to all of it, its
+  buttons staying at the foot of the screen and the end of what scrolls reachable above them. A grip over the
+  title says so. Only `translate` moves, so the compositor follows the finger: 60 frames a second, none over
+  33 ms, dragging the filter sheet and the map's drawer at a quarter CPU speed. Whether a panel drags is the phone
+  stylesheet's to say (`--drag: 1`), not a width written in the script as well.
+- **The map is the whole screen on a phone**, the search and the list a drawer over it (`useDrawer`): down it shows
+  its grip and the search, halfway, or all of it, wherever a flick carries it; a tap on the grip takes it halfway
+  and back; the search taken brings it all the way up. The map is fitted above the drawer when it is down
+  (`.map-peek`) and not fitted again as a finger moves it. From a tablet up nothing changed: the drawer is
+  `display: contents` and its parts are the floating panels they were. The board taking the whole page is now
+  every size's layout, so the phone's old "board on top, list under it" rules are gone, and the map takes a
+  finger every way (`touch-action: none`; the landing page's map takes no touches).
+- **The map is read ahead** (owner: "yes i like the loading map data while on other pages"): its page and its
+  outlines go with the other tabs' reads once the Jobs list has its answer (`App.tsx`), about 100 KB compressed,
+  kept by the browser for a day. The first tap on Map from Jobs, on a slow phone (150 ms, 1.6 Mbit/s, CPU at a
+  quarter), six runs each, alternating: the map drawn 1,902 -> 526 ms after the tap, its lit continents 1,928 ->
+  745 ms, the list 615 -> 558 ms. What is left is the list's and the counts' own live reads, not read ahead: they
+  change by the minute and would cost every member two queries on every visit for a page most do not open.
+- **No pipeline on a phone** (owner: "sure remove the intercept on phones"): it took a strip of the map above the
+  drawer. Its jobs go straight onto the map instead, as for somebody who asked for less motion, and nothing runs
+  along a line nobody sees (`Pipeline.tsx` plots at once when it is not drawn). The map's credit stays.
+- **A flick ate the next tap.** Flicked, Chrome carried on a fling nobody saw and took the next tap anywhere as the
+  one stopping it: the search, tapped within a second, was not taken (seen in Chrome's touch emulation). The grip
+  cancels its own touch moves, and the tap lands.
+- **Walked on an iPhone's engine** (owner: "do an iphone check too"): WebKit 27.2, Safari's engine, with Playwright's
+  iPhone 15 (393 x 659, touch). 22 checks of everything above passed (More, the sheets part way, up and shut,
+  the map's drawer, the search, jobs landing with no pipeline, the outlines read ahead, no script error), and
+  the pictures were read. It found one fault, on Chrome too: **a sheet dragged up with a mouse or a trackpad
+  shut**. A finger's moves stay with what it touched; a mouse's go to whatever is under it, so the grip lost the
+  pointer at its first move, the sheet never moved, and the click above it was a tap on the page behind. The grip
+  now follows a pointer pressed on it across the window, and the click that ends a drag goes to nothing wherever
+  it lands. Not a real iPhone: this WebKit's drags are a mouse's (it has no way to move a finger), and it keeps no
+  Secure cookie over http://localhost, so the session was handed to it from Chromium; on https it is kept.
+- The feel is five constants at the top of `drag.ts` (how far a finger moves before it is a drag, how far a flick
+  carries, the give past the ends, how much of a tall sheet opens, the map's halfway): how the site feels, not
+  something an operator sets.
+- Tests: `test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top` (new, 8 s; on bfc650c the app's
+  offer does not shut when dragged down; its tall sheet is dragged up by a mouse, which on the grip before the
+  fix above shut it), the More step of the Back test (on bfc650c: "the site was loaded
+  again"), and the map's outlines among what `test_the_other_tabs_are_read_ahead_after_the_jobs_list_has_its_answer`
+  expects (on bfc650c they are never asked for). That test now opens a page of its own rather than loading the
+  first again: the first, still reading ahead, asked for the outlines as it was being replaced.
+
 ## 2026-12-08 — Alerts, the Jobs page and the map have one set of filters
 
 The owner: "upgrade our alerts so its configured the same way as the filters are on the jobs page ... keeping the same

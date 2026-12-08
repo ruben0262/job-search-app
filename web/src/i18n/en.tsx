@@ -160,6 +160,9 @@ export const en = {
     searching: "searching…",
     justFound: "Just found",
     find: "Find jobs on the map",
+    // The phone's drawer of jobs over the map, its handle: up to the jobs, down to the whole map.
+    showJobs: "Show the jobs",
+    showMap: "Show the map",
     searchTitles: "Search job titles",
     whereOnMap: "Where on the map",
     world: "World",

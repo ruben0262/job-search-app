@@ -318,6 +318,8 @@ export const hu: Messages = {
     searching: "keresés…",
     justFound: "Épp most találtuk",
     find: "Állások keresése a térképen",
+    showJobs: "Állások mutatása",
+    showMap: "Térkép mutatása",
     searchTitles: "Keresés a munkakörök között",
     whereOnMap: "Hol a térképen",
     world: "Világ",

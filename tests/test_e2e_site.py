@@ -1432,7 +1432,8 @@ def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
     """Owner, 2026-12-04: "build the android back gesture". On a phone, Back (Android's gesture, the browser's
     button) closes what is open on top, the app's own offer, More, Discord's steps opened from it, the whole
     job, the bell's panel, and stays on the page. Closed by its own ×, nothing is left behind it, so the next
-    Back leaves the page; a place picked in More is one Back from the page it was picked on, More shut."""
+    Back leaves the page; a place picked in More opens without the site loading again, and is one Back from
+    the page it was picked on, More shut."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -1484,12 +1485,90 @@ def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
         page.go_back()
         on("/applied")
 
+        # Picked in More, a place opens in the site as one on the bar does, not the whole site loaded again:
+        # a link in a sheet was the browser's, its loading bar and a blank screen (owner, 2026-12-08).
+        page.evaluate("window.__stayed = true")
         page.get_by_role("button", name="More", exact=True).click()
         more.get_by_role("link", name="My search").click()
         on("/words")
+        assert page.evaluate("window.__stayed === true"), "the site was loaded again"
         page.go_back()
         on("/applied")
         expect(more).to_have_count(0)
+        browser.close()
+
+
+def _drag(page, top, to_y: float, *, mouse: bool = False) -> None:
+    """A finger put down near the top left of `top` and moved straight up or down to `to_y`, as a phone's
+    screen sends it, then lifted; or a mouse's button held down."""
+    box = top.bounding_box()
+    x, y = box["x"] + 24, box["y"] + 10
+    if mouse:
+        page.mouse.move(x, y)
+        page.mouse.down()
+        for step in range(1, 11):
+            page.mouse.move(x, y + (to_y - y) * step / 10)
+        page.mouse.up()
+        return
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for step in range(1, 11):
+        cdp.send("Input.dispatchTouchEvent",
+                 {"type": "touchMove", "touchPoints": [{"x": x, "y": y + (to_y - y) * step / 10}]})
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
+
+
+def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, capsys):
+    """Owner, 2026-12-08: "drag them down or fully up with a draggable from the top of the modal ... just like
+    all the mobile applications have", and the map "takes up the entire screen and we can drag up to see the
+    jobs and search and filter and drag down to see the whole screen again". On a phone, a sheet dragged down
+    by its top shuts; a tall one opens part way and is dragged up to all of it, by a mouse or a trackpad too
+    (an iPad's, a narrow window's), whose pointer leaves the grip at its first move: the sheet never moved and
+    the click above it shut it (2026-12-08). The map's jobs are off the screen until their drawer is dragged
+    up, open from there, and go again dragged down; the search taken brings them up."""
+    base, email, _ = site
+    height = 844
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
+        page = browser.new_context(**STILL, viewport={"width": 390, "height": height}, has_touch=True,
+                                   is_mobile=True).new_page()
+        _sign_up(page, base, email, capsys)
+        _onboard(page)
+        offer = page.get_by_role("dialog", name="Get the Mahoraga app")
+        expect(offer).to_be_visible()
+        _drag(page, offer, height)
+        expect(offer).to_have_count(0)
+
+        page.goto(f"{base}/alerts")
+        page.get_by_role("button", name="New alert").click()
+        alert = page.get_by_role("dialog", name="New alert")
+        expect(alert).to_be_visible()
+        below = alert.evaluate("(sheet) => sheet.getBoundingClientRect().bottom - innerHeight")
+        assert below > 50, "the premise: a sheet taller than it opens at, some of it below the screen"
+        _drag(page, alert, 0, mouse=True)
+        expect(alert).to_be_visible()
+        page.wait_for_function("(sheet) => sheet.getBoundingClientRect().bottom <= innerHeight + 1",
+                               arg=alert.element_handle())
+        _drag(page, alert, height)
+        expect(alert).to_have_count(0)
+
+        page.locator(".menu").get_by_role("link", name="Map").click()
+        jobs = page.get_by_role("region", name="The world").locator(".map-job")
+        expect(jobs).to_have_count(len(TITLES))
+        grip = page.get_by_role("button", name="Show the jobs")
+        expect(jobs.first).not_to_be_in_viewport()
+        _drag(page, grip, 0)
+        expect(jobs.first).to_be_in_viewport()
+        title = jobs.first.locator("strong").inner_text()
+        jobs.first.tap()
+        expect(page.get_by_role("dialog", name=title)).to_be_visible()
+        page.go_back()
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        _drag(page, page.get_by_role("button", name="Show the map"), height)
+        expect(jobs.first).not_to_be_in_viewport()
+        page.get_by_label("Search job titles").tap()
+        expect(jobs.first).to_be_in_viewport()
         browser.close()
 
 
@@ -3885,22 +3964,28 @@ def test_another_page_opens_at_its_top_and_back_returns_to_where_the_last_one_wa
 def test_the_other_tabs_are_read_ahead_after_the_jobs_list_has_its_answer(site, capsys):
     """Jobs is where everybody lands, and its list was the last of some eighteen requests to leave, behind
     reads that open a hundred postings or parse a CV. What the other tabs read ahead waits for the list's
-    first answer, and is still all there: each tab is drawn whole the moment it is opened."""
+    first answer, and is still all there: each tab is drawn whole the moment it is opened. The map's outlines
+    too, the last to go (owner, 2026-12-08: "loading the map data while on other pages"): its first opening on
+    a slow phone waited 1.9 s for them."""
     with sync_api.sync_playwright() as playwright:
-        browser, _, page = _someone(playwright, site, capsys)
+        browser, context, first = _someone(playwright, site, capsys)
+        # A page of its own, opened as the person comes back: the one they were set up on reads ahead too, the
+        # map's outlines last, and was still asking for them as it was loaded again.
+        page = context.new_page()
         sent: list[str] = []
-        ahead = {"/applied", "/alerts", "/documents", "/templates", "/account", "/jobs/bookmarked"}
+        ahead = {"/applied", "/alerts", "/documents", "/templates", "/account", "/jobs/bookmarked",
+                 "/map/world"}
         page.on("request", lambda request: sent.append(_path(request.url)))
         held = []
         page.route(lambda url: _path(url) == "/feed", _holding(held))
 
         with page.expect_response(lambda response: _path(response.url) == "/notifications"):
-            page.reload()
+            page.goto(first.url)
         _drawn(page)
         assert held, "the premise: the list has been asked for and not answered"
         assert not ahead & set(sent), sorted(ahead & set(sent))
 
-        with page.expect_response(lambda response: _path(response.url) == "/templates"):
+        with page.expect_response(lambda response: _path(response.url) == "/map/world"):
             for route in held:
                 route.continue_()
         assert ahead <= set(sent), sorted(ahead - set(sent))

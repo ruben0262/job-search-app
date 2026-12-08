@@ -1,8 +1,9 @@
 /** The handful of pieces every page needs. */
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { ApiError } from "./api";
+import { useSheetDrag } from "./drag";
 import { said, t } from "./i18n";
 import { useBack } from "./route";
 import { redrawToasts } from "./toast";
@@ -179,8 +180,9 @@ export function Prompt({ title, onClose, dismissable = true, children }: {
 
 /** A page's worth over the page: its title and Close in a bar that stays while the rest scrolls, and the
  * buttons that finish it (`foot`) in one that stays at its foot. Closed by Close, Escape, Back or a tap outside.
- * On a phone it rises from the foot of the screen; wider, it is a panel down the right (`styles.css`). The
- * whole job opens in one, and so do Filters and an alert. */
+ * On a phone it rises from the foot of the screen, and its title bar drags it down shut or up to all of it
+ * (`drag.ts`); wider, it is a panel down the right (`styles.css`). The whole job opens in one, and so do Filters
+ * and an alert. */
 export function Sheet({ title, onClose, foot, children }: {
   title: string;
   onClose: () => void;
@@ -188,11 +190,14 @@ export function Sheet({ title, onClose, foot, children }: {
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  const head = useRef<HTMLDivElement>(null);
+  // Open before it is first drawn, so it is measured open (`useSheetDrag`).
+  useLayoutEffect(() => {
     dialog.current?.showModal();
     // Gone, it takes any notice drawn inside it along: drawn again outside (`toast.tsx`).
     return redrawToasts;
   }, []);
+  useSheetDrag(dialog, head, onClose);
   // Back closes it and stays on the page (`route.ts`).
   useBack(onClose);
   return (
@@ -201,12 +206,13 @@ export function Sheet({ title, onClose, foot, children }: {
     // not always told: after a CV was made in it, the sheet shut and stayed mounted, so tapping the
     // job again opened nothing (2026-11-03). Escape still closes it the browser's way.
     <dialog ref={dialog} className="sheet" aria-label={title} onClose={onClose}
-            // The dialog itself is only hit outside its content: that is a tap on the backdrop.
+            // The dialog itself is only hit outside its content: that is a tap on the backdrop. A click goes on up:
+            // a link in a sheet is the site's own change of page (`route.ts`), where stopped here it was the
+            // browser's, the whole site loaded again from More (2026-12-08); a card under one asks `closest("dialog")`.
             onClick={(event) => {
-              event.stopPropagation();
               if (event.target === dialog.current) onClose();
             }}>
-      <div className="sheet-head">
+      <div className="sheet-head" ref={head}>
         <h2>{title}</h2>
         <button type="button" className="close" aria-label={t.common.close} onClick={onClose}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>

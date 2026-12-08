@@ -3962,6 +3962,49 @@ button.ai-provider {
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 
+  /* Dragged by its title bar, down shut or up to all of it (`drag.ts`, owner 2026-12-08): a grip over the title
+     says so, the bar moves the sheet and not the page, and let go it glides to where it stops, its foot with it. */
+  .sheet {
+    --drag: 1;
+    transition: translate 0.32s var(--out);
+  }
+
+  /* Moved up over what scrolls when the sheet shows less than all of it, so on a ground of its own. */
+  .sheet-foot {
+    background: var(--bg-raised);
+    transition: translate 0.32s var(--out);
+  }
+
+  .sheet-head {
+    position: relative;
+    padding-top: 1.15rem;
+    touch-action: none;
+  }
+
+  .sheet-head::before {
+    content: "";
+    position: absolute;
+    top: 0.45rem;
+    left: calc(50% - 1.125rem);
+    width: 2.25rem;
+    height: 0.25rem;
+    border-radius: 99px;
+    background: var(--faint);
+  }
+
+  /* As much room at its end as is out of sight below, so all of it scrolls up into what shows. */
+  .sheet-body::after {
+    content: "";
+    display: block;
+    height: var(--hidden, 0px);
+  }
+
+  /* Let go low enough to shut: the page behind comes back as it goes. */
+  .sheet.shutting::backdrop {
+    opacity: 0;
+    transition: opacity 0.32s var(--out);
+  }
+
   /* A question's answers one under another, each the width of the thumb's reach, the one that does it first. */
   .prompt-body > .row:last-child {
     flex-direction: column;

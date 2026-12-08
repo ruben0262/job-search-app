@@ -142,7 +142,9 @@ window.addEventListener("popstate", (event) => {
 
 // A link to a page of the site is a change of page here, not a page fetched again. Left to the browser: a
 // link that opens elsewhere or downloads (`target`, `download`), one to another site or to a place on this
-// page (`#how`), and a click that asks for a new tab.
+// page (`#how`), and a click that asks for a new tab. Taken on the way down, before the page's own handlers:
+// a row of More shutting More first gave its step back to the history and the page waited for that, a frame or
+// two of the old page (2026-12-08); now the new page takes the step (`go`) and More shuts with it.
 document.addEventListener("click", (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey
       || event.altKey) return;
@@ -152,4 +154,4 @@ document.addEventListener("click", (event) => {
   if (!(href.startsWith("/") && !href.startsWith("//")) && !href.startsWith("#/")) return;
   event.preventDefault();
   go(href);
-});
+}, true);

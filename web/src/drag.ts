@@ -1,0 +1,242 @@
+/** Panels dragged by their top on a phone, as a phone's own are (owner, 2026-12-08: "drag them down or fully up
+ * with a draggable from the top of the modal and make it smooth just like all the mobile applications have
+ * nowadays"): the bottom sheets (`ui.tsx`'s `Sheet`) and the map's list (`MapPage.tsx`). A panel is laid out as
+ * tall as it can be shown and moved down out of sight, never made shorter, so a finger is followed by the
+ * compositor alone; let go, it glides to the stop nearest where the flick would carry it. Whether a panel is
+ * dragged is its stylesheet's to say (`--drag: 1`), where the phone's layout is: one place, not a width written
+ * here as well. */
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+
+/** How far a finger moves before it is a drag and not a tap, in px. */
+const SLOP = 6;
+/** How far a flick carries on: its speed for this many ms. */
+const THROW = 200;
+/** Past its last stop, a panel follows a finger this much of the way. */
+const GIVE = 0.3;
+/** Of a sheet taller than this much of the screen, this much shows as it opens; the rest is a drag up away. */
+const OPEN = 0.7;
+/** The map's list halfway: this much of its height. */
+const HALF = 0.55;
+
+/** Whether the stylesheet lays `panel` out to be dragged. */
+export function draggable(panel: Element): boolean {
+  return getComputedStyle(panel).getPropertyValue("--drag").trim() === "1";
+}
+
+/** Where a panel is: how tall it is laid out, the heights of it that may show (lowest first; 0 is gone), how much
+ * shows now, and how much showed as a finger took it. */
+type Held = { height: number; stops: number[]; shown: number; from: number };
+
+/** How much of a panel a finger `dy` px down from where it took it shows: past either end, it gives a little. */
+function follow({ stops, from }: Held, dy: number): number {
+  const [bottom, top] = [stops[0]!, stops[stops.length - 1]!];
+  const aim = from - dy;
+  return aim > top ? top + (aim - top) * GIVE : aim < bottom ? bottom - (bottom - aim) * GIVE : aim;
+}
+
+/** Of a panel's stops, the one it settles at, let go showing `shown` at `speed` px a ms (down is positive). */
+function landing({ stops }: Held, shown: number, speed: number): number {
+  const aim = shown - speed * THROW;
+  return stops.reduce((best, stop) => (Math.abs(stop - aim) < Math.abs(best - aim) ? stop : best));
+}
+
+/** `panel` moved to show `shown` of it, at once while a finger holds it, else gliding there (`transition` in the
+ * stylesheet); `with` moved alongside it, by how far it is down. */
+function put(panel: HTMLElement, held: Held, shown: number, glide: boolean, also?: (down: number) => void): void {
+  held.shown = shown;
+  panel.style.transition = glide ? "" : "none";
+  panel.style.translate = `0 ${Math.round(held.height - shown)}px`;
+  also?.(held.height - shown);
+}
+
+/** `grip` dragged up and down: `start` once a finger has moved past a tap, `move` with how far down it is from
+ * where it went down (px), `end` with that and its speed as it lets go. Pressed on the grip, the pointer is
+ * followed wherever it goes: a finger's moves stay with what it touched, a mouse's or a trackpad's do not, and a
+ * sheet dragged up by one left its grip at the first move, never moved, and was shut by the click above it
+ * (2026-12-08). A tap stays a tap, and a drag is not one: the click that ends it is passed to nothing, wherever it
+ * lands. Asked only while `on()`. */
+function useGrip(grip: RefObject<HTMLElement | null>, hand: {
+  on: () => boolean;
+  start: () => void;
+  move: (dy: number) => void;
+  end: (dy: number, speed: number) => void;
+}): void {
+  const latest = useRef(hand);
+  useEffect(() => {
+    latest.current = hand;
+  });
+  useEffect(() => {
+    const element = grip.current;
+    if (!element) return;
+    let from: number | null = null;
+    let dragging = false;
+    let dragged = false;
+    let id = 0;
+    let track: [number, number][] = [];
+    const down = (event: PointerEvent) => {
+      if (!event.isPrimary || event.button !== 0 || !latest.current.on()) return;
+      [from, dragging, id, track] = [event.clientY, false, event.pointerId, [[event.timeStamp, event.clientY]]];
+    };
+    const moved = (event: PointerEvent) => {
+      if (from === null || event.pointerId !== id) return;
+      const dy = event.clientY - from;
+      if (!dragging) {
+        if (Math.abs(dy) < SLOP) return;
+        dragging = dragged = true;
+        element.setPointerCapture(id);
+        latest.current.start();
+      }
+      track.push([event.timeStamp, event.clientY]);
+      while (track.length > 2 && event.timeStamp - track[0]![0] > 100) track.shift();
+      latest.current.move(dy);
+    };
+    const up = (event: PointerEvent) => {
+      if (from === null || event.pointerId !== id) return;
+      const dy = event.clientY - from;
+      from = null;
+      if (!dragging) return;
+      const [then, at] = track[0]!;
+      const speed = event.type === "pointerup" && event.timeStamp > then ? (event.clientY - at) / (event.timeStamp - then) : 0;
+      latest.current.end(dy, speed);
+    };
+    const click = (event: MouseEvent) => {
+      if (!dragged) return;
+      dragged = false;
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    // A finger's drag ends in no click: the next press anywhere starts afresh.
+    const pressed = () => {
+      dragged = false;
+    };
+    // A finger's moves on it are no scroll: flicked, the browser went on with a fling nobody saw, and took the next
+    // tap anywhere as the one that stops it, the search not taken (2026-12-08).
+    const still = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault();
+    };
+    element.addEventListener("pointerdown", down);
+    element.addEventListener("touchmove", still, { passive: false });
+    window.addEventListener("pointermove", moved);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("click", click, true);
+    window.addEventListener("pointerdown", pressed, true);
+    return () => {
+      element.removeEventListener("pointerdown", down);
+      element.removeEventListener("touchmove", still);
+      window.removeEventListener("pointermove", moved);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("click", click, true);
+      window.removeEventListener("pointerdown", pressed, true);
+    };
+  }, [grip]);
+}
+
+/** A bottom sheet dragged by its head: down to shut it, up to all of it. One taller than `OPEN` of the screen
+ * opens at that; its foot (the buttons that finish it) stays at the foot of the screen however much shows, and
+ * the end of what scrolls in it can be scrolled above the foot (`--hidden`). */
+export function useSheetDrag(sheet: RefObject<HTMLElement | null>, head: RefObject<HTMLElement | null>,
+                             close: () => void): void {
+  const held = useRef<Held>({ height: 0, stops: [0], shown: 0, from: 0 });
+  const place = (shown: number, glide: boolean) => {
+    const element = sheet.current!;
+    const foot = element.querySelector<HTMLElement>(":scope > .sheet-foot");
+    const open = held.current.stops[1] ?? held.current.height;
+    put(element, held.current, shown, glide, (down) => {
+      if (foot) {
+        foot.style.transition = element.style.transition;
+        foot.style.translate = `0 ${-Math.round(held.current.height - Math.max(shown, open))}px`;
+      }
+      if (glide) element.style.setProperty("--hidden", `${Math.max(0, Math.round(down))}px`);
+    });
+  };
+  useLayoutEffect(() => {
+    const element = sheet.current;
+    if (!element || !draggable(element)) return;
+    const height = element.offsetHeight;
+    const open = Math.round(window.innerHeight * OPEN);
+    const tall = height > open + 48;
+    held.current = { height, stops: tall ? [0, open, height] : [0, height], shown: height, from: height };
+    if (!tall) return;
+    element.style.height = `${height}px`;
+    place(open, true);
+  }, [sheet]);
+  useGrip(head, {
+    on: () => !!sheet.current && draggable(sheet.current) && held.current.height > 0,
+    start: () => {
+      held.current.from = held.current.shown;
+    },
+    move: (dy) => place(follow(held.current, dy), false),
+    end: (dy, speed) => {
+      const shown = landing(held.current, follow(held.current, dy), speed);
+      place(shown, true);
+      if (shown) return;
+      const element = sheet.current!;
+      element.classList.add("shutting");
+      window.setTimeout(close, parseFloat(getComputedStyle(element).transitionDuration) * 1000);
+    },
+  });
+}
+
+/** The map's list on a phone, over the whole-screen map (owner, 2026-12-08: "drag up to see the jobs and search
+ * and filter and drag down to see the whole screen again"): down, it shows `peek()` of itself, its search and
+ * where the map is; halfway; or all of it. It opens down. A tap on its grip takes it halfway and back down; the
+ * search taken, it goes all the way up, over the keyboard. How much shows when down is `--peek` on its parent,
+ * what the map is fitted above. Whether it is up, for its grip to say. */
+export function useDrawer(drawer: RefObject<HTMLElement | null>, grip: RefObject<HTMLElement | null>,
+                          peek: () => number): { up: boolean; toggle: () => void } {
+  const held = useRef<Held>({ height: 0, stops: [0], shown: 0, from: 0 });
+  const [up, setUp] = useState(false);
+  // Held by a finger, it only moves; let go or measured, it settles: room at the list's end, and whether it is up.
+  const place = (shown: number, how: "held" | "glide" | "there") => {
+    const element = drawer.current!;
+    put(element, held.current, shown, how === "glide", (down) => {
+      if (how !== "held") element.style.setProperty("--hidden", `${Math.max(0, Math.round(down))}px`);
+    });
+    if (how !== "held") setUp(shown > held.current.stops[0]!);
+  };
+  useLayoutEffect(() => {
+    const element = drawer.current!;
+    // Laid out again (the screen turned, the keyboard, a filter's chip under the search): the same stop of the new
+    // stops, there at once.
+    const measure = () => {
+      if (!draggable(element)) {
+        element.style.translate = element.style.transition = "";
+        return;
+      }
+      const at = held.current.stops.indexOf(held.current.shown);
+      const height = element.offsetHeight;
+      const low = Math.round(peek());
+      held.current = { ...held.current, height, stops: [low, Math.max(low, Math.round(height * HALF)), height] };
+      element.parentElement?.style.setProperty("--peek", `${low}px`);
+      place(held.current.stops[Math.max(0, at)]!, "there");
+    };
+    const sized = new ResizeObserver(measure);
+    sized.observe(element);
+    for (const child of element.children) sized.observe(child);
+    // The search taken (or the place's list): all the way up, its answers above the keyboard. A job tapped is not.
+    const taken = (event: FocusEvent) => {
+      if (!(event.target as Element).matches("input, select, textarea") || !draggable(element)) return;
+      if (held.current.shown < held.current.height) place(held.current.height, "glide");
+    };
+    element.addEventListener("focusin", taken);
+    return () => {
+      sized.disconnect();
+      element.removeEventListener("focusin", taken);
+    };
+  }, [drawer]);
+  useGrip(grip, {
+    on: () => !!drawer.current && draggable(drawer.current),
+    start: () => {
+      held.current.from = held.current.shown;
+    },
+    move: (dy) => place(follow(held.current, dy), "held"),
+    end: (dy, speed) => place(landing(held.current, follow(held.current, dy), speed), "glide"),
+  });
+  const toggle = () => {
+    const [low, half] = held.current.stops;
+    place(held.current.shown > low! ? low! : half!, "glide");
+  };
+  return { up, toggle };
+}
