@@ -59,7 +59,7 @@ def send_digest(db: Database, mailer: EmailSender, user: User) -> int:
     mine = set(green_words(TenantRepository(db).get_config(user.id)))
     shown: list[DigestJob] = []
     for alert in alerts.values():
-        wanted = set(alert.keywords) | (mine if alert.search else set())
+        wanted = set(alert.looks_for(mine))
         found = [jobs[row["job_id"]] for row in rows if alert.id in row["alerts"] and row["job_id"] in jobs]
         shown += [DigestJob(title=job.get("title") or "A new job", alert=alert.name,
                             where=" · ".join(filter(None, (job.get("company"), job.get("location")))),

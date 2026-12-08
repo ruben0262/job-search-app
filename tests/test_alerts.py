@@ -33,11 +33,11 @@ def no_pacing(monkeypatch):
 
 
 def _alert(db, user, **fields):
-    """An alert of theirs, made when they joined unless said otherwise: My search, unless it is given
-    something else to look for."""
+    """An alert of theirs, made when they joined unless said otherwise: My search's words, unless it is given
+    words of its own, or a company or a match score and no word."""
     from libs.db.models import Alert
 
-    fields.setdefault("search", not any(fields.get(key) for key in ("keywords", "companies", "min_fit")))
+    fields.setdefault("words", [] if any(fields.get(key) for key in ("company", "min_fit")) else None)
     return insert(db, Alert(user_id=user.id, name=fields.pop("name", "My search"),
                             created_at=fields.pop("created_at", user.created_at), **fields))
 
@@ -245,7 +245,7 @@ def test_an_alert_announces_what_joins_the_list_after_it_was_made(db):
 def test_a_company_alert_catches_that_employer_by_its_name_and_nothing_else(db):
     """Follow a company (owner, 2026-11-17): whole words of its name, in any case, whatever its search."""
     user, _ = _person(db, alert=False)
-    lego = _alert(db, user, name="LEGO", companies=["LEGO"])
+    lego = _alert(db, user, name="LEGO", company=["LEGO"])
     theirs = _posting(db, "Brick Designer", company="The LEGO Group")
     _posting(db, "Ride Operator", company="Legoland Billund")
     _posting(db, "Designer", company="Acme")
@@ -256,13 +256,13 @@ def test_a_company_alert_catches_that_employer_by_its_name_and_nothing_else(db):
 
 
 @needs_db
-def test_places_are_countries_or_cities_and_job_sites_narrow_them(db):
-    """A place is a country or a city; any of them will do. Every field given must hold."""
+def test_places_are_countries_or_towns_and_job_sites_narrow_them(db):
+    """Places as the Jobs page picks them (owner, 2026-12-08): a country or a town ("DE/Berlin"), any of them
+    will do. Every filter given must hold."""
     user, word = _person(db, alert=False)
-    alert = _alert(db, user, name="Here", keywords=[word], places=["denmark", "berlin"],
-                   sources=["greenhouse"])
+    alert = _alert(db, user, name="Here", words=[word], country=["DK"], city=["DE/Berlin"],
+                   source=["greenhouse"])
     copenhagen = _posting(db, word, country="DK", source="greenhouse")
-    # A posting's town is its name, as a city is named for an alert (`libs.corpus.geo.posting_place`).
     berlin = _posting(db, word, country="DE", city="Berlin", source="greenhouse")
     _posting(db, word, country="DE", city="Munich", source="greenhouse")
     _posting(db, word, country="DK", source="linkedin")
@@ -277,7 +277,7 @@ def test_places_are_countries_or_cities_and_job_sites_narrow_them(db):
 def test_a_word_is_found_in_the_text_as_well_as_the_title(db):
     """Words are matched as My search's are: anywhere in the posting, whole words."""
     user, word = _person(db, alert=False)
-    alert = _alert(db, user, name="Words", keywords=[word])
+    alert = _alert(db, user, name="Words", words=[word])
     in_text = _posting(db, "Engineer", description=f"You will run {word} every day.")
     _posting(db, "Engineer", description=f"You will run {word}x every day.")
 
@@ -292,7 +292,7 @@ def test_a_posting_stored_without_its_words_is_still_caught_by_them(db):
     from libs.db.models import CorpusJob
 
     user, word = _person(db, alert=False)
-    alert = _alert(db, user, name="Words", keywords=[word])
+    alert = _alert(db, user, name="Words", words=[word])
     job = _posting(db, word)
     db[CorpusJob.COLLECTION].update_one({"_id": job.id}, {"$set": {"terms": [], "terms_at": None}})
 
@@ -302,21 +302,45 @@ def test_a_posting_stored_without_its_words_is_still_caught_by_them(db):
 
 
 @needs_db
-def test_my_search_holds_to_the_jobs_list_and_another_alert_does_not(db):
-    """"My search" sends what the Jobs page lists, red words and all; an alert of its own is its own
-    search."""
+def test_an_alerts_own_words_stand_in_for_my_searchs_and_the_rest_of_my_search_holds(db):
+    """"My search" sends what the Jobs page lists. An alert with words of its own (owner, 2026-12-08: "if
+    they want to remove or add some, specifically for that alert, they can") looks for them in place of My
+    search's, and My search's red words still hold for it, as every other condition of the list does."""
+    from libs.corpus.terms import learn
     from libs.db.models import UserConfig
 
     user, word = _person(db)
     db[UserConfig.COLLECTION].update_one({"user_id": user.id}, {"$set": {"config": {"sections": [
         {"keywords": [word], "exclude_keywords": ["senior"]}]}}})
-    words = _alert(db, user, name="Anything", keywords=[word])
-    [mine] = [alert for alert in _alerts(db, user) if alert.search]
-    junior, senior = _posting(db, f"Junior {word}"), _posting(db, f"Senior {word}")
+    other = f"plumber{uuid.uuid4().hex[:8]}"
+    learn(db, [other])
+    own = _alert(db, user, name="Plumbing", words=[other])
+    [mine] = [alert for alert in _alerts(db, user) if alert.words is None]
+    junior = _posting(db, f"Junior {word}")
+    plumbing, _senior = _posting(db, f"Junior {other}"), _posting(db, f"Senior {other}")
 
     _catch(db)
 
-    assert _caught(db, user) == {junior.id: sorted([mine.id, words.id]), senior.id: [words.id]}
+    assert _caught(db, user) == {junior.id: [mine.id], plumbing.id: [own.id]}
+
+
+@needs_db
+def test_an_alert_keeping_my_searchs_words_follows_them_as_they_change(db):
+    """An alert whose words were never changed keeps My search's as they are now, not a copy of the day it was
+    made: every account's first alert is one."""
+    from libs.corpus.terms import learn
+    from libs.db.models import UserConfig
+
+    user, word = _person(db)
+    later = f"welder{uuid.uuid4().hex[:8]}"
+    learn(db, [later])
+    db[UserConfig.COLLECTION].update_one({"user_id": user.id}, {"$set": {"config": {"sections": [
+        {"keywords": [word, later]}]}}})
+    job = _posting(db, f"Junior {later}")
+
+    _catch(db)
+
+    assert list(_caught(db, user)) == [job.id]
 
 
 @needs_db
@@ -344,7 +368,7 @@ def test_on_lists_says_what_each_persons_jobs_page_lists(db):
     decide; the two answers must be the same for everybody."""
     from libs.db.models import User, UserConfig
     from libs.db.models.tenant import record_state
-    from libs.matching import on_lists, their_jobs
+    from libs.matching import Ask, on_lists, their_jobs
 
     word = f"wrangler{uuid.uuid4().hex[:8]}"
     configs = [{"sections": [{"keywords": [word]}]},
@@ -362,12 +386,104 @@ def test_on_lists_says_what_each_persons_jobs_page_lists(db):
     record_state(db, people[0].id, jobs[1].id, dismissed_at=now())
     ids = [job.id for job in jobs]
 
-    batched = on_lists(db, {person.id: ids for person in people})
+    batched = on_lists(db, {person.id: Ask(person.id, ids) for person in people})
 
     for person in people:
         listed = {match.job.id for match in their_jobs(db, person)} & set(ids)
         assert batched.get(person.id, set()) == listed, person.email
     assert any(batched.values()), "the premise: some of these are on somebody's list"
+
+
+@needs_db
+def test_an_alerts_own_countries_reach_beyond_my_searchs_and_one_keeping_them_follows_them(db):
+    """Places as words (owner, 2026-12-08: "alerts can reach beyond my search keywords and countries"): an
+    alert with countries of its own looks there in place of My search's, even where My search does not look;
+    one that keeps My search's follows them as they change."""
+    from libs.db.models import UserConfig
+
+    user, word = _person(db)
+
+    def searching(*places: str) -> None:
+        db[UserConfig.COLLECTION].update_one({"user_id": user.id}, {"$set": {"config": {"sections": [
+            {"keywords": [word], "locations": list(places)}]}}})
+
+    searching("germany")
+    [mine] = _alerts(db, user)
+    denmark = _alert(db, user, name="Denmark", country=["DK"])
+    berlin, copenhagen = _posting(db, word, country="DE", city="Berlin"), _posting(db, word, country="DK")
+
+    _catch(db)
+    assert _caught(db, user) == {berlin.id: [mine.id], copenhagen.id: [denmark.id]}
+
+    searching("denmark")
+    later = _posting(db, word, country="DK")
+    _catch(db)
+    assert _caught(db, user)[later.id] == sorted([mine.id, denmark.id])
+
+
+@needs_db
+def test_an_alerts_filters_keep_what_the_jobs_pages_keep(db):
+    """One definition behind both (owner, 2026-12-08: alerts "configured the same way as the filters are on
+    the jobs page"): with each filter, what an alert lets through of a person's list is what their Jobs page
+    keeps with that filter on, places picked inside and beside each other included."""
+    from libs.db.models import CorpusJob, User
+    from libs.matching import Ask, narrowing, on_lists, page, scan_for
+
+    user, word = _person(db, alert=False)
+    jobs = [_posting(db, word, country="DK", source="greenhouse", company="The LEGO Group"),
+            _posting(db, word, country="DE", city="Berlin", source="lever"),
+            _posting(db, word, country="DE", city="Munich", source="greenhouse"),
+            _posting(db, word, country="FR", source="linkedin", company="LEGO System A/S")]
+    db[CorpusJob.COLLECTION].update_one({"_id": jobs[2].id}, {"$set": {"is_remote": False}})
+    ids = [job.id for job in jobs]
+    filters = [{"country": ["DE"]}, {"city": ["DE/Berlin"]}, {"continent": ["EU"]},
+               {"country": ["DE"], "city": ["DE/Berlin"]}, {"country": ["FR"], "city": ["DE/Berlin"]},
+               {"source": ["greenhouse"]}, {"company": ["LEGO"]}, {"remote": True}]
+
+    caught = on_lists(db, {index: Ask(user.id, ids, None, tuple(narrowing(**each)))
+                           for index, each in enumerate(filters)})
+
+    for index, each in enumerate(filters):
+        listed = page(db, get(db, User, user.id), since=None, scan=scan_for(24 * 30),
+                      wanted={"$and": narrowing(**each)}, order="best", offset=0, limit=50)
+        kept = {match.job.id for match in listed.matches} & set(ids)
+        assert kept, f"the premise: {each} keeps something"
+        assert caught.get(index, set()) == kept, each
+
+
+@needs_db
+def test_an_alert_from_before_the_filters_keeps_finding_what_it_found(db):
+    """Every alert stored before 2026-12-08 is given the filters of a list once, by the deploy's schema step
+    (`libs.alerts.reshaped`): My search stays My search, words and countries; typed words its own; a company
+    alone no word, anywhere; a country its code, a city its town, and a city in a country also picked left
+    out, as the whole country was wanted. A pass then reads every one of them."""
+    from libs.alerts import reshaped
+    from libs.db import find, next_ids
+    from libs.db.models import Alert
+
+    user, word = _person(db, alert=False)
+    old = {"user_id": user.id, "channels": ["bell"], "on": True, "created_at": user.created_at,
+           "min_fit": None, "keywords": [], "companies": [], "places": [], "sources": []}
+    rows = [{"name": "My search", "search": True},
+            {"name": "Here", "search": False, "keywords": [word],
+             "places": ["denmark", "copenhagen", "berlin"], "sources": ["greenhouse"]},
+            {"name": "LEGO", "search": False, "companies": ["LEGO"]}]
+    for row in rows:
+        db[Alert.COLLECTION].insert_one({"_id": next_ids(db, Alert.COLLECTION)[0], **old, **row})
+    here = _posting(db, word, country="DE", city="Berlin", source="greenhouse")
+    lego = _posting(db, "Brick Designer", company="The LEGO Group")
+
+    assert reshaped(db) == 3
+    assert reshaped(db) == 0, "an alert in the new shape is left alone"
+
+    alerts = {alert.name: alert for alert in find(db, Alert, {"user_id": user.id})}
+    assert [(alerts[name].words, alerts[name].country, alerts[name].city, alerts[name].source,
+             alerts[name].company) for name in ("My search", "Here", "LEGO")] == [
+        (None, None, [], [], []), ([word], ["DK"], ["DE/Berlin"], ["greenhouse"], []),
+        ([], [], [], [], ["LEGO"])]
+    _catch(db)
+    assert _caught(db, user) == {here.id: sorted([alerts["My search"].id, alerts["Here"].id]),
+                                 lego.id: [alerts["LEGO"].id]}
 
 
 @needs_db
@@ -378,7 +494,7 @@ def test_what_is_read_of_everybody_at_once_leaves_each_persons_profile_in_the_da
     how it was asked: both read the account, and neither is sent those two."""
     from pymongo import MongoClient, monitoring
 
-    from libs.matching import on_lists
+    from libs.matching import Ask, on_lists
     from libs.queue.queue import dispatch_due_digests
 
     user, word = _person(db, alert=False, fit_profile={"version": 1, "skills": ["welding"] * 200},
@@ -401,7 +517,7 @@ def test_what_is_read_of_everybody_at_once_leaves_each_persons_profile_in_the_da
     counted = MongoClient(os.environ["MONGODB_URI"], uuidRepresentation="standard", tz_aware=True,
                           event_listeners=[Accounts()])[db.name]
     try:
-        assert on_lists(counted, {user.id: [job.id]}) == {user.id: {job.id}}
+        assert on_lists(counted, {user.id: Ask(user.id, [job.id])}) == {user.id: {job.id}}
         dispatch_due_digests(counted)
     finally:
         counted.client.close()
@@ -420,7 +536,7 @@ def test_a_match_score_needs_the_documents_it_is_made_from(db, monkeypatch):
     from libs.db.models import CorpusJob
 
     user, word = _person(db, alert=False)
-    alert = _alert(db, user, name="Good fits", keywords=[word], min_fit=1)
+    alert = _alert(db, user, name="Good fits", words=[word], min_fit=1)
     job = _posting(db, f"Python {word} developer", description="Build Python APIs. " * 30)
     fit.store(db, job.id, fit.job(job.title, job.description, "en"))
     db[CorpusJob.COLLECTION].update_one({"_id": job.id}, {"$set": {"fit_version": fit.VERSION}})
@@ -528,8 +644,8 @@ def test_the_first_pass_starts_from_now(db):
 @needs_db
 def test_a_job_two_alerts_caught_is_sent_once_headed_by_both(db):
     user, word = _person(db, alert=False)
-    _alert(db, user, name="Python jobs", keywords=[word])
-    _alert(db, user, name="Acme", companies=["Acme"])
+    _alert(db, user, name="Python jobs", words=[word])
+    _alert(db, user, name="Acme", company=["Acme"])
     job = _posting(db, word)
     outbox = Outbox()
 
@@ -546,7 +662,7 @@ def test_each_alert_sends_only_where_it_was_told(db):
     from libs.db.models import UserNotification
 
     user, word = _person(db, browsers=1, alert=False)
-    quiet = _alert(db, user, name="Quiet", keywords=[word], channels=["bell"])
+    quiet = _alert(db, user, name="Quiet", words=[word], channels=["bell"])
     _posting(db, word)
     outbox = Outbox()
 
@@ -556,7 +672,7 @@ def test_each_alert_sends_only_where_it_was_told(db):
     assert (bell["event"], bell["title"], bell["url"]) == (
         f"alert.{quiet.id}", "Quiet", f"/alerts?alert={quiet.id}")
 
-    loud = _alert(db, user, name="Loud", companies=["Acme"], channels=["telegram"])
+    loud = _alert(db, user, name="Loud", company=["Acme"], channels=["telegram"])
     _posting(db, "Engineer")
     assert run(db, user, outbox) == 1
     assert [text.split("\n", 1)[0] for _, text, _ in outbox.telegram] == ["🔔 Loud"]
@@ -1131,32 +1247,78 @@ def test_a_push_endpoint_has_to_be_https(api):
 
 # ── the Alerts page, through the API ──────────────────────────────────────────────────────────
 
-LEGO = {"name": "LEGO jobs", "companies": ["LEGO"], "places": ["denmark", "berlin"], "sources": ["linkedin"],
-        "channels": ["bell", "telegram"]}
+LEGO = {"name": "LEGO jobs", "words": [], "company": ["LEGO"], "country": ["DK"], "city": ["DE/Berlin"],
+        "source": ["linkedin"], "channels": ["bell", "telegram"]}
 
 
 @needs_db
 def test_an_alert_is_made_listed_changed_and_deleted(api):
     http, _, _ = api
 
-    made = http.post("/alerts", json={**LEGO, "keywords": ["  Brick Designer ", "brick designer"]})
+    made = http.post("/alerts", json={**LEGO, "words": ["  Brick Designer ", "brick designer"]})
     assert made.status_code == 200, made.text
     alert = made.json()
-    assert (alert["name"], alert["keywords"], alert["companies"], alert["on"]) == (
-        "LEGO jobs", ["brick designer"], ["LEGO"], True), "words as words are compared, each once"
+    kept = ("name", "words", "company", "country", "city", "on")
+    # Words as words are compared, each once.
+    assert [alert[key] for key in kept] == [
+        "LEGO jobs", ["brick designer"], ["LEGO"], ["DK"], ["DE/Berlin"], True]
 
     page = http.get("/alerts").json()
     assert [each["name"] for each in page["alerts"]] == ["LEGO jobs"]
     assert page["can"] is True and page["most"] == 10
-    # A country by its code too, so the page names it in its reader's language; a town as it is called there.
-    assert {"value": "hungary", "label": "Hungary", "code": "HU"} in page["places"]
-    assert {"value": "berlin", "label": "Berlin", "code": None} in page["places"]
-    assert {"value": "linkedin", "label": "LinkedIn", "code": None} in page["sources"]
 
     off = http.put(f"/alerts/{alert['id']}", json={**LEGO, "on": False}).json()
-    assert off["on"] is False and off["keywords"] == []
+    assert off["on"] is False and off["words"] == []
     assert http.delete(f"/alerts/{alert['id']}").status_code == 200
     assert http.get("/alerts").json()["alerts"] == []
+
+
+@needs_db
+def test_an_alerts_own_words_and_countries_leave_my_search_as_it_is(api):
+    """Words and countries added or taken off for one alert are that alert's alone (owner, 2026-12-08: "it
+    won't change the my search keywords or affect it"); the page offers My search's for a new alert to start
+    with, and one that sends none keeps My search's. A town of its own is a place of its own."""
+    from libs.db.models import UserConfig
+
+    http, db, user = api
+    words = ["joiner", "cabinet maker"]
+    section = {"platform": "all", "keywords": words, "locations": ["germany"]}
+    insert(db, UserConfig(user_id=user.id, schema_version=2, config={"sections": [section]}))
+    before = db[UserConfig.COLLECTION].find_one({"user_id": user.id})["config"]
+    page = http.get("/alerts").json()
+    assert (page["my_words"], page["my_countries"]) == (["cabinet maker", "joiner"], ["DE"])
+
+    made = http.post("/alerts", json={"name": "Mine and more", "words": [*page["my_words"], "carpenter"],
+                                      "country": [*page["my_countries"], "DK"]})
+    assert made.status_code == 200, made.text
+    assert made.json()["country"] == ["DE", "DK"]
+    assert db[UserConfig.COLLECTION].find_one({"user_id": user.id})["config"] == before
+    assert http.get("/alerts").json()["my_countries"] == ["DE"]
+
+    assert http.post("/alerts", json={"name": "As My search"}).json()["country"] is None
+    assert http.post("/alerts", json={"name": "Berlin", "city": ["DE/Berlin"]}).json()["country"] == []
+
+
+@needs_db
+def test_an_alert_is_offered_every_country_with_jobs_and_the_towns_of_those_it_asks_for(api):
+    """An alert reaches beyond My search (owner, 2026-12-08), so its form is offered every country and job
+    site with open jobs, not only those of the person's list, and the towns of the countries it asks for:
+    every country's are too many to send (33,292 in production)."""
+    from libs.db.models import CountedMap
+
+    http, db, _ = api
+    for country, city, source in (("DK", "Copenhagen", "linkedin"), ("DE", "Berlin", "greenhouse"),
+                                  ("DE", "Munich", "greenhouse")):
+        _posting(db, "Welder", country=country, city=city, source=source)
+    db[CountedMap.COLLECTION].delete_many({})  # as a harvest run later
+
+    offered = http.get("/alerts/places", params={"country": "DE"}).json()
+    assert {"DK", "DE"} <= {each["value"] for each in offered["countries"]}
+    assert {"EU"} <= {each["value"] for each in offered["continents"]}
+    assert {"linkedin", "greenhouse"} <= {each["name"] for each in offered["sources"]}
+    towns = [each["value"] for each in offered["cities"]]
+    assert {"DE/Berlin", "DE/Munich"} <= set(towns) and all(town.startswith("DE/") for town in towns)
+    assert http.get("/alerts/places").json()["cities"] == [], "no country asked, no towns"
 
 
 @needs_db
@@ -1166,20 +1328,22 @@ def test_an_alerts_words_are_looked_for_from_the_next_posting_on(api):
     from libs.db.models import Word
 
     http, db, _ = api
-    http.post("/alerts", json={"name": "Rust", "keywords": ["Rust Engineer"]})
+    http.post("/alerts", json={"name": "Rust", "words": ["Rust Engineer"]})
 
     assert db[Word.COLLECTION].count_documents({"_id": "rust engineer"}) == 1
 
 
 @needs_db
 def test_an_alert_must_look_for_something_somewhere_it_knows(api):
-    """A place or a job site alone is every job there; a place the page does not offer is a mistake."""
+    """A place or a job site alone is every job there; a place or a job site there is not is a mistake. My
+    search's words, as every new alert has them, are something to look for."""
     http, _, _ = api
 
-    nothing = http.post("/alerts", json={"name": "Denmark", "places": ["denmark"]})
+    nothing = http.post("/alerts", json={"name": "Denmark", "words": [], "country": ["DK"]})
     assert nothing.status_code == 422 and "knows what to look for" in nothing.json()["detail"]
-    assert http.post("/alerts", json={**LEGO, "places": ["atlantis"]}).status_code == 422
-    assert http.post("/alerts", json={**LEGO, "sources": ["myspace"]}).status_code == 422
+    assert http.post("/alerts", json={"name": "Denmark", "country": ["DK"]}).status_code == 200
+    assert http.post("/alerts", json={**LEGO, "country": ["Atlantis"]}).status_code == 422
+    assert http.post("/alerts", json={**LEGO, "source": ["myspace"]}).status_code == 422
     assert http.post("/alerts", json={**LEGO, "channels": ["carrier pigeon"]}).status_code == 422
     assert http.post("/alerts", json={"name": "Good fits", "min_fit": 7}).status_code == 200, (
         "a match score is a thing to look for")
@@ -1206,7 +1370,7 @@ def test_an_alerts_page_lists_what_it_found_and_counts_it(api):
     from libs.db.models.tenant import record_state
 
     http, db, user = api
-    alert = http.post("/alerts", json={**LEGO, "places": [], "sources": []}).json()
+    alert = http.post("/alerts", json={**LEGO, "country": [], "city": [], "source": []}).json()
     found = _posting(db, "Brick Designer", company="The LEGO Group")
     skipped = _posting(db, "Brick Sorter", company="The LEGO Group")
     db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"active": True}})
@@ -1234,11 +1398,11 @@ def test_an_alert_says_what_it_would_have_found_this_week_as_it_is_saved(api):
     for days in (1, 2, 5, 11):
         _posting(db, f"Brick Designer {days}", company=company, minutes_ago=days * 24 * 60)
     _posting(db, "Brick Designer", company="Somebody Else")
-    bricks = {"name": "Bricks", "companies": [company]}
+    bricks = {"name": "Bricks", "words": [], "company": [company]}
 
     made = http.post("/alerts", json=bricks).json()
     assert made["would_have_found"] == 3, "this week's three, not the one before it nor another employer's"
-    nobody = http.put(f"/alerts/{made['id']}", json={**bricks, "companies": ["Nobody Hires Here"]}).json()
+    nobody = http.put(f"/alerts/{made['id']}", json={**bricks, "company": ["Nobody Hires Here"]}).json()
     assert nobody["would_have_found"] == 0
     db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"subscription_plan": "starter"}})
     assert http.put(f"/alerts/{made['id']}", json=bricks).json()["would_have_found"] == 1, (
@@ -1272,8 +1436,8 @@ def test_every_account_from_before_named_alerts_keeps_its_alerts_once(db):
 
     assert alerts_for_existing(db) == 2
     [(mine, theirs)] = [(_alerts(db, emailed), _alerts(db, plain))]
-    assert [(alert.name, alert.search, alert.channels) for alert in mine] == [
-        ("My search", True, ["bell", "push", "telegram", "email"])]
+    assert [(alert.name, alert.words, alert.channels) for alert in mine] == [
+        ("My search", None, ["bell", "push", "telegram", "email"])]
     assert [alert.channels for alert in theirs] == [["bell", "push", "telegram"]]
     insert(db, User(email=f"{uuid.uuid4()}@example.com", password_hash="x"))
     assert alerts_for_existing(db) == 0, "once ever: an account made later gets its own at sign-up"
@@ -1295,4 +1459,4 @@ def test_signing_up_starts_an_account_with_my_search(db, monkeypatch):
                                                    "consent_version": LEGAL_VERSION})
     assert answered.status_code < 300, answered.text
     user = User.from_doc(db[User.COLLECTION].find_one({"email": email}))
-    assert [(alert.name, alert.search) for alert in _alerts(db, user)] == [("My search", True)]
+    assert [(alert.name, alert.words) for alert in _alerts(db, user)] == [("My search", None)]

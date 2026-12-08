@@ -9,10 +9,11 @@ from datetime import timedelta
 
 import pytest
 
+from libs import fit
 from libs.corpus import worldmap
 from libs.corpus.geo import CITIES, PLACES_FILE
 from libs.db import insert, now
-from libs.db.models import BuiltDocument, CorpusJob, CountedMap, User, UserConfig, Word
+from libs.db.models import BuiltDocument, CorpusJob, CountedMap, FitScore, User, UserConfig, Word
 from libs.settings import PLATFORM_TICK_MIN
 from tests.conftest import access_cookie, agreed
 
@@ -159,6 +160,42 @@ def test_the_map_shows_every_job_and_is_narrowed_to_remote_ones_and_the_persons_
     running.cookies.clear()
     assert running.get("/map", params={"mine": "true"}).status_code == 401
     assert _map(running)["total"] == 8, "nobody's words without them: every job"
+
+
+def test_the_map_is_narrowed_by_the_filters_a_jobs_page_has_and_offers_what_they_can_pick(running, db, jobs):
+    """The Jobs page's filters on the map (owner, 2026-12-08: "move those filters from the jobs page to the
+    map filters"): the job sites and employers picked, every one of the person's own words picked, and a match
+    score, which the jobs of their list alone have kept. The list beside it offers what they can pick."""
+    lego = _job(db, "Data Analyst", "DK", "Copenhagen", source="greenhouse", terms=["sql"])
+    db[CorpusJob.COLLECTION].update_one({"_id": lego.id}, {"$set": {"company": "LEGO A/S"}})
+    insert(db, Word(id="sql"))
+    user = _signed_in(running, db, subscription_status="active")
+    insert(db, UserConfig(user_id=user.id, schema_version=2,
+                          config={"sections": [{"platform": "all", "keywords": ["Welder", "SQL"]}]}))
+
+    assert _map(running, source="greenhouse")["countries"] == {"DK": 1}
+    assert _map(running, company="acme")["total"] == 6
+    assert _map(running, company="LEGO", source="linkedin")["total"] == 0, "every filter holds"
+    assert _map(running, word="sql")["countries"] == {"DK": 1}
+    assert _map(running, word="welder")["countries"] == {"PL": 1}
+    assert _map(running, word=["sql", "welder"])["total"] == 0, "every word picked, as on the Jobs page"
+
+    offered = running.get("/map/jobs").json()
+    assert offered["words"] == ["sql", "welder"]
+    sites = {(site["name"], site["jobs"]) for site in offered["sources"]}
+    assert sites == {("linkedin", 6), ("greenhouse", 1)}
+    assert not offered["match_scores"], "no CV, no match score"
+
+    made = {"skills": ["sql"]}
+    db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {
+        "fit_profile": {"version": fit.VERSION, "profile": made}, "fit_profile_at": now()}})
+    welder = db[CorpusJob.COLLECTION].find_one({"title": "Welder"})["_id"]
+    for job, score in ((lego.id, 8.2), (welder, 5.0)):
+        insert(db, FitScore(user_id=user.id, job_id=job, fit=score, key=fit.key(made),
+                            expires_at=now() + timedelta(days=1)))
+    assert running.get("/map/jobs").json()["match_scores"]
+    assert _map(running, min_fit=8)["countries"] == {"DK": 1}
+    assert _map(running, min_fit=5)["countries"] == {"DK": 1, "PL": 1}
 
 
 def test_every_town_a_posting_can_be_given_has_its_point_on_the_map():

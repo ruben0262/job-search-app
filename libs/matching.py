@@ -10,7 +10,8 @@ from __future__ import annotations
 import logging
 import re
 import uuid as _uuid
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from pymongo.database import Database
@@ -151,13 +152,15 @@ def _words(mine: list[str], pending: set[str]) -> dict:
                            "in_title": which("$title_terms", ("$title",))}}
 
 
-def _asked(config: dict | None, filters: UserFilters,
-           as_of: datetime | None) -> tuple[list[str], list[dict]] | None:
+def _asked(config: dict | None, filters: UserFilters, as_of: datetime | None,
+           words: list[str] | None = None) -> tuple[list[str], list[dict]] | None:
     """What one person's list asks of a posting: their green words, one of which it must have, and every other
     condition (`candidate_conditions`, the plan's wait, a minimum salary). None when they have no words. The
-    one definition behind `_read` and `on_lists`."""
-    mine = green_words(config)
-    if not mine:
+    one definition behind `_read` and `on_lists`. `words` stands in for their green words, for an alert
+    with words of its own (`libs.alerts`): none of them is no word asked for, and every other condition still
+    is."""
+    mine = green_words(config) if words is None else words
+    if words is None and not mine:
         return None
     where = candidate_conditions(filters)
     if as_of is not None:
@@ -317,6 +320,29 @@ def places(continents: list[str], countries: list[str], cities: list[str]) -> di
     return {"$or": either} if either else None
 
 
+def narrowing(*, q: str | None = None, remote: bool | None = None, continent: Sequence[str] = (),
+              country: Sequence[str] = (), city: Sequence[str] = (), source: Sequence[str] = (),
+              company: Sequence[str] = ()) -> list[dict]:
+    """What a list's own filters ask of a job, each a condition: the one definition behind Jobs, Bookmarks,
+    Applied and every alert (owner, 2026-11-24: "filtering ... not just the jobs page, but the bookmarks, and
+    applied"; 2026-12-08, alerts "configured the same way as the filters are on the jobs page"). The search
+    reaches a job's title, company, place and link; remote only, or not remote; in the places picked
+    (`places`); from one of the job sites picked; from one of the employers named, by whole words of their
+    name ("LEGO" is "The LEGO Group" too)."""
+    where = places(list(continent), list(country), list(city))
+    employers = pattern(list(company))
+    named = _UNICODE + employers.pattern if employers else ""
+    return [condition for on, condition in (
+        (bool(q), {"$expr": {"$regexMatch": {
+            "input": {"$concat": ["$title", " ", {"$ifNull": ["$company", ""]}, " ",
+                                  {"$ifNull": ["$location", ""]}, " ", "$url"]},
+            "regex": re.escape(q or ""), "options": "i"}}}),
+        (remote is not None, {"is_remote": True} if remote else {"is_remote": {"$ne": True}}),
+        (where is not None, where),
+        (bool(source), {"source": {"$in": list(source)}}),
+        (bool(named), {"company": {"$regex": named, "$options": "i"}})) if on]
+
+
 @dataclass
 class Page:
     """One page of a person's Jobs list and what the page says around it, all made by the database."""
@@ -410,43 +436,71 @@ def their_jobs(db: Database, user: User, *, described_since: datetime | None = N
                          skip=skipped | set(applied))
 
 
-def on_lists(db: Database, wanted: dict[_uuid.UUID, list[int]]) -> dict[_uuid.UUID, set[int]]:
-    """Which of these jobs each person's Jobs list has (`their_jobs`), asked of the database once for
-    everybody:
-    what an alert following My search catches (`libs.alerts`). Each person's conditions are `_asked`'s, as on
-    their Jobs page, run as a facet over only these jobs; what they all read (their configs, plans, skipped
-    jobs,
-    the words index) is read once rather than once a person. One query a pass, where a query a person cost
-    13.6 ms each for 428 people, 6.9 s, every minute (2026-11-17)."""
-    if not wanted:
+@dataclass(frozen=True)
+class Ask:
+    """One question for `on_lists`: which of `jobs` this person's Jobs list has, with `words` in place of My
+    search's (None: My search's own), narrowed as a list's filters narrow it (`narrowing`). `own_places`: the
+    places in `narrow` stand in for My search's countries, which are then not asked, so it can reach beyond
+    them (owner, 2026-12-08)."""
+    user_id: _uuid.UUID
+    jobs: list[int]
+    words: list[str] | None = None
+    narrow: tuple[dict, ...] = ()
+    own_places: bool = False
+
+
+def on_lists[K](db: Database, asks: dict[K, Ask]) -> dict[K, set[int]]:
+    """Which of its jobs each person's Jobs list has (`their_jobs`), for each question (`Ask`), asked of the
+    database once for everybody: what an alert catches (`libs.alerts`), an alert being a person's list with
+    words of its own and a list's filters. Each question is `_asked`'s, as on their Jobs page, run as a facet
+    over only its jobs; what they all read (configs, plans, skipped jobs, the words index) is read once rather
+    than once a person. One query a pass, where a query a person cost 13.6 ms each for 428 people, 6.9 s,
+    every minute (2026-11-17)."""
+    if not asks:
         return {}
-    people = sorted(wanted)
+    people = sorted({ask.user_id for ask in asks.values()})
     configs = {row["user_id"]: row["config"] for row in db[UserConfig.COLLECTION].find(
         {"user_id": {"$in": people}}, {"user_id": 1, "config": 1})}
     paying = set(db[User.COLLECTION].distinct("_id", {"$and": [{"_id": {"$in": people}}, members()]}))
     waiting = set(db[User.COLLECTION].distinct("_id", {"$and": [{"_id": {"$in": people}}, starters()]}))
     waits = {plan: wait_hours(db, plan) for plan in (FREE, STARTER, MEMBER)}
     windows = platform_windows(db)
-    every = sorted({job for jobs in wanted.values() for job in jobs})
+    every = sorted({job for ask in asks.values() for job in ask.jobs})
     gone = {(row["user_id"], row["job_id"]) for row in db[UserJobState.COLLECTION].find(
         {"user_id": {"$in": people}, "job_id": {"$in": every},
          "$or": [{"dismissed_at": {"$ne": None}}, {"applied_at": {"$ne": None}}]},
         {"user_id": 1, "job_id": 1})}
     indexed = set(db[Word.COLLECTION].distinct("_id", {"indexed_at": {"$ne": None}}))
-    facets = {}
-    for user in find(db, User, {"_id": {"$in": people}}, projection=LIGHT):
-        plan = STARTER if user.id in waiting else MEMBER if user.id in paying else FREE
-        config = configs.get(user.id)
-        asked = _asked(config, filters_for(db, user, windows=windows, config=config),
-                       jobs_as_of(db, user, waits[plan]))
-        jobs = [job for job in wanted[user.id] if (user.id, job) not in gone]
+    # A posting not searched for words yet is read in its text, as a word still pending is (`_words`): the
+    # text is kept beside the posting and brought in only then, as `_read` brings it.
+    unsearched = set(db[CorpusJob.COLLECTION].distinct("_id", {"_id": {"$in": every}, "terms_at": None}))
+    users = {user.id: user for user in find(db, User, {"_id": {"$in": people}}, projection=LIGHT)}
+    lists = {}
+    for user_id, user in users.items():
+        plan = STARTER if user_id in waiting else MEMBER if user_id in paying else FREE
+        config = configs.get(user_id)
+        lists[user_id] = (config, filters_for(db, user, windows=windows, config=config),
+                          jobs_as_of(db, user, waits[plan]))
+    keys, facets = {}, {}
+    for key, ask in asks.items():
+        if ask.user_id not in lists:
+            continue
+        config, filters, as_of = lists[ask.user_id]
+        if ask.own_places:
+            filters = replace(filters, countries=None)
+        asked = _asked(config, filters, as_of, ask.words)
+        jobs = [job for job in ask.jobs if (ask.user_id, job) not in gone]
         if asked is None or not jobs:
             continue
         mine, where = asked
-        facets[str(user.id)] = [{"$match": {"$and": [*where, {"_id": {"$in": jobs}}]}},
-                                _words(mine, {word for word in mine if word not in indexed}),
-                                {"$match": {"words.0": {"$exists": True}}}, {"$project": {"_id": 1}}]
+        pending = {word for word in mine if word not in indexed}
+        text = JOINED if pending or unsearched.intersection(jobs) else []
+        worded = [*text, _words(mine, pending), {"$match": {"words.0": {"$exists": True}}}] if mine else []
+        name = f"q{len(keys)}"
+        keys[name] = key
+        facets[name] = [{"$match": {"$and": [*where, *ask.narrow, {"_id": {"$in": jobs}}]}}, *worded,
+                        {"$project": {"_id": 1}}]
     if not facets:
         return {}
     [made] = db[CorpusJob.COLLECTION].aggregate([{"$match": {"_id": {"$in": every}}}, {"$facet": facets}])
-    return {_uuid.UUID(person): {row["_id"] for row in rows} for person, rows in made.items()}
+    return {keys[name]: {row["_id"] for row in rows} for name, rows in made.items()}

@@ -7,8 +7,8 @@ import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { AlertsOffer } from "../alerts";
 import { api, request, type Ready, type Schema } from "../api";
 import { useBuild } from "../documents";
-import { FilterSheet, Finder, FiltersOn, type Offers, SitesSection, SLIDERS, WhereSection, WIDE, narrowed, narrowing,
-         showing } from "../finder";
+import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, type Offers, ScoreSection, SitesSection, SLIDERS,
+         WhereSection, WIDE, folded, narrowed, narrowing, showing } from "../finder";
 import { nameOf, said, t } from "../i18n";
 import { textsAhead } from "../jobtext";
 import { JobView } from "../jobview";
@@ -65,8 +65,9 @@ export const MORE_PICTURES = {
 };
 
 /** The list as it first opens, kept (`kept.ts`): coming back to Jobs shows it at once. */
-/** The filters as this tab last had them (`kept.ts`), over the saved ones the dashboard brought. */
-const FILTERS = "/feed/filters";
+/** The filters as this tab last had them (`kept.ts`), over the saved ones the dashboard brought; what an alert
+ * copies them from. */
+export const FILTERS = "/feed/filters";
 
 /** The feed's question for these filters: each one that is on, by the name `/feed` takes it, those of every list
  * among them (`finder.narrowed`). Its answer is kept under it, so the page comes back drawn at once, whatever
@@ -83,15 +84,12 @@ function asked(filters: Filters, offset = 0): URLSearchParams {
   return params;
 }
 
-/** The scores the match filter offers, each "this or more": below 5 is not a fit worth asking for. */
-const FIT_STEPS = [5, 6, 7, 8, 9];
-
 /** Each filter that narrows the list past their words, as the chip under the search says it, with the change
  * that takes it off: what the button to the filters counts, and "Clear all" takes off together. */
 function jobsNarrowing(filters: Filters, offers: Offers, scoring: boolean): [string, Partial<Filters>][] {
   const { made, word = [], min_words: atLeast, min_fit: fit } = filters;
   const on: [string, Partial<Filters>][] = [];
-  if (scoring && fit) on.push([t.jobs.chipMatch(fit), { min_fit: null }]);
+  if (scoring && fit) on.push([t.finder.chipScore(fit), { min_fit: null }]);
   on.push(...narrowing(filters, offers));
   for (const each of word) on.push([each, { word: word.filter((other) => other !== each) }]);
   if (atLeast > 1) on.push([t.jobs.chipWords(atLeast), { min_words: 1 }]);
@@ -435,8 +433,8 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   );
 }
 
-/** The Jobs page's filters, over the page: how well a job fits, where it is, their words, the job sites, their
- * CV, and the order. */
+/** The Jobs page's filters, over the page: how well a job fits and where it is; folded under "More filters",
+ * their words, the employers, the job sites and their CV; and the order. */
 function JobFilters({ filters, set, clear, on, scoring, offers, words, showing: back, onClose }: {
   filters: Filters;
   set: (change: Partial<Filters>) => void;
@@ -454,61 +452,46 @@ function JobFilters({ filters, set, clear, on, scoring, offers, words, showing: 
   const fit = scoring ? filters.min_fit ?? null : null;
   return (
     <FilterSheet on={on} clear={clear} showing={back} onClose={onClose}>
-      {/* Numbers, not words (owner, 2026-11-16: "a score or above it"), each in its colour on the cards' line
-          from red to green, the one picked filled. */}
-      {scoring ? (
-        <section className="filter-group">
-          <h3>{t.jobs.matchScore}</h3>
-          <p className="filter-hint">{t.jobs.matchHint}</p>
-          <div className="score-steps" role="group" aria-label={t.jobs.matchScore}>
-            {[null, ...FIT_STEPS].map((at) => (
-              <button key={at ?? "any"} type="button" aria-pressed={fit === at}
-                      aria-label={at === null ? t.jobs.anyScore : t.jobs.scoreAtLeast(at)}
-                      className={`chip score-step${at === null ? " any" : ""}${fit === at ? " on" : ""}`}
-                      style={at === null ? undefined : { "--fit": at } as CSSProperties}
-                      onClick={() => set({ min_fit: at })}>
-                {at === null ? t.jobs.any : `${at}+`}
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : null}
+      {scoring ? <ScoreSection fit={fit} set={(min_fit) => set({ min_fit })} /> : null}
       <WhereSection narrow={filters} set={set} offers={offers} />
-      {words.length > 1 ? (
+      <MoreFilters on={folded(filters) + picked.length + (atLeast > 1 ? 1 : 0) + (made === false ? 1 : 0)}>
+        {words.length > 1 ? (
+          <section className="filter-group">
+            <h3>{t.finder.yourWords}</h3>
+            <p className="filter-hint">{t.finder.wordsHint}</p>
+            <div className="chips" role="group" aria-label={t.jobs.onlyWith}>
+              {words.map((each) => {
+                const pressed = picked.includes(each.name);
+                return (
+                  <button key={each.name} type="button" className={pressed ? "chip on" : "chip"} aria-pressed={pressed}
+                          onClick={() => set({ word: pressed ? picked.filter((other) => other !== each.name)
+                            : [...picked, each.name] })}>
+                    {each.name} <span className="count">{each.jobs}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <Field label={t.jobs.howMany}>
+              <select value={atLeast} onChange={(event) => set({ min_words: Number(event.target.value) })}>
+                <option value={1}>{t.jobs.anyOne}</option>
+                {[2, 3, 4].filter((count) => count <= words.length).map((count) => (
+                  <option key={count} value={count}>{t.jobs.atLeast(count)}</option>
+                ))}
+              </select>
+            </Field>
+          </section>
+        ) : null}
+        <CompaniesSection company={filters.company} set={set} />
+        <SitesSection narrow={filters} set={set} offers={offers} />
         <section className="filter-group">
-          <h3>{t.jobs.yourWords}</h3>
-          <p className="filter-hint">{t.jobs.wordsHint}</p>
-          <div className="chips" role="group" aria-label={t.jobs.onlyWith}>
-            {words.map((each) => {
-              const pressed = picked.includes(each.name);
-              return (
-                <button key={each.name} type="button" className={pressed ? "chip on" : "chip"} aria-pressed={pressed}
-                        onClick={() => set({ word: pressed ? picked.filter((other) => other !== each.name)
-                          : [...picked, each.name] })}>
-                  {each.name} <span className="count">{each.jobs}</span>
-                </button>
-              );
-            })}
-          </div>
-          <Field label={t.jobs.howMany}>
-            <select value={atLeast} onChange={(event) => set({ min_words: Number(event.target.value) })}>
-              <option value={1}>{t.jobs.anyOne}</option>
-              {[2, 3, 4].filter((count) => count <= words.length).map((count) => (
-                <option key={count} value={count}>{t.jobs.atLeast(count)}</option>
-              ))}
-            </select>
-          </Field>
+          <h3>{t.jobs.yourCv}</h3>
+          <label className="pick">
+            <input type="checkbox" role="switch" checked={made === false}
+                   onChange={() => set({ made: made === false ? null : false })} />
+            <span>{t.jobs.noCvYet}</span>
+          </label>
         </section>
-      ) : null}
-      <SitesSection narrow={filters} set={set} offers={offers} />
-      <section className="filter-group">
-        <h3>{t.jobs.yourCv}</h3>
-        <label className="pick">
-          <input type="checkbox" role="switch" checked={made === false}
-                 onChange={() => set({ made: made === false ? null : false })} />
-          <span>{t.jobs.noCvYet}</span>
-        </label>
-      </section>
+      </MoreFilters>
       <section className="filter-group">
         <h3>{t.jobs.sortBy}</h3>
         {/* One choice of three, each a row: its mark, then what it is called over what it goes by (owner,

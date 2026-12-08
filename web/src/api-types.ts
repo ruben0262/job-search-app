@@ -787,6 +787,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/alerts/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Places
+         * @description What an alert's filters offer: every country and job site with open jobs, not only those of the
+         *     person's list, as an alert can reach beyond My search (owner, 2026-12-08); and the towns of the countries
+         *     asked for, as every country's are too many to send (`CountedMap.towns`). Counted once a harvest run.
+         */
+        get: operations["places_alerts_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/alerts/{alert_id}": {
         parameters: {
             query?: never;
@@ -2619,16 +2641,30 @@ export interface components {
         };
         /**
          * AlertIn
-         * @description An alert as the page sends it. Every field given must hold for a job; any one value of a field will
-         *     do.
+         * @description An alert as the page sends it: the person's Jobs list with words of its own, narrowed by the filters a
+         *     list has (`Narrowing`, as the Jobs page names them). Every filter given must hold for a job; any one value
+         *     of a filter will do.
          */
         AlertIn: {
             /** Channels */
             channels?: ("bell" | "push" | "telegram" | "email")[];
-            /** Companies */
-            companies?: string[];
-            /** Keywords */
-            keywords?: string[];
+            /**
+             * City
+             * @default []
+             */
+            city: string[];
+            /**
+             * Company
+             * @default []
+             */
+            company: string[];
+            /**
+             * Continent
+             * @default []
+             */
+            continent: ("EU" | "AS" | "AF" | "NA" | "SA" | "OC" | "AN")[];
+            /** Country */
+            country?: string[] | null;
             /** Min Fit */
             min_fit?: number | null;
             /** Name */
@@ -2638,22 +2674,40 @@ export interface components {
              * @default true
              */
             on: boolean;
-            /** Places */
-            places?: string[];
             /**
-             * Search
+             * Remote
              * @default false
              */
-            search: boolean;
-            /** Sources */
-            sources?: string[];
+            remote: boolean;
+            /**
+             * Source
+             * @default []
+             */
+            source: string[];
+            /** Words */
+            words?: string[] | null;
         };
         /** AlertOut */
         AlertOut: {
             /** Channels */
             channels: ("bell" | "push" | "telegram" | "email")[];
-            /** Companies */
-            companies: string[];
+            /**
+             * City
+             * @default []
+             */
+            city: string[];
+            /**
+             * Company
+             * @default []
+             */
+            company: string[];
+            /**
+             * Continent
+             * @default []
+             */
+            continent: ("EU" | "AS" | "AF" | "NA" | "SA" | "OC" | "AN")[];
+            /** Country */
+            country: string[] | null;
             /**
              * Created At
              * Format: date-time
@@ -2663,8 +2717,6 @@ export interface components {
             found: number;
             /** Id */
             id: number;
-            /** Keywords */
-            keywords: string[];
             /** Last Found At */
             last_found_at: string | null;
             /** Min Fit */
@@ -2676,22 +2728,40 @@ export interface components {
              * @default true
              */
             on: boolean;
-            /** Places */
-            places: string[];
             /**
-             * Search
+             * Remote
              * @default false
              */
-            search: boolean;
-            /** Sources */
-            sources: string[];
+            remote: boolean;
+            /**
+             * Source
+             * @default []
+             */
+            source: string[];
+            /** Words */
+            words: string[] | null;
         };
         /** AlertSaved */
         AlertSaved: {
             /** Channels */
             channels: ("bell" | "push" | "telegram" | "email")[];
-            /** Companies */
-            companies: string[];
+            /**
+             * City
+             * @default []
+             */
+            city: string[];
+            /**
+             * Company
+             * @default []
+             */
+            company: string[];
+            /**
+             * Continent
+             * @default []
+             */
+            continent: ("EU" | "AS" | "AF" | "NA" | "SA" | "OC" | "AN")[];
+            /** Country */
+            country: string[] | null;
             /**
              * Created At
              * Format: date-time
@@ -2701,8 +2771,6 @@ export interface components {
             found: number;
             /** Id */
             id: number;
-            /** Keywords */
-            keywords: string[];
             /** Last Found At */
             last_found_at: string | null;
             /** Min Fit */
@@ -2714,15 +2782,18 @@ export interface components {
              * @default true
              */
             on: boolean;
-            /** Places */
-            places: string[];
             /**
-             * Search
+             * Remote
              * @default false
              */
-            search: boolean;
-            /** Sources */
-            sources: string[];
+            remote: boolean;
+            /**
+             * Source
+             * @default []
+             */
+            source: string[];
+            /** Words */
+            words: string[] | null;
             /** Would Have Found */
             would_have_found: number;
         };
@@ -2738,14 +2809,14 @@ export interface components {
             found_days: number;
             /** Most */
             most: number | null;
+            /** My Countries */
+            my_countries: string[];
+            /** My Words */
+            my_words: string[];
             /** Phones */
             phones: number;
-            /** Places */
-            places: components["schemas"]["Choice"][];
             /** Scores */
             scores: boolean;
-            /** Sources */
-            sources: components["schemas"]["Choice"][];
             /**
              * Telegram
              * @enum {string}
@@ -2898,15 +2969,6 @@ export interface components {
         Checkout: {
             /** Client Secret */
             client_secret: string;
-        };
-        /** Choice */
-        Choice: {
-            /** Code */
-            code?: string | null;
-            /** Label */
-            label: string;
-            /** Value */
-            value: string;
         };
         /** ColourChoice */
         ColourChoice: {
@@ -3500,6 +3562,11 @@ export interface components {
              */
             city: string[];
             /**
+             * Company
+             * @default []
+             */
+            company: string[];
+            /**
              * Continent
              * @default []
              */
@@ -3799,13 +3866,20 @@ export interface components {
         /**
          * MapJobs
          * @description The newest jobs of a place that the person's plan shows, and how many it shows them later (none for a
-         *     member).
+         *     member); and what the map's filters offer them: My search's words, whether their plan and documents make a
+         *     match score, and every job site with how many of the map's jobs came from it, most first.
          */
         MapJobs: {
             /** Jobs */
             jobs: components["schemas"]["MapJob"][];
+            /** Match Scores */
+            match_scores: boolean;
+            /** Sources */
+            sources: components["schemas"]["FeedSource"][];
             /** Waiting */
             waiting: number;
+            /** Words */
+            words: string[];
         };
         /**
          * MapView
@@ -6351,6 +6425,37 @@ export interface operations {
             };
         };
     };
+    places_alerts_places_get: {
+        parameters: {
+            query?: {
+                country?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Offers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     change_alerts__alert_id__put: {
         parameters: {
             query?: never;
@@ -6464,6 +6569,7 @@ export interface operations {
                 country?: string[];
                 city?: string[];
                 source?: string[];
+                company?: string[];
             };
             header?: never;
             path?: never;
@@ -7345,6 +7451,7 @@ export interface operations {
                 country?: string[];
                 city?: string[];
                 source?: string[];
+                company?: string[];
             };
             header?: never;
             path?: never;
@@ -7488,6 +7595,7 @@ export interface operations {
                 country?: string[];
                 city?: string[];
                 source?: string[];
+                company?: string[];
             };
             header?: never;
             path?: never;
@@ -7810,6 +7918,10 @@ export interface operations {
                 q?: string | null;
                 remote?: boolean;
                 mine?: boolean;
+                word?: string[];
+                source?: string[];
+                company?: string[];
+                min_fit?: number | null;
             };
             header?: never;
             path?: never;
@@ -7845,6 +7957,10 @@ export interface operations {
                 q?: string | null;
                 remote?: boolean;
                 mine?: boolean;
+                word?: string[];
+                source?: string[];
+                company?: string[];
+                min_fit?: number | null;
             };
             header?: never;
             path?: never;
@@ -7879,6 +7995,10 @@ export interface operations {
                 q?: string | null;
                 remote?: boolean;
                 mine?: boolean;
+                word?: string[];
+                source?: string[];
+                company?: string[];
+                min_fit?: number | null;
             };
             header?: never;
             path?: never;

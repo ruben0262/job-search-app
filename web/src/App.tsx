@@ -253,7 +253,7 @@ export function App() {
           ) : section === "words" ? (
             <WordsPage />
           ) : section === "alerts" ? (
-            <AlertsPage onChanged={reload} query={query} />
+            <AlertsPage onChanged={reload} query={query} jobFilters={dashboard.job_filters} />
           ) : section === "documents" ? (
             <DocumentsPage areas={dashboard.areas} about={dashboard.about} onChanged={reload}
                            focus={new URLSearchParams(query).has("about")} starter={dashboard.plan === "starter"} />

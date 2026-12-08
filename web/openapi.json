@@ -765,7 +765,7 @@
         "type": "object"
       },
       "AlertIn": {
-        "description": "An alert as the page sends it. Every field given must hold for a job; any one value of a field will\ndo.",
+        "description": "An alert as the page sends it: the person's Jobs list with words of its own, narrowed by the filters a\nlist has (`Narrowing`, as the Jobs page names them). Every filter given must hold for a job; any one value\nof a filter will do.",
         "properties": {
           "channels": {
             "items": {
@@ -780,25 +780,61 @@
             "title": "Channels",
             "type": "array"
           },
-          "companies": {
+          "city": {
+            "default": [],
+            "items": {
+              "maxLength": 90,
+              "pattern": "^[A-Z]{2}/.+$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "City",
+            "type": "array"
+          },
+          "company": {
+            "default": [],
             "items": {
               "maxLength": 80,
               "minLength": 1,
               "type": "string"
             },
             "maxItems": 20,
-            "title": "Companies",
+            "title": "Company",
             "type": "array"
           },
-          "keywords": {
+          "continent": {
+            "default": [],
             "items": {
-              "maxLength": 60,
-              "minLength": 1,
+              "enum": [
+                "EU",
+                "AS",
+                "AF",
+                "NA",
+                "SA",
+                "OC",
+                "AN"
+              ],
               "type": "string"
             },
-            "maxItems": 20,
-            "title": "Keywords",
+            "maxItems": 7,
+            "title": "Continent",
             "type": "array"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[A-Z]{2}$",
+                  "type": "string"
+                },
+                "maxItems": 250,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           },
           "min_fit": {
             "anyOf": [
@@ -824,26 +860,36 @@
             "title": "On",
             "type": "boolean"
           },
-          "places": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 40,
-            "title": "Places",
-            "type": "array"
-          },
-          "search": {
+          "remote": {
             "default": false,
-            "title": "Search",
+            "title": "Remote",
             "type": "boolean"
           },
-          "sources": {
+          "source": {
+            "default": [],
             "items": {
               "type": "string"
             },
-            "maxItems": 40,
-            "title": "Sources",
+            "maxItems": 60,
+            "title": "Source",
             "type": "array"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
           }
         },
         "required": [
@@ -867,15 +913,61 @@
             "title": "Channels",
             "type": "array"
           },
-          "companies": {
+          "city": {
+            "default": [],
+            "items": {
+              "maxLength": 90,
+              "pattern": "^[A-Z]{2}/.+$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "City",
+            "type": "array"
+          },
+          "company": {
+            "default": [],
             "items": {
               "maxLength": 80,
               "minLength": 1,
               "type": "string"
             },
             "maxItems": 20,
-            "title": "Companies",
+            "title": "Company",
             "type": "array"
+          },
+          "continent": {
+            "default": [],
+            "items": {
+              "enum": [
+                "EU",
+                "AS",
+                "AF",
+                "NA",
+                "SA",
+                "OC",
+                "AN"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Continent",
+            "type": "array"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[A-Z]{2}$",
+                  "type": "string"
+                },
+                "maxItems": 250,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           },
           "created_at": {
             "format": "date-time",
@@ -889,16 +981,6 @@
           "id": {
             "title": "Id",
             "type": "integer"
-          },
-          "keywords": {
-            "items": {
-              "maxLength": 60,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 20,
-            "title": "Keywords",
-            "type": "array"
           },
           "last_found_at": {
             "anyOf": [
@@ -936,35 +1018,47 @@
             "title": "On",
             "type": "boolean"
           },
-          "places": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 40,
-            "title": "Places",
-            "type": "array"
-          },
-          "search": {
+          "remote": {
             "default": false,
-            "title": "Search",
+            "title": "Remote",
             "type": "boolean"
           },
-          "sources": {
+          "source": {
+            "default": [],
             "items": {
               "type": "string"
             },
-            "maxItems": 40,
-            "title": "Sources",
+            "maxItems": 60,
+            "title": "Source",
             "type": "array"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
           }
         },
         "required": [
+          "remote",
+          "source",
+          "continent",
+          "country",
+          "city",
+          "company",
           "name",
-          "search",
-          "keywords",
-          "companies",
-          "places",
-          "sources",
+          "words",
           "min_fit",
           "channels",
           "on",
@@ -991,15 +1085,61 @@
             "title": "Channels",
             "type": "array"
           },
-          "companies": {
+          "city": {
+            "default": [],
+            "items": {
+              "maxLength": 90,
+              "pattern": "^[A-Z]{2}/.+$",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "City",
+            "type": "array"
+          },
+          "company": {
+            "default": [],
             "items": {
               "maxLength": 80,
               "minLength": 1,
               "type": "string"
             },
             "maxItems": 20,
-            "title": "Companies",
+            "title": "Company",
             "type": "array"
+          },
+          "continent": {
+            "default": [],
+            "items": {
+              "enum": [
+                "EU",
+                "AS",
+                "AF",
+                "NA",
+                "SA",
+                "OC",
+                "AN"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Continent",
+            "type": "array"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[A-Z]{2}$",
+                  "type": "string"
+                },
+                "maxItems": 250,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
           },
           "created_at": {
             "format": "date-time",
@@ -1013,16 +1153,6 @@
           "id": {
             "title": "Id",
             "type": "integer"
-          },
-          "keywords": {
-            "items": {
-              "maxLength": 60,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 20,
-            "title": "Keywords",
-            "type": "array"
           },
           "last_found_at": {
             "anyOf": [
@@ -1060,26 +1190,36 @@
             "title": "On",
             "type": "boolean"
           },
-          "places": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 40,
-            "title": "Places",
-            "type": "array"
-          },
-          "search": {
+          "remote": {
             "default": false,
-            "title": "Search",
+            "title": "Remote",
             "type": "boolean"
           },
-          "sources": {
+          "source": {
+            "default": [],
             "items": {
               "type": "string"
             },
-            "maxItems": 40,
-            "title": "Sources",
+            "maxItems": 60,
+            "title": "Source",
             "type": "array"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
           },
           "would_have_found": {
             "title": "Would Have Found",
@@ -1087,12 +1227,14 @@
           }
         },
         "required": [
+          "remote",
+          "source",
+          "continent",
+          "country",
+          "city",
+          "company",
           "name",
-          "search",
-          "keywords",
-          "companies",
-          "places",
-          "sources",
+          "words",
           "min_fit",
           "channels",
           "on",
@@ -1145,27 +1287,27 @@
             ],
             "title": "Most"
           },
+          "my_countries": {
+            "items": {
+              "type": "string"
+            },
+            "title": "My Countries",
+            "type": "array"
+          },
+          "my_words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "My Words",
+            "type": "array"
+          },
           "phones": {
             "title": "Phones",
             "type": "integer"
           },
-          "places": {
-            "items": {
-              "$ref": "#/components/schemas/Choice"
-            },
-            "title": "Places",
-            "type": "array"
-          },
           "scores": {
             "title": "Scores",
             "type": "boolean"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/Choice"
-            },
-            "title": "Sources",
-            "type": "array"
           },
           "telegram": {
             "enum": [
@@ -1187,8 +1329,8 @@
           "telegram",
           "phones",
           "found_days",
-          "places",
-          "sources"
+          "my_words",
+          "my_countries"
         ],
         "title": "AlertsPage",
         "type": "object"
@@ -1604,35 +1746,6 @@
           "client_secret"
         ],
         "title": "Checkout",
-        "type": "object"
-      },
-      "Choice": {
-        "properties": {
-          "code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Code"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "value": {
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "value",
-          "label"
-        ],
-        "title": "Choice",
         "type": "object"
       },
       "ColourChoice": {
@@ -3396,6 +3509,17 @@
             "title": "City",
             "type": "array"
           },
+          "company": {
+            "default": [],
+            "items": {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Company",
+            "type": "array"
+          },
           "continent": {
             "default": [],
             "items": {
@@ -4260,7 +4384,7 @@
         "type": "object"
       },
       "MapJobs": {
-        "description": "The newest jobs of a place that the person's plan shows, and how many it shows them later (none for a\nmember).",
+        "description": "The newest jobs of a place that the person's plan shows, and how many it shows them later (none for a\nmember); and what the map's filters offer them: My search's words, whether their plan and documents make a\nmatch score, and every job site with how many of the map's jobs came from it, most first.",
         "properties": {
           "jobs": {
             "items": {
@@ -4269,14 +4393,35 @@
             "title": "Jobs",
             "type": "array"
           },
+          "match_scores": {
+            "title": "Match Scores",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/FeedSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
           "waiting": {
             "title": "Waiting",
             "type": "integer"
+          },
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words",
+            "type": "array"
           }
         },
         "required": [
           "jobs",
-          "waiting"
+          "waiting",
+          "words",
+          "match_scores",
+          "sources"
         ],
         "title": "MapJobs",
         "type": "object"
@@ -9941,6 +10086,55 @@
         ]
       }
     },
+    "/alerts/places": {
+      "get": {
+        "description": "What an alert's filters offer: every country and job site with open jobs, not only those of the\nperson's list, as an alert can reach beyond My search (owner, 2026-12-08); and the towns of the countries\nasked for, as every country's are too many to send (`CountedMap.towns`). Counted once a harvest run.",
+        "operationId": "places_alerts_places_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              "maxItems": 250,
+              "title": "Country",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Offers"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Places",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
     "/alerts/{alert_id}": {
       "delete": {
         "description": "An alert gone. What it found stays found; nothing more is sent for it.",
@@ -10249,6 +10443,22 @@
               },
               "maxItems": 60,
               "title": "Source",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Company",
               "type": "array"
             }
           }
@@ -11622,6 +11832,22 @@
               "title": "Source",
               "type": "array"
             }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Company",
+              "type": "array"
+            }
           }
         ],
         "responses": {
@@ -11896,6 +12122,22 @@
               },
               "maxItems": 60,
               "title": "Source",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Company",
               "type": "array"
             }
           }
@@ -12407,6 +12649,68 @@
               "title": "Mine",
               "type": "boolean"
             }
+          },
+          {
+            "in": "query",
+            "name": "word",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "title": "Word",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "title": "Source",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Company",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_fit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Fit"
+            }
           }
         ],
         "responses": {
@@ -12520,6 +12824,68 @@
               "title": "Mine",
               "type": "boolean"
             }
+          },
+          {
+            "in": "query",
+            "name": "word",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "title": "Word",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "title": "Source",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Company",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_fit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Fit"
+            }
           }
         ],
         "responses": {
@@ -12600,6 +12966,68 @@
               "default": false,
               "title": "Mine",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "word",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "title": "Word",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 60,
+              "title": "Source",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "title": "Company",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_fit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 10,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Fit"
             }
           }
         ],

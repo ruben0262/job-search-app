@@ -14,6 +14,85 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-08 — Alerts, the Jobs page and the map have one set of filters
+
+The owner: "upgrade our alerts so its configured the same way as the filters are on the jobs page ... keeping the same
+simple design ... maybe we can make a drop down for advanced filters and include more there and keep the simple
+filters where they are today, we could do this for the jobs page as well ... move those filters from the jobs page to
+the map filters". On words: "we can add more search words in alerts but they should not be automatically added to my
+search ... we could add what the user already has in their my search to the alerts search keywords so they see that
+there, and if they want to remove or add some, specifically for that alert, they can and it won't change the my
+search keywords". The layout they picked: the match score and Where in sight, the rest under "More filters". Then:
+"alerts can reach beyond my search keywords and countries, because users can decide to add or remove them from the
+alert, yes, so that option should be given".
+
+- **One rule for every list's filters.** `libs.matching.narrowing` (search, remote, continent, country, city, job
+  sites, and now companies) narrows /feed, Bookmarks, Applied, every alert and the map's counts. Companies, which
+  only alerts had, is on the Jobs page, Bookmarks and Applied too (`company=`, up to 20 names, each read as whole
+  words of the employer's name).
+- **An alert is the person's Jobs list with words and places of its own, narrowed by that list's filters.**
+  `Alert.words`: None follows My search's words as they change (every account's first alert); a list is the alert's
+  own, and changing it changes nothing in My search; empty asks for no word, and then a company or a match score
+  must say what the alert is for (422 otherwise: a place or a site alone is thousands of jobs a day). `Alert.country`
+  the same for places: None follows My search's countries; a list (with its continents and towns) is its own, in
+  place of My search's, so an alert can look where My search does not (`Ask.own_places` drops My search's countries
+  from the question); an empty one is everywhere. My search's other conditions hold for every alert, as for the
+  list: its languages, red words, ways of working, salary floor and the plan's wait. The form shows My search's
+  words and countries as the alert's until one is changed; "Use my My search words" and "Use my My search
+  countries" go back to them; "Copy my Jobs page filters" takes the Jobs page's.
+- **The pass asks the database what an alert catches.** The minute's pass keeps one check in Python, the words
+  stored on a posting, and `on_lists` decides the rest in one query, a facet per alert, with the same `narrowing`
+  the Jobs page runs. A test asks both for eight sets of filters and gets the same jobs
+  (`test_an_alerts_filters_keep_what_the_jobs_pages_keep`). Found on the way: a word not yet searched for was read
+  in `$description`, which a posting has not held since its text moved beside it (`libs.corpus.texts`); it is now
+  read in the text (`JOINED`), as the Jobs page reads it, so an alert no longer misses a job whose word is only there.
+- **Every alert is carried over** by `libs.alerts.reshaped`, which `python -m libs.db` runs before the prune: "My
+  search" on and no words typed -> follows My search; words typed -> its own words; neither -> no word; a place
+  name -> its country codes, a city -> `CC/Town` (left out where its country is picked too: under the list's rule a
+  town inside a country picked narrows it), and no place -> My search's countries if it followed My search, else
+  everywhere; `sources` -> `source`, `companies` -> `company`. The old fields are `Alert.RETIRED` and are unset.
+  Production, read on 2026-12-08: 14 alerts on 14 accounts, 13 plain "My search" (-> My search's words and
+  countries) and one with words and Hungary, Italy and Switzerland of its own (-> those, now in place of My
+  search's countries rather than inside them).
+- **What changes for an existing alert:** one made with "My search" switched off now follows My search's languages,
+  red words and the plan's wait as well, as the list does; one with "My search" on and words typed catches a job
+  with those words without needing one of My search's too, and its places in place of My search's countries.
+- **What the form offers** is every country and job site with open jobs (`/alerts/places`, from the map's count,
+  once a harvest run), not only the person's list's, and the towns of the countries it has picked, kept with that
+  count by country (`CountedMap.towns`) and read a country at a time: production's open jobs name 33,292 towns in
+  102 countries, too many to send. Counts are hidden: what is open now is not what an alert will find.
+- **The Jobs page**: the match score and Where in sight; "Your words", Companies, Job sites and "No CV yet" under
+  "More filters", which says how many of them are on and opens by itself when one is; Sort by at the foot. Bookmarks
+  and Applied have Where in sight and Companies and Job sites under the same fold.
+- **The map**: a match score (the scores kept for the person's list, as one is not worked out for every open job; a
+  person with none kept starts their filling, as the Jobs page does), remote only, and under "More filters" any of
+  their words or each one picked, companies, and job sites counted over every job the map shows, once a harvest run
+  (`CountedMap.sources`).
+- Every filter has one short line under its heading saying what it does. The Hungarian is written with the
+  `hungarian` skill: `hu_lint` 0 errors, two warnings kept ("mit keressen" has the alert as its subject; line 784
+  predates this change).
+- **Measured** (`would_have_found`, one alert over the last week, on `jobsearch_dev` with its account read as a
+  member in-process, 7 runs a side, medians, two alternated rounds, the laptop on battery): My search found 772 jobs
+  before and after, 336 -> ~300 ms; "Reed in the United Kingdom" found 180 before (every posting) and 149 after (their
+  list), 277 -> 469 and 491 ms in two rounds (441 before its places were its own), as every posting of the week
+  now goes to the database rather than being cut by company in Python first. That is the check said when an
+  alert is saved, once; a minute's pass hands it a minute's postings.
+- **Measured, the towns** (`jobsearch_dev`): kept with the count they add 98 KB (2,952 towns; 112 KB without), counted
+  in the same aggregate as before (171 ms); the map's read leaves them out and stays at 1 ms; one country's towns
+  read in 1 ms; `/alerts/places` answers in 13 ms once warm, 73 bytes a town. Production's busiest countries have
+  8,005 towns (US), 4,952 (FR), 4,756 (DE): ~570 KB for the US, ~80 KB compressed, about what a Jobs page of that
+  country sends already.
+- **Removed:** the alert's `search`, `keywords`, `places`, `sources` and `companies`; the form's place and site
+  choices (`PLACE_CHOICES`, `SOURCE_CHOICES` in `alert_routes`); `libs.alerts._asking`; the alert-only filter
+  strings and the map's "Only show" switches.
+- **Tests:** an alert's own words stand in for My search's and leave My search as it is; an alert keeping My
+  search's follows them as they change; an alert's own countries reach beyond My search's, and one keeping them
+  follows them (shown failing with `own_places` off); the page's own words and countries leave My search as it is;
+  every country offered and the towns of those asked; the eight filter sets; alerts from before carried over;
+  `/feed?company=` and the map's new filters (these two shown failing on 792e590). The browser walk opens "More
+  filters" for the Jobs page's job sites and the map's words, and makes the LEGO alert with the new form, Denmark in
+  place of the CV's Germany.
+
 ## 2026-12-07 — The app's map as light to open as it was before its edges lit
 
 The owner: "lets make sure that the in app map loads fast and the optimization remains so its still fast and smooth".

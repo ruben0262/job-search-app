@@ -149,7 +149,7 @@ def _a_row_in_every_collection(db, user):
                            message="A question for you."),
             UploadedFile(id=build.id, user_id=user.id, content=b"the CV as uploaded"),
             FitScore(user_id=user.id, job_id=job.id, fit=7.5, key="their profile", expires_at=now()),
-            Alert(user_id=user.id, name="My search", search=True)):
+            Alert(user_id=user.id, name="My search")):
         insert(db, document)
 
     unseeded = [model.COLLECTION for model in MODELS

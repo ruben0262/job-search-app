@@ -29,7 +29,7 @@ def _person(db, *, emailed=True, **fields):
                               "created_at": now() - timedelta(days=3), **agreed(), **fields}))
     insert(db, UserConfig(user_id=user.id, schema_version=2,
                           config={"sections": [{"platform": "all", "keywords": [word]}]}))
-    insert(db, Alert(user_id=user.id, name="My search", search=True, created_at=user.created_at,
+    insert(db, Alert(user_id=user.id, name="My search", created_at=user.created_at,
                      channels=["bell", *(["email"] if emailed else [])]))
     return user, word
 
@@ -48,11 +48,11 @@ def _found(db, user, title, *, alerts=None, minutes_ago=5):
 
     seen = now() - timedelta(minutes=minutes_ago)
     theirs = db[Alert.COLLECTION].find({"user_id": user.id})
-    words = sorted({word for alert in theirs for word in alert["keywords"]} | {title.split()[-1]})
+    words = sorted({word for alert in theirs for word in alert["words"] or ()} | {title.split()[-1]})
     job = insert(db, CorpusJob(url=f"https://jobs.example.com/{uuid.uuid4()}", source="test", title=title,
                                company="Acme", location="Berlin", description="Build APIs",
                                first_seen_at=seen, described_at=seen, **terms_of(title, "Build APIs", words)))
-    ids = alerts or db[Alert.COLLECTION].distinct("_id", {"user_id": user.id, "search": True})
+    ids = alerts or db[Alert.COLLECTION].distinct("_id", {"user_id": user.id, "words": None})
     insert(db, UserJobState(user_id=user.id, job_id=job.id, alerted_at=seen, alerts=list(ids)))
     return job
 
@@ -143,8 +143,8 @@ def test_each_alert_lists_its_own_under_its_name_and_one_without_the_email_is_le
     from libs.notify.digest import send_digest
 
     user, word = _person(db)
-    lego = _alert(db, user, "LEGO", companies=["LEGO"])
-    quiet = _alert(db, user, "Quiet", emailed=False, keywords=[word])
+    lego = _alert(db, user, "LEGO", words=[], company=["LEGO"])
+    quiet = _alert(db, user, "Quiet", emailed=False, words=[word])
     _found(db, user, f"Senior {word}")
     _found(db, user, "Brick Designer", alerts=[lego.id])
     _found(db, user, "Hidden", alerts=[quiet.id])

@@ -8,27 +8,30 @@ from __future__ import annotations
 
 import re
 import uuid as _uuid
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from pymongo.database import Database
 
+from libs import fit
 from libs.corpus import worldmap
-from libs.corpus.boards import apply_on
+from libs.corpus.boards import apply_on, board_name
 from libs.corpus.freshness import platform_windows
 from libs.corpus.geo import CONTINENTS, countries_in
-from libs.db import get, now
+from libs.corpus.words import norm
+from libs.db import find_one, get, now
 from libs.db.models import CorpusJob, CountedMap, User
 from libs.documents.saved import for_jobs
-from libs.matching import green_words, marks, with_words
-from libs.membership import jobs_as_of
+from libs.matching import green_words, marks, narrowing, with_words
+from libs.membership import PLANS, jobs_as_of, tier
 from libs.settings import PLATFORM_TICK_MIN
 from libs.tenant.filters import UserFilters, candidate_conditions
 from libs.tenant.repository import TenantRepository
-from services.api.dashboard_routes import bookmarked
+from services.api.dashboard_routes import Employer, FeedSource, bookmarked
 from services.api.deps import current_user, get_db
 from services.api.saved_routes import JobDocument, job_document
 
@@ -88,22 +91,47 @@ class MapJob(BaseModel):
 
 class MapJobs(BaseModel):
     """The newest jobs of a place that the person's plan shows, and how many it shows them later (none for a
-    member)."""
+    member); and what the map's filters offer them: My search's words, whether their plan and documents make a
+    match score, and every job site with how many of the map's jobs came from it, most first."""
     jobs: list[MapJob]
     waiting: int
+    words: list[str]
+    match_scores: bool
+    sources: list[FeedSource]
 
 
-def narrowed(request: Request, q: str | None = Query(None, max_length=100), remote: bool = False,
-             mine: bool = False, db: Database = Depends(get_db)) -> list[dict]:
+def narrowed(request: Request, background: BackgroundTasks, *, q: str | None = Query(None, max_length=100),
+             remote: bool = False, mine: bool = False, word: list[str] = Query([], max_length=50),
+             source: list[str] = Query([], max_length=60), company: list[Employer] = Query([], max_length=20),
+             min_fit: int | None = Query(None, ge=1, le=10), db: Database = Depends(get_db)) -> list[dict]:
     """What the map is narrowed to, each a condition, none by default: every job coming in (owner, 2026-12-07:
-    "by default it just shows the corpus without the users filters so they can see all the jobs incoming"). A
-    search, every one of its words in a title; remote only; and one of the person's own words
-    (`libs.matching.with_words`), for somebody signed in."""
+    "by default it just shows the corpus without the users filters so they can see all the jobs incoming");
+    and the filters a Jobs page has, where they mean something for every open job (owner, 2026-12-08): a
+    search, every one of its words in a title; remote only, from the job sites picked, from the employers
+    named (`libs.matching.narrowing`); one of the person's own words (`mine`) or each of those picked
+    (`libs.matching.with_words`); and a match score, which the jobs of their list alone have
+    (`libs.fit.kept_at_least`), kept after this answer when none is (`libs.fit.fill`), as the Jobs page
+    does."""
     words = (q or "").split()[:SEARCH_WORDS]
-    theirs = green_words(TenantRepository(db).get_config(current_user(request, db))) if mine else None
-    return [*({"title": {"$regex": re.escape(word), "$options": "i"}} for word in words),
-            *([{"is_remote": True}] if remote else []),
-            *([with_words(db, theirs)] if theirs is not None else [])]
+    user_id = current_user(request, db) if mine or min_fit else None
+    theirs = green_words(TenantRepository(db).get_config(user_id)) if mine else None
+    return [*({"title": {"$regex": re.escape(each), "$options": "i"}} for each in words),
+            *narrowing(remote=True if remote else None, source=source, company=company),
+            *([with_words(db, theirs)] if theirs is not None else []),
+            *(with_words(db, [norm(each)]) for each in word),
+            *([_fits(db, user_id, min_fit, background)] if min_fit else [])]
+
+
+def _fits(db: Database, user_id: _uuid.UUID, shown: int, background: BackgroundTasks) -> dict:
+    """A condition: the job's match score for this person shows `shown` or more, where their plan has one."""
+    user = get(db, User, user_id)
+    made = fit.profile(db, user) if "match_scores" in PLANS[tier(db, user_id)] else None
+    if made is None:
+        return {"_id": {"$in": []}}
+    kept = fit.kept(db, user_id, made)
+    if not kept:
+        background.add_task(fit.fill, db, user_id)
+    return {"_id": {"$in": fit.kept_at_least(kept, shown)}}
 
 
 def _open(db: Database, narrow: list[dict]) -> list[dict]:
@@ -113,28 +141,47 @@ def _open(db: Database, narrow: list[dict]) -> list[dict]:
     return [*candidate_conditions(UserFilters(max_age_hours=platform_windows(db).max_age_hours)), *narrow]
 
 
-def _count(db: Database, shown: list[dict]) -> tuple[dict[str, int], list[list[float]]]:
-    """These jobs by country, and by town as [x, y, jobs], busiest first."""
+def _count(db: Database, shown: list[dict]) -> tuple[dict[str, int], list[list[float]],
+                                                     dict[str, list[list]]]:
+    """These jobs by country; by town as [x, y, jobs], busiest first; and each country's towns by name as
+    [town, jobs], busiest first."""
     countries: dict[str, int] = {}
     spots: dict[tuple[float, float], int] = {}
+    towns: dict[str, list[list]] = {}
     by_town = {"_id": {"country": "$country", "city": "$city"}, "n": {"$sum": 1}}
     for row in db[CorpusJob.COLLECTION].aggregate([{"$match": {"$and": shown}}, {"$group": by_town}]):
-        country, jobs = row["_id"].get("country"), row["n"]
+        country, town, jobs = row["_id"].get("country"), row["_id"].get("city"), row["n"]
         if country:
             countries[country] = countries.get(country, 0) + jobs
-        if (point := worldmap.where(country, row["_id"].get("city"))) is not None:
+            if town:
+                towns.setdefault(country, []).append([town, jobs])
+        if (point := worldmap.where(country, town)) is not None:
             spots[point] = spots.get(point, 0) + jobs
-    return countries, [[x, y, jobs] for (x, y), jobs in sorted(spots.items(), key=lambda spot: -spot[1])]
+    return (countries, [[x, y, jobs] for (x, y), jobs in sorted(spots.items(), key=lambda spot: -spot[1])],
+            {code: sorted(named, key=lambda each: (-each[1], each[0])) for code, named in towns.items()})
 
 
-def _counted(db: Database) -> CountedMap:
-    """Every job the map shows without a search, counted at most a harvest run ago (`CountedMap`)."""
-    kept = get(db, CountedMap, "all")
+def counted(db: Database) -> CountedMap:
+    """Every job the map shows without a search, counted at most a harvest run ago (`CountedMap`), read
+    without its towns (`towns_in`)."""
+    kept = find_one(db, CountedMap, {"_id": "all"}, projection={"towns": 0})
     if kept is None or now() - kept.counted_at > timedelta(minutes=PLATFORM_TICK_MIN):
-        countries, spots = _count(db, _open(db, []))
-        kept = CountedMap(id="all", counted_at=now(), countries=countries, spots=spots)
+        shown = _open(db, [])
+        countries, spots, towns = _count(db, shown)
+        sources = {row["_id"]: row["count"] for row in db[CorpusJob.COLLECTION].aggregate(
+            [{"$match": {"$and": shown}}, {"$sortByCount": "$source"}])}
+        kept = CountedMap(id="all", counted_at=now(), countries=countries, spots=spots, sources=sources,
+                          towns=towns)
         db[CountedMap.COLLECTION].replace_one({"_id": kept.id}, kept.to_doc(), upsert=True)
     return kept
+
+
+def towns_in(db: Database, countries: Sequence[str]) -> dict[str, list[list]]:
+    """These countries' towns as last counted (`counted`), each [town, jobs], busiest first, read alone."""
+    if not countries:
+        return {}
+    row = db[CountedMap.COLLECTION].find_one({"_id": "all"}, {f"towns.{code}": 1 for code in countries})
+    return (row or {}).get("towns") or {}
 
 
 def _ping(job: dict) -> Ping | None:
@@ -166,9 +213,9 @@ def live_map(narrow: list[dict] = Depends(narrowed), db: Database = Depends(get_
     """Every job a Jobs page can show, narrowed as asked (`narrowed`), by country and town, and the newest."""
     shown = _open(db, narrow)
     if narrow:
-        countries, spots = _count(db, shown)
+        countries, spots, _ = _count(db, shown)
     else:
-        kept = _counted(db)
+        kept = counted(db)
         countries, spots = kept.countries, kept.spots
     return MapView(as_of=now(), total=sum(countries.values()), countries=countries,
                    spots=[(x, y, int(jobs)) for x, y, jobs in spots], pings=_newest(db, shown))
@@ -205,7 +252,12 @@ def map_jobs(narrow: list[dict] = Depends(narrowed),
     rows = list(db[CorpusJob.COLLECTION].find({"$and": shown}, listed).sort("described_at", -1).limit(LISTED))
     ids = [row["_id"] for row in rows]
     kept, made = (bookmarked(db, user_id, ids), for_jobs(db, user_id, ids)) if rows else (set(), {})
-    return MapJobs(waiting=waiting, jobs=[
+    user = get(db, User, user_id)
+    scored = "match_scores" in PLANS[tier(db, user_id)] and fit.profile(db, user) is not None
+    sources = sorted(counted(db).sources.items(), key=lambda each: (-each[1], each[0]))
+    return MapJobs(waiting=waiting, words=green_words(TenantRepository(db).get_config(user_id)),
+                   match_scores=scored, sources=[FeedSource(name=name, label=board_name(name), jobs=jobs)
+                                                 for name, jobs in sources], jobs=[
         MapJob(id=row["_id"], title=row["title"], company=row.get("company"), city=row.get("city"),
                country=row.get("country"), at=row["described_at"], url=row["url"],
                apply_on=apply_on(row["source"]), bookmarked=row["_id"] in kept,

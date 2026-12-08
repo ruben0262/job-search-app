@@ -12,18 +12,19 @@ once done. Then every account from before memberships began is given free access
 (`libs.membership.free_for_existing`), and every account from before alerts were named its "My search" alert,
 once ever (`libs.alerts.alerts_for_existing`): before the prune, which removes the switch it reads. And every
 alert of an account that had paused them all is switched off, once ever (`libs.alerts.paused_for_existing`),
-the pause having gone. And every company board given up before a failed poll was told from a missing board is
-asked again, once ever (`libs.corpus.ats.revive_all_once`). And every stored posting's country and town is
-read again, once for each reader of places (`libs.corpus.repository.read_places`). And every stored
-Profession.hu and Reed posting's canonical address made its number, once ever
-(`libs.corpus.repository.canonical_once`). And with `--prune`, the stored rows of settings removed since
-(`libs.settings.drop_removed`).
+the pause having gone. And every alert stored before 2026-12-08 is put in the shape of a list's filters
+(`libs.alerts.reshaped`), before the prune, which removes the old fields it reads. And every company board
+given up before a failed poll was told from a missing board is asked again, once ever
+(`libs.corpus.ats.revive_all_once`). And every stored posting's country and town is read again, once for each
+reader of places (`libs.corpus.repository.read_places`). And every stored Profession.hu and Reed posting's
+canonical address made its number, once ever (`libs.corpus.repository.canonical_once`). And with `--prune`,
+the stored rows of settings removed since (`libs.settings.drop_removed`).
 """
 from __future__ import annotations
 
 import sys
 
-from libs.alerts import alerts_for_existing, paused_for_existing
+from libs.alerts import alerts_for_existing, paused_for_existing, reshaped
 from libs.corpus.ats import revive_all_once
 from libs.corpus.repository import canonical_once, read_places
 from libs.db import database, ensure_schema
@@ -45,6 +46,8 @@ def main() -> int:
         print(f"alerts: {alerted} account(s) given their My search alert")
     if paused := paused_for_existing(db):
         print(f"alerts: every alert switched off for {paused} account(s) that had paused them")
+    if alerts := reshaped(db):
+        print(f"alerts: {alerts} alert(s) given the filters a list has")
     if revived := revive_all_once(db):
         print(f"ats_tokens: {revived} board(s) given up before 2026-11-20 are asked again")
     if placed := read_places(db):

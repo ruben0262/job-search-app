@@ -1979,7 +1979,8 @@ def test_the_jobs_filters_narrow_the_list_stay_as_they_were_left_and_clear_back(
     is set, the way back to it says how many jobs it holds, and each one that is on is a chip under the search
     that takes it off. They stay as they were left, a reload or another device later (owner, 2026-11-07):
     reloaded the moment the last one changed, before its save would otherwise go. Clearing them keeps the time
-    chosen. Job sites are tapped, as many as wanted (owner, 2026-11-24)."""
+    chosen. Job sites are tapped, as many as wanted (owner, 2026-11-24), under "More filters", which a filter
+    on there keeps open (owner, 2026-12-08)."""
     from libs.db.models import CorpusJob
 
     base, email, ids = site
@@ -1997,6 +1998,8 @@ def test_the_jobs_filters_narrow_the_list_stay_as_they_were_left_and_clear_back(
         filters = page.get_by_role("dialog", name="Filters")
         page.get_by_role("button", name="Filters").click()
         sites = filters.get_by_role("group", name="Job sites")
+        expect(sites).to_have_count(0)
+        filters.get_by_role("button", name="More filters").click()
         sites.get_by_role("button", name="Test 1").click()
         expect(page.get_by_role("heading", name="1 job matches your search")).to_be_visible()
         sites.get_by_role("button", name="Greenhouse 1").click()
@@ -3109,20 +3112,42 @@ def _alert_links(page, base: str, ids: dict[str, int]) -> None:
                 expect(page.locator(".menu a[aria-current=page]")).to_have_attribute("href", event.url)
 
 
+def _lego_in_denmark(form) -> None:
+    """The new alert's form filled as the Jobs page's filters are: My search's words and countries, for this
+    alert alone to change (no word, and Denmark in place of Germany); the company under "More filters", folded
+    while none of its filters is on."""
+    form.get_by_label("Name").fill("LEGO in Denmark")
+    words = form.get_by_role("button", name=re.compile("^Remove "))
+    expect(form.get_by_role("button", name="Remove backend engineer")).to_be_visible()
+    for left in reversed(range(words.count())):
+        words.first.click()
+        expect(words).to_have_count(left)
+    countries = form.get_by_role("group", name="Country")
+    expect(countries.get_by_role("button", name="Germany")).to_have_attribute("aria-pressed", "true")
+    countries.get_by_role("button", name="Denmark").click()
+    countries.get_by_role("button", name="Germany").click()
+    expect(countries.get_by_role("button", name="Germany")).to_have_attribute("aria-pressed", "false")
+    expect(form.get_by_role("group", name="Job sites")).to_have_count(0)
+    form.get_by_role("button", name="More filters").click()
+    form.get_by_label("Add to: Companies").fill("LEGO")
+    form.get_by_label("Add to: Companies").press("Enter")
+    form.get_by_role("button", name="Make this alert").click()
+
+
 def _sites_folded_and_delete_inside(page, card) -> None:
-    """The job sites fold behind one switch, as most alerts want them all; Delete is inside Change, at the
-    sheet's foot with Save, away from the buttons tapped every day (2026-12-04). Saved from that foot, outside
-    the form it sends, what the alert would have found is said in a toast that goes by itself."""
+    """The job sites are under "More filters", as on the Jobs page, open where one of its filters is on (this
+    alert's company); Delete is inside Change, at the sheet's foot with Save, away from the buttons tapped
+    every day (2026-12-04). Saved from that foot, outside the form it sends, what the alert would have found
+    is said in a toast that goes by itself."""
     expect(card.get_by_role("button", name=re.compile("Delete"))).to_have_count(0)
     card.get_by_role("button", name="Change").click()
     form = page.get_by_role("dialog", name=re.compile("^Change"))
+    expect(form.get_by_role("button", name="More filters")).to_have_attribute("aria-expanded", "true")
     sites = form.get_by_role("group", name="Job sites")
-    expect(sites).to_have_count(0)
-    form.get_by_role("switch", name=re.compile("^Only some job sites")).click()
-    first = sites.get_by_role("button").first
-    first.click()
-    expect(first).to_have_attribute("aria-pressed", "true")
-    _readable_under_the_pointer(first)
+    linkedin = sites.get_by_role("button", name="LinkedIn")
+    linkedin.click()
+    expect(linkedin).to_have_attribute("aria-pressed", "true")
+    _readable_under_the_pointer(linkedin)
     # The clock is the test's from here, so the time a toast stays is passed, not waited for.
     page.clock.install()
     form.get_by_role("button", name="Save").click()
@@ -3234,11 +3259,12 @@ def _serve(app, monkeypatch):
 
 def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
     """Alerts (owner, 2026-11-17), on a phone: every account starts with My search; a new alert follows a
-    company in a country, made from one form; and once a job of theirs is read, the alert's own page lists
-    it."""
+    company in a country, made from one form with the Jobs page's filters (owner, 2026-12-08), My search's
+    words shown as its own until they are changed there; and once a job of theirs is read, the alert's own
+    page lists it."""
     from libs.alerts import route
     from libs.db import database, insert, now
-    from libs.db.models import Alert, AlertCursor, CorpusJob, UserJobState
+    from libs.db.models import Alert, AlertCursor, CorpusJob, CountedMap, UserJobState
 
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
@@ -3248,18 +3274,20 @@ def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
         _onboard(page)
         database().users.update_one({"email": email},
                                     {"$set": {"subscription_status": "active", "active": True}})
+        # A Danish job from another site, outside the Germany My search took from the CV: an alert reaches
+        # beyond it (owner, 2026-12-08), and its form offers every country and site with jobs, as counted.
+        insert(database(), CorpusJob(url=f"https://jobs.example.com/{uuid.uuid4()}", source="linkedin",
+                                     title="Backend Engineer", company="Acme", location="Copenhagen, Denmark",
+                                     country="DK", city="Copenhagen", language="en", first_seen_at=now(),
+                                     described_at=now(), description="Backend Engineer. Python."))
+        database()[CountedMap.COLLECTION].delete_many({})  # as a harvest run later
         page.goto(f"{base}/#/alerts")
         expect(page.get_by_role("heading", name="Alerts", exact=True)).to_be_visible()
         expect(page.locator(".alert-name", has_text="My search")).to_be_visible()
 
         page.get_by_role("button", name="New alert").click()
         form = page.get_by_role("dialog", name="New alert")
-        form.get_by_label("Name").fill("LEGO in Denmark")
-        form.get_by_label("Add to: Companies").fill("LEGO")
-        form.get_by_label("Add to: Companies").press("Enter")
-        form.get_by_label("Add to: Places").fill("Denmark")
-        form.get_by_label("Add to: Places").press("Enter")
-        form.get_by_role("button", name="Make this alert").click()
+        _lego_in_denmark(form)
         expect(form).to_have_count(0)
         said = "“LEGO in Denmark” would have found nothing in the last 7 days."
         toasts = page.locator(".toast")
@@ -3267,7 +3295,7 @@ def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
         toasts.get_by_role("button", name="Close").click()
         expect(toasts).to_have_count(0)
         card = _alert_card(page, "LEGO in Denmark")
-        expect(card).to_contain_text("LEGO · Denmark")
+        expect(card).to_contain_text("Denmark · LEGO")
         expect(card).to_contain_text("Nothing found yet")
         _fits(page)
 
@@ -4235,10 +4263,12 @@ def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and
         expect(listed).to_have_count(0)
         page.get_by_label("Search job titles").fill("")
 
-        # Their own words: the two backend jobs their CV's title found, and every job again once taken off.
+        # Their own words, under "More filters" as on the Jobs page: the two backend jobs their CV's title
+        # found, and every job again once taken off.
         expect(listed).to_have_count(len(TITLES) - 1)
         page.get_by_role("button", name="Filters").click()
-        page.get_by_role("switch", name=re.compile("^Jobs with my words")).check()
+        page.get_by_role("button", name="More filters").click()
+        page.get_by_role("switch", name="Any of my words").check()
         page.keyboard.press("Escape")
         expect(listed).to_have_count(2)
         assert sorted(listed.all_inner_texts()) == ["Backend Engineer", "Senior Backend Engineer"]

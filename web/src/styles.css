@@ -962,7 +962,7 @@ button.danger {
 :is(.secondary, .danger, .danger-btn, .title, .back, .chip, .tab, .toggle, .dismiss, .close, .add,
     .bell, .bell-act, .bell-x, .bell-item, .alert-dismiss, .theme-toggle, .icon-btn, .word, .word button,
     .look-card, .toast-close, .bookmark, .bar-action, .again, .swatch, .place, .more-row,
-    .sort-option, .calendar-day, .calendar-step):hover:not([disabled]) {
+    .sort-option, .calendar-day, .calendar-step, .filter-more-open):hover:not([disabled]) {
   filter: none;
 }
 
@@ -5883,6 +5883,44 @@ input[type="checkbox"]:disabled {
 
 .place-more {
   font-size: var(--text-sm);
+}
+
+/* "More filters": the filters past the first few, under one row that opens them and says how many of them are
+   on (owner, 2026-12-08: "a drop down for advanced filters"). A row like a filter's heading, its chevron turning
+   as it opens. */
+.filter-more {
+  border-top: 1px solid var(--hairline);
+}
+
+button.filter-more-open {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 1.1rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-base);
+}
+
+button.filter-more-open::after {
+  content: "";
+  width: 0.5rem;
+  aspect-ratio: 1;
+  margin: 0 0.3rem 0 auto;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-25%) rotate(45deg);
+  transition: transform var(--fade) var(--out);
+}
+
+button.filter-more-open[aria-expanded="true"]::after {
+  transform: translateY(25%) rotate(225deg);
+}
+
+/* An alert's places and job sites are its Jobs list's, and so are their counts: not the alert's, so not shown. */
+.uncounted .count {
+  display: none;
 }
 
 /* One order of three, each on its own row and every row alike (owner, 2026-11-24: "so it looks structured not all

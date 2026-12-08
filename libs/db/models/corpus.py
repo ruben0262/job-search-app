@@ -190,6 +190,12 @@ class CountedMap(Document):
     counted_at: datetime
     countries: dict[str, int]
     spots: list[list[float]]
+    # By job site: what the map's filter of job sites offers, each with how many (owner, 2026-12-08).
+    sources: dict[str, int] = field(default_factory=dict)
+    # Each country's towns as [town, jobs], busiest first: what an alert's places offer, as an alert can
+    # reach beyond the person's own list (owner, 2026-12-08). Read a country at a time (`towns_in`): every
+    # country's, 33,292 towns in production (2026-12-08), are a megabyte the map never needs.
+    towns: dict[str, list[list]] = field(default_factory=dict)
 
 
 @dataclass(kw_only=True)

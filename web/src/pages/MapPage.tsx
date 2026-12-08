@@ -6,13 +6,15 @@
  * tap goes in a level, to a continent and then a country, the list following (owner, 2026-12-07: "a top down on
  * the jobs ... where we select continents first, and then those jobs appear, and then select countries after");
  * the places a tap goes into pulse round their edges as a level is shown, and are offered by name beside the
- * list too. A tap on the sea or the crumbs comes back out. Narrowed as a Jobs page is, behind one button, to the
- * person's own words or remote jobs, and by default to nothing: every job coming in. The list follows the
- * person's plan, as their Jobs page does. */
+ * list too. A tap on the sea or the crumbs comes back out. Narrowed by the filters a Jobs page has, behind one
+ * button and in its design (owner, 2026-12-08): a match score and remote jobs in sight, and their own words, the
+ * employers and the job sites folded; the places are the map's own. By default nothing is: every job coming in.
+ * The list follows the person's plan, as their Jobs page does. */
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { api, type Schema } from "../api";
-import { FilterSheet, Finder, FiltersOn, showing } from "../finder";
+import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, ScoreSection, SitesSection, WhereSection,
+         folded, narrowing, showing, toggled } from "../finder";
 import { count, t } from "../i18n";
 import { JobView } from "../jobview";
 import { Credit, IntelMap, called, type Inset, type MapHandle } from "../map/IntelMap";
@@ -30,9 +32,13 @@ type MapJob = Schema<"MapJob">;
 /** Where the map is: a continent or a country, apart (Asia and American Samoa are both "AS"), or the world. */
 type Place = { kind: "continent" | "country"; code: string } | null;
 
-/** What the map is narrowed to beside a search (`map_routes.narrowed`), none by default. */
-type Narrow = { mine: boolean; remote: boolean };
-const WIDE: Narrow = { mine: false, remote: false };
+/** What the map is narrowed to beside a search (`map_routes.narrowed`), none by default: the filters a Jobs page
+ * has that mean something for every job, and any one of their own words (`mine`). */
+type Narrow = { mine: boolean; remote: boolean; word: string[]; source: string[]; company: string[];
+                min_fit: number | null };
+const WIDE: Narrow = { mine: false, remote: false, word: [], source: [], company: [], min_fit: null };
+/** The places are the map's own: none is ever picked in its filters. */
+const NOWHERE = { continent: [], country: [], city: [], continents: [], countries: [], cities: [] };
 
 /** Whether the tab is the one on the screen: a hidden one asks for nothing and draws nothing. */
 function useShown(): boolean {
@@ -185,8 +191,11 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
   const [log, setLog] = useState<Ping[]>([]);
   const now = useNow();
   // The question every part of the map asks: the search and the filters on.
-  const asked = new URLSearchParams({ ...(q ? { q } : {}), ...(narrow.mine ? { mine: "true" } : {}),
-                                      ...(narrow.remote ? { remote: "true" } : {}) }).toString();
+  const question = new URLSearchParams({ ...(q ? { q } : {}), ...(narrow.mine ? { mine: "true" } : {}),
+                                         ...(narrow.remote ? { remote: "true" } : {}),
+                                         ...(narrow.min_fit ? { min_fit: `${narrow.min_fit}` } : {}) });
+  for (const key of ["word", "source", "company"] as const) for (const each of narrow[key]) question.append(key, each);
+  const asked = question.toString();
   const { view, asking } = useLive(asked, shown, (ping) => pipe.current?.add(ping));
 
   // What is typed is asked for once they stop typing.
@@ -219,9 +228,15 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
   };
   const continent = place?.kind === "country" ? here?.up : place;
   const set = (change: Partial<Narrow>) => setNarrow((now) => ({ ...now, ...change }));
+  // What the filters offer, from the list's last answer: their words, a match score where their plan and their
+  // documents make one, and every job site with how many of the map's jobs came from it.
+  const offers = { ...NOWHERE, sources: jobs?.sources ?? [] };
+  const scoring = jobs?.match_scores ?? false;
   const on: [string, Partial<Narrow>][] = [
+    ...(narrow.min_fit ? [[t.finder.chipScore(narrow.min_fit), { min_fit: null }] as [string, Partial<Narrow>]] : []),
     ...(narrow.mine ? [[t.map.mineChip, { mine: false }] as [string, Partial<Narrow>]] : []),
-    ...(narrow.remote ? [[t.finder.remoteOnly, { remote: false }] as [string, Partial<Narrow>]] : []),
+    ...narrow.word.map((each): [string, Partial<Narrow>] => [each, { word: narrow.word.filter((other) => other !== each) }]),
+    ...narrowing({ ...NOWHERE, ...narrow }, offers),
   ];
 
   return (
@@ -300,19 +315,35 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
       {filtering ? (
         <FilterSheet on={on.length > 0} clear={() => setNarrow(WIDE)} showing={showing(asking, jobsHere ?? 0)}
                      onClose={() => setFiltering(false)}>
-          <section className="filter-group">
-            <h3>{t.map.only}</h3>
-            <p className="filter-hint">{t.map.onlyHint}</p>
-            <label className="pick">
-              <input type="checkbox" role="switch" checked={narrow.mine} onChange={() => set({ mine: !narrow.mine })} />
-              <span>{t.map.mine}<span className="pick-hint">{t.map.mineHint}</span></span>
-            </label>
-            <label className="pick">
-              <input type="checkbox" role="switch" checked={narrow.remote}
-                     onChange={() => set({ remote: !narrow.remote })} />
-              <span>{t.map.remote}</span>
-            </label>
-          </section>
+          {scoring ? (
+            <ScoreSection fit={narrow.min_fit} set={(min_fit) => set({ min_fit })} hint={t.map.scoreHint} />
+          ) : null}
+          <WhereSection narrow={{ ...NOWHERE, remote: narrow.remote }} set={set} offers={offers} hint={t.map.whereHint} />
+          <MoreFilters on={folded(narrow) + narrow.word.length + (narrow.mine ? 1 : 0)}>
+            {jobs?.words.length ? (
+              <section className="filter-group">
+                <h3>{t.finder.yourWords}</h3>
+                <p className="filter-hint">{t.finder.wordsHint}</p>
+                <label className="pick">
+                  <input type="checkbox" role="switch" checked={narrow.mine} onChange={() => set({ mine: !narrow.mine })} />
+                  <span>{t.map.mine}<span className="pick-hint">{t.map.mineHint}</span></span>
+                </label>
+                <div className="chips" role="group" aria-label={t.finder.yourWords}>
+                  {jobs.words.map((each) => {
+                    const pressed = narrow.word.includes(each);
+                    return (
+                      <button key={each} type="button" className={pressed ? "chip on" : "chip"} aria-pressed={pressed}
+                              onClick={() => set({ word: toggled(narrow.word, each) })}>
+                        {each}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
+            <CompaniesSection company={narrow.company} set={set} />
+            <SitesSection narrow={narrow} set={set} offers={offers} />
+          </MoreFilters>
         </FilterSheet>
       ) : null}
     </div>

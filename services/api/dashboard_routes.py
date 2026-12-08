@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import uuid as _uuid
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -25,7 +24,8 @@ from libs.db.models import BuiltDocument, CorpusJob, User, UserJobState
 from libs.db.models.tenant import record_state
 from libs.documents import about
 from libs.documents.saved import for_jobs
-from libs.matching import Match, norm, offers, page, places, scan_for
+from libs.matching import Match, norm, offers, page, scan_for
+from libs.matching import narrowing as narrowed
 from libs.membership import FREE, PLANS, choosing, is_admin, jobs_as_of, tier, wait_hours
 from libs.obs import audit
 from libs.onboarding import onboarding_state
@@ -75,21 +75,29 @@ class OnboardingDashboard(BaseModel):
 Continent = Literal[tuple(CONTINENTS)]
 CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 Town = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}/.+$", max_length=90)]
+# An employer, by whole words of its name: "LEGO" is "The LEGO Group" too.
+Employer = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
-class JobFilters(BaseModel):
-    """The Jobs page's filters, named as `/feed` takes them, kept for each person so the page opens as they
-    left it, on any device (owner, 2026-11-07). A field left out is its default, which is what a new
-    account sees. Places and job sites are lists, as many of each as somebody picks (owner, 2026-11-24)."""
-    q: str = Field("", max_length=200)
+class Narrowing(BaseModel):
+    """The filters every list has and every alert keeps, named as `/feed` takes them (`narrowing`): remote
+    only, as many continents, countries, towns ("DE/Berlin"), job sites and employers as are picked."""
     remote: bool = False
-    # "Last 24 hours" for everybody until they choose another (owner, 2026-11-07). None: "Any time", the
-    # whole job shelf life.
-    since_hours: int | None = Field(24, ge=1, le=24 * 60)
     source: list[str] = Field([], max_length=60)
     continent: list[Continent] = Field([], max_length=len(CONTINENTS))
     country: list[CountryCode] = Field([], max_length=250)
     city: list[Town] = Field([], max_length=200)
+    company: list[Employer] = Field([], max_length=20)
+
+
+class JobFilters(Narrowing):
+    """The Jobs page's filters, named as `/feed` takes them, kept for each person so the page opens as they
+    left it, on any device (owner, 2026-11-07). A field left out is its default, which is what a new
+    account sees. Places and job sites are lists, as many of each as somebody picks (owner, 2026-11-24)."""
+    q: str = Field("", max_length=200)
+    # "Last 24 hours" for everybody until they choose another (owner, 2026-11-07). None: "Any time", the
+    # whole job shelf life.
+    since_hours: int | None = Field(24, ge=1, le=24 * 60)
     sort: Literal["best", "newest", "arrived"] = "best"
     # False: only the jobs with no CV made yet. None: every job.
     made: bool | None = None
@@ -230,20 +238,12 @@ def narrowing(*, q: str | None = Query(None, max_length=200), remote: bool | Non
               continent: list[Continent] = Query([], max_length=len(CONTINENTS)),
               country: list[CountryCode] = Query([], max_length=250),
               city: list[Town] = Query([], max_length=200),
-              source: list[str] = Query([], max_length=60)) -> list[dict]:
-    """What a list's own filters ask of a job, each a condition: the one definition behind Jobs, Bookmarks
-    and Applied (owner, 2026-11-24: "filtering ... not just the jobs page, but the bookmarks, and applied").
-    The search reaches a job's title, company, place and link; remote only, or not remote; in the places
-    picked (`libs.matching.places`); from one of the job sites picked."""
-    where = places(continent, country, city)
-    return [condition for on, condition in (
-        (bool(q), {"$expr": {"$regexMatch": {
-            "input": {"$concat": ["$title", " ", {"$ifNull": ["$company", ""]}, " ",
-                                  {"$ifNull": ["$location", ""]}, " ", "$url"]},
-            "regex": re.escape(q or ""), "options": "i"}}}),
-        (remote is not None, {"is_remote": True} if remote else {"is_remote": {"$ne": True}}),
-        (where is not None, where),
-        (bool(source), {"source": {"$in": source}})) if on]
+              source: list[str] = Query([], max_length=60),
+              company: list[Employer] = Query([], max_length=20)) -> list[dict]:
+    """What a list's own filters ask of a job, as a request names them: `libs.matching.narrowing`, the one
+    definition behind Jobs, Bookmarks, Applied and every alert."""
+    return narrowed(q=q, remote=remote, continent=continent, country=country, city=city, source=source,
+                    company=company)
 
 
 class Feed(Offers):

@@ -1,27 +1,31 @@
 /** The search and the filters every list of jobs has: Jobs, Bookmarks and Applied (owner, 2026-11-24: "we
- * should be able to search in all of them"). A search box, one button to the filters over the page, and each
- * filter that is on said under them as a chip that takes it off. What a list offers, and how many of its jobs
- * have each, the server counts (`Offers`); what a filter keeps, the server alone decides
- * (`dashboard_routes.narrowing`), here as everywhere. */
-import { useState } from "react";
-import type { ReactNode } from "react";
+ * should be able to search in all of them"), and the same filters on every alert and on the map (owner,
+ * 2026-12-08: "keeping the same simple design we have for filters on the jobs page"). A search box, one button
+ * to the filters over the page, and each filter that is on said under them as a chip that takes it off. In the
+ * filters, the match score and where are in sight and the rest folded under "More filters". What a list offers,
+ * and how many of its jobs have each, the server counts (`Offers`); what a filter keeps, the server alone
+ * decides (`libs.matching.narrowing`), here as everywhere. */
+import { useId, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import type { Schema } from "./api";
 import { nameOf, t } from "./i18n";
-import { Sheet } from "./ui";
+import { Sheet, Words } from "./ui";
 
 export type Offers = Schema<"Offers">;
 type Place = Schema<"FeedPlace">;
 
 /** What every list is narrowed by, named as the server takes it: the search, remote only, and as many
- * continents, countries, towns ("DE/Berlin") and job sites as are picked. The Jobs page saves them with its
- * other filters (`JobFilters`). */
-export type Narrow = Pick<Schema<"JobFilters">, "q" | "remote" | "continent" | "country" | "city" | "source">;
+ * continents, countries, towns ("DE/Berlin"), job sites and employers as are picked. The Jobs page saves them
+ * with its other filters (`JobFilters`), and an alert keeps them (`AlertIn`). */
+export type Narrow = Pick<Schema<"JobFilters">, "q" | "remote" | "continent" | "country" | "city" | "source" | "company">;
+/** Where a job is: the places picked, and remote only. */
+type Where = Pick<Narrow, "remote" | "continent" | "country" | "city">;
 
 /** Nothing narrowed: what "Clear all" goes back to. */
-export const WIDE: Omit<Narrow, "q"> = { remote: false, continent: [], country: [], city: [], source: [] };
+export const WIDE: Omit<Narrow, "q"> = { remote: false, continent: [], country: [], city: [], source: [], company: [] };
 
-const LISTS = ["continent", "country", "city", "source"] as const;
+const LISTS = ["continent", "country", "city", "source", "company"] as const;
 
 /** The question for these filters: each one that is on, by its name. */
 export function narrowed(narrow: Narrow, params = new URLSearchParams()): URLSearchParams {
@@ -45,7 +49,7 @@ function named(level: Level, value: string, english?: string): string {
 const offered = (places: Place[], value: string) => places.find((each) => each.value === value)?.label;
 
 /** Each filter of these that is on, as the chip under the search says it, with the change that takes it off. */
-export function narrowing(narrow: Narrow, offers: Offers): [string, Partial<Narrow>][] {
+export function narrowing(narrow: Omit<Narrow, "q">, offers: Offers): [string, Partial<Narrow>][] {
   const without = (key: (typeof LISTS)[number], value: string) => ({ [key]: narrow[key].filter((each) => each !== value) });
   return [
     ...narrow.continent.map((each): [string, Partial<Narrow>] => [named("continent", each, offered(offers.continents, each)), without("continent", each)]),
@@ -54,8 +58,12 @@ export function narrowing(narrow: Narrow, offers: Offers): [string, Partial<Narr
     ...(narrow.remote ? [[t.finder.remoteOnly, { remote: false }] as [string, Partial<Narrow>]] : []),
     ...narrow.source.map((each): [string, Partial<Narrow>] => [
       offers.sources.find((board) => board.name === each)?.label ?? each, without("source", each)]),
+    ...narrow.company.map((each): [string, Partial<Narrow>] => [each, without("company", each)]),
   ];
 }
+
+/** How many of these filters are folded under "More filters": the job sites and employers picked. */
+export const folded = (narrow: Pick<Narrow, "source" | "company">) => narrow.source.length + narrow.company.length;
 
 /** One in, or out if it was in. */
 export const toggled = (list: string[], value: string) =>
@@ -186,10 +194,12 @@ function Places({ level, places: listed, picked, onPick, findable = false }: {
  * choose multiple of each, with remote jobs still being an option"): the continents their jobs are on, then the
  * countries, on the continents picked, then the towns, in the countries picked; and remote only. A place picked
  * inside another narrows it to that place (`libs.matching.places`). */
-export function WhereSection({ narrow, set, offers }: {
-  narrow: Narrow;
-  set: (change: Partial<Narrow>) => void;
+export function WhereSection({ narrow, set, offers, hint = t.finder.whereHint }: {
+  narrow: Where;
+  set: (change: Partial<Where>) => void;
   offers: Offers;
+  /** What the places are picked with, under the heading: the map's are picked on the map. */
+  hint?: string;
 }) {
   const { continent: continents, country: countries, city: cities, remote } = narrow;
   // Each kind offered inside what is picked above it, and every one picked: a country's towns once it is
@@ -201,10 +211,10 @@ export function WhereSection({ narrow, set, offers }: {
   return (
     <section className="filter-group">
       <h3>{t.finder.where}</h3>
-      <p className="filter-hint">{t.finder.whereHint}</p>
+      <p className="filter-hint">{hint}</p>
       {offers.continents.length > 1 || continents.length ? (
         <Places level="continent" places={offers.continents} picked={continents}
-                onPick={(value) => set({ continent: toggled(continents, value) as Narrow["continent"] })} />
+                onPick={(value) => set({ continent: toggled(continents, value) as Where["continent"] })} />
       ) : null}
       {offers.countries.length > 1 || countries.length ? (
         <Places level="country" places={onContinents} picked={countries}
@@ -225,9 +235,9 @@ export function WhereSection({ narrow, set, offers }: {
 /** The job sites the list's jobs came from, as many as somebody taps (owner, 2026-11-24: "name that job sites and
  * we should be able to select at least one, and more as well"). */
 export function SitesSection({ narrow, set, offers }: {
-  narrow: Narrow;
-  set: (change: Partial<Narrow>) => void;
-  offers: Offers;
+  narrow: Pick<Narrow, "source">;
+  set: (change: Pick<Narrow, "source">) => void;
+  offers: Pick<Offers, "sources">;
 }) {
   if (offers.sources.length < 2 && !narrow.source.length) return null;
   return (
@@ -245,6 +255,68 @@ export function SitesSection({ narrow, set, offers }: {
           );
         })}
       </div>
+    </section>
+  );
+}
+
+/** The scores the match filter offers, each "this or more": below 5 is not a fit worth asking for. */
+const FIT_STEPS = [5, 6, 7, 8, 9];
+
+/** How well a job fits their CV (owner, 2026-11-16: "a score or above it"): numbers, not words, each in its
+ * colour on the cards' line from red to green, the one picked filled. */
+export function ScoreSection({ fit, set, hint = t.finder.scoreHint }: {
+  fit: number | null;
+  set: (fit: number | null) => void;
+  hint?: string;
+}) {
+  return (
+    <section className="filter-group">
+      <h3>{t.finder.score}</h3>
+      <p className="filter-hint">{hint}</p>
+      <div className="score-steps" role="group" aria-label={t.finder.score}>
+        {[null, ...FIT_STEPS].map((at) => (
+          <button key={at ?? "any"} type="button" aria-pressed={fit === at}
+                  aria-label={at === null ? t.finder.anyScore : t.finder.scoreAtLeast(at)}
+                  className={`chip score-step${at === null ? " any" : ""}${fit === at ? " on" : ""}`}
+                  style={at === null ? undefined : { "--fit": at } as CSSProperties}
+                  onClick={() => set(at)}>
+            {at === null ? t.finder.any : `${at}+`}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** The employers they want, typed: any one of them will do, by whole words of its name ("LEGO" is "The LEGO
+ * Group" too). */
+export function CompaniesSection({ company, set }: {
+  company: string[];
+  set: (change: Pick<Narrow, "company">) => void;
+}) {
+  return (
+    <section className="filter-group">
+      <h3>{t.finder.companies}</h3>
+      <Words tone="plain" label={t.finder.companies} hint={t.finder.companiesHint} placeholder={t.finder.typeCompany}
+             values={company} onChange={(next) => set({ company: next })} />
+    </section>
+  );
+}
+
+/** The filters past the first few, folded under one button that says how many of them are on (owner,
+ * 2026-12-08: "a drop down for advanced filters ... keep the simple filters where they are today"): open from
+ * the start when one of them is, so nothing on is out of sight. */
+export function MoreFilters({ on, children }: { on: number; children: ReactNode }) {
+  const [open, setOpen] = useState(on > 0);
+  const id = useId();
+  return (
+    <section className="filter-more">
+      <button type="button" className="filter-more-open" aria-expanded={open} aria-controls={id}
+              onClick={() => setOpen(!open)}>
+        <span>{t.finder.more}</span>
+        {on ? <span className="finder-count" aria-label={t.finder.moreOn(on)}>{on}</span> : null}
+      </button>
+      <div id={id} hidden={!open}>{children}</div>
     </section>
   );
 }

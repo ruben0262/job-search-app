@@ -328,9 +328,15 @@ def at_least(made: dict, kept_: dict[int, float], shown_: int) -> dict:
     (`kept`) where it holds one, as a list of jobs the database looks up by their number; worked out there and
     then for the rest, from the features the list is given for it (`libs.matching.page`, with `unkept`). Kept
     or not, the answer is the same; keeping makes it quick over a whole list."""
-    floor = shown_ - 0.5
-    return {"$or": [{"_id": {"$in": sorted(job for job, score in kept_.items() if score >= floor)}},
-                    {"_id": {"$nin": sorted(kept_)}, "$expr": {"$gte": [expression(made), floor]}}]}
+    return {"$or": [{"_id": {"$in": kept_at_least(kept_, shown_)}},
+                    {"_id": {"$nin": sorted(kept_)}, "$expr": {"$gte": [expression(made), shown_ - 0.5]}}]}
+
+
+def kept_at_least(kept_: dict[int, float], shown_: int) -> list[int]:
+    """The jobs whose kept score (`kept`) shows as `shown_` or more (`shown`): a list's jobs alone have one,
+    which is what the map asks for (`services.api.map_routes`), where working a score out for every open job
+    is not affordable."""
+    return sorted(job for job, score in kept_.items() if score >= shown_ - 0.5)
 
 
 def unkept(kept_: dict[int, float]) -> dict:

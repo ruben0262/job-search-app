@@ -13,9 +13,6 @@ from pymongo.database import Database
 
 from libs import fit, limits
 from libs.alerts import last_read, tidy_names, tidy_words, would_have_found
-from libs.contracts.config import location_search_name
-from libs.corpus.boards import board_name
-from libs.corpus.geo import CITIES, COUNTRIES, region_code
 from libs.corpus.terms import learn
 from libs.db import find, find_one, get, insert, now
 from libs.db.models import Alert, PushSubscription, User, UserJobState
@@ -23,9 +20,12 @@ from libs.matching import green_words
 from libs.membership import has
 from libs.obs import audit
 from libs.settings import HARVEST_SOURCES
+from libs.tenant.filters import UserFilters
 from libs.tenant.repository import TenantRepository
+from services.api.dashboard_routes import CountryCode, Narrowing, Offers, offers_of
 from services.api.deps import current_user, get_db, with_alerts
 from services.api.link_routes import MarkedJobs, marked_jobs
+from services.api.map_routes import counted, towns_in
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/alerts", tags=["alerts"])
@@ -34,19 +34,18 @@ router = APIRouter(prefix="/alerts", tags=["alerts"])
 FOUND_DAYS = 7
 
 Term = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
-class AlertIn(BaseModel):
-    """An alert as the page sends it. Every field given must hold for a job; any one value of a field will
-    do."""
+class AlertIn(Narrowing):
+    """An alert as the page sends it: the person's Jobs list with words of its own, narrowed by the filters a
+    list has (`Narrowing`, as the Jobs page names them). Every filter given must hold for a job; any one value
+    of a filter will do."""
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
-    # Only jobs on their Jobs list.
-    search: bool = False
-    keywords: list[Term] = Field(default_factory=list, max_length=20)
-    companies: list[Name] = Field(default_factory=list, max_length=20)
-    places: list[str] = Field(default_factory=list, max_length=40)
-    sources: list[str] = Field(default_factory=list, max_length=40)
+    # In place of My search's words, one of which a job must have; changing them changes this alert alone.
+    # None: My search's own, as they are now. Empty: no word asked for.
+    words: list[Term] | None = Field(None, max_length=50)
+    # In place of My search's countries, with its continents and towns, as for words: None, My search's.
+    country: list[CountryCode] | None = Field(None, max_length=250)
     min_fit: int | None = Field(None, ge=1, le=10)
     channels: list[Literal["bell", "push", "telegram", "email"]] = Field(
         default_factory=lambda: ["bell", "push", "telegram"])
@@ -70,13 +69,6 @@ class AlertSaved(AlertOut):
     would_have_found: int
 
 
-class Choice(BaseModel):
-    value: str
-    label: str
-    # A country's code ("EU" for the union), so the page names it in its reader's language (`region_code`).
-    code: str | None = None
-
-
 class AlertsPage(BaseModel):
     alerts: list[AlertOut]
     # Whether their plan has alerts: without, the page offers the plans instead.
@@ -92,16 +84,9 @@ class AlertsPage(BaseModel):
     telegram: Literal["unconfigured", "waiting", "connected", "broken"]
     phones: int
     found_days: int
-    places: list[Choice]
-    sources: list[Choice]
-
-
-PLACE_CHOICES = [*(Choice(value=slug, label=location_search_name(slug), code=region_code(slug))
-                   for slug in sorted(COUNTRIES, key=location_search_name)),
-          *(Choice(value=slug, label=place.label) for slug, place in sorted(CITIES.items(),
-                                                                            key=lambda item: item[1].label))]
-SOURCE_CHOICES = sorted((Choice(value=source, label=board_name(source)) for source in HARVEST_SOURCES),
-                 key=lambda choice: choice.label.casefold())
+    # My search's words and countries: what a new alert starts with, and what one that keeps them looks for.
+    my_words: list[str]
+    my_countries: list[str]
 
 
 @router.get("")
@@ -118,9 +103,25 @@ def alerts_page(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(cu
     most = limits.resolve(user, "alerts_per_account")
     # None is unlimited, and the page says so.
     phones = db[PushSubscription.COLLECTION].count_documents({"user_id": user_id})
+    config = TenantRepository(db).get_config(user_id)
+    countries = UserFilters.from_config(config, max_age_hours=0).countries or ()
     return AlertsPage(alerts=alerts, can=has(db, user_id, "alerts"), most=most, scores=scored,
                       checked_at=last_read(db), telegram=user.telegram_status, phones=phones,
-                      found_days=FOUND_DAYS, places=PLACE_CHOICES, sources=SOURCE_CHOICES)
+                      found_days=FOUND_DAYS, my_words=green_words(config), my_countries=sorted(countries))
+
+
+@router.get("/places")
+def places(country: list[CountryCode] = Query([], max_length=250), db: Database = Depends(get_db),
+           _: _uuid.UUID = Depends(current_user)) -> Offers:
+    """What an alert's filters offer: every country and job site with open jobs, not only those of the
+    person's list, as an alert can reach beyond My search (owner, 2026-12-08); and the towns of the countries
+    asked for, as every country's are too many to send (`CountedMap.towns`). Counted once a harvest run."""
+    kept = counted(db)
+    towns = towns_in(db, country)
+    def busiest(counts: dict[str, int]) -> list[tuple[str, int]]:
+        return sorted(counts.items(), key=lambda each: (-each[1], each[0]))
+    return offers_of(busiest(kept.sources), busiest(kept.countries),
+                     [(f"{code}/{town}", jobs) for code in country for town, jobs in towns.get(code, [])])
 
 
 @router.post("")
@@ -165,32 +166,31 @@ def found_jobs(alert_id: int, db: Database = Depends(get_db), user_id: _uuid.UUI
     """What this alert found, the latest first, as the Jobs page shows a job: less a job they skipped or
     applied to, and one that closed. A page of it, and how many there are (`marked_jobs`)."""
     alert = _theirs(db, user_id, alert_id)
-    words = list(alert.keywords)
-    if alert.search:
-        words += green_words(TenantRepository(db).get_config(user_id))
+    words = alert.looks_for(green_words(TenantRepository(db).get_config(user_id)))
     return marked_jobs(db, user_id, {"alerts": alert_id}, "alerted_at", offset, why=True, words=words)
 
 
 def _tidy(db: Database, user_id: _uuid.UUID, body: AlertIn) -> dict:
-    """What an alert stores, checked: places and job sites the page offers, and something to look for."""
-    keywords, companies = tidy_words(body.keywords), tidy_names(body.companies)
-    if unknown := [place for place in body.places if place not in COUNTRIES and place not in CITIES]:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
-                            detail=f"Unknown places: {', '.join(unknown)}.")
-    if unknown := [source for source in body.sources if source not in HARVEST_SOURCES]:
+    """What an alert stores, checked: job sites the platform reads, and something to look for."""
+    words = None if body.words is None else tidy_words(body.words)
+    if unknown := [source for source in body.source if source not in HARVEST_SOURCES]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
                             detail=f"Unknown job sites: {', '.join(unknown)}.")
-    if not (body.search or keywords or companies or body.min_fit):
+    if words == [] and not (body.company or body.min_fit):
         # A place or a job site alone is every job there: thousands a day, which nobody reads.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
-                            detail="Add a word or a company, pick a match score, or follow My search, so the "
-                                   "alert knows what to look for.")
+                            detail="Add a word or a company, or pick a match score, so the alert knows "
+                                   "what to look for.")
     if body.min_fit and not has(db, user_id, "match_scores"):
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, detail="Match scores come with a paid plan.")
-    learn(db, keywords)
-    return {"name": body.name, "search": body.search, "keywords": keywords, "companies": companies,
-            "places": list(dict.fromkeys(body.places)), "sources": list(dict.fromkeys(body.sources)),
-            "min_fit": body.min_fit, "channels": list(dict.fromkeys(body.channels)), "on": body.on}
+    learn(db, words or [])
+    once = {key: list(dict.fromkeys(getattr(body, key)))
+            for key in ("continent", "city", "source", "channels")}
+    # A continent or town of its own is a place of its own, with whatever countries it names.
+    own = body.country is not None or body.continent or body.city
+    return {"name": body.name, "words": words, "min_fit": body.min_fit, "remote": body.remote, **once,
+            "country": list(dict.fromkeys(body.country or [])) if own else None,
+            "company": tidy_names(body.company), "on": body.on}
 
 
 def _theirs(db: Database, user_id: _uuid.UUID, alert_id: int) -> Alert:

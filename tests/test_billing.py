@@ -361,10 +361,10 @@ def test_each_plan_gives_what_it_includes_and_refuses_the_rest(db, http, monkeyp
         assert [gave(made(kind)) for kind in ("cv", "cover")] == [member, member], plan
         assert gave(http.post("/jobs/link", json={"url": "not a link"}).status_code) is member, plan
         # Alerts: one made, and Telegram past its plan check to its own (no bot yet).
-        alert = {"name": "Python", "keywords": ["python"]}
+        alert = {"name": "Python", "words": ["python"]}
         assert gave(http.post("/alerts", json=alert).status_code) is (plan != "free"), plan
         assert http.post("/telegram/check").status_code == (402 if plan == "free" else 409), plan
-        mine = insert(db, Alert(user_id=account.id, name="My search", search=True))
+        mine = insert(db, Alert(user_id=account.id, name="My search"))
         switched = http.put(f"/alerts/{mine.id}", json={**alert, "on": True}).status_code
         assert gave(switched) is (plan != "free"), plan
         off = http.put(f"/alerts/{mine.id}", json={**alert, "on": False}).status_code
@@ -466,7 +466,7 @@ def test_starter_is_alerted_of_a_job_when_its_own_list_has_it(db):
     joined = {"telegram_status": "connected", "created_at": now() - timedelta(days=10)}
     starter, member = on_starter(db, **joined), searching(db, subscription_status="active", **joined)
     for user in (starter, member):
-        insert(db, Alert(user_id=user.id, name="My search", search=True, created_at=user.created_at))
+        insert(db, Alert(user_id=user.id, name="My search", created_at=user.created_at))
     yesterday, four_days = insert(db, posting(1)).id, insert(db, posting(4)).id
     for wait in ("0", "72"):
         db[AlertCursor.COLLECTION].insert_one({"_id": wait, "at": now() - timedelta(days=5)})
@@ -1001,7 +1001,7 @@ def test_alerts_and_the_daily_email_are_members_and_the_harvest_is_everybodys(db
     operator = person(db, email=ADMIN, **alerts)
     for each in (paying, starter, lapsed, let_in, operator):
         insert(db, UserConfig(user_id=each.id, config={"sections": []}))
-        insert(db, Alert(user_id=each.id, name="Engineers", keywords=["engineer"], created_at=each.created_at,
+        insert(db, Alert(user_id=each.id, name="Engineers", words=["engineer"], created_at=each.created_at,
                          channels=["bell", "telegram", "email"]))
     learn(db, ["engineer"])
     # Something new for those words, read before Starter's three days, so every plan with alerts hears of it.

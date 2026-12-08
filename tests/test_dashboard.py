@@ -548,6 +548,19 @@ def test_jobs_from_the_job_sites_picked_and_from_no_other(api):
     assert _ids(http.get("/feed?source=lever").json()) == [jobs[1].id]
 
 
+def test_jobs_from_the_employers_named_and_from_no_other(api):
+    """"Companies", as many as somebody names, each read as whole words wherever a board puts them in the name
+    (owner, 2026-12-08: the Jobs page has the filters an alert has)."""
+    http, db, _, jobs = api
+    for job, company in zip(jobs[:2], ("The LEGO Group", "Novo Nordisk A/S"), strict=True):
+        db[CorpusJob.COLLECTION].update_one({"_id": job.id}, {"$set": {"company": company}})
+
+    assert _ids(http.get("/feed", params={"company": "lego"}).json()) == [jobs[0].id]
+    assert _ids(http.get("/feed", params={"company": ["novo nordisk", "Maersk"]}).json()) == [jobs[1].id]
+    assert _ids(http.get("/feed", params={"company": "LEGO", "source": "greenhouse"}).json()) == [], \
+        "every filter holds"
+
+
 def test_a_card_names_the_country_its_place_was_read_as(api):
     http, db, _, jobs = api
     db[CorpusJob.COLLECTION].update_one({"_id": jobs[0].id}, {"$set": {"country": "DE"}})

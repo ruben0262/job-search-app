@@ -9,8 +9,8 @@ import type { CSSProperties, MouseEvent } from "react";
 
 import { api, type Schema } from "../api";
 import { useBuild } from "../documents";
-import { FilterSheet, Finder, FiltersOn, type Narrow, SitesSection, WhereSection, WIDE, narrowed, narrowing,
-         toggled } from "../finder";
+import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, type Narrow, SitesSection, WhereSection, WIDE,
+         folded, narrowed, narrowing, toggled } from "../finder";
 import { locale, t } from "../i18n";
 import { textsAhead } from "../jobtext";
 import { JobView } from "../jobview";
@@ -171,7 +171,10 @@ export function AppliedPage() {
             </div>
           </section>
           <WhereSection narrow={picks} set={set} offers={offers} />
-          <SitesSection narrow={picks} set={set} offers={offers} />
+          <MoreFilters on={folded(picks)}>
+            <CompaniesSection company={picks.company} set={set} />
+            <SitesSection narrow={picks} set={set} offers={offers} />
+          </MoreFilters>
         </FilterSheet>
       ) : null}
       {jobs?.length === 0 && filtered ? (

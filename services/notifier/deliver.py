@@ -129,10 +129,8 @@ def _send(db: Database, user: User, job: CorpusJob, alerts: list[Alert], mine: s
 
 
 def _words(job: CorpusJob, alerts: list[Alert], mine: set[str]) -> list[str]:
-    """Why it was caught: the alerts' words it has, and My search's for an alert that follows it."""
-    wanted = {word for alert in alerts for word in alert.keywords}
-    if any(alert.search for alert in alerts):
-        wanted |= mine
+    """Why it was caught: the words it has of the alerts that caught it, My search's for one keeping them."""
+    wanted = {word for alert in alerts for word in alert.looks_for(mine)}
     return sorted(wanted.intersection(job.terms))
 
 

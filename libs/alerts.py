@@ -1,14 +1,18 @@
 """Alerts: named searches a person follows, each sending what it finds to the bell, their phone, Telegram or
 the daily email (owner, 2026-11-17). Starter and Member have them (`libs.membership`).
 
+An alert is the person's Jobs list with words of its own, narrowed by the filters every list has (owner,
+2026-12-08: "configured the same way as the filters are on the jobs page"): its words start as My search's
+and change for that alert alone, and None keeps My search's as they are.
+
 **One pass for everybody, not a query per person.** Every ten seconds (`route`, on the notifier's own clock)
 the jobs that joined a list since the last pass are read once, with only what an alert looks at, and every
-alert is tested against each of them in memory (`Rule.catches`): a word is a lookup in the words a posting
-already carries (`libs.corpus.terms`), a company, a place and a job site are a field each. Nobody costs a
-query unless something of theirs was caught, and nothing reads what was sent before. The two questions that
-need the database are asked only of what got that far: a match score (`libs.fit`) and "on my Jobs list"
-(`libs.matching`, the Jobs page's own question, so the alert and the page cannot disagree). On 500 accounts
-the per-account way it replaced spent 18.5 s a minute; see CHANGELOG 2026-11-17 for this one's number.
+alert's words are looked up in the words each of them already carries (`Rule.catches`, `libs.corpus.terms`).
+Nobody costs a query unless something of theirs got that far, and nothing reads what was sent before. What
+did is asked of the database once for everybody: on the list with the alert's words and its filters
+(`libs.matching.on_lists`, the Jobs page's own question and its own filters, so the alert and the page
+cannot disagree), and a match score (`libs.fit`). On 500 accounts the per-account way it replaced spent
+18.5 s a minute; see CHANGELOG 2026-11-17 for this one's number.
 
 What was caught goes on the person's row for the job (`UserJobState.alerted_at`, `alerts`), once however many
 of their alerts caught it, and the `notify` lane sends it (`services.notifier.deliver`).
@@ -20,7 +24,6 @@ alerts keep its three days). So a pass reads once per wait, each from its own cu
 from __future__ import annotations
 
 import logging
-import re
 import uuid as _uuid
 from collections import defaultdict
 from dataclasses import dataclass, replace
@@ -39,7 +42,7 @@ from libs.corpus.texts import texts
 from libs.corpus.words import norm, terms_of
 from libs.db import find, insert, lease, next_ids, now
 from libs.db.models import Alert, AlertCursor, CorpusJob, User, UserConfig, UserJobState, Word
-from libs.matching import green_words, on_lists, pattern
+from libs.matching import Ask, green_words, narrowing, on_lists
 from libs.membership import STARTER, having, starters, wait_hours
 from libs.queue import enqueue_many
 
@@ -63,50 +66,30 @@ EVERY_SECONDS = 10.0
 # The most one pass holds the lease for: its own interval, so a process that stopped mid-pass lets the next
 # one in when it is due, and no second clock decides it (CLAUDE.md §6).
 LEASE_SECONDS = EVERY_SECONDS
-# What a posting is read with: all an alert looks at.
-_FIELDS = {"title": 1, "company": 1, "country": 1, "city": 1, "source": 1, "terms": 1, "terms_at": 1,
-           "described_at": 1}
+# What a posting is read with: all an alert looks at before the database is asked.
+_FIELDS = {"title": 1, "terms": 1, "terms_at": 1, "described_at": 1}
 
 
 @dataclass(frozen=True)
 class Rule:
-    """An alert, made ready to test postings with."""
+    """An alert, made ready to test postings with: the words one of which a job must have, or None when a
+    posting's words cannot say (no word asked for, or one not in the words index yet) and the database
+    decides alone."""
 
     alert: Alert
-    keywords: frozenset[str]
-    companies: re.Pattern | None
-    countries: frozenset[str]
-    cities: frozenset[str]
-    sources: frozenset[str]
-    # My search's words, for an alert that follows it: a job without one of them is not on the list. None when
-    # one of them is not in the words index yet, so a posting's words cannot say, and the list itself decides.
-    green: frozenset[str] | None = frozenset()
-
-    @classmethod
-    def of(cls, alert: Alert, green: frozenset[str] | None = frozenset()) -> Rule:
-        return cls(alert=alert, keywords=frozenset(alert.keywords),
-                   companies=pattern(alert.companies) if alert.companies else None,
-                   countries=frozenset(code for place in alert.places if place in COUNTRIES
-                                       for code in COUNTRIES[place].countries),
-                   # A posting's town is its name, as `CITIES` names a city (`geo.posting_place`).
-                   cities=frozenset(CITIES[place].label for place in alert.places if place in CITIES),
-                   sources=frozenset(alert.sources), green=green)
+    words: frozenset[str] | None
 
     def catches(self, job: dict) -> bool:
-        """Whether a posting, as a pass reads it, is one for this alert: every field it was given holds. "On
-        my Jobs list" is asked of the database after this, of what this let through; a job with none of My
-        search's words cannot be on it, so it stops here."""
-        terms = job.get("terms") or ()
-        if self.alert.search and self.green is not None and self.green.isdisjoint(terms):
-            return False
-        if self.keywords and self.keywords.isdisjoint(terms):
-            return False
-        if self.companies and not self.companies.search(job.get("company") or ""):
-            return False
-        if (self.countries or self.cities) and job.get("country") not in self.countries \
-                and job.get("city") not in self.cities:
-            return False
-        return not self.sources or job.get("source") in self.sources
+        """Whether a posting, as a pass reads it, may be one for this alert: a job with none of its words
+        cannot be, so it stops here. The rest is asked of the database (`on_lists`)."""
+        return self.words is None or not self.words.isdisjoint(job.get("terms") or ())
+
+    def ask(self, jobs: list[int]) -> Ask:
+        """The database's question about these jobs: on the list, with this alert's words and filters."""
+        alert = self.alert
+        return Ask(alert.user_id, jobs, alert.words, tuple(narrowing(
+            remote=True if alert.remote else None, continent=alert.continent, country=alert.country or [],
+            city=alert.city, source=alert.source, company=alert.company)), own_places=alert.own_places)
 
 
 class Pass(NamedTuple):
@@ -207,61 +190,55 @@ def _with_words(db: Database, rows: list[dict]) -> list[dict]:
 
 def _caught(db: Database, wait: int, alerts: list[Alert], rows: list[dict]) -> dict[tuple, set[int]]:
     """Which of these postings each person's alerts caught: `(user, job) -> alert ids`."""
-    following = sorted({alert.user_id for alert in alerts if alert.search})
+    following = sorted({alert.user_id for alert in alerts if alert.words is None})
     configs = db[UserConfig.COLLECTION].find({"user_id": {"$in": following}}, {"user_id": 1, "config": 1})
     greens = {row["user_id"]: frozenset(green_words(row.get("config"))) for row in configs}
     # A word the postings are not searched for cannot be read off them: learnt now, for every later posting.
     known = set(db[Word.COLLECTION].distinct("_id"))
     learn(db, sorted({word for words in greens.values() for word in words} - known))
-    rules = [Rule.of(alert, None if (green := greens.get(alert.user_id, frozenset())) - known else green)
-             for alert in alerts]
-    hits: dict[tuple, list[Alert]] = defaultdict(list)
+    rules = []
+    for alert in alerts:
+        words = frozenset(alert.looks_for(greens.get(alert.user_id, ())))
+        rules.append(Rule(alert, words if words and not words - known else None))
+    hits: dict[int, list[int]] = defaultdict(list)
     for row in rows:
         joined = row["described_at"] + timedelta(hours=wait)
         for rule in rules:
             if rule.alert.created_at <= joined and rule.catches(row):
-                hits[rule.alert.user_id, row["_id"]].append(rule.alert)
+                hits[rule.alert.id].append(row["_id"])
     if not hits:
         return {}
 
-    # The rest asks the database once for everybody, of only what was caught for each person.
-    jobs_of: dict[_uuid.UUID, list[int]] = defaultdict(list)
-    for user_id, job_id in hits:
-        jobs_of[user_id].append(job_id)
-    on_list = on_lists(db, {user_id: jobs_of[user_id] for user_id in _asking(hits, "search")})
-    scores = _scores(db, find(db, User, {"_id": {"$in": sorted(_asking(hits, "min_fit"))}}), jobs_of)
-    # A job they skipped or applied to has left their list for good, wherever it was found.
-    gone = {(row["user_id"], row["job_id"]) for row in db[UserJobState.COLLECTION].find(
-        {"user_id": {"$in": list(jobs_of)}, "job_id": {"$in": [row["_id"] for row in rows]},
-         "$or": [{"dismissed_at": {"$ne": None}}, {"applied_at": {"$ne": None}}]},
-        {"user_id": 1, "job_id": 1})}
+    # The rest asks the database once for everybody, of only what got that far for each alert: on its
+    # person's list (less a job they skipped or applied to), with its words and its filters.
+    listed = on_lists(db, {rule.alert.id: rule.ask(hits[rule.alert.id]) for rule in rules
+                           if rule.alert.id in hits})
+    by_id = {alert.id: alert for alert in alerts}
+    scored = sorted({by_id[key].user_id for key, jobs in listed.items() if jobs and by_id[key].min_fit})
+    jobs_of: dict[_uuid.UUID, set[int]] = defaultdict(set)
+    for key, jobs in listed.items():
+        jobs_of[by_id[key].user_id] |= jobs
+    scores = _scores(db, find(db, User, {"_id": {"$in": scored}}), jobs_of)
 
-    caught: dict[tuple, set[int]] = {}
-    for (user_id, job_id), found in hits.items():
-        score = scores.get(user_id, {}).get(job_id, 0)
-        kept = {alert.id for alert in found if (user_id, job_id) not in gone
-                and (not alert.search or job_id in on_list.get(user_id, ()))
-                and (alert.min_fit is None or score >= alert.min_fit)}
-        if kept:
-            caught[user_id, job_id] = kept
-    return caught
+    caught: dict[tuple, set[int]] = defaultdict(set)
+    for key, jobs in listed.items():
+        alert = by_id[key]
+        for job_id in jobs:
+            if alert.min_fit is None or scores.get(alert.user_id, {}).get(job_id, 0) >= alert.min_fit:
+                caught[alert.user_id, job_id].add(alert.id)
+    return dict(caught)
 
 
-def _asking(hits: dict[tuple, list[Alert]], field: str) -> set[_uuid.UUID]:
-    """Whoever had something caught by an alert that asks this (`search`, `min_fit`)."""
-    return {user_id for (user_id, _), found in hits.items() if any(getattr(alert, field) for alert in found)}
-
-
-def _scores(db: Database, users: list[User], jobs_of: dict[_uuid.UUID, list[int]]) -> dict[_uuid.UUID, dict]:
+def _scores(db: Database, users: list[User], jobs_of: dict[_uuid.UUID, set[int]]) -> dict[_uuid.UUID, dict]:
     """These people's match scores for the jobs caught for them, as a card shows them (`libs.fit.shown`), in
     one query: a facet each. Nothing for somebody without the documents a score is made from: an alert asking
     for one then catches nothing, and the Alerts page says why."""
     facets = {}
     for user in users:
         if (made := fit.profile(db, user)) is not None:
-            facets[str(user.id)] = [
-                {"$match": {"_id": {"$in": jobs_of[user.id]}, "fit_version": fit.VERSION}}, *fit.JOINED,
-                {"$project": {"s": fit.expression(made)}}]
+            ids = {"$in": sorted(jobs_of[user.id])}
+            facets[str(user.id)] = [{"$match": {"_id": ids, "fit_version": fit.VERSION}}, *fit.JOINED,
+                                    {"$project": {"s": fit.expression(made)}}]
     if not facets:
         return {}
     every = sorted({job for user in users for job in jobs_of[user.id]})
@@ -289,7 +266,7 @@ def tidy_names(names: list[str]) -> list[str]:
 def first_alert(db: Database, user_id: _uuid.UUID, channels: list[str] | None = None) -> None:
     """"My search" for an account that has no alert yet: what every account starts with."""
     if not db[Alert.COLLECTION].count_documents({"user_id": user_id}, limit=1):
-        insert(db, Alert(user_id=user_id, name=MY_SEARCH, search=True,
+        insert(db, Alert(user_id=user_id, name=MY_SEARCH,
                          **({"channels": channels} if channels is not None else {})))
 
 
@@ -319,6 +296,36 @@ def alerts_for_existing(db: Database) -> int:
             first_alert(db, row["_id"], ["bell", "push", "telegram", *emailed])
             made += 1
     return made
+
+
+def reshaped(db: Database) -> int:
+    """Every alert stored before 2026-12-08 in the shape the filters of a list have (owner, 2026-12-08), each
+    finding what it found as nearly as that shape can say: its typed words its own words (they were looked for
+    anywhere, now on the person's list with every one of My search's other conditions); following My search
+    with none, My search's words as they are (None); following nothing, no word asked for. Its places are its
+    own: a country of My search's names is its countries, a city its town ("DK/Copenhagen"), and a city inside
+    a country also picked is left out, as the whole country was wanted and a town picked inside it now narrows
+    it; with none, following My search kept My search's countries (None) and following nothing was everywhere
+    (none of its own). Job sites and companies are renamed. Run by the deploy's schema step, before the prune
+    that would drop the old fields; an alert in the new shape is left alone. How many."""
+    old = Alert.RETIRED
+    done = 0
+    for row in db[Alert.COLLECTION].find({"$or": [{name: {"$exists": True}} for name in old]}):
+        places = row.get("places") or []
+        countries = sorted({code for slug in places if slug in COUNTRIES
+                            for code in COUNTRIES[slug].countries})
+        towns = sorted({f"{code}/{CITIES[slug].label}" for slug in places if slug in CITIES
+                        for code in CITIES[slug].countries if code not in countries})
+        keywords = row.get("keywords") or []
+        words = keywords if keywords else None if row.get("search") else []
+        mine = row.get("search") and not places
+        db[Alert.COLLECTION].update_one({"_id": row["_id"]}, {
+            "$set": {"words": words, "country": None if mine else countries, "city": towns,
+                     "source": row.get("sources") or row.get("source") or [],
+                     "company": row.get("companies") or row.get("company") or []},
+            "$unset": dict.fromkeys(old, "")})
+        done += 1
+    return done
 
 
 def last_read(db: Database) -> datetime | None:
