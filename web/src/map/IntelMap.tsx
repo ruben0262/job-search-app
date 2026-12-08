@@ -443,15 +443,17 @@ class Board {
       ? each.continent === continent && counts[each.id] : busy.has(each.continent)));
     g.setTransform(cam.k, 0, 0, cam.k, cam.ox - cam.x * cam.k, cam.oy - cam.y * cam.k);
     // One line, not a glow round it as well: a wide stroke of every outline was 295 ms on a slowed phone, three
-    // times the map's own paint (2026-12-07).
+    // times the map's own paint (2026-12-07). The world's view draws the coarse outlines: the fine ones were 80 ms
+    // more as the map opened, for a line five pixels wide.
+    const shapes = lit.map((each) => continent ? each.shape : each.far);
     g.lineJoin = "round";
     g.lineWidth = (continent ? 2.5 : 5) / cam.k;
     g.strokeStyle = `rgba(${HOT}, 0.95)`;
-    for (const each of lit) g.stroke(each.shape);
+    for (const shape of shapes) g.stroke(shape);
     if (continent) return;
     // A continent's countries' own borders inside it rubbed out, and the inner half of its coast: one edge.
     g.globalCompositeOperation = "destination-out";
-    for (const each of lit) g.fill(each.shape);
+    for (const shape of shapes) g.fill(shape);
     g.globalCompositeOperation = "source-over";
   }
 

@@ -15,6 +15,8 @@ export type Country = {
   label: [number, number];
   box: Box;
   shape: Path2D;
+  /** Its outline coarser, for the world's view (`scripts/build_map.py`'s `FAR`). */
+  far: Path2D;
 };
 export type Continent = { id: string; name: string; box: Box };
 export type World = {
@@ -27,7 +29,9 @@ export type World = {
   outline: Path2D;
 };
 
-type Sent = Omit<World, "countries" | "outline"> & { countries: (Omit<Country, "shape"> & { path: string })[] };
+type Sent = Omit<World, "countries" | "outline"> & {
+  countries: (Omit<Country, "shape" | "far"> & { path: string; far: string })[];
+};
 
 let reading: Promise<World> | null = null;
 
@@ -36,10 +40,11 @@ export function readWorld(): Promise<World> {
     (sent) => {
       const outline = new Path2D();
       // Named in the language the page is read in.
-      const countries = sent.countries.map(({ path, ...rest }) => {
+      const countries = sent.countries.map(({ path, far, ...rest }) => {
         const shape = new Path2D(path);
         outline.addPath(shape);
-        return { ...rest, name: rest.id ? nameOf("country", rest.id, rest.name) : rest.name, shape };
+        return { ...rest, name: rest.id ? nameOf("country", rest.id, rest.name) : rest.name, shape,
+                 far: new Path2D(far) };
       });
       const continents = sent.continents.map((each) => ({ ...each, name: nameOf("continent", each.id, each.name) }));
       return { ...sent, continents, countries, outline };

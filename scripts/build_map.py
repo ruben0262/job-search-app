@@ -4,8 +4,9 @@
 
 `world.json` is what the site's map draws (owner, 2026-12-05): every country's outline from Natural Earth's
 1:50m countries (naturalearthdata.com, public domain), put on the map by `libs.corpus.worldmap.project`
-and drawn no closer than `TOLERANCE` units, an SVG path a canvas draws as it is; with its code, its name as
-the site gives it and its continent (`countries.tsv`), the point its name is written at (Natural Earth's),
+and drawn no closer than `TOLERANCE` units, an SVG path a canvas draws as it is, and again no closer than
+`FAR` for the world's view (`far`); with its code, its name as the site gives it and its continent
+(`countries.tsv`), the point its name is written at (Natural Earth's),
 and the box a tap on it zooms to, round its main land and what lies by it (France without French Guiana).
 The views a continent zooms to are boxes of latitude and longitude (`VIEWS`), each with its name as the site
 gives it (`geo.CONTINENTS`): Russia's whole outline would make Europe a corner of its own view. The lines of
@@ -33,13 +34,18 @@ SHAPES = ("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master
           "ne_50m_admin_0_countries.geojson")
 # How close an outline is drawn, in units of the map: 0.2 is a pixel and a half at Europe's view on a laptop.
 TOLERANCE = 0.2
+# How close it is drawn as the world's view lights each continent's coast (`far`, `IntelMap.edges`): under two
+# pixels there on a laptop, inside a line five wide, with a sixth of the points (2026-12-07: the fine outlines
+# were 80 ms on a slowed phone as the map opened). A ring smaller than `SPECK` square units is not seen there.
+FAR = 1.5
+SPECK = 1.0
 # What a continent's button zooms to: south, west, north, east. Every continent of `geo.CONTINENTS` with jobs.
 VIEWS = {"EU": (34, -25, 71.5, 45), "AS": (-11, 25, 56, 150), "AF": (-36, -20, 38, 53),
          "NA": (7, -170, 72, -50), "SA": (-56, -82, 13, -34), "OC": (-48, 110, 0, 180)}
 
 
-def _simplify(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    """Douglas and Peucker's: the points an outline cannot lose without moving more than `TOLERANCE`."""
+def _simplify(points: list[tuple[float, float]], tolerance: float = TOLERANCE) -> list[tuple[float, float]]:
+    """Douglas and Peucker's: the points an outline cannot lose without moving more than `tolerance`."""
     keep = [False] * len(points)
     keep[0] = keep[-1] = True
     stack = [(0, len(points) - 1)]
@@ -54,7 +60,7 @@ def _simplify(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
                    else ((x - x1) ** 2 + (y - y1) ** 2) ** 0.5)
             if gap > far:
                 far, at = gap, index
-        if far > TOLERANCE:
+        if far > tolerance:
             keep[at] = True
             stack += [(first, at), (at, last)]
     return [point for point, kept in zip(points, keep, strict=True) if kept]
@@ -111,12 +117,14 @@ def _country(feature: dict) -> dict | None:
     spread = [main[0] - (main[2] - main[0]) / 2, main[1] - (main[3] - main[1]) / 2,
               main[2] + (main[2] - main[0]) / 2, main[3] + (main[3] - main[1]) / 2]
     path = "".join(map(_path, rings))
+    coarse = [ring for ring in (_simplify(ring, FAR) for ring in rings)
+              if len(ring) >= 4 and _area(ring) > SPECK]
     return {"id": code, "name": _countries()[code][1] if code else "",
             "continent": _countries()[code][0] if code else "",
             "label": list(project(props["LABEL_Y"], props["LABEL_X"])),
             "box": [round(value, 1) for value in
                     _box([ring for ring in rings if _overlaps(_box([ring]), spread)])],
-            "path": path}
+            "path": path, "far": "".join(map(_path, coarse or rings[:1]))}
 
 
 def main() -> None:
@@ -132,6 +140,7 @@ def main() -> None:
             joined[country["id"] or f"-{len(joined)}"] = country
         else:
             held["path"] += country["path"]
+            held["far"] += country["far"]
     assert set(VIEWS) == set(CONTINENTS) - {"AN"}, "a continent with no view, or a view of none"
     continents = [{"id": code, "name": CONTINENTS[code],
                    "box": [*project(north, west), *project(south, east)]}

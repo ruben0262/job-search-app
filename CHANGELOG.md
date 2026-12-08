@@ -14,6 +14,34 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-07 — The app's map as light to open as it was before its edges lit
+
+The owner: "lets make sure that the in app map loads fast and the optimization remains so its still fast and smooth".
+
+Measured as the map has been (a phone at 4x CPU and a laptop, the map page opening for 4 s, still for 4 s, and a glide
+from Europe in to a country and out to the world; alternated runs, medians), against the build before the map opened
+on the world (c2faeb2), and now also when the list, the map and its lit edges first show.
+
+- **Before this change.** The map showed as soon as before (the phone: 770 -> 785 ms; the list 691 -> 639 ms), still
+  and gliding unchanged, but its first 4 s blocked the phone's main thread 221 -> 303 ms: one long task more, the lit
+  edges' first paint at the world's view, every country's fine outline stroked and then cut.
+- **The world's view lights its continents from coarse outlines.** `world.json` has each country's outline a second
+  time, `far`, no closer than `FAR` = 1.5 units (`scripts/build_map.py`: under two pixels there on a laptop, inside a
+  line five wide), rings smaller than `SPECK` left out: a sixth of the points. A continent's view still lights its
+  countries from their fine outlines. The file is 186 -> 221 KB, 63 -> 76 KB compressed, kept by a browser a day.
+  `far` was added to the committed file from its own outlines, as the script now writes it, rather than by fetching
+  Natural Earth again, which would have brought newer data with it.
+- **Then** (four runs each): the phone's first 4 s blocked 216 ms on c2faeb2 and 248 now, exactly what a build that
+  never lights the edges blocks (248): the edges cost nothing measurable any more, and the 32 ms left are the map
+  opening on the world, which was asked for. Shown: the map 770 -> 793 ms, the list 668 -> 620 ms, the edges 1,112 ->
+  1,042 ms. Gliding 43.9 -> 44.1 frames a second, blocking 697 -> 690 ms (it was 735 with the fine outlines). Still:
+  60 frames a second and nothing blocked, both. The laptop: opening 40 -> 29 ms blocked, gliding 54.6 frames both.
+- **What did not stay the same:** at the world's view the islands too small to see (the Canaries, the Azores, the
+  Caribbean's) are no longer each ringed; the coasts are the same lines.
+
+No test is added: what the map does is unchanged, and the browser map test already finds the world's edges drawn
+(an outline file without `far` draws none, and fails it).
+
 ## 2026-12-07 — A job opened on the map has a Jobs page's buttons
 
 The owner: "lets make sure quickly that we see the same buttons on the map when we click a job ... as on the job page,
