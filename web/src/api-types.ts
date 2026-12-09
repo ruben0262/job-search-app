@@ -4339,6 +4339,8 @@ export interface components {
             };
             /** Job Max Age Hours */
             job_max_age_hours: number;
+            /** Linkedin Everywhere */
+            linkedin_everywhere: number;
             /** Members Channel Url */
             members_channel_url: string;
             /** Price Was */

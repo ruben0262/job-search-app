@@ -20,7 +20,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
-from libs.corpus.geo import COUNTRIES, COUNTRY_LABELS
+from libs.corpus.geo import COUNTRIES, COUNTRY_LABELS, continent_of
 from libs.corpus.postings import posted_from
 from libs.corpus.repository import CorpusRepository
 from libs.corpus.site_limits import (
@@ -36,7 +36,7 @@ from libs.obs import audit
 from libs.proxy import ENV as PROXY_ENV
 from libs.proxy import site_proxy
 from libs.secrets import redacting
-from libs.settings import HARVEST_CYCLE_BUDGET_SECONDS, freshness_hours, proxy_exits
+from libs.settings import HARVEST_CYCLE_BUDGET_SECONDS, freshness_hours, linkedin_everywhere, proxy_exits
 from libs.tenant.repository import TenantRepository
 from services.harvester.fetch import make_site_client
 from services.harvester.governor import linkedin_enabled
@@ -258,9 +258,13 @@ def run_pass(db, *, now: datetime | None = None, sweep=None) -> LinkedInReport:
 def _swept(db, corpus: CorpusRepository, report: LinkedInReport, *, now: datetime, proxy: str, readers: int,
            sweep) -> None:
     """Every place's new jobs, each stored once, and when each place was read whole."""
-    places = wanted_places(TenantRepository(db).active_configs())
+    picked = wanted_places(TenantRepository(db).active_configs())
+    # Europe alone unless Admin says every country (`libs.settings.DEFAULT_LINKEDIN_EVERYWHERE`).
+    places = picked if linkedin_everywhere(db) else [p for p in picked if continent_of(SEARCHED[p]) == "EU"]
+    outside = sorted(set(picked) - set(places))
     if not places:
-        logger.warning("linkedin: nobody active has picked a country, so no place was read")
+        logger.warning("linkedin: no country was read: nobody active picked one in Europe, and Admin → "
+                       "Settings has LinkedIn read Europe alone (not read: %s)", outside or "none")
         return
     most, windows = freshness_hours(db, "linkedin"), platform_windows(db)
     oldest = candidate_since(windows.max_age_hours, now=now)
@@ -289,10 +293,11 @@ def _swept(db, corpus: CorpusRepository, report: LinkedInReport, *, now: datetim
             db[SweptPlace.COLLECTION].update_one({"_id": each.place}, {"$set": {"swept_at": now}},
                                                  upsert=True)
     logger.info("linkedin: swept %d place(s) in %d request(s): %d job(s) listed, %d new; %d connection(s) "
-                "the proxy could not open, each asked again; ended on empty pages: %s", len(sweeps),
-                report.sweep_requests, len(jobs), report.new_jobs,
+                "the proxy could not open, each asked again; ended on empty pages: %s; outside Europe, not "
+                "read (Admin → Settings): %s", len(sweeps), report.sweep_requests, len(jobs), report.new_jobs,
                 sum(each.refused_connections for each in sweeps),
-                [each.place for each in sweeps if each.unsure_end and not each.out_of_time] or "none")
+                [each.place for each in sweeps if each.unsure_end and not each.out_of_time] or "none",
+                outside or "none")
     if late := [each.place for each in sweeps if each.out_of_time]:
         logger.warning("linkedin: the pass's %d minutes ran out before %s were read to their end; what they "
                        "listed so far is stored, and the next run reads them back to their last full read",

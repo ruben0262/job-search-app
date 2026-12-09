@@ -286,6 +286,26 @@ def test_only_active_peoples_countries_are_read(db, site):
     assert linkedin_site.asked == []
 
 
+def test_linkedin_is_read_in_europe_alone_until_admin_says_every_country(db, site):
+    """Six proxy addresses read about 231 of LinkedIn's pages a minute, and a busy hour's new jobs took all of
+    them; the United States and Canada were 37% of those jobs, picked by one and two of seven accounts
+    (2026-12-09). The owner: "focus only on europe, we can upgrade when we have more proxies"."""
+    from libs.settings import put
+
+    fake = site({"Germany": ["Nurse"], "United States": ["Nurse"], "Canada": ["Nurse"]})
+    _user(db, _config("nurse", places=("germany", "united_states")))
+    _user(db, _config("nurse", places=("canada",)))
+
+    _pass(db)
+    assert {asked["location"] for asked in fake.asked} == {"Germany"}
+    assert db[CorpusJob.COLLECTION].distinct("country") == ["DE"]
+
+    put(db, "linkedin_everywhere", 1)
+    fake.asked.clear()
+    _pass(db, now=NOW + timedelta(minutes=15))
+    assert {asked["location"] for asked in fake.asked} == {"Germany", "United States", "Canada"}
+
+
 def test_an_empty_page_after_a_full_one_is_asked_again_before_it_counts_as_the_end(db, site):
     """LinkedIn answers a refusal with the empty page it ends its list with: a sweep of Germany's hour
     stopped at 20 of ~300 jobs that way (2026-11-03)."""

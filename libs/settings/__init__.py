@@ -122,6 +122,13 @@ ATS_DISCOVERY_MAX_ROWS = 20_000
 # what six allow.
 DEFAULT_PROXY_EXITS = 6
 
+# Whether LinkedIn is read in every country somebody picked (1) or in Europe's alone (0), in Admin → Settings.
+# Six addresses read about 231 pages a minute, shared by the sweep and the texts, and a busy hour's new jobs
+# took all of it; the United States and Canada were 37% of them, picked by one and two of seven accounts
+# (2026-12-09). Europe alone until there are more addresses (owner: "focus only on europe, we can upgrade when
+# we have more proxies"). Europe is the site's own (`geo.continent_of`).
+DEFAULT_LINKEDIN_EVERYWHERE = 0
+
 # How long a posting stays in the corpus before it is archived to a file and deleted
 # (`libs.corpus.archive`). Thirty days, the job shelf life (owner, 2026-11-12: "show jobs as old as 30 days
 # and retire them afterwards from corpus too"); fifteen from 2026-11-05, thirty from 2026-08-11. A setting
@@ -327,6 +334,7 @@ DEFAULTS: dict[str, object] = {
     "source_queries_per_cycle": DEFAULT_SOURCE_QUERIES_PER_CYCLE,
     "source_results_per_query": DEFAULT_SOURCE_RESULTS_PER_QUERY,
     "proxy_exits": DEFAULT_PROXY_EXITS,
+    "linkedin_everywhere": DEFAULT_LINKEDIN_EVERYWHERE,
     "document_models": DEFAULT_DOCUMENT_MODELS,
     "claude_effort": DEFAULT_CLAUDE_EFFORT,
     "gpt_effort": DEFAULT_GPT_EFFORT,
@@ -423,6 +431,11 @@ def results_per_query(db: Database | Snapshot, source: str) -> int | None:
 def proxy_exits(db: Database) -> int:
     """How many addresses the site proxy sends from: how many LinkedIn pages are read at once."""
     return max(1, int(get(db, "proxy_exits")))
+
+
+def linkedin_everywhere(db: Database) -> bool:
+    """Whether LinkedIn is read in every country somebody picked, or in Europe's alone."""
+    return bool(int(get(db, "linkedin_everywhere")))
 
 
 def document_model(db: Database | Snapshot, provider: str, kind: str) -> str:

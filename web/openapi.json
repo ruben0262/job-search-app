@@ -5702,6 +5702,10 @@
             "title": "Job Max Age Hours",
             "type": "integer"
           },
+          "linkedin_everywhere": {
+            "title": "Linkedin Everywhere",
+            "type": "integer"
+          },
           "members_channel_url": {
             "title": "Members Channel Url",
             "type": "string"
@@ -5762,6 +5766,7 @@
           "source_queries_per_cycle",
           "source_results_per_query",
           "proxy_exits",
+          "linkedin_everywhere",
           "document_models",
           "claude_effort",
           "gpt_effort",

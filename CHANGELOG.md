@@ -14,6 +14,30 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-09, night — LinkedIn read in Europe alone, until there are more proxy addresses
+
+The owner, of the entry below: "how about we give up on the us and canada jobs for now and focus only on europe,
+we can upgrade when we have more proxies as well".
+
+**What changed**
+
+- **A setting, `linkedin_everywhere`, in Admin → Settings as "LinkedIn reads"**: Europe only (0, the default) or
+  every country somebody picked (1). The LinkedIn pass drops the countries outside Europe from its list
+  (`linkedin._swept`), Europe being the site's own (`geo.continent_of`, the continents its picker shows). Of the
+  countries a person can pick, only the United States and Canada are outside it: 42,604 of the 115,717 LinkedIn
+  jobs of the day before, 37%, picked by one and two of seven active accounts.
+- The pass's summary line says what it did not read and where to change it; with nothing left to read it warns.
+- A setting and not a line of code because it is meant to change back (CLAUDE.md §1): with more proxy addresses,
+  Admin turns it to every country.
+
+**What it does not change**: the company boards still store jobs in the United States and Canada for anybody
+who picked them, so those people's Jobs pages keep the boards' jobs there, and none from LinkedIn. The jobs
+already stored stay until their shelf life ends. Turned back on after a long while, a country is read back to
+its last full read as far as a job can still be shown, LinkedIn's thousandth job at most (`sweep_window`).
+
+**Test**, failing on the commit before: two accounts with Germany, the United States and Canada; Germany alone is
+read, all three once Admin says every country (`test_linkedin_sweep`).
+
 ## 2026-12-09, night — Text read: Workday's texts asked for in the session of its lists, one company's refusal no longer every company's, and what caps LinkedIn
 
 The owner, of Admin's "Text read" row at 2,892 waiting, 1,443 of them over an hour: "we get jobs stuck on text
