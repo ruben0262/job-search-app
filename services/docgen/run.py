@@ -1,4 +1,5 @@
-"""One `docgen` build, end to end: write the document, render it, check it, record it.
+"""One `docgen` build, end to end: write the document, render it, check it, record it. And a person's own
+change to one they made, printed again (`edit`).
 
 **AI** writes it, in one call (`build`), on the AI account the person linked, from what they uploaded
 and switched on. The PDF comes back as bytes for the worker to keep until it is downloaded (D9). The
@@ -11,6 +12,7 @@ import logging
 import re
 import time
 import uuid as _uuid
+from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
 from urllib.parse import urlparse
@@ -40,6 +42,8 @@ class NotBuildable(RuntimeError):
 class Built:
     filename: str
     pdf: bytes
+    # The page the PDF was printed from, kept beside it: what the person sees and edits (`edit`).
+    html: str
     pages: int | None
     # Model calls: one, or two when the first answer failed a check.
     calls: int
@@ -83,9 +87,9 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: 
     used = [getattr(reply, "usage", None)]
     # The model that wrote the answer that is kept, where the provider names it; else the one asked for.
     wrote = getattr(reply, "model", None) or model
+    page = build.assemble(request, body)
     with _timed(seconds, "render"):
-        document, report = pdf.fitted(build.assemble(request, body), kind=kind,
-                                      headings=build.headings(body))
+        document, report = pdf.fitted(page, kind=kind, headings=build.headings(body))
     check = build.problems(request, body, report.pages)
     calls = 1
     if not check.ok and kind not in build.ONE_CALL:
@@ -105,20 +109,50 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: 
                            user_id, exc)
         else:
             used.append(getattr(again, "usage", None))
+            second_page = build.assemble(request, second)
             with _timed(seconds, "render"):
-                second_document, second_report = pdf.fitted(build.assemble(request, second), kind=kind,
+                second_document, second_report = pdf.fitted(second_page, kind=kind,
                                                             headings=build.headings(second))
             second_check = build.problems(request, second, second_report.pages)
             if not second_check.worse_than(check):
-                document, report, check = second_document, second_report, second_check
+                page, document, report, check = second_page, second_document, second_report, second_check
                 wrote = getattr(again, "model", None) or model
     if not check.ok:
         # Delivered: a number the check could not find may be written another way in their CV ("1 200").
         logger.warning("docgen: %s for %s delivered with %d page(s) over, number(s) or name(s) not found in "
                        "their documents (%s) and %d other fault(s)", kind, user_id, check.pages_over,
                        ", ".join(check.invented) or "none", len(check.faults))
-    return _done(db, user, job, kind=kind, mode="ai", document=document, report=report, calls=calls,
-                 model=wrote, seconds=seconds, used=used, wording=request.wording)
+    return _done(db, user, job, kind=kind, mode="ai", page=page, document=document, report=report,
+                 calls=calls, model=wrote, seconds=seconds, used=used, wording=request.wording)
+
+
+def edit(page: str, kind: str, body: str, *, most: int | None) -> tuple[str, bytes, pdf.PdfReport, int]:
+    """A document its owner changed on the site: the page it was printed from (`Built.html`) with the body
+    they sent back, printed again, what an ATS reads of it now, and how many words the change brought in.
+    Only their words change. Their body is cleaned as a model's answer is (`build.clean`), so nothing a
+    browser, an extension or a pasted page left in it reaches an employer; the look, the title and the size
+    it was drawn at stay as printed, and nothing is fitted, cut or reworded for them. No model is called.
+
+    `most` is how many words one change may bring in, None for any number (owner, 2026-12-09: "150 words
+    plus is the ceiling of a change ... otherwise its out of proportions"): this changes a document, and is
+    not a way to write another. Words taken out or moved count for nothing."""
+    cleaned = build.clean(body, whole=True)
+    words = build.text_of(cleaned).split()
+    if not words:
+        raise NotBuildable("There is nothing left in it. Close it without saving, or make it again.")
+    added = sum((Counter(words) - Counter(build.text_of(build.body_of(page)).split())).values())
+    if most is not None and added > most:
+        raise NotBuildable(f"That adds {added} words. One change can add up to {most}. Take some out, then "
+                           "save again.")
+    changed = build.with_body(page, cleaned)
+    try:
+        document = pdf.render(changed)
+    except pdf.CompileFailed as exc:
+        # They are waiting at the button: once more at once, on the browser `render` starts in place of the
+        # one that failed, and not in a minute as the queue would.
+        logger.warning("docgen: the browser failed printing an edited %s (%s); trying once more", kind, exc)
+        document = pdf.render(changed)
+    return changed, document, pdf.inspect_pdf(document, kind=kind, headings=build.headings(cleaned)), added
 
 
 @contextmanager
@@ -131,7 +165,7 @@ def _timed(seconds: dict[str, float], part: str):
         seconds[part] += time.monotonic() - started
 
 
-def _done(db, user: User, job: CorpusJob, *, kind: str, mode: str, document: bytes,
+def _done(db, user: User, job: CorpusJob, *, kind: str, mode: str, page: str, document: bytes,
           report: pdf.PdfReport, calls: int, model: str, seconds: dict[str, float], used: list,
           wording: str) -> Built:
     """Say the build happened, once, with what it took: the seconds the model wrote for and Chrome drew
@@ -150,8 +184,8 @@ def _done(db, user: User, job: CorpusJob, *, kind: str, mode: str, document: byt
           chars=report.chars, scale=report.scale, prompt=version, model=model or "-",
           write_s=round(seconds["write"], 1), render_s=round(seconds["render"], 1),
           tokens_in=tokens_in, tokens_out=tokens_out)
-    return Built(_filename(user.full_name, kind), document, report.pages, calls,
-                 revised=calls > 1, ats_ok=report.ats_ok, prompt_version=version, model=model or None,
+    return Built(_filename(user.full_name, kind), document, pdf.scaled(page, report.scale), report.pages,
+                 calls, revised=calls > 1, ats_ok=report.ats_ok, prompt_version=version, model=model or None,
                  tokens=tokens_in + tokens_out if counts else None)
 
 

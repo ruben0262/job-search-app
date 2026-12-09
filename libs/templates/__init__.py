@@ -35,6 +35,16 @@ def load(path: Path | str) -> str:
 
 STYLE = re.compile(r"(?is)<style\b.*?</style>")
 _PAGE_MARGIN = re.compile(r"(?is)@page\s*{[^}]*?\bmargin\s*:\s*([^;}]+)")
+# The margin a page is drawn with where its stylesheet names none.
+NO_PAGE_MARGIN = "18mm"
+
+
+def page_margin(css: str) -> str | None:
+    """The margin a stylesheet's `@page` rule gives the printed page, None where it gives none. A screen has
+    no page, so whatever draws one on a screen pads it by this: a look's picture, and a made document as its
+    owner sees it (`services.api.saved_routes`)."""
+    match = _PAGE_MARGIN.search(css)
+    return match.group(1).strip() if match else None
 
 
 def split_style(html: str) -> tuple[str, str]:
@@ -151,11 +161,11 @@ class Template:
     def page_margin(self) -> str:
         """The margin its `@page` rule gives the printed page. A screen has no page, so a picture pads
         the body by this instead: without it, the shapes run to the very edge of the picture."""
-        match = _PAGE_MARGIN.search(self.style)
-        if match is None:
-            logger.warning("template %s/%s has no @page margin; its picture is drawn with 18mm",
-                           self.kind, self.id)
-        return match.group(1).strip() if match else "18mm"
+        margin = page_margin(self.style)
+        if margin is None:
+            logger.warning("template %s/%s has no @page margin; its picture is drawn with %s",
+                           self.kind, self.id, NO_PAGE_MARGIN)
+        return margin or NO_PAGE_MARGIN
 
 
 def _rgb(colour: str) -> tuple[int, int, int]:

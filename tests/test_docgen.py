@@ -299,6 +299,32 @@ def test_only_the_markup_survives():
                     '<a>bad</a><a href="https://example.com">good</a>cell</div>')
 
 
+def test_a_page_a_person_changed_keeps_its_header_and_only_the_markup_of_what_their_browser_left():
+    """A made document is changed in the site as its whole page, typed into (`web/src/docview.tsx`), and what
+    comes back is whatever a browser's editing left in it: the header code wrote, a paragraph split by Enter
+    and one emptied, bold from a shortcut, a span carrying the styles of two paragraphs joined, a no-break
+    space typed at a line's end, an attribute and an extension's own tag. Of that the header and the markup
+    are kept and nothing else, as of a model's answer; and a model's answer still cannot write a header."""
+    sent = ('\n<div class="cv-header" spellcheck="true">\n<div class="cv-name">Alex Morgan</div>\n'
+            '<div class="cv-contact"><span>+351 912</span><span><a href="mailto:a@example.com">a@example.com'
+            '</a></span></div>\n</div>\n<hr class="header-rule">\n'
+            '<p class="profile">Project manager&nbsp;</p><p class="profile">who <b>ships</b>'
+            '<span style="font-size: 14px; color: rgb(30, 41, 59);"> on time</span></p>'
+            '<p class="profile"><br></p>'
+            '<grammarly-extension class="x" style="position:absolute"></grammarly-extension>'
+            '<div class="section" contenteditable="true"><ul><li>One<font color="#ff0000"> red</font></li>'
+            "<li><br></li></ul></div>\n")
+
+    assert build.clean(sent, whole=True) == (
+        '<div class="cv-header"><div class="cv-name">Alex Morgan</div><div class="cv-contact">'
+        '<span>+351 912</span><span><a href="mailto:a@example.com">a@example.com</a></span></div></div>'
+        '<hr class="header-rule"><p class="profile">Project manager</p>'
+        '<p class="profile">who <b>ships</b><span> on time</span></p><p class="profile"><br></p>'
+        '<div class="section"><ul><li>One red</li><li><br></li></ul></div>')
+    answer = build.clean(sent)
+    assert "<hr" not in answer and "cv-header" not in answer and "cv-name" not in answer
+
+
 def test_the_white_space_of_the_models_markup_is_not_text():
     """Every look keeps the white space it is given, so that a wrapped line keeps its space for a reader
     that takes a PDF's characters as they are (`templates.EVERY_LOOK`, 2026-11-15). A line break or an

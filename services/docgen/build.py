@@ -306,6 +306,29 @@ def assemble(request: Request, body: str) -> str:
             f"{request.header}\n{body}\n</body>\n</html>\n")
 
 
+# Everything between a page's <body> tags, as `assemble` lays it out.
+_BODY = re.compile(r"(?s)(?<=<body>\n).*(?=\n</body>\n</html>\n\Z)")
+
+
+def _body(page: str) -> re.Match:
+    found = _BODY.search(page)
+    if found is None:
+        raise ValueError("this is not a page assemble() made: it has no body")
+    return found
+
+
+def body_of(page: str) -> str:
+    """The body of a page `assemble` made: its header and what was written under it."""
+    return _body(page).group()
+
+
+def with_body(page: str, body: str) -> str:
+    """A page `assemble` made with another body, and nothing else about it changed: its look, its title and
+    the size it is drawn at stay as they were printed."""
+    found = _body(page)
+    return f"{page[:found.start()]}{body}{page[found.end():]}"
+
+
 @dataclass(frozen=True)
 class Check:
     """What is wrong with a document: its pages, the numbers and names found nowhere in their documents
@@ -425,6 +448,12 @@ _TAGS = frozenset({"p", "div", "span", "ul", "li", "strong", "em", "b", "i", "a"
 _CLASSES = frozenset({"profile", "section", "competencies", "section-title", "entry", "entry-head",
                       "entry-title", "entry-date", "entry-desc", "plain-list", "letter", "closing",
                       "signature"})
+# What code writes above the model's part (`_header`): in a whole page's body, which a person edits and sends
+# back (`clean(whole=True)`), and never in a model's answer.
+_HEADER_TAGS = frozenset({"hr"})
+_HEADER_CLASSES = frozenset({"cv-header", "cv-name", "cv-contact", "header-rule"})
+# Tags with nothing inside them and no end.
+_VOID = frozenset({"br", "hr"})
 _LETTER_OPENS = '<div class="letter">'
 # A letter's body from its opening to the end of the block its signature is in: whole without the tags.
 _BARE_LETTER = re.compile(rf'(?is){re.escape(_LETTER_OPENS)}.*class="signature".*?</div>')
@@ -435,22 +464,24 @@ _ZERO_WIDTH = re.compile("[\u200b-\u200f\u2060-\u2064\ufeff\u202a-\u202e]")
 
 
 class _Clean(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, whole: bool = False) -> None:
         super().__init__(convert_charrefs=True)
         self.out: list[str] = []
         self.skipping = 0
+        self.tags = _TAGS | _HEADER_TAGS if whole else _TAGS
+        self.classes = _CLASSES | _HEADER_CLASSES if whole else _CLASSES
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _DROPPED:
             self.skipping += 1
-        if self.skipping or tag not in _TAGS:
+        if self.skipping or tag not in self.tags:
             return
         if tag == "br":
             self.out.append("<br>")
             return
         kept = ""
         values = dict(attrs)
-        classes = [name for name in (values.get("class") or "").split() if name in _CLASSES]
+        classes = [name for name in (values.get("class") or "").split() if name in self.classes]
         if classes:
             kept += f' class="{" ".join(classes)}"'
         href = (values.get("href") or "").strip()
@@ -462,7 +493,7 @@ class _Clean(HTMLParser):
         if tag in _DROPPED:
             self.skipping = max(0, self.skipping - 1)
             return
-        if not self.skipping and tag in _TAGS and tag != "br":
+        if not self.skipping and tag in self.tags and tag not in _VOID:
             self.out.append(f"</{tag}>")
 
     def handle_data(self, data: str) -> None:
@@ -477,14 +508,15 @@ class _Clean(HTMLParser):
 _SPACES = re.compile(r"\s+")
 # The white space the markup is laid out with, either side of a paragraph's, a box's or a list's tag: none
 # of it is text.
-_AROUND_A_BLOCK = re.compile(r" ?(</?(?:p|div|ul|li|br)\b[^>]*>) ?")
+_AROUND_A_BLOCK = re.compile(r" ?(</?(?:p|div|ul|li|br|hr)\b[^>]*>) ?")
 
 
-def clean(fragment: str) -> str:
+def clean(fragment: str, whole: bool = False) -> str:
     """Only the markup's own tags and class names, links that are links, and the text, with one space
     between words: no style, script, comment or invisible character. Whatever hid text in a document
-    cannot survive this."""
-    parser = _Clean()
+    cannot survive this. `whole`: all of a page's body, with the header code wrote above the model's part,
+    as a person sends it back changed (`run.edit`): what a browser's editing left in it goes the same way."""
+    parser = _Clean(whole)
     parser.feed(fragment)
     parser.close()
     return _AROUND_A_BLOCK.sub(r"\1", "".join(parser.out).strip())

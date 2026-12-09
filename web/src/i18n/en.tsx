@@ -84,7 +84,7 @@ export const en = {
     movedToApplied: "Moved to Applied",
     skipped: "Skipped",
     label: { cv: "CV", cover: "Cover letter" },
-    download: { cv: "Download CV", cover: "Download cover letter" },
+    open: { cv: "Open your CV", cover: "Open your cover letter" },
     make: { cv: "Make my CV", cover: "Make my cover letter" },
     makeAgain: { cv: "Make my CV again", cover: "Make my cover letter again" },
     making: { cv: "Making your CV…", cover: "Making your cover letter…" },
@@ -407,20 +407,21 @@ export const en = {
     // How old a kept document may be and still be shown, in days.
     ages: [["Made any time", null], ["Made over a week ago", 7], ["Made over a month ago", 30],
            ["Made over 3 months ago", 90]] as [string, number | null][],
-    keptHere: "Each one you make is kept here to download again, the newest for each job.",
+    keptHere: "Each one you make is kept here to open, change and download, the newest for each job.",
     storageUsed: "Storage used",
     used: (used: string, of: string, full: boolean) =>
       `${used} of ${of} used${full ? " — full: new ones are not kept until you delete some" : ""}`,
     needMembership: "CVs and cover letters for each job come with a membership.",
     noneYet: (makes: boolean) => `None yet.${makes ? " Tap “Make my CV” under a job, and it is kept here." : ""}`,
-    showAll: (n: number) => `Show your ${n} ${n === 1 ? "document" : "documents"}`,
+    showAll: (n: number) => `Show all ${n}`,
     searchMade: "Search by job or company",
     searchLabel: "Search your documents",
     made: "Made",
     noneMatch: "None of yours match.",
-    madeFor: (label: string, title: string | null, company: string | null) => <><strong>{label}</strong>{" "}
-      for {title ?? "a job no longer listed"}{company ? ` at ${company}` : ""}</>,
-    madeOn: (date: string, kb: number) => ` · Made ${date} · ${kb} KB`,
+    goneJob: "A job no longer listed",
+    // One made document's buttons, each named after it for a screen reader: "Edit CV: Nurse".
+    editDoc: (name: string) => `Edit ${name}`,
+    deleteDoc: (name: string) => `Delete ${name}`,
     download: "Download",
     delete: "Delete",
     deleting: "Deleting…",
@@ -554,6 +555,30 @@ export const en = {
     writtenFrom: (cv: boolean): string => (cv ? "Each CV we make is written from yours."
       : "Your cover letters are written from one you wrote before."),
     making: (kind: Kind, title: ReactNode) => <>Making your {DOC[kind]} for <strong>{title ?? "a job"}</strong>…</>,
+    view: "View",
+  },
+
+  // A made CV or cover letter, opened over the page: seen, changed, saved and downloaded (`docview.tsx`).
+  docview: {
+    edit: "Edit",
+    pages: (n: number) => `${n} ${n === 1 ? "page" : "pages"}`,
+    // On a phone, over the page: the whole page is too small to read there.
+    tapToRead: "Tap the page to read it bigger.",
+    tapForPage: "Tap it again to see the whole page.",
+    bigger: "Shown bigger to type in. Saved, it looks as it did.",
+    // Beside the buttons while it is changed, where there is a keyboard and the whole page.
+    typeHere: "Click on the page and type.",
+    // In the page's margin, where the one before it ends.
+    page: (n: number) => `Page ${n}`,
+    madeBefore: "This one was made before documents could be opened here. Download it, or make it again from its job.",
+    notOpened: "We could not open it. Try again, or make it again from its job.",
+    saveTitle: "Save your changes?",
+    saveBody: (kind: Kind) => `Your ${DOC[kind]} is kept the way you changed it, and that is the one you download.`,
+    dontSave: "Don't save",
+    keepEditing: "Keep editing",
+    saved: (pages: number | null, changed: boolean) =>
+      `Saved.${changed && pages ? ` It is now ${pages} ${pages === 1 ? "page" : "pages"}.` : ""}`,
+    notSaved: "We could not save it. Try again.",
   },
 
   install: {

@@ -85,6 +85,21 @@ export const hu: Messages = {
     "this document is not ready, or was deleted — build it again":
       "Ez a dokumentum még nem készült el vagy törölték. Készítsd el újra.",
     "this document was deleted — make it again": "Ezt a dokumentumot törölték. Készítsd el újra.",
+    "There is nothing left in it. Close it without saving, or make it again.":
+      "Nem maradt benne semmi. Zárd be mentés nélkül vagy készítsd el újra.",
+    "This one was made before documents could be changed here. Make it again from its job, and the new one can be.":
+      "Ez egy régebbi dokumentum, ezért itt nem szerkeszthető. Készítsd el újra az állásánál és az újat már "
+      + "szerkesztheted.",
+    "That adds {} words. One change can add up to {}. Take some out, then save again.":
+      "Ez {} új szó, egy mentésbe viszont legfeljebb {} fér. Vegyél ki belőle és mentsd újra.",
+    "This document is not here any more. Make it again from its job.":
+      "Ez a dokumentum már nincs meg. Készítsd el újra az állásánál.",
+    "This document was made again while you were changing it. Open the new one.":
+      "Ezt a dokumentumot közben újra elkészítetted. Nyisd meg az újat.",
+    "Saving changes is paused for a moment. Try again soon.":
+      "A mentés most szünetel egy kicsit. Próbáld újra hamarosan.",
+    "Your last change is still being saved. Try again in a moment.":
+      "Az előző módosításod mentése még tart. Próbáld újra egy pillanat múlva.",
     "you have had your {} documents for today — the count starts again at midnight":
       "Elfogyott a mai keret ({} dokumentum). Éjfélkor újraindul.",
     "building documents is paused for a moment — try again soon":
@@ -240,7 +255,7 @@ export const hu: Messages = {
     movedToApplied: "Áthelyezve a Jelentkezések közé",
     skipped: "Kihagyva",
     label: { cv: "Önéletrajz", cover: "Motivációs levél" },
-    download: { cv: "Önéletrajz letöltése", cover: "Motivációs levél letöltése" },
+    open: { cv: "Önéletrajz megnyitása", cover: "Motivációs levél megnyitása" },
     make: { cv: "Önéletrajz készítése", cover: "Motivációs levél készítése" },
     makeAgain: { cv: "Önéletrajz újrakészítése", cover: "Motivációs levél újrakészítése" },
     making: { cv: "Önéletrajz készül…", cover: "Motivációs levél készül…" },
@@ -562,21 +577,22 @@ export const hu: Messages = {
     seeInSearch: "Megtekintés a Keresésemben",
     ages: [["Bármikor készült", null], ["Több mint egy hete készült", 7], ["Több mint egy hónapja készült", 30],
            ["Több mint 3 hónapja készült", 90]],
-    keptHere: "Az elkészült dokumentumaidat itt bármikor újra letöltheted. Minden álláshoz a legújabbat őrizzük meg.",
+    keptHere: "Az elkészült dokumentumaidat itt megnyithatod, szerkesztheted és letöltheted. Minden álláshoz a "
+      + "legújabbat őrizzük meg.",
     storageUsed: "Felhasznált tárhely",
     used: (used: string, of: string, full: boolean) =>
       `${used} / ${of} felhasználva${full ? ": megtelt. Új dokumentumot csak törlés után őrzünk meg" : ""}`,
     needMembership: "Önéletrajz és motivációs levél minden álláshoz a tagsággal jár.",
     noneYet: (makes: boolean) => `Még nincs ilyen.${makes
       ? " Kattints az „Önéletrajz készítése” gombra egy állásnál és itt megőrizzük." : ""}`,
-    showAll: (n: number) => `${n} dokumentum megjelenítése`,
+    showAll: (n: number) => `Az összes (${n}) megjelenítése`,
     searchMade: "Keresés állás vagy cég szerint",
     searchLabel: "Keresés a dokumentumaid között",
     made: "Készült",
     noneMatch: "Egyik sem felel meg.",
-    madeFor: (label: string, title: string | null, company: string | null) => <><strong>{label}</strong>{" "}
-      ehhez: {title ?? "már nem szereplő állás"}{company ? ` (${company})` : ""}</>,
-    madeOn: (date: string, kb: number) => ` · Készült: ${date} · ${kb} KB`,
+    goneJob: "Már nem szereplő állás",
+    editDoc: (name: string) => `Szerkesztés: ${name}`,
+    deleteDoc: (name: string) => `Törlés: ${name}`,
     download: "Letöltés",
     delete: "Törlés",
     deleting: "Törlés…",
@@ -720,6 +736,25 @@ export const hu: Messages = {
       : "A motivációs leveleket egy korábbi leveledből írjuk."),
     making: (kind: Kind, title: ReactNode) => <>{kind === "cv" ? "Önéletrajzod" : "Motivációs leveled"} készül
       {title ? <> ehhez: <strong>{title}</strong></> : null}…</>,
+    view: "Megnyitás",
+  },
+
+  docview: {
+    edit: "Szerkesztés",
+    pages: (n: number) => `${n} oldal`,
+    tapToRead: "Kattints az oldalra és nagyobb betűkkel olvashatod.",
+    tapForPage: "Kattints rá újra és a teljes oldalt látod.",
+    bigger: "Szerkesztéshez felnagyítottuk. Mentés után ugyanúgy néz ki, mint eddig.",
+    typeHere: "Kattints az oldalra és írj.",
+    page: (n: number) => `${n}. oldal`,
+    madeBefore: "Ez egy régebbi dokumentum. Itt nem nyitható meg, de letöltheted vagy újra elkészítheted az állásánál.",
+    notOpened: "Nem sikerült megnyitni. Próbáld újra vagy készítsd el újra az állásánál.",
+    saveTitle: "Módosítások mentése",
+    saveBody: () => "A módosított változat kerül a régi helyére és ezt töltheted le.",
+    dontSave: "Elvetés",
+    keepEditing: "Szerkesztés folytatása",
+    saved: (pages: number | null, changed: boolean) => `Mentve.${changed && pages ? ` Most ${pages} oldalas.` : ""}`,
+    notSaved: "Nem sikerült menteni. Próbáld újra.",
   },
 
   install: {

@@ -273,6 +273,14 @@ def _discard() -> None:
         _chrome = None
 
 
+def scaled(html: str, scale: float) -> str:
+    """The page drawn `scale` of its size: what `fitted` prints to take a few spilled lines up, and so the
+    page kept with that PDF (`run._done`), which is what the person sees and edits."""
+    if scale == 1.0:
+        return html
+    return html.replace("</head>", f"<style>body {{ zoom: {scale}; }}</style>\n</head>", 1)
+
+
 def fitted(html: str, *, kind: str = "cv", headings: tuple[str, ...] = ()) -> tuple[bytes, PdfReport]:
     """The page as a PDF, and what an ATS reads of it. A few lines alone on a last page are taken up here,
     by drawing the whole look slightly smaller (`FIT_SCALES`), and not by asking the model to cut them: 8 of
@@ -281,7 +289,7 @@ def fitted(html: str, *, kind: str = "cv", headings: tuple[str, ...] = ()) -> tu
     document = render(html)
     report = inspect_pdf(document, kind=kind, headings=headings)
     for scale in FIT_SCALES if report.spilled else ():
-        smaller = render(html.replace("</head>", f"<style>body {{ zoom: {scale}; }}</style>\n</head>", 1))
+        smaller = render(scaled(html, scale))
         tried = inspect_pdf(smaller, kind=kind, headings=headings)
         if (tried.pages or report.pages) < report.pages:
             return smaller, replace(tried, scale=scale)

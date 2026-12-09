@@ -14,6 +14,333 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-09, late night — Changes to a made document: workers of their own, a ceiling of words and not of saves, storage that counts the page, and the page drawn as its pages
+
+The owner, of the viewer built that evening: "worker down should be avoided at all times ... if docgen worker is
+doing something else in the background that isn't checking for these edits, we should make 2 docgen or something
+or more. 120 changes per person per hour should not be a limit, we should have a character boundary, i would say
+150 words plus is the ceiling of a change ... every document that the user generates is counted as the storage
+for them even after editing ... when editing the document, the users should see the pages just like we do with
+word or google doc". And later: "optimized to work fast and correctly on all devices including android and iphone
+screen sizes".
+
+**What changed**
+
+- **Workers that only save changes.** `python -m services.docgen render` works the `render` lane and nothing else;
+  compose runs it as `render`, two of them (`deploy.replicas: 2`), on the docgen image. The thread that worked
+  that lane inside the document worker is gone, with its restart loop (`__main__.work`, `_renders`): one lane a
+  container, started by one word (`WORK`). Two, and never two `docgen`: that one renews people's AI sign-ins, and
+  two calls on one account can retire each other's login. `deploy.sh` rebuilds `render` and waits for every copy.
+- **A save that no worker takes has an end.** After the lane's expected wait (`EXPECTED_WAIT_MIN["render"]`, 1 min,
+  the same clock that tells an admin) `GET /saved/edits/{id}` gives it up: the page says it was not saved, their
+  text leaves the queue, and they can save again. It sat on "Saving…" with no end before.
+- **No ceiling on how often.** The 120 changes an hour is removed. One change may bring in `words_per_change`
+  words (150, the owner's figure; per account in Admin, in `libs.limits`): words in the new page that the old one
+  did not have, so taking out and moving count for nothing. Over it, the person is told both numbers.
+- **Storage counts what is kept**: a document's `size` is its PDF and its page (`saved.room_of`), when it is made
+  and after every change. A change is never refused for room.
+- **Drawn as its pages** (`docview.tsx`, `pagesOf`): the sheet is as tall as the pages its words take, and where a
+  page ends is marked in both margins with the next page's number. On a laptop Edit sends the keys to the page at
+  once and a line beside the buttons says to click and type. On a small screen it is still laid out wider to type
+  in, its typed-in size never under 16 px on any look.
+
+**Measured**
+
+- A worker that only prints: 463 MB idle (Python 62, the browser 400), about 700 MB after 288 prints with no
+  growth; a print 0.12 s at the median, so one worker saves about 8 changes a second. Ceilings in compose: 1 GB
+  and one CPU each; the always-on total goes to 6.3 GB on the 8 GB machine (7.3 GB while a harvest runs).
+- Page ends against the worker's own print: 195 documents in three looks, one bullet more each. Whether there is a
+  second page: right every time. 7 wrong, all in the first one to three bullets after a third page starts (drawn
+  as two): a part a look never splits moves to the next page whole, and only the printer knows which.
+- Sizes, every step (open, read bigger, change, type, the question, leave): 320, 360, 393, 430, 852x393, 599, 600,
+  768, 1023, 1024, 1366 and 1920 px on Chromium, and iPhone SE, iPhone 15 (upright and turned) and iPad Mini
+  profiles on WebKit, a one-page and a two-page CV each. Nothing off the screen, no button over another, the
+  letters in the page, Save lit. Under 600 px the page is 38% to 52% of its size to look at and 125% to type in;
+  768 px shows it at 85%, 1024 px and up at its printed size.
+- With the CPU four times slower, on a phone's size and a laptop's alike (medians of three runs): a key on the
+  screen in 24 ms (most 44, 45 keys), a new line in 22 ms (most 34), a document open in 0.93 s the first time
+  (its code and fonts arriving) and 0.12 s after.
+
+**Tests**: the word ceiling (one over refused and nothing kept, at it saved, all taken out saved, an account's
+own ceiling, none at all), a change no worker takes given up and saved again, storage counting the page, a change
+that is no document of the day; every queue lane has a container that stays up for it and `deploy.sh` rebuilds
+every container compose builds (relationships); the browser walk on a two-page CV: page ends as many as the
+worker's print has, and keys going to the page on Edit (each seen failing with its behaviour taken out). The
+ceiling, give-up and storage tests name things the last commit does not have, so they could not pass on it.
+
+**Not verified, and why**
+
+- `deploy.replicas`, the new service and `deploy.sh`'s wait were not run: this machine has no Docker. The first
+  deploy is the check: `compose.sh ps render` should show two running.
+- No real phone: WebKit and Chromium at their sizes, with no on-screen keyboard. Whether an iPhone zooms in while
+  typing is the 16 px rule held, not seen.
+
+**Raised (CLAUDE.md §5)**
+
+- `replicas: 2` and the 1 GB ceiling are in `deploy/compose.yml`, as every container's size is. On a 4 GB machine,
+  one.
+- The ceiling is on one save, not on a document's life: three saves can bring in 450 words.
+- `MAX_BODY_CHARS` (100,000) stays, as a bound on what the API takes in, not as the ceiling a person meets.
+- What people change is logged as a count only (`docgen.edited ... words_added=`). Keeping the words themselves
+  for the owner to read is not built: the Privacy, Data use and Terms pages promise today that a person's
+  documents are used for their own documents and that totals, not any one person, are looked at. ROADMAP 67.
+
+## 2026-12-09, night — The CV's summary stronger and sent back less: a wording for each writer read against the live pair and the afternoon's candidates, offered, nothing made live; three mistakes of the checks mended
+
+The owner, to the entry below ("2026-12-09, evening"): "lets optimize the prompts more and make sure we get no
+faults and rarely any sendbacks as well please, its important to nail the summary or intro as best as possible
+because that is something they skim read first and if its not powerful, and strong, and to the point, relevent to
+the job, then they will not care, the recruiters are looking for the most capable individuals in the market and the
+intro has to reflect that, with the points its making, making sure that it flows nicely". Nothing under
+`libs/prompts/` has changed: the yes to a named version is the owner's (`CLAUDE.md` §3a).
+
+**What is offered now.**
+
+| written by | file | version | would replace |
+|---|---|---|---|
+| a GPT model | `scripts/cvlab/variants/gs9.md` | `a31463f597a7` | `libs/prompts/write_cv_gpt.md` (`b5b873b1778a`) |
+| Claude, with a CV written at high effort | `scripts/cvlab/variants/s12.md` | `3191625c927c` | `libs/prompts/write_cv.md` (`621cd4e9984b`) |
+| Claude, if a CV stays at medium effort | `scripts/cvlab/variants/s9.md` | `322eaf913699` | the same |
+
+The afternoon's GPT candidate (gs6) and Claude's alternative (s8) are in `libs/scaffolds/history/` with the four
+drafts of this round, each with its README row. The two files share the profile's rule again but for GPT's own
+sentences.
+
+**Where the faults were.** Every remark three blind readers had made about the afternoon's candidates was read
+first. In the introduction: a rota or a duty joined on after the result ("..., and takes part in the on-call
+rotation one week in six"), which the rule had asked for ("the next thing of theirs ... in the same sentence"); a
+word that points back ("there" in 9 of Sol's 26, which the rule had offered); the thing doing the work ("where a
+webhook relay built in Go retries merchant notifications"); the owner's own, for a Python post, never saying
+Python. Under it: the result spent in the introduction and its job left with duties, because the introduction
+told the result "whole ... and how" and the bullet had nothing left to add. And what was sent back, over all 256
+CVs of the afternoon: 16 first drafts, of which **4 were the checks' own mistakes** and 11 were two bullets that
+start on one verb.
+
+**What the wording changes**, from the afternoon's candidates.
+
+- The plan writes down what the posting asks for first and finds the line as **their strongest answer to it**: the
+  most they run or are left in charge of, the biggest thing they built, the highest level they already work at.
+  The line is said in the posting's terms where they are true of the work.
+- The second sentence is **the proof**: their best result with its figures and a few words of how, and with it
+  the next strongest proof they have (a second result, the scale, people they lead, train or review). Only what
+  is no proof is left out: a duty, a rota, a routine, when they can work.
+- The limit stays on the line (how often, whose absence); what they built is theirs to have built and keeps its
+  scale; no word is put there to point back; no word for their trade or employer twice.
+- The result is the first bullet under its job, told in full; the profile leaves the rest of the how to it.
+- The final check ends on a new item: the first word of every bullet, read down the whole page.
+- GPT's file takes what Claude's already had (two sentences and no third, 70 words, a job before a project of
+  their own, two tools at most).
+
+A made-up developer for a senior post, by Sol, now and offered:
+
+> Python Backend Developer at Fernhill Software House with four and a half years of commercial Python experience.
+> Shortened the time to integrate a new carrier from three weeks to five days on a parcel-tracking platform that
+> processes about 2 million tracking events a day. Reduced p95 shipment search latency from 1.8 s to 240 ms.
+
+> Python Backend Developer with four and a half years in commercial development, building REST APIs for
+> Fernhill's parcel-tracking platform, which handles about 2 million tracking events a day. Brought carrier
+> integration time down from three weeks to five days through a shared adapter interface and cut p95 shipment
+> search latency from 1.8 s to 240 ms by rewriting queries and adding indexes.
+
+**The numbers.** The same 26 pairs a writer as the afternoon (23 in English, read blind), each candidate also
+written for the four with most to say in the look that holds least, and for the ten pairs in another language:
+40 pages a writer. Three fresh readers, each a three-way set (the live wording, the afternoon's candidate, the
+new one), each first checked on the three introductions the owner approved by hand (3 of 3, all three readers).
+
+| | GPT live | GPT gs6 (afternoon) | **GPT gs9** | Claude live | Claude s9 (afternoon), medium | Claude s12, medium | **Claude s12, high** |
+|---|---|---|---|---|---|---|---|
+| ranked above the live wording, of 23 | | 17 | **22** | | 21 and 17 (two reads) | 17 | **21** |
+| ranked first of three | 1 | 6 | **16** | 1 and 0 | 9 and 8 | 13 | **15** |
+| clearly first | 0 | 0 | 12 | 0 | 2 and 3 | 1 | 4 |
+| above the afternoon's candidate, of 23 | | | 17 | | | 14 | 15 |
+| the introduction read as notes, of 23 | 22 | 2 | **0** | 22 | 0 and 1 | 2 | 1 |
+| the introduction as writing, of 10 (the hand-approved: 7.0 to 7.3) | 4.43 | 6.13 | **7.26** | 4.6 | 6.61 and 6.52 | 6.48 | **6.91** |
+| introduction and first job read alone, of 10 (hand: 6.7 to 7.3) | 6.26 | 6.83 | **7.70** | 6.1 to 6.2 | 7.00 and 6.91 | 6.96 | **7.30** |
+| faults a reader counts in an introduction (hand: 2.0 to 2.3) | 2.26 | 1.91 | **1.17** | 2.4 to 2.7 | 1.35 and 1.61 | 1.39 | 1.48 |
+| sentences of it the reader would rewrite | 1.96 | 1.13 | 0.61 | 1.7 to 1.9 | 1.04 and 0.78 | 1.00 | 0.70 |
+| the twelve people nothing was changed for: above live | | | 12 | | 10 and 8 | 9 | 11 |
+| the owner's own pair | second | third | **first, clearly** | second | first, then third | third | **first** |
+| first drafts sent back by production's checks | 1 of 26 | 3 of 26 | **0 of 40** | 2 of 26 | 0 of 26 | 2 of 40 | 0 of 23 |
+| of those, two bullets on one verb | 1 | 2 | 0 | 0 | 0 | 0 | 0 |
+| pages; a figure not theirs; AI-list hits | 1; 0; 0 | 1; 0; 0 | 1; 0; 0 | 1; 0; 0 | 1; 0; 0 | 1; 0; 0 | 1; 0; 0 |
+| ATS, every look (seven checks), of 136; the posting's title, of 17 | 136; 9 | 136; 9 | 136; 9 | 128; 7 | 134; 6 | 136; 5 | 128; 6 |
+| tokens in, out, seconds a CV | 22.9k, 862, 22.9 s | | 24.1k, 941, 34.0 s | 9.6k, 14.6k, 58.8 s | 10.7k, 13.7k, 55.4 s | 11.0k, 13.2k, 63.2 s | 11.0k, 21.8k, 87.6 s |
+| ten CVs in another language: sent back; in the posting's language | 0; 10 | 0; 10 | 0; 10 | 0; 10 | 0; 10 | 1; 10 | not written |
+
+Sol's seconds are a busier hour and not the wording (the last six pages took 38 to 72 s each with Haiku writing
+beside them; tokens out are up 9%).
+
+**What the readers decided, and what they did not.**
+
+- **GPT: gs9**, above the live wording in 22 of 23 and above the afternoon's candidate in 17, nothing sent back
+  in 40 pages, and marked as writing where the owner's own approved introductions are.
+- **Claude: the wording wants the effort.** At medium, s12 is stronger than s9 where it holds (first in 13 to 9)
+  and slips more: under the live wording in 6 of 23 to s9's 2, the owner's own among them. The slips are items of
+  the longer final check left undone: a verb in the wrong form ("Lead the ward's ... audit ... and preceptor 9"),
+  a teacher's move into another field left out, "when the supervisor is not in" dropped from the line. Written
+  again at **high effort** the slips went in eight of eight of the pairs that had them, and s12 was above the live
+  wording in 21 of 23, above s9 in 15 and first on the owner's own pair. It costs 21.8k tokens out and 88 s a CV
+  against 13.2k and 63 s: half as much again of a person's plan and 25 s. A CV is written at medium and a letter
+  at high (`libs.settings.DEFAULT_CLAUDE_EFFORT`, Admin's AI tab): which, is the owner's. If a CV stays at
+  medium, s9 is the Claude wording to take.
+- **"No faults" is not what a strict reader will ever say**: the same three readers counted 2.0 to 2.3 faults in
+  each introduction the owner approved by hand. The candidates are at 1.2 (GPT) and 1.5 (Claude at high), from
+  2.3 and 2.7 live. What all three would still mend in the ones they ranked first, in the same order each time:
+  a second fact joined on with "and", often in another tense ("Reached 112% ... and has trained five new
+  starters"); a result that rises by itself inside the sentence ("where compliance rose from 82% to 94%"); a
+  duty where a thin record has no scale ("moves pallets by forklift"). The first is the shape of the proof
+  sentence and the next thing to work on.
+
+**What got worse, and what did not move.**
+
+- **GPT's wish in a change of field**: 2 of the 10 other-language pairs say the move as a wish or a bridge
+  ("bringing the same focus on accurate records and deadlines to a move into payroll", a Hungarian "szeretném
+  kamatoztatni"); the afternoon's candidate said it plainly ("moving into payroll"). And "Helps keep the shift
+  organised by showing new starters ... where stock goes" for a warehouse worker's "i like when the shift is
+  organised", in every GPT draft of the day.
+- **Claude at medium**: s12 sent back 2 of 40 (a German CV with the example's English headings; a real "what I
+  need from them" in a bullet), and the posting's title is on 5 of 17 pages (live 7).
+- **Not mended**: the introduction's result under its job is still sometimes the introduction's sentence again;
+  one of Haiku's two Hungarian CVs still mixes the first and third person.
+- **The ATS count does not move with s12 at high**: 128 of 136, the eight being one driver's licence dates read
+  as a job's in all eight looks, as under the live wording (ROADMAP item 61); at medium that page happened to
+  pass. With gs9: 264 of 272, the live figure.
+- **Not run**: s9 at high effort; s12 at high in the other languages and for the smallest page; the two reviewers
+  (§3b gates 2 and 9); a native-level read; more than one sample a pair.
+
+**Code.**
+
+- `services/docgen/checks.py`, three mistakes that each cost a person a second call, with a test seen failing on
+  the last commit (`tests/test_docgen.py`): a school year is no length of experience ("five Year 6 cohorts" was
+  read as five years); a length they gave in months is theirs in years ("within a year" for "within twelve
+  months"); the first person is not looked for in the title of a job or a qualification ("studia I stopnia", a
+  Polish first-cycle degree).
+- Found beside it and **not changed**: an "I" that opens the first bullet under a job is not counted where the
+  job's dates end "Present" (`_TITLE_NUMERAL` takes "Present I" for a title and its numeral). Mending it sends
+  back more, so it is the owner's.
+- `scripts/cvlab/looks/cv-fresh.json`: the five people nothing was changed for, as a look of their own.
+- `.claude/skills/prompt-lab/references/cv.md`: round seven, the reader's brief as it was read with (the most
+  capable people, the word that points back, the fact joined on, a count of faults with the one left in the
+  best), and how strict that count is.
+
+**The afternoon's limit.** Haiku's own plan ran out at 15:08, two pages into a screen, after about 165 CVs and
+five readers since the morning; the round waited for 16:00. And Claude Code's temporary volume reached its quota
+(a MongoDB data folder of 2026-11-28 in another project's scratchpad, 3.0 GB of 5.0): the Codex tool would not
+start ("Quota exceeded (os error 122)", which the bench prints as the plan's limit), so the bench ran with its
+temporary files on the home volume.
+
+## 2026-12-09, late evening — A made CV or cover letter opens on the site, is changed there and saved
+
+The owner: "allow users to view and edit cv and cover letters before they download it ... with confirmation before
+saving ... saves without changing or manipulating anything about the document, other than the changes ... on phone
+and laptop and all screens sizes in between"; and of the documents already made: "more visible so they can find the
+actual cv via search or something and its enough to have the name of the job and if its a cv, and downlooad or edit
+symbols". Not committed, not pushed.
+
+**One idea.** The page a PDF is printed from is kept beside it (`BuiltDocument.html`, with `pages`). The site draws
+that page. A change is that page's body sent back and printed again by the Chrome that printed it first, and the
+page and its PDF are written in one update (`libs.documents.saved.edited`) or neither is. Nothing is converted on
+the way, so nothing but what was typed changes: the header, the stylesheet and the size the first print settled on
+are the kept page's own. No AI is asked and no check sends a change back. It is the person's document. No prompt
+and no look was touched (`CLAUDE.md` §3a).
+
+**Server.**
+
+- `services/docgen`: `build` and `run` keep the printed page with the PDF. `run.edit` cleans what a browser sent
+  (`checks.clean(..., whole=True)`), puts it into the kept page (`with_body`) and prints it. The new `render` lane
+  (`libs/db/models/queue.py`, with its two clocks there and in `libs/ops/health.py`) is worked apart from
+  `docgen`, so a change never waits behind a document being written (by a thread that evening; by workers of
+  its own since the same night, the entry above).
+- `services/api/saved_routes.py`: `GET /saved/{id}/page` (the page, its `@page` margin from
+  `libs.templates.page_margin`, how many pages, where its PDF is), `POST /saved/{id}/page` (the body, answered at
+  once), `GET /saved/edits/{id}` (saving, saved, or failed with a reason written for the person). Where a PDF is
+  asked for is one function now, `libs.documents.saved.download_url`; two routes each wrote it out.
+- **Removed: `DELETE /saved/{id}`.** The bin beside one document asks first now, as the button for several did, and
+  both go through `DELETE /saved?ids=`. One way to delete a document, where there were two.
+
+**Site.**
+
+- `web/src/docview.tsx`, a file of its own fetched when a document is first offered (4.9 kB of script, 9.2 kB of
+  styles), and `web/src/opened.tsx`, the one place a document is opened from. The page is drawn in a shadow root as
+  a sheet of A4 and scaled to the width there is: at its printed size where there is room.
+- **On a phone** the sheet is the whole screen. The page is shown whole first. A tap lays it out at the screen's
+  width with its words a quarter bigger, a tap again shows the whole page, and typing is always in the bigger
+  layout. Saved, it is printed as the A4 it was.
+- **Edit** makes the page itself typed in. Only words go in: no bold or italic from the keyboard, what is pasted
+  goes in plain, nothing is dropped in. Save asks first. Close, Escape, Back and Cancel ask too where a change was
+  not kept (Save, Don't save, Keep editing).
+- **Opened from** the notice that a document is ready (its "View", the page read ahead so the tap draws it), a
+  job's card (the button that downloaded opens it now, and the download is inside), Applied, and My documents.
+- **My documents' list** is unfolded: a row says CV or Cover letter and the job, with Edit, Download and Delete as
+  pictures. Five rows and "Show all N"; the search and the age filter show past five, and for as long as one
+  of them is narrowing the list.
+- **The fonts documents are printed in come with the site**: `web/scripts/docfonts.py` writes subsets into
+  `web/src/docfonts/` (40 files, 1.4 MB in the repository; an opened document fetches the two or three its look
+  uses). A screen without Lato or Carlito broke lines where the PDF does not. They are named "Doc <family>" so
+  that only an opened document asks for them: under their own names the look pictures in My documents fetched
+  three. `tests/test_templates.py` fails a look whose first face has no file in a weight documents use, which is
+  how Lato Light was found missing for the default look.
+- The words are in `en.tsx` and `hu.tsx` (the `hungarian` skill; its checker reports 0 errors and 0 warnings), and
+  four server refusals a person reads are in Hungarian's `said`. The phrases for a native reader are in ROADMAP 65.
+
+**Measured.** A save, from the tap to the page printed again and drawn: about 0.36 s in the browser (the worker's
+part 0.15 s by its own log lines, on a one-page CV). Walked at 320, 390, 700, 820 and 1366 px in English: nothing
+off the screen, no console error, and the downloaded PDF says the typed words and nothing else new.
+
+**Four defects found after it was first green**, two by the walk and two by the gates.
+
+- Read bigger on a phone, the page ran 18 px off the right edge: the rule that drops its centring was written for
+  typing only. The walk measures it now (seen failing first: `x 44, width 364` on a 390 px screen).
+- Escape right behind a typed letter closed the document with the change in it and without asking, in 2 turns of
+  8. A key typed inside a shadow root is no event to React (`window.event` is empty there), so "changed" was
+  committed a moment later than the key. It is kept at once now (`flushSync`): 24 turns of 24 asked.
+- (Removed the same night, the entry above.) The worker's second lane is a thread that is started again when it ends on an error (the database gone for a
+  moment while a document is being written ends that lane and not the other, and every save after it would wait
+  with no answer). As first written it would also have spun had the lane ever ended by itself:
+  `test_the_document_worker_keeps_to_itself_before_it_starts_anything` counted 3,857 starts where one was meant.
+  It ends on a plain end now, starts again only on an error, and waits an empty lane's `IDLE_SLEEP_SEC` before it
+  does, not a number of its own. `test_a_change_is_saved_after_the_lane_that_prints_changes_fell_over` is its test.
+- In My documents, with six kept and the list narrowed to the old ones, deleting the one it showed left five: too
+  few for the search to show, and the list still narrowed by it, with nothing to clear it. The search stays while
+  it is narrowing. A gate run caught it when the delete landed before the next tap (`Locator.select_option ...
+  element was detached from the DOM`), and the walk now waits for exactly that order.
+
+**Fail-before**, on the last commit in a separate checkout. The six server tests fail: `{"detail":"Not Found"}`
+three times, `module 'services.docgen.__main__' has no attribute 'work'`, `clean() got an unexpected keyword
+argument 'whole'`, and no `web/src/docfonts/faces.css`. With the new server and the last commit's site the four
+browser tests fail: no "Open your CV" on the card or on Applied, no row to open in My documents, and
+`Locator expected to have count '5'`.
+
+**Gates.** `scripts/gates.sh`: import contracts 2 kept, ruff clean, the schema, the API's contract current, the
+site built, `affected: 95 of 95 test files`, **2092 passed, 5 skipped** (the five Stripe tests that need test
+keys) in 134 s. `no test reaches`: `docs/saas/ROADMAP.md` and a prompt-lab reference that is another session's;
+neither needs one. Two runs before it the same afternoon failed 25 and 4. One in each was real (the worker's loop,
+the list's search). The rest were five-second waits running out while another session's CV bench held this
+machine's load at 13 to 15: the 25 passed alone in 56 s. One of those waits was this change's own: a save printed
+in 8.1 s under that load (0.15 s on a quiet machine), so the walk waits on the save itself, up to 30 s.
+
+**Not verified, and what is a number in the code.**
+
+- A real iPhone and a real Android phone: the keyboard over the page, Safari's zoom into what is typed in, a pinch.
+  The walk is Chromium with a phone's screen. The opened document was walked in English; the suite's Hungarian walk
+  covers the pages it is opened from.
+- A document made before today has no page kept: it opens with a line saying so, and downloads.
+- In the code and not in Admin: 120 changes an hour a person (removed the same night for a ceiling of words in
+  Admin, the entry above), `MAX_BODY_CHARS` (100,000), the `render` lane's claim
+  timeout (2 min) and expected wait (1 min), five rows before "Show all". In the site alone: when a screen counts
+  as small (under three quarters of the page's width), how much bigger its words are read (a quarter), how often a
+  save is asked about (every 0.4 s).
+- The kept page is not counted in a person's storage allowance (about 7,000 characters a document). (It is since
+  the same night, the entry above.)
+- A changed document keeps the `prompt_version` and `model` it was written with, and nothing records that a person
+  changed it: a bench that reads kept documents by wording would read a person's words as the wording's.
+- "Doc " is written in the font script and in the viewer, and read by the test: two writers of one name, with the
+  test failing when the script's changes and nothing failing when the viewer's does.
+- Deploy: the API and the docgen worker go out together. A change taken by the API with no worker on the `render`
+  lane stays on "Saving…" in the site, with no end of its own (given up after the lane's expected wait since the
+  same night, the entry above), and is printed when a worker next runs; the lane's
+  expected wait (1 min) is what tells an admin. The person can close the document meanwhile.
+
 ## 2026-12-09, evening — The CV's introduction as a summary and not notes: two wordings measured against the live pair, offered, neither made live
 
 The owner, of the introductions both live wordings write: "right now its not stitched together nicely so it flows,

@@ -16,6 +16,7 @@ import { keep, peek, useKept } from "../kept";
 import { type Mark, bookmark, bookmarked, mark as record, send, unsent } from "../marks";
 import { POLL_MS } from "../notifications";
 import { PLACES } from "../places";
+import { openDocument } from "../opened";
 import { go } from "../route";
 import { ago, useNow } from "../time";
 import { Banner, Error, Field, useAction } from "../ui";
@@ -60,7 +61,7 @@ export const MORE_PICTURES = {
   filters: SLIDERS,
   make: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13" /></svg>,
   undo: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4.5 9.5 9 5M4.5 9.5H15a4.5 4.5 0 010 9h-3" /></svg>,
-  download: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" /></svg>,
+  page: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20a.5.5 0 01-.5.5H7a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5zM14 3.5v4h4M9.5 12.5h5M9.5 16h5" /></svg>,
   again: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5v4.2h-4.2" /></svg>,
 };
 
@@ -527,8 +528,8 @@ function Focused({ id, card }: { id: number; card: (job: Job) => ReactNode }) {
     <article className="job-card focus">
       <p>{t.card.gone}</p>
       <div className="job-docs">
-        <MakeDocument doc={cv} kind="cv" />
-        <MakeDocument doc={cover} kind="cover" />
+        <MakeDocument doc={cv} kind="cv" title={null} />
+        <MakeDocument doc={cover} kind="cover" title={null} />
       </div>
     </article>
   );
@@ -657,7 +658,7 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
 /** A job's buttons, on its card and opened, on Jobs and on the map alike (owner, 2026-12-07: "the same buttons on
  * the map when we click a job ... as on the job page"): its CV and cover letter, "Apply on …", "I applied" and
  * Skip, and `everything`, all of them as the whole job opened shows them. */
-export function useButtons<J extends Pick<Job, "id" | "url" | "apply_on" | "documents">>(
+export function useButtons<J extends Pick<Job, "id" | "title" | "url" | "apply_on" | "documents">>(
   job: J, onMark: (job: J, kind: Mark, on: boolean) => void) {
   // Held here, so the card and its open view are one build each: made in one, ready in both.
   const cv = useBuild(job.id, "cv");
@@ -670,8 +671,8 @@ export function useButtons<J extends Pick<Job, "id" | "url" | "apply_on" | "docu
   const existing = latest(job.documents);
   const documents = (
     <div className="job-docs">
-      <MakeDocument doc={cv} kind="cv" existing={existing.cv} />
-      <MakeDocument doc={cover} kind="cover" existing={existing.cover} />
+      <MakeDocument doc={cv} kind="cv" title={job.title} existing={existing.cv} />
+      <MakeDocument doc={cover} kind="cover" title={job.title} existing={existing.cover} />
     </div>
   );
   // Nobody applies here: the job opens where it was posted, and they apply there, then say so here (owner,
@@ -714,20 +715,27 @@ export function Gone({ title, done, onUndo }: { title: string; done: Mark; onUnd
 
 /** One document for one job, a small button of its name (owner, 2026-12-05: "without download word ... same with
  * make again symbol ... making a cv or cover in a simply manner"): a plus to make it, the words while it is made,
- * then the download in its colour (the card's edge says the same), with the circling arrow that makes it again
- * joined to it. Each named in full for a screen reader and in its hint. The download straight away for one made
- * before and kept. On Jobs and on Applied alike. */
-export function MakeDocument({ doc, kind, existing }: { doc: Build; kind: "cv" | "cover"; existing?: Made }) {
+ * then the document itself in its colour (the card's edge says the same), opened over the page to be read, changed
+ * and downloaded (owner, 2026-12-09: "view and edit ... before they download it"; `docview.tsx`), with the circling
+ * arrow that makes it again joined to it. Each named in full for a screen reader and in its hint. One made before
+ * and kept opens straight away. On Jobs and on Applied alike. */
+export function MakeDocument({ doc, kind, title, existing }: {
+  doc: Build;
+  kind: "cv" | "cover";
+  /** The job's, which the opened document is named by. */
+  title: string | null;
+  existing?: Made;
+}) {
   const { build, making, start, error } = doc;
   const label = t.card.label[kind];
-  const ready = build?.state === "ready" && build.download_url ? build.download_url : null;
+  const ready = build?.state === "ready" ? build : null;
   if (ready || (!build && existing)) {
     return (
       <span className={`make made ${kind}`}>
-        <a className="button secondary small" href={ready ?? existing!.download_url} download
-           aria-label={t.card.download[kind]} title={t.card.download[kind]}>
-          {MORE_PICTURES.download}{label}
-        </a>
+        <button type="button" className="secondary small open" aria-label={t.card.open[kind]} title={t.card.open[kind]}
+                onClick={() => openDocument({ id: ready?.id ?? existing!.id, kind, title })}>
+          {MORE_PICTURES.page}{label}
+        </button>
         {build?.saved === false ? (
           <span className="small muted">
             {t.card.notKept}{" "}

@@ -1,4 +1,4 @@
-"""A finished CV or cover letter, as a PDF.
+"""A finished CV or cover letter, as a PDF, and the page it was printed from.
 
 Kept for the person (`saved`) while it fits their `document_storage_mb` allowance, until they delete
 it; one for the same job and kind replaces the last. One that did not fit waits only for its download,
@@ -32,8 +32,15 @@ class BuiltDocument(Document):
     mode: str
     filename: str
     content: bytes
+    # What it takes of its owner's storage: `content` and `html` together (`libs.documents.saved.room_of`).
     size: int
     saved: bool
+    # The page `content` was printed from, whole: what the site shows of it and what the person edits
+    # (`services.docgen.run.edit`), which prints `content` again from it. The two are written together and
+    # never apart. None for one made before 2026-12-09, which can be downloaded and nothing more.
+    html: str | None = None
+    # How many pages of A4 the PDF is, said beside it: the page on a screen has no page breaks.
+    pages: int | None = None
     # Whether the PDF passed the ATS check (`services.docgen.pdf`: one column, its text read in order);
     # kept so the outcomes people report can say whether passing it helps them hear back.
     ats_ok: bool | None = None

@@ -11,7 +11,7 @@ from libs.db.models import AtsToken, CorpusJob, QueueJob, User
 from libs.db.models.queue import LANES
 
 # What a lane's oldest waiting job is *expected* to be, in minutes.
-EXPECTED_WAIT_MIN = {"notify": 5, "docgen": 10}
+EXPECTED_WAIT_MIN = {"notify": 5, "docgen": 10, "render": 1}
 
 
 @dataclass

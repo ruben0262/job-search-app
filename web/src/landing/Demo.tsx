@@ -88,9 +88,9 @@ export function Demo({ auto = 0 }: { auto?: number }) {
 
   const slot = (kind: Kind) => made.has(kind) && making !== kind ? (
     <span className={`make made ${kind}`}>
-      {/* Theirs to download once they have an account. */}
-      <a className="button secondary small" href="/signup" aria-label={t.card.download[kind]}>
-        {MORE_PICTURES.download}{t.card.label[kind]}
+      {/* Theirs to open once they have an account. */}
+      <a className="button secondary small open" href="/signup" aria-label={t.card.open[kind]}>
+        {MORE_PICTURES.page}{t.card.label[kind]}
       </a>
       <button type="button" className="secondary small again" disabled={making !== null} onClick={() => make(kind)}
               aria-label={t.card.makeAgain[kind]} title={t.card.makeAgain[kind]}>

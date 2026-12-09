@@ -1640,9 +1640,9 @@ def test_job_cards_carry_none_of_the_description_and_sit_two_to_a_row_on_a_lapto
 
 
 def test_a_made_cv_is_still_there_after_a_refresh_in_applied_and_in_my_documents(site, capsys):
-    """Made once, downloadable again: the card keeps its download and says a CV was made, Applied
-    offers it, and My documents lists it with the room it takes until it is cleared. Making new ones is
-    paused (owner, 2026-11-08), so this one was made before: written straight into the database."""
+    """Made once, there again: the card says a CV was made and opens it, Applied offers it, and My documents
+    lists it with the room it takes until its bin is answered. This one was made before pages were kept
+    (2026-12-09), written straight into the database: opened, it is its download and nothing to change."""
     from libs.db import database, insert, now
     from libs.db.models import BuiltDocument
 
@@ -1666,19 +1666,24 @@ def test_a_made_cv_is_still_there_after_a_refresh_in_applied_and_in_my_documents
         page.reload()
         expect(card()).to_have_class(re.compile(r"\bmade-cv\b"))
         _applying(page, card())
-        expect(card().get_by_role("link", name="Download CV")).to_be_visible()
-        expect(card().get_by_role("link", name="Download cover letter")).to_have_count(0)
+        expect(card().get_by_role("button", name="Open your CV")).to_be_visible()
+        expect(card().get_by_role("button", name="Open your cover letter")).to_have_count(0)
 
         _mark_applied(page, card())
         expect(page.get_by_text(f"Applied: {TITLES[0]}")).to_be_visible()
         page.goto(f"{base}/#/applied")
-        expect(page.get_by_role("link", name="Download CV")).to_be_visible()
+        page.get_by_role("button", name="Open your CV").click()
+        opened = page.locator("dialog.sheet.wide")
+        expect(opened.get_by_role("link", name="Download")).to_have_attribute(
+            "href", "/documents/build/900101/file")
+        expect(opened.get_by_role("button", name="Edit")).to_have_count(0)
+        opened.get_by_role("button", name="Close").click()
 
         page.goto(f"{base}/#/documents")
         expect(page.get_by_text(re.compile(r"MB of 5\.0 MB used"))).to_be_visible()
-        page.get_by_text("Show your 1 document").click()
-        expect(page.get_by_text(f"for {TITLES[0]}")).to_be_visible()
-        page.get_by_role("button", name="Delete this one").click()
+        made = page.locator(".made-list li")
+        expect(made).to_contain_text(TITLES[0])
+        made.get_by_role("button", name=re.compile("^Delete ")).click()
         page.get_by_role("dialog", name="Delete this one?").get_by_role("button", name="Delete").click()
         expect(page.get_by_text("None yet.")).to_be_visible()
         browser.close()
@@ -1688,8 +1693,9 @@ def test_a_cv_being_made_is_said_on_every_page_after_a_refresh_and_on_applied_un
         site, capsys, monkeypatch):
     """Owner, 2026-11-19: a CV being made was seen only on its own button, so a refresh, or its job moving to
     Applied, made it vanish while it was still being written, and people press again. It is said above every
-    page until it is ready, Applied says it too and has the Make buttons Jobs has, and ready, a notice hands
-    it over with what the AI account has left, read then: a ChatGPT plan's limits as a Claude one's are."""
+    page until it is ready, Applied says it too and has the Make buttons Jobs has, and ready, a notice opens
+    it over the page (owner, 2026-12-09: seen before it is downloaded) and says what the AI account has left,
+    read then: a ChatGPT plan's limits as a Claude one's are."""
     import json
 
     from libs.db import database, insert, now
@@ -1743,16 +1749,164 @@ def test_a_cv_being_made_is_said_on_every_page_after_a_refresh_and_on_applied_un
                                            {"$set": {"state": "done", "finished_at": now()}})
 
         expect(making).to_have_count(0)
-        expect(applied.get_by_role("link", name="Download CV")).to_be_visible()
+        expect(applied.get_by_role("button", name="Open your CV")).to_be_visible()
         expect(applied.get_by_role("button", name="Make my CV again")).to_be_enabled()
         notice = page.locator(".toast")
         expect(notice).to_contain_text(f"Your CV for {TITLES[0]} is ready.")
         expect(notice).to_contain_text("ChatGPT 5-hour limit: 37% used")
-        expect(notice.get_by_role("link", name="Download CV")).to_have_attribute(
+        notice.get_by_role("button", name="View").click()
+        opened = page.locator("dialog.sheet.wide")
+        expect(opened.get_by_role("link", name="Download")).to_have_attribute(
             "href", f"/documents/build/{build.id}/file")
+        opened.get_by_role("button", name="Close").click()
         page.goto(f"{base}/#/settings")
         expect(page.locator(".ai-accounts li")).to_contain_text("5-hour limit: 37% used")
         browser.close()
+
+
+# A CV in the markup every look lays out (libs/templates/README.md), and the header code writes above it.
+MADE_HEADER = ('<div class="cv-header">\n<div class="cv-name">Jordan Ellery</div>\n<div class="cv-contact">'
+               '<span>07700 900123</span><span><a href="mailto:jordan@example.com">jordan@example.com</a>'
+               '</span><span>Leeds, UK</span></div>\n</div>\n<hr class="header-rule">')
+MADE_BODY = ('<p class="profile">Backend engineer with eight years building payment systems in Python.</p>\n'
+             '<div class="section"><div class="section-title">Experience</div>\n'
+             '<div class="entry"><div class="entry-head"><div class="entry-title">Senior Backend Engineer, '
+             'Northwind Payments</div><div class="entry-date">2021 to now</div></div>\n'
+             "<ul><li>Led the rebuild of the billing service, cutting failed invoices from 2.1% to 0.3%.</li>"
+             "<li>Designed a ledger API used by six teams, with no double charges since launch.</li></ul>"
+             "</div></div>")
+
+
+def _a_made_cv(db, user_id, job_id: int, *, jobs: int = 1) -> int:
+    """A CV as the worker keeps one, with no AI to write it: its body assembled into a look's page, printed by
+    the worker's own Chrome and kept with the page it was printed from. With so many `jobs` in it: twenty
+    take a second page."""
+    import types
+
+    from libs import templates
+    from libs.db import insert, now
+    from libs.db.models import BuiltDocument
+    from services.docgen import build, pdf
+
+    look = templates.of_kind("cv")[0]
+    request = types.SimpleNamespace(name="Jordan Ellery", kind="cv", look=look, header=MADE_HEADER)
+    job = MADE_BODY[MADE_BODY.index('<div class="entry">'):MADE_BODY.rindex("</div>")]
+    body = MADE_BODY.replace(job, job * jobs)
+    page = build.assemble(request, body)
+    document, report = pdf.fitted(page, kind="cv", headings=build.headings(body))
+    return insert(db, BuiltDocument(id=900_201, user_id=user_id, job_id=job_id, kind="cv", mode="ai",
+                                    filename="cv.pdf", content=document, size=len(document), saved=True,
+                                    html=pdf.scaled(page, report.scale), pages=report.pages,
+                                    created_at=now())).id
+
+
+def _words(document: bytes) -> str:
+    """What a PDF says, with no white space in it: where its lines break is not what it says."""
+    import io
+
+    import pypdf
+
+    pages = pypdf.PdfReader(io.BytesIO(document)).pages
+    return "".join("".join(page.extract_text() for page in pages).split())
+
+
+def test_a_made_cv_is_read_changed_and_saved_in_the_site_on_a_phone_and_on_a_laptop(site, capsys):
+    """Owner, 2026-12-09: "allow users to view and edit cv and cover letters before they download it ... with
+    confirmation before saving ... saves without changing or manipulating anything about the document, other
+    than the changes ... on phone and laptop". On a phone, from My documents: the page its PDF was printed
+    from, all of its width in sight and in the font it is printed in; tapped, big enough to read; typed in,
+    and saved only once that is answered, after which the download is the same CV with the typed word in it
+    and its look as it was. On a laptop, from the job's card, at its printed size and as its pages (owner that
+    evening: "see the pages just like we do with word or google doc"): where the first page ends is marked, as
+    many ends as the worker's own print of it has; Edit sends the keys to the page with nothing clicked first;
+    left with a change nobody kept, it asks, and given up, nothing was changed."""
+    from libs.db import database
+
+    base, email, ids = site
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
+        page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
+        _sign_up(page, base, email, capsys)
+        _onboard(page)
+        db = database()
+        made = _a_made_cv(db, db.users.find_one({"email": email})["_id"], ids[TITLES[0]], jobs=20)
+
+        def kept() -> dict:
+            return db.built_documents.find_one({"_id": made})
+
+        page.goto(f"{base}/#/documents")
+        page.locator(".made-list .made-open").click()
+        _read_and_changed_on_a_phone(page, kept)
+
+        page.set_viewport_size({"width": 1280, "height": 860})
+        page.goto(base)
+        card = page.locator("article.job-card").filter(
+            has=page.get_by_role("button", name=TITLES[0], exact=True))
+        _applying(page, card)
+        card.get_by_role("button", name="Open your CV").click()
+        _left_with_a_change_nobody_kept(page, kept)
+        browser.close()
+
+
+def _read_and_changed_on_a_phone(page, kept) -> None:
+    first = kept()
+    opened = page.locator("dialog.sheet.wide")
+    paper = opened.locator(".doc-paper")
+    name = paper.locator(".cv-name")
+    expect(name).to_have_text("Jordan Ellery")
+    page.wait_for_function(
+        "[...document.fonts].some((face) => face.family.includes('Doc ') && face.status === 'loaded')")
+    whole = paper.bounding_box()
+    assert whole["x"] >= 0 and whole["x"] + whole["width"] <= 390, f"all of its width in sight: {whole}"
+    assert page.evaluate(FAULTS) == NO_FAULTS
+
+    tall = name.bounding_box()["height"]
+    paper.click()
+    expect(opened.locator(".doc-paper.reflow")).to_have_count(1)
+    assert name.bounding_box()["height"] > 2 * tall, "tapped, its words are big enough to read"
+    big = paper.bounding_box()
+    assert big["x"] >= 0 and big["x"] + big["width"] <= 390, f"and none of them off the screen: {big}"
+    assert page.evaluate(FAULTS) == NO_FAULTS
+
+    opened.get_by_role("button", name="Edit").click()
+    paper.locator(".entry-title").first.click()
+    page.keyboard.type("Zq7typed")
+    opened.get_by_role("button", name="Save").click()
+    asked = page.get_by_role("dialog", name="Save your changes?")
+    expect(asked).to_be_visible()
+    assert kept()["html"] == first["html"], "nothing is saved before that is answered"
+    asked.get_by_role("button", name="Save").click()
+    # Printed again by a real browser: a third of a second, and many of them on a machine doing other work.
+    expect(opened.get_by_role("link", name="Download")).to_be_visible(timeout=30_000)
+    expect(paper).to_contain_text("Zq7typed")
+    with page.expect_download() as download:
+        opened.get_by_role("link", name="Download").click()
+    printed = _words(pathlib.Path(download.value.path()).read_bytes())
+    assert printed.replace("Zq7typed", "") == _words(first["content"]), "the same CV, and the word typed in"
+    assert kept()["html"].split("<body>")[0] == first["html"].split("<body>")[0], "its look as it was"
+    opened.get_by_role("button", name="Close").click()
+
+
+def _left_with_a_change_nobody_kept(page, kept) -> None:
+    saved = kept()
+    opened = page.locator("dialog.sheet.wide")
+    paper = opened.locator(".doc-paper")
+    expect(paper.locator(".cv-name")).to_be_visible()
+    # A sheet of A4 is 793.7 px across, which the browser lays out as 794.
+    drawn = paper.evaluate("(sheet) => sheet.getBoundingClientRect().width / sheet.offsetWidth")
+    assert round(drawn, 2) == 1, "at its printed size where there is room"
+    assert saved["pages"] == 2, "the premise: a CV the worker printed on two pages"
+    expect(paper.locator("[part=page-end]")).to_have_count(saved["pages"] - 1)
+    opened.get_by_role("button", name="Edit").click()
+    page.keyboard.type("Never9kept")
+    expect(paper).to_contain_text("Never9kept")
+    page.keyboard.press("Escape")
+    asked = page.get_by_role("dialog", name="Save your changes?")
+    expect(asked).to_be_visible()
+    expect(opened).to_be_visible()
+    asked.get_by_role("button", name="Don't save").click()
+    expect(opened).to_have_count(0)
+    assert kept()["html"] == saved["html"], "given up, nothing was changed"
 
 
 def test_a_person_picks_how_their_cvs_and_letters_look_and_it_stays_picked(site, capsys):
@@ -2706,33 +2860,44 @@ def _how_far_it_got(page) -> None:
 
 
 def _made_documents(page, user_id, job_id: int) -> None:
-    """Two kept, one made 40 days ago: folded until asked for, found by a search, and the old one
-    picked out by its age and deleted while the new one stays."""
+    """Six kept, the CV made 40 days ago: the newest five in sight and the rest asked for (owner,
+    2026-12-09: "more visible so they can find the actual cv via search"), found by a search, the old one
+    picked out by its age and deleted while the new ones stay, and one deleted by its own bin once that is
+    answered."""
     from libs.db import database, insert, now
     from libs.db.models import BuiltDocument
 
-    for number, (kind, age) in enumerate((("cv", 40), ("cover", 0)), start=900_001):
-        insert(database(), BuiltDocument(id=number, user_id=user_id, job_id=job_id, kind=kind, mode="instant",
-                                         filename=f"{kind}.pdf", content=b"%PDF-", size=5, saved=True,
-                                         created_at=now() - timedelta(days=age)))
+    for number, minutes in enumerate((40 * 24 * 60, 5, 4, 3, 2, 1), start=900_001):
+        insert(database(), BuiltDocument(id=number, user_id=user_id, job_id=job_id, mode="instant",
+                                         kind="cover" if minutes < 60 else "cv", filename="made.pdf",
+                                         content=b"%PDF-", size=5, saved=True,
+                                         created_at=now() - timedelta(minutes=minutes)))
+    kept = database().built_documents
     page.reload()
     made = page.locator(".made-list li")
-    expect(made).to_have_count(0)
-    page.get_by_text("Show your 2 documents").click()
-    expect(made).to_have_count(2)
-    expect(made.first).to_contain_text("Made ")
+    expect(made).to_have_count(5)
     page.get_by_label("Search your documents").fill("no such job")
-    expect(page.get_by_text("None of yours match.")).to_be_visible()
+    expect(made).to_have_count(0)
     page.get_by_label("Search your documents").fill(TITLES[0][:7])
-    expect(made).to_have_count(2)
+    expect(made).to_have_count(6)
     page.get_by_label("Made", exact=True).select_option(label="Made over a month ago")
     expect(made).to_have_count(1)
     page.get_by_role("button", name="Delete this one").click()
     page.get_by_role("dialog", name="Delete this one?").get_by_role("button", name="Delete").click()
+    # Five are left, too few for a search of their own: it stays while it is narrowing them, to be cleared.
+    expect(made).to_have_count(0)
     page.get_by_label("Made", exact=True).select_option(label="Made any time")
-    expect(made).to_have_count(1)
-    expect(made.first).to_contain_text("Cover letter")
-    assert database().built_documents.count_documents({"user_id": user_id}) == 1, "the old one went"
+    expect(made).to_have_count(5)
+    assert kept.count_documents({"user_id": user_id, "kind": "cv"}) == 0, "the old one went"
+
+    made.first.get_by_role("button", name=re.compile("^Delete ")).click()
+    asked = page.get_by_role("dialog", name="Delete this one?")
+    asked.get_by_role("button", name="Keep").click()
+    assert kept.count_documents({"user_id": user_id}) == 5, "a bin deletes nothing until it is answered"
+    made.first.get_by_role("button", name=re.compile("^Delete ")).click()
+    asked.get_by_role("button", name="Delete").click()
+    expect(made).to_have_count(4)
+    assert kept.count_documents({"user_id": user_id}) == 4
 
 
 def test_telegram_is_three_steps_with_no_chat_id_and_the_morning_email_is_one_tick(site, capsys,
@@ -3309,12 +3474,13 @@ def _jobs(db, run: str, titles) -> dict[str, int]:
 
 
 def _serve(app, monkeypatch):
-    """Uvicorn and the docgen worker, each on a thread. Returns the address and a way to stop both."""
+    """Uvicorn on a thread, and on another the two workers' lanes in turn: the documents written, and the
+    changes to them printed again. Returns the address and a way to stop both."""
     import uvicorn
 
     from libs.db import database
     from libs.queue.worker import WorkerStats, run_once
-    from services.docgen.__main__ import handle
+    from services.docgen.__main__ import handle, render
 
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -3326,7 +3492,9 @@ def _serve(app, monkeypatch):
 
     def docgen() -> None:
         while not finished.is_set():
-            if not run_once(database(), "docgen", "e2e-docgen", handle, WorkerStats()):
+            ran = [run_once(database(), lane, f"e2e-{lane}", does, WorkerStats())
+                   for lane, does in (("docgen", handle), ("render", render))]
+            if not any(ran):
                 finished.wait(0.2)
 
     threads = [threading.Thread(target=server.run, daemon=True), threading.Thread(target=docgen, daemon=True)]

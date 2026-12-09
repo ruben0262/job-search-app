@@ -11,10 +11,11 @@ import { api, type Schema } from "../api";
 import { count, locale, said, t } from "../i18n";
 import { useKept } from "../kept";
 import { MemberLock } from "../membership";
+import { openDocument } from "../opened";
 import { TemplatePicks } from "../templates";
 import { ago, useNow } from "../time";
 import { toast } from "../toast";
-import { Autosaved, BinIcon, Card, DownloadIcon, Error, Field, Prompt, UploadButton, Words, useAction,
+import { Autosaved, BinIcon, Card, DownloadIcon, EditIcon, Error, Field, Prompt, UploadButton, Words, useAction,
          useAutosave } from "../ui";
 
 type DocumentList = Schema<"DocumentList">;
@@ -96,24 +97,28 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
 
 /** "Made": how old a kept document may be and still be shown, in days. */
 const MADE = t.documents.ages;
+/** How many are in sight before "Show all": the newest, which are the ones looked for. */
+const FIRST = 5;
 
-/** The documents made for jobs and kept: how full the storage is, and the documents themselves, folded
- * until opened (owner, 2026-11-02). A search and an age pick some out, to download or to delete: the
- * old ones go, the newest stay. Any made before stay theirs; new ones are a membership's. */
+/** The documents made for jobs and kept, in sight (owner, 2026-12-09: "it needs to be more visible so they can
+ * find the actual cv via search ... its enough to have the name of the job and if its a cv, and download or edit
+ * symbols"; they were folded away, owner 2026-11-02): each by what it is and its job, opened by a tap to be read
+ * (`docview.tsx`), with a pencil to change it, its download and a bin. The newest few, and with more than that a
+ * search and an age that pick some out, which is also how the old ones are deleted together to make room. Any made
+ * before stay theirs; new ones are a membership's. */
 function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
   const { data: kept, set } = useKept<Schema<"SavedDocuments">>(SAVED);
   const [query, setQuery] = useState("");
   const [older, setOlder] = useState<number | null>(null);
-  const [sure, setSure] = useState(false);
-  const remove = useAction(async (id: number) => {
-    const left = await api.del<Schema<"SavedDocuments">>(`/saved/${id}`);
-    set(() => left);
-  });
-  const removeShown = useAction(async (ids: number[]) => {
+  const [every, setEvery] = useState(false);
+  // The ones a bin was pressed for, one or all that are shown, until it is answered: a delete is not taken back,
+  // and one of these may hold changes typed into it.
+  const [sure, setSure] = useState<number[] | null>(null);
+  const remove = useAction(async (ids: number[]) => {
     const params = new URLSearchParams(ids.map((id) => ["ids", `${id}`]));
     const left = await api.del<Schema<"SavedDocuments">>(`/saved?${params}`);
     set(() => left);
-    setSure(false);
+    setSure(null);
   });
 
   if (!kept) return <p className="muted small">{t.common.loading}</p>;
@@ -123,10 +128,13 @@ function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
   const full = kept.allowance_bytes !== null && share >= 0.95;
   const words = query.trim().toLowerCase();
   const before = older === null ? null : Date.now() - older * 86_400_000;
-  const shown = kept.documents.filter((each) =>
+  const found = kept.documents.filter((each) =>
     (!words || `${each.job_title ?? ""} ${each.company ?? ""}`.toLowerCase().includes(words))
     && (before === null || new Date(each.created_at).getTime() < before));
-  const all = shown.length === kept.documents.length;
+  // Picked out or asked for, all of them; else the newest.
+  const narrowed = words !== "" || before !== null;
+  const whole = every || narrowed;
+  const shown = whole ? found : found.slice(0, FIRST);
   return (
     <>
       <p className="small muted">{t.documents.keptHere}</p>
@@ -144,60 +152,78 @@ function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
       {kept.documents.length === 0 ? (
         <p className="muted">{t.documents.noneYet(makes)}</p>
       ) : (
-        <details className="fold-plain made">
-          <summary>{t.documents.showAll(kept.documents.length)}</summary>
-          <div className="toolbar">
-            <input type="search" placeholder={t.documents.searchMade} aria-label={t.documents.searchLabel}
-                   value={query} onChange={(event) => setQuery(event.target.value)} />
-            <select aria-label={t.documents.made} value={older ?? ""}
-                    onChange={(event) => setOlder(event.target.value ? Number(event.target.value) : null)}>
-              {MADE.map(([label, days]) => <option key={label} value={days ?? ""}>{label}</option>)}
-            </select>
-          </div>
+        <div className="made">
+          {/* Once there are more than are shown, and for as long as it is narrowing: deleted down to a few, the
+              list went on being narrowed by a search that was no longer there to clear. */}
+          {kept.documents.length > FIRST || narrowed ? (
+            <div className="toolbar">
+              <input type="search" placeholder={t.documents.searchMade} aria-label={t.documents.searchLabel}
+                     value={query} onChange={(event) => setQuery(event.target.value)} />
+              <select aria-label={t.documents.made} value={older ?? ""}
+                      onChange={(event) => setOlder(event.target.value ? Number(event.target.value) : null)}>
+                {MADE.map(([label, days]) => <option key={label} value={days ?? ""}>{label}</option>)}
+              </select>
+            </div>
+          ) : null}
           {shown.length === 0 ? <p className="muted small">{t.documents.noneMatch}</p> : (
             <ul className="made-list">
-              {shown.map((each) => (
-                <li key={each.id}>
-                  <span>
-                    {t.documents.madeFor(t.card.label[each.kind === "cv" ? "cv" : "cover"], each.job_title ?? null,
-                                         each.company ?? null)}
-                    <span className="small muted">
-                      {t.documents.madeOn(new Date(each.created_at).toLocaleDateString(locale,
-                        { day: "numeric", month: "short", year: "numeric" }), Math.round(each.size / 1024))}
-                    </span>
-                  </span>
-                  <span className="made-actions">
-                    <a className="button small" href={each.download_url} download>{t.documents.download}</a>
-                    <button type="button" className="secondary small" disabled={remove.busy}
-                            onClick={() => void remove.run(each.id)}>
-                      {t.documents.delete}
+              {shown.map((each) => {
+                const job = each.job_title ?? t.documents.goneJob;
+                const name = `${t.card.label[each.kind]}: ${job}`;
+                const open = (edit: boolean) =>
+                  openDocument({ id: each.id, kind: each.kind, title: each.job_title ?? null, edit });
+                return (
+                  <li key={each.id}>
+                    <button type="button" className="made-open" onClick={() => open(false)}>
+                      <strong>{t.card.label[each.kind]}</strong>
+                      <span>{job}</span>
+                      {each.company ? <span className="small muted">{each.company}</span> : null}
                     </button>
-                  </span>
-                </li>
-              ))}
+                    <span className="file-acts">
+                      <button type="button" className="icon-btn file-act" aria-label={t.documents.editDoc(name)}
+                              title={t.docview.edit} onClick={() => open(true)}>
+                        <EditIcon />
+                      </button>
+                      <a className="icon-btn file-act" href={each.download_url} download
+                         aria-label={t.documents.downloadFile(name)} title={t.documents.download}>
+                        <DownloadIcon />
+                      </a>
+                      <button type="button" className="icon-btn file-act remove"
+                              aria-label={t.documents.deleteDoc(name)} title={t.documents.delete}
+                              onClick={() => setSure([each.id])}>
+                        <BinIcon />
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
-          {shown.length ? (
-            <button type="button" className="secondary small" onClick={() => setSure(true)}>
-              {t.documents.deleteShown(shown.length, all)}
+          {found.length > shown.length ? (
+            <button type="button" className="secondary small" onClick={() => setEvery(true)}>
+              {t.documents.showAll(found.length)}
             </button>
           ) : null}
-        </details>
+          {whole && shown.length ? (
+            <button type="button" className="secondary small" onClick={() => setSure(shown.map((each) => each.id))}>
+              {t.documents.deleteShown(shown.length, shown.length === kept.documents.length)}
+            </button>
+          ) : null}
+        </div>
       )}
       {sure ? (
-        <Prompt title={t.documents.deleteShownTitle(shown.length, all)} onClose={() => setSure(false)}>
+        <Prompt title={t.documents.deleteShownTitle(sure.length, sure.length === kept.documents.length)}
+                onClose={() => setSure(null)}>
           <p className="small muted">{t.documents.goneForGood}</p>
-          <Error>{removeShown.error}</Error>
+          <Error>{remove.error}</Error>
           <div className="row">
-            <button type="button" className="danger" disabled={removeShown.busy}
-                    onClick={() => void removeShown.run(shown.map((each) => each.id))}>
-              {removeShown.busy ? t.documents.deleting : t.documents.delete}
+            <button type="button" className="danger" disabled={remove.busy} onClick={() => void remove.run(sure)}>
+              {remove.busy ? t.documents.deleting : t.documents.delete}
             </button>
-            <button type="button" className="secondary" onClick={() => setSure(false)}>{t.documents.keep}</button>
+            <button type="button" className="secondary" onClick={() => setSure(null)}>{t.documents.keep}</button>
           </div>
         </Prompt>
       ) : null}
-      <Error>{remove.error}</Error>
     </>
   );
 }

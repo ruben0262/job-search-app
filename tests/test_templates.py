@@ -23,6 +23,8 @@ from libs import templates
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DOCKERFILE = ROOT / "deploy" / "docker" / "Dockerfile.docgen"
+# The fonts the site carries for a made document opened in it (`web/scripts/docfonts.py` writes them).
+FACES = ROOT / "web" / "src" / "docfonts"
 CHROME = os.environ.get("CHROME_BIN", "")
 
 
@@ -75,11 +77,35 @@ def test_every_face_a_look_asks_for_first_is_installed_and_checked_in_the_docgen
     fail the build; this makes a face a template names but the image never checks fail here."""
     docker = DOCKERFILE.read_text(encoding="utf-8").casefold()
     for template in templates.CATALOGUE:
-        body = re.search(r"(?s)\bbody\s*{[^}]*font-family:\s*([^;]+);", template.style)
-        assert body, f"{template.id} sets no font for the page"
-        face = body.group(1).split(",")[0].strip().strip("'\"")
+        face = _first_face(template)
         assert f'fc-list | grep -qi "{face.casefold()}"' in docker, (
             f"{template.kind}/{template.id} asks for {face!r}, which the docgen image does not check for")
+
+
+def _first_face(template) -> str:
+    """The font a look asks for first: the one its documents are printed in."""
+    body = re.search(r"(?s)\bbody\s*{[^}]*font-family:\s*([^;]+);", template.style)
+    assert body, f"{template.id} sets no font for the page"
+    return body.group(1).split(",")[0].strip().strip("'\"")
+
+
+def test_every_face_a_look_asks_for_first_comes_with_the_site_in_each_weight_a_document_uses():
+    """A made document is opened in the site as the page it was printed from (`web/src/docview.tsx`), in the
+    fonts the site carries for it. No phone has them, and a look whose font is not among them is drawn in
+    the phone's own without a word: every line breaks somewhere else, and a CV that fits its page looks as
+    if it did not. So every look's font is there under the name the opened page asks for it by ("Doc" before
+    the look's word), regular and bold, each upright and italic as `strong` and `em` make them, and in any
+    heavier weight the look's own stylesheet uses; and every file a face names is there."""
+    css = (FACES / "faces.css").read_text(encoding="utf-8")
+    files = re.findall(r'url\("\./([^"]+)"\)', css)
+    assert files and all((FACES / file).stat().st_size > 1000 for file in files)
+    have = set(re.findall(r'font-family: "Doc ([^"]+)"; font-weight: (\d+); font-style: (\w+);', css))
+    for template in templates.CATALOGUE:
+        face = _first_face(template)
+        asked = {("400", "normal"), ("700", "normal"), ("400", "italic"), ("700", "italic")} | {
+            (weight, "normal") for weight in re.findall(r"font-weight:\s*(\d+)", template.style)}
+        missing = sorted(each for each in asked if (face, *each) not in have)
+        assert not missing, f"{template.kind}/{template.id} is printed in {face!r}: the site has no {missing}"
 
 
 # ── what each look makes ──────────────────────────────────────────────────────────────────────

@@ -17,6 +17,26 @@ from libs.db.models import BuiltDocument, User
 
 logger = logging.getLogger(__name__)
 
+# What a list of documents leaves unread: the PDF and its page, each of which one request asks for by itself.
+NO_FILES = {"content": 0, "html": 0}
+# The longest body of a page an edit may send back. A whole page, stylesheet and all, is about 7,000
+# characters (eight looks measured, 2026-12-09) and its body less: this is over ten times any document made
+# here, and still one print.
+MAX_BODY_CHARS = 100_000
+
+
+def download_url(document_id: int) -> str:
+    """Where a made document's PDF is asked for (`document_routes.build_file`): said by the server wherever
+    it names a document, so the site never writes the address itself."""
+    return f"/documents/build/{document_id}/file"
+
+
+def room_of(pdf: bytes, html: str | None) -> int:
+    """What one kept document takes of its owner's storage: its PDF and the page it is printed from, as
+    both are stored (owner, 2026-12-09: "every document that the user generates is counted as the storage for
+    them even after editing"). One sum, for a document as it is made and as it is changed."""
+    return len(pdf) + len((html or "").encode())
+
 
 def allowance_bytes(user: User) -> int | None:
     """How much this person may keep; None is unlimited."""
@@ -33,7 +53,8 @@ def used_bytes(db: Database, user_id: _uuid.UUID) -> int:
 
 
 def keep(db: Database, *, build_id: int, user_id: _uuid.UUID, job_id: int, kind: str, mode: str,
-         filename: str, pdf: bytes, ats_ok: bool | None = None, prompt_version: str | None = None,
+         filename: str, pdf: bytes, html: str | None = None, pages: int | None = None,
+         ats_ok: bool | None = None, prompt_version: str | None = None,
          model: str | None = None, tokens: int | None = None) -> bool:
     """Store a finished document, kept if it fits, and say whether it was. A newer one for the same job
     and kind replaces the older, so the room it frees counts. When it does not fit, it waits for its
@@ -42,7 +63,8 @@ def keep(db: Database, *, build_id: int, user_id: _uuid.UUID, job_id: int, kind:
         {"user_id": user_id, "job_id": job_id, "kind": kind, "saved": True}, {"size": 1})
     freed = sum(row["size"] for row in replaced)
     allowance = allowance_bytes(get(db, User, user_id))
-    saved = allowance is None or used_bytes(db, user_id) - freed + len(pdf) <= allowance
+    size = room_of(pdf, html)
+    saved = allowance is None or used_bytes(db, user_id) - freed + size <= allowance
     if saved:
         db[BuiltDocument.COLLECTION].delete_many({"user_id": user_id, "job_id": job_id, "kind": kind})
     else:
@@ -51,9 +73,24 @@ def keep(db: Database, *, build_id: int, user_id: _uuid.UUID, job_id: int, kind:
                       "New CVs and cover letters are not being kept. Delete some in My documents to "
                       "make room; until then each one can be downloaded for a short while after it is made.")
     insert(db, BuiltDocument(id=build_id, user_id=user_id, job_id=job_id, kind=kind, mode=mode,
-                             filename=filename, content=pdf, size=len(pdf), saved=saved, ats_ok=ats_ok,
-                             prompt_version=prompt_version, model=model, tokens=tokens))
+                             filename=filename, content=pdf, size=size, saved=saved, html=html,
+                             pages=pages, ats_ok=ats_ok, prompt_version=prompt_version, model=model,
+                             tokens=tokens))
     return saved
+
+
+def edited(db: Database, document_id: int, *, html: str, pdf: bytes, pages: int | None,
+           ats_ok: bool | None) -> bool:
+    """A document its owner changed, in place of what it was: the page and the PDF printed from it in one
+    write, so the two never say different things. False when it has gone meanwhile (deleted, or made
+    again), and nothing is written. What wrote it first (`prompt_version`, `model`) stays: it began there.
+    It takes of their storage what it is now. A change is never refused for room: it is a few words, and
+    what they would be left with is the document they meant to replace."""
+    return db[BuiltDocument.COLLECTION].update_one(
+        {"_id": document_id},
+        {"$set": {"html": html, "content": pdf, "size": room_of(pdf, html), "pages": pages,
+                  "ats_ok": ats_ok}},
+    ).matched_count == 1
 
 
 def purge_unsaved(db: Database, hours: int) -> int:
@@ -67,6 +104,6 @@ def for_jobs(db: Database, user_id: _uuid.UUID, job_ids: list[int]) -> dict[int,
     download again. Without the PDFs themselves."""
     found: dict[int, list[dict]] = {}
     for row in db[BuiltDocument.COLLECTION].find(
-            {"user_id": user_id, "job_id": {"$in": job_ids}}, {"content": 0}, sort=[("created_at", -1)]):
+            {"user_id": user_id, "job_id": {"$in": job_ids}}, NO_FILES, sort=[("created_at", -1)]):
         found.setdefault(row["job_id"], []).append(row)
     return found

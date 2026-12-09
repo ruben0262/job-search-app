@@ -35,6 +35,7 @@ from libs.documents import (
     needs,
     remake,
 )
+from libs.documents.saved import download_url
 from libs.llm import own
 from libs.membership import has
 from libs.obs import audit
@@ -374,5 +375,5 @@ def _status(db: Database, build: QueueJob) -> BuildStatus:
     kept = db[BuiltDocument.COLLECTION].find_one({"_id": build.id}, {"saved": 1, "tokens": 1})
     if kept is None:
         return BuildStatus(**said, state="expired", detail="this document was deleted — make it again")
-    return BuildStatus(**said, state="ready", download_url=f"/documents/build/{build.id}/file",
+    return BuildStatus(**said, state="ready", download_url=download_url(build.id),
                        saved=kept["saved"], tokens=kept.get("tokens"))

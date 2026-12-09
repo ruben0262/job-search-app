@@ -284,6 +284,48 @@ def test_every_image_is_built_for_the_account_that_owns_the_servers_folders():
     assert 'export APP_UID="${APP_UID:-$(stat -c %u "$ROOT")}"' in (DEPLOY / "compose.sh").read_text()
 
 
+def test_every_lane_has_a_container_that_stays_up_to_work_it():
+    """**A relationship.** A lane no container works is a queue that only fills, and nothing raises: a
+    person's change to their CV would sit on "Saving…" (owner, 2026-12-09: "worker down should be avoided at
+    all times"). The document worker's image works the one lane named by the word a container starts it
+    with, `docgen` with none (`services.docgen.__main__.WORK`), so the lane a person waits at the button on
+    is never the container that takes minutes over a document; the notifier's works `notify`."""
+    import yaml
+
+    from libs.db.models import LANES
+    from services.docgen.__main__ import WORK
+
+    services = yaml.safe_load((DEPLOY / "compose.yml").read_text(encoding="utf-8"))["services"]
+    worked: dict[str, str] = {}
+    for name, service in services.items():
+        image = (service.get("build") or {}).get("dockerfile", "")
+        if service.get("restart") != "always":
+            continue
+        if image.endswith("Dockerfile.docgen"):
+            (lane,) = service.get("command") or ["docgen"]
+            assert lane in WORK, f"{name} is started with {lane!r}, which the document worker does not work"
+            worked[lane] = name
+        elif image.endswith("Dockerfile.notifier"):
+            worked["notify"] = name
+
+    assert set(worked) == set(LANES), f"no container stays up to work: {sorted(set(LANES) - set(worked))}"
+
+
+def test_a_deploy_rebuilds_every_container_this_code_runs_in():
+    """`deploy.sh` names the services it rebuilds, because `up -d` skips anything behind a profile: one left
+    off its list goes on running the last commit's code and reports healthy, which the harvester did for
+    hours. So the list is every service compose builds from this repository."""
+    import yaml
+
+    services = yaml.safe_load((DEPLOY / "compose.yml").read_text(encoding="utf-8"))["services"]
+    built = {name for name, service in services.items() if "build" in service}
+    script = (DEPLOY / "deploy.sh").read_text(encoding="utf-8")
+    (listed,) = re.findall(r'^ALL_SERVICES="([^"]+)"', script, re.M)
+
+    assert len(built) >= 8, f"the premise: compose's services are read ({built})"
+    assert built == set(listed.split())
+
+
 def test_a_deploy_lets_the_document_being_written_finish():
     """**A relationship, not two numbers.** Stopped, a container has Docker's ten seconds unless it is given
     more, and a call writing a CV may take `libs.llm.client.TIMEOUT_SEC`: a deploy threw away a draft the

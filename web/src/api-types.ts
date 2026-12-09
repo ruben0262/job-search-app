@@ -2101,8 +2101,10 @@ export interface paths {
         post?: never;
         /**
          * Delete Many
-         * @description Delete the kept documents My documents shows, to make room: the older ones, the ones a search
-         *     found, or all of them. Named one by one, so a call that names none deletes nothing.
+         * @description Delete the kept documents My documents names: one by its bin, or the ones it shows, to make room (the
+         *     older ones, the ones a search found, or all of them). Named one by one, so a call that names none deletes
+         *     nothing. The one way a document is deleted: the route for one alone went as its button came to ask first,
+         *     as the button for several does (2026-12-09).
          */
         delete: operations["delete_many_saved_delete"];
         options?: never;
@@ -2110,21 +2112,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/saved/{document_id}": {
+    "/saved/edits/{edit_id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Edit Status
+         * @description Where one change is: the page asks until it is saved or was not. One no worker has taken in the time
+         *     its lane is given is given up here, so "Saving…" has an end and the person can save again: the same
+         *     clock that tells an admin the lane has stalled (`libs.ops.health`), not one of its own.
+         */
+        get: operations["edit_status_saved_edits__edit_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved/{document_id}/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /**
-         * Delete One
-         * @description Delete one kept document.
+         * Page
+         * @description One of their documents as its page. Scoped to the caller, like everything here.
          */
-        delete: operations["delete_one_saved__document_id__delete"];
+        get: operations["page_saved__document_id__page_get"];
+        put?: never;
+        /**
+         * Change Page
+         * @description Their change to a document they made, to be printed again: answered at once with where it is
+         *     (`edit_status` says when it is saved). Nothing is kept here: the worker cleans what they sent and writes
+         *     the page and its PDF together (`services.docgen.__main__.render`), or neither.
+         */
+        post: operations["change_page_saved__document_id__page_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3225,6 +3255,20 @@ export interface components {
             /** Supported */
             supported: string[];
         };
+        /**
+         * DocumentPage
+         * @description A made document as the site shows it.
+         */
+        DocumentPage: {
+            /** Download Url */
+            download_url: string;
+            /** Html */
+            html: string | null;
+            /** Margin */
+            margin: string;
+            /** Pages */
+            pages: number | null;
+        };
         /** DocumentRow */
         DocumentRow: {
             /** Chars */
@@ -3262,6 +3306,18 @@ export interface components {
             title: string;
             /** Url */
             url: string;
+        };
+        /** EditStatus */
+        EditStatus: {
+            /** Detail */
+            detail?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "saving" | "saved" | "failed";
         };
         /** Feed */
         Feed: {
@@ -4078,6 +4134,11 @@ export interface components {
             offer: number;
             /** Rejected */
             rejected: number;
+        };
+        /** PageEdit */
+        PageEdit: {
+            /** Body */
+            body: string;
         };
         /** PasswordChange */
         PasswordChange: {
@@ -8485,7 +8546,38 @@ export interface operations {
             };
         };
     };
-    delete_one_saved__document_id__delete: {
+    edit_status_saved_edits__edit_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edit_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_saved__document_id__page_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -8502,7 +8594,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SavedDocuments"];
+                    "application/json": components["schemas"]["DocumentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_page_saved__document_id__page_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditStatus"];
                 };
             };
             /** @description Validation Error */

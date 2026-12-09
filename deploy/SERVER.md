@@ -14,6 +14,7 @@ not a reservation; what each one actually uses was measured on 2026-11-03 where 
 |---|---|---|---|---|
 | `api` (site and API) | always | 1 GB | 324 MB: 4 workers, after 240 requests | 2 |
 | `docgen` (CVs, with Chrome) | always | 1.5 GB | 560 MB at its peak over 10 CVs | 2 |
+| `render` (people's changes to their CVs, with Chrome), two of it | always | 1 GB each | 700 MB each after 288 prints, on a laptop (2026-12-09) | 1 each |
 | `notifier` (alerts) | always | 512 MB | | 1 |
 | `oauthbroker` (Claude sign-in) | always | 512 MB | | 1 |
 | `cloudflared` (the tunnel) | always | 256 MB | | |
@@ -21,11 +22,14 @@ not a reservation; what each one actually uses was measured on 2026-11-03 where 
 | `describer` (LinkedIn's job texts) | always | 512 MB | | 1 |
 | `seed-ats` | when the company list changes | 512 MB | | 1 |
 
-The always-on ceilings add up to 4.3 GB, 5.3 GB while a harvest runs. Building the images takes about
-another 1.5 GB for a few minutes (the site's `npm` build, Chrome's packages).
+The always-on ceilings add up to 6.3 GB, 7.3 GB while a harvest runs; the four measured above use about
+2.3 GB between them. Building the images takes about another 1.5 GB for a few minutes (the site's `npm`
+build, Chrome's packages).
 
 **The VM: 4 vCPU, 8 GB RAM, 4 GB swap, 64 GB disk.** That leaves room for a build during a harvest
-without swapping. It runs on 2 vCPU and 4 GB, but then a deploy during a harvest leans on the swap.
+without swapping. On 2 vCPU and 4 GB it ran before the two `render` workers were added (2026-12-09), with
+a deploy during a harvest leaning on the swap; they take about 1.4 GB between them, so on a machine that
+small run one (`replicas: 1` under `render` in `compose.yml`).
 The disk holds about 5 GB of images, a build cache that grows until pruned, the logs, and `archive/`:
 postings retention removes after 30 days, kept on disk for good (about 5 KB each).
 
@@ -206,7 +210,7 @@ sudo deploy/install-units.sh     # the harvest, health and backup timers
   is `logs/seed_ats.log`).
 
 ```bash
-deploy/compose.sh ps                                     # api, docgen, notifier, oauthbroker, describer, cloudflared: running
+deploy/compose.sh ps                                     # api, docgen, render (two), notifier, oauthbroker, describer, cloudflared: running
 curl -s https://mahoraga-new.example.com/health          # {"status":"ok"}
 systemctl list-timers harvester.timer health.timer backup.timer
 ```

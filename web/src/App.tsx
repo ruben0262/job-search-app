@@ -33,6 +33,7 @@ import { useRoute } from "./route";
 import { markSignedIn, markSignedOut, onSessionChanged, wasSignedIn } from "./session";
 import { readLimitsAhead } from "./aiaccounts";
 import { TEMPLATES } from "./templates";
+import { OpenDocument } from "./opened";
 import { Toasts } from "./toast";
 import { Brand } from "./wheel";
 
@@ -282,6 +283,7 @@ export function App() {
       </div>
       <Toasts />
       <AskForMissing />
+      <OpenDocument />
       <InstallSheet asked={asked} />
     </>
   );

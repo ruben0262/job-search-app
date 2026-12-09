@@ -403,7 +403,7 @@ def test_a_full_storage_keeps_nothing_new_but_it_still_downloads_and_the_person_
     assert _status(api, cover["id"])["state"] == "expired", "not kept, so gone after its hour"
     assert api.http.get(cv["download_url"]).status_code == 200, "kept, so still there"
 
-    api.http.delete(f"/saved/{cv['id']}")
+    api.http.delete("/saved", params={"ids": [cv["id"]]})
     assert _make(api, kind="cover")["saved"] is True, "deleting one made room"
 
 
@@ -441,7 +441,6 @@ def test_a_kept_document_is_its_owners_alone(ready):
     api.http.cookies.set("access_token", access_cookie(api.db, stranger.id), path="/")
 
     assert api.http.get(made["download_url"]).status_code == 404
-    assert api.http.delete(f"/saved/{made['id']}").status_code == 404
     api.http.delete("/saved", params={"ids": [made["id"]]})
     assert api.http.get("/saved").json()["documents"] == []
     api.http.cookies.set("access_token", access_cookie(api.db, api.user.id), path="/")
@@ -730,3 +729,234 @@ def test_an_account_with_only_its_uploads_has_its_cv_written_from_them(api, monk
     assert "You are writing a CV" in prompt
     assert "Built the billing service in Python and Postgres" in prompt
     assert "Backend engineer. Python, Postgres, on-call." in prompt
+
+
+# ── seen and changed on the site ──────────────────────────────────────────────────────────────
+#
+# Owner, 2026-12-09: "allow users to view and edit cv and cover letters before they download it ... saves
+# without changing or manipulating anything about the document, other than the changes". The page a PDF was
+# printed from is kept beside it; the site shows it, takes it back changed, and the worker prints it again.
+
+def _page(api, document_id: int) -> dict:
+    answer = api.http.get(f"/saved/{document_id}/page")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def _body(html: str) -> str:
+    """Everything inside the page's <body>: what a browser holds of it, and sends back changed."""
+    return html[html.index("<body>") + len("<body>"):html.index("</body>")]
+
+
+def _parts(body: str) -> list[str]:
+    """A body as its tags and its words, in order, whatever white space lies between two tags."""
+    import re
+    return [part.strip() for part in re.findall(r"<[^>]+>|[^<]+", body) if part.strip()]
+
+
+def _printing(api, monkeypatch) -> None:
+    """Chrome handing back a PDF that says which page it printed: the n-th it was handed."""
+    def printed(html: str) -> bytes:
+        api.rendered.append(html)
+        return f"%PDF-1.4 print {len(api.rendered)}".encode()
+
+    monkeypatch.setattr("services.docgen.run.pdf.render", printed)
+
+
+def _change(api, document_id: int, body: str):
+    return api.http.post(f"/saved/{document_id}/page", json={"body": body})
+
+
+def _print_changes(api) -> bool:
+    """One step of the worker's `render` lane, which prints a person's change."""
+    from libs.queue.worker import WorkerStats, run_once
+    from services.docgen.__main__ import render
+
+    return run_once(api.db, "render", "test-render", render, WorkerStats())
+
+
+def test_a_made_document_is_kept_with_the_page_it_was_printed_from_for_its_owner_alone(ready):
+    from libs import templates
+    from libs.db import insert
+    from libs.db.models import BuiltDocument, User
+    from tests.conftest import access_cookie
+
+    api = ready
+    made = _make(api)
+
+    page = _page(api, made["id"])
+    assert page["html"] == api.rendered[-1], "the page shown is the page Chrome printed"
+    assert "Built billing" in page["html"] and "Alice Example" in page["html"]
+    assert page["pages"] == 1
+    assert page["margin"] == templates.chosen(api.user, "cv").page_margin, "its own page's margins"
+    assert "html" not in api.http.get("/saved").json()["documents"][0], "a list carries no pages"
+
+    # One made before pages were kept: it is there, and has no page.
+    insert(api.db, BuiltDocument(id=900_001, user_id=api.user.id, job_id=api.job.id, kind="cover", mode="ai",
+                                 filename="cover.pdf", content=b"%PDF-1.4 old", size=12, saved=True))
+    assert _page(api, 900_001)["html"] is None
+    assert _change(api, 900_001, "<p>Mine now</p>").status_code == 409
+
+    stranger = insert(api.db, User(email=f"{uuid.uuid4()}@example.com", password_hash="x",
+                                   subscription_status="active", status="active"))
+    api.http.cookies.set("access_token", access_cookie(api.db, stranger.id), path="/")
+    assert api.http.get(f"/saved/{made['id']}/page").status_code == 404
+    assert _change(api, made["id"], "<p>Mine now</p>").status_code == 404
+    assert api.db.jobs.count_documents({"lane": "render"}) == 0, "nothing was queued for either refusal"
+
+
+def test_a_change_is_printed_again_from_the_same_page_and_only_its_words_change(ready, monkeypatch):
+    """The whole of the feature: what they typed is in the PDF they download, everything they did not touch
+    is as it was (the look, the header, every tag and word), and what a browser or a pasted page left in it
+    (a script, a style, a handler) reaches nobody."""
+    api = ready
+    _printing(api, monkeypatch)
+    made = _make(api)
+    before = _page(api, made["id"])["html"]
+    body = _body(before)
+    assert "mailto:alice@example.com" in body, "the premise: a header with a link, to be kept"
+
+    typed = body.replace("Built billing", "Built the billing service")
+    sent = typed + '<script>alert(1)</script><p onclick="x()" style="color:red">Open to relocating</p>'
+    asked = _change(api, made["id"], sent)
+    assert (asked.status_code, asked.json()["state"]) == (202, "saving")
+    edit = asked.json()["id"]
+    assert api.http.get(f"/saved/edits/{edit}").json()["state"] == "saving"
+    assert _page(api, made["id"])["html"] == before, "nothing changes until it is printed"
+
+    assert _print_changes(api)
+
+    assert api.http.get(f"/saved/edits/{edit}").json() == {"id": edit, "state": "saved", "detail": None}
+    after = _page(api, made["id"])["html"]
+    assert after == api.rendered[-1], "the page kept is the page printed"
+    assert after[:after.index("<body>")] == before[:before.index("<body>")], "the look is untouched"
+    assert _parts(_body(after)) == [*_parts(typed), "<p>", "Open to relocating", "</p>"]
+    downloaded = api.http.get(made["download_url"])
+    assert downloaded.content == f"%PDF-1.4 print {len(api.rendered)}".encode(), "the PDF of that page"
+    # What it takes of their storage is what is kept of it now: the PDF and its page (owner, 2026-12-09:
+    # "every document that the user generates is counted as the storage for them even after editing").
+    kept = api.http.get("/saved").json()
+    assert kept["documents"][0]["size"] == kept["used_bytes"] == len(downloaded.content) + len(after.encode())
+    assert "body" not in api.db.jobs.find_one({"_id": edit})["payload"], "their text leaves the queue"
+
+    # Saved again as it stands, it is the same page: a save changes nothing they did not.
+    _change(api, made["id"], _body(after))
+    assert _print_changes(api)
+    assert _page(api, made["id"])["html"] == after
+
+
+def test_a_change_that_cannot_be_saved_leaves_the_document_as_it_was_and_says_so(ready, monkeypatch):
+    """Nothing left of it, or a browser that will not print: the page and its PDF stay the pair they were,
+    and the person is told, at once and not after the queue's minute."""
+    from services.docgen import pdf
+
+    api = ready
+    _printing(api, monkeypatch)
+    made = _make(api)
+    before, file = _page(api, made["id"])["html"], api.http.get(made["download_url"]).content
+
+    emptied = _change(api, made["id"], "<p> </p><ul><li></li></ul>").json()["id"]
+    assert _print_changes(api)
+    status = api.http.get(f"/saved/edits/{emptied}").json()
+    assert status["state"] == "failed" and "nothing left" in status["detail"].lower()
+
+    def broken(html):
+        raise pdf.CompileFailed("chrome exited mid-document")
+
+    monkeypatch.setattr("services.docgen.run.pdf.render", broken)
+    unprinted = _change(api, made["id"], _body(before).replace("Built billing", "Built it all")).json()["id"]
+    assert _print_changes(api)
+    assert api.http.get(f"/saved/edits/{unprinted}").json()["state"] == "failed"
+    assert api.db.jobs.find_one({"_id": unprinted})["state"] == "dead", "not tried again a minute later"
+
+    assert _page(api, made["id"])["html"] == before
+    assert api.http.get(made["download_url"]).content == file
+
+
+def _distinct(count: int) -> str:
+    """So many words, none of them in any document made here."""
+    return " ".join(f"zq{number}" for number in range(count))
+
+
+def test_a_change_brings_in_no_more_words_than_the_account_may_and_takes_out_any_number(ready, monkeypatch):
+    """Owner, 2026-12-09: "120 changes per person per hour should not be a limit ... 150 words plus is the
+    ceiling of a change, not more otherwise its out of proportions". One word over is refused, said with both
+    numbers, and the document stays as it was; at the ceiling it is saved; words taken out are saved however
+    many; and the ceiling is the account's own, which an operator changes (`words_per_change`)."""
+    from libs.limits import limit_default, set_limit
+
+    api = ready
+    _printing(api, monkeypatch)
+    made = _make(api)
+    before = _page(api, made["id"])["html"]
+    most = limit_default("words_per_change")
+
+    def changed(body: str) -> dict:
+        edit = _change(api, made["id"], body).json()["id"]
+        assert _print_changes(api)
+        return api.http.get(f"/saved/edits/{edit}").json()
+
+    over = changed(f"{_body(before)}<p>{_distinct(most + 1)}</p>")
+    assert over["state"] == "failed"
+    assert f"{most + 1} words" in over["detail"] and f"up to {most}" in over["detail"]
+    assert _page(api, made["id"])["html"] == before, "refused, nothing of it was kept"
+
+    assert changed(f"{_body(before)}<p>{_distinct(most)}</p>")["state"] == "saved"
+    assert changed(_body(before))["state"] == "saved", "all of them taken out again"
+    assert "zq0" not in _page(api, made["id"])["html"]
+
+    set_limit(api.db, api.user.id, "words_per_change", most + 1)
+    assert changed(f"{_body(before)}<p>{_distinct(most + 1)}</p>")["state"] == "saved"
+    # And an account an operator gave no ceiling has none: not the default again (`resolve(...) or DEFAULT`).
+    set_limit(api.db, api.user.id, "words_per_change", None)
+    assert changed(f"{_body(before)}<p>{_distinct(most * 4)}</p>")["state"] == "saved"
+
+
+def test_a_change_no_worker_takes_is_given_up_so_saving_has_an_end_and_can_be_done_again(ready, monkeypatch):
+    """With no worker on the lane, "Saving…" had no end, and saving again was refused as still being saved
+    for as long as the first one waited. Once it has waited what its lane is given (the same time after
+    which an admin is told the lane has stalled, `libs.ops.health`), the page is told it was not saved, their
+    text leaves the queue, and the next save is taken and kept."""
+    from datetime import timedelta
+
+    from libs.db import now
+    from libs.ops.health import EXPECTED_WAIT_MIN
+
+    api = ready
+    _printing(api, monkeypatch)
+    made = _make(api)
+    body = _body(_page(api, made["id"])["html"]).replace("Built billing", "Built the billing service")
+
+    edit = _change(api, made["id"], body).json()["id"]
+    assert api.http.get(f"/saved/edits/{edit}").json()["state"] == "saving"
+    assert _change(api, made["id"], body).status_code == 409, "one change to a document at a time"
+
+    # Its wait is passed, not waited for.
+    api.db.jobs.update_one({"_id": edit}, {"$set": {
+        "created_at": now() - timedelta(minutes=EXPECTED_WAIT_MIN["render"], seconds=1)}})
+    assert api.http.get(f"/saved/edits/{edit}").json()["state"] == "failed"
+    assert "body" not in api.db.jobs.find_one({"_id": edit})["payload"], "their text leaves the queue"
+    assert not _print_changes(api), "and no worker that comes back prints what they were told was not saved"
+
+    again = _change(api, made["id"], body)
+    assert again.status_code == 202
+    assert _print_changes(api)
+    assert api.http.get(f"/saved/edits/{again.json()['id']}").json()["state"] == "saved"
+    assert "Built the billing service" in _page(api, made["id"])["html"]
+
+
+def test_a_change_is_not_a_document_being_made_and_not_one_of_the_days(ready, monkeypatch):
+    """It is asked for on the queue as a document is, and is neither: the page that lists what is being
+    made does not show it, and it takes nothing of the day's documents."""
+    from libs.limits import set_limit
+
+    api = ready
+    _printing(api, monkeypatch)
+    made = _make(api)
+    set_limit(api.db, api.user.id, "cv_builds_per_day", 2)
+
+    _change(api, made["id"], _body(_page(api, made["id"])["html"]).replace("Built billing", "Built it"))
+    assert api.http.get("/documents/builds").json() == []
+    assert _print_changes(api)
+    # The second of the two allowed today: the change was not it.
+    assert _ask(api, kind="cover").status_code == 202

@@ -1,8 +1,8 @@
-/** A CV or cover letter for one job: ask for it, show it being made, hand over the download.
+/** A CV or cover letter for one job: ask for it, show it being made, hand it over to be seen.
  *
  * The only place that knows the calls: `POST /documents/build` starts one, `GET /documents/build/{id}`
- * says where it is, `GET /documents/builds` lists the ones still being made, and a ready one's
- * `download_url` is the PDF. Every button asks here.
+ * says where it is, and `GET /documents/builds` lists the ones still being made. A ready one is opened over the
+ * page (`opened.tsx`), where it is read, changed and downloaded. Every button asks here.
  * The buttons show for everyone (owner, 2026-11-10). Pressed without what a document needs (`libs.documents.needs`),
  * a sheet asks for it there and then, their AI account first and then the CV or cover letter it is written from,
  * and the document is begun once it is in (2026-12-04: a toast sent them to Settings for the account and setting
@@ -20,6 +20,7 @@ import { AiAccounts, InUse } from "./aiaccounts";
 import { ApiError, api, type Schema } from "./api";
 import { said, t } from "./i18n";
 import { notificationsChanged } from "./notifications";
+import { ahead, openDocument } from "./opened";
 import { Files, useDocuments } from "./pages/DocumentsPage";
 import { toast } from "./toast";
 import { Sheet } from "./ui";
@@ -87,9 +88,11 @@ document.addEventListener("visibilitychange", poll);
 function finished(build: Build): void {
   // Refused, or kept with no room for it: the server says so in the bell as well.
   if (build.state === "failed" || build.saved === false) notificationsChanged();
-  if (build.state === "ready" && build.download_url) {
+  if (build.state === "ready") {
+    ahead(build.id);
     toast({ text: <>{t.build.ready(build.kind, build.title)}<InUse tokens={build.tokens} /></>,
-            links: [{ href: build.download_url, label: t.card.download[build.kind], download: true }] });
+            links: [{ label: t.build.view,
+                      act: () => openDocument({ id: build.id, kind: build.kind, title: build.title ?? null }) }] });
   } else {
     toast({ text: `${t.build.failed(build.kind, build.title)} ${build.detail ? said(build.detail) : `${t.common.tryAgain}.`}` });
   }

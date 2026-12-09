@@ -29,7 +29,7 @@ COMPOSE="deploy/compose.sh"
 # so it was left out of this list — and every full deploy then rebuilt eight services and silently
 # left the one that does the collecting on old code. It ran for hours without `fetched_at` after the
 # column shipped, reporting healthy cycles the whole time.
-ALL_SERVICES="api oauthbroker notifier docgen harvester describer seed-ats"
+ALL_SERVICES="api oauthbroker notifier docgen render harvester describer seed-ats"
 
 # The one-shots. They exit when their work is done, so "is it running" and `exec` are the wrong
 # questions — verification runs a fresh container instead.
@@ -129,7 +129,9 @@ for service in $SERVICES; do
     continue
   fi
 
-  state=$($COMPOSE ps "$service" --format '{{.State}}' 2>/dev/null | head -1)
+  # Every container of it, not the first: `render` has more than one, and one of them restarting over and
+  # over is not "running".
+  state=$($COMPOSE ps "$service" --format '{{.State}}' 2>/dev/null | sort -u | paste -sd, -)
   if [ "$state" != "running" ]; then
     printf '  %-12s \033[31mnot running (%s)\033[0m\n' "$service" "${state:-absent}"
     $COMPOSE logs --tail 12 "$service" 2>&1 | sed 's/^/      /'

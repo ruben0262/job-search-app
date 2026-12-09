@@ -4294,6 +4294,16 @@ work, or opening and closing sessions faster, would help):
       Greenhouse, Workday és Ashby. Mi egyenesen onnan hozzuk az állásokat, még mielőtt a LinkedIn kitenné őket,
       így elsőként jelentkezhetsz." (the names with no article, since code cannot pick "a" or "az" for a name the
       server gives).
+    - **A made document opened on the site, in Hungarian** (2026-12-09), for the native reader: the question
+      before a save, "Módosítások mentése", and its answers "Mentés", "Elvetés" and "Szerkesztés folytatása";
+      the phone's three hints, "Kattints az oldalra és nagyobb betűkkel olvashatod.", "Kattints rá újra és a
+      teljes oldalt látod." and "Szerkesztéshez felnagyítottuk. Mentés után ugyanúgy néz ki, mint eddig."; "Már
+      nem szereplő állás" where a document's job has gone; "Az összes (N) megjelenítése"; and the four
+      refusals of a save in `said` (nothing left in it, made before pages were kept, paused, the last one still
+      being saved). Added that night: "Kattints az oldalra és írj." beside the buttons, "N. oldal" where a page
+      ends, and three more refusals: "Ez {} új szó, egy mentésbe viszont legfeljebb {} fér. Vegyél ki belőle és
+      mentsd újra.", "Ez a dokumentum már nincs meg. Készítsd el újra az állásánál." and "Ezt a dokumentumot
+      közben újra elkészítetted. Nyisd meg az újat."
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
@@ -4314,38 +4324,67 @@ work, or opening and closing sessions faster, would help):
       "Bécs"); the server's messages `said` does not list, which show as the server wrote them.
 66. **The CV's introduction as a summary, not notes** (owner, 2026-12-09: "its just 3 random bullet points or facts
     about the user ... it should be an actual high quality, professional, strong summary about the user for the job
-    they are applying for ... The rest of the cv is fine, its only the summary").
-    **Measured 2026-12-09, round six, and offered; nothing live** (CHANGELOG): `scripts/cvlab/variants/s9.md`
-    (`322eaf913699`) for Claude and `gs6.md` (`6f82a6f675b3`) for GPT. A line in the first sentence (the one thing
-    about their work the job turns on) and one full sentence behind it. Read blind beside the live wording by fresh
-    readers: above it in 19 of 23 pairs on Haiku and 18 of 23 on Sol, the owner's own pair first on both; the
-    introduction read as notes in 1 of 23 on each (live: 21 and 22). One page, nothing invented, ATS 270 of 272.
+    they are applying for"; then, the same day: "optimize the prompts more and make sure we get no faults and rarely
+    any sendbacks ... powerful, and strong, and to the point, relevent to the job ... the most capable individuals").
+    **Measured 2026-12-09, rounds six and seven, and offered; nothing live** (CHANGELOG, two entries):
+    `scripts/cvlab/variants/gs9.md` (`a31463f597a7`) for GPT, and for Claude `s12.md` (`3191625c927c`) with a CV
+    written at high effort, or `s9.md` (`322eaf913699`) at medium. A line in the first sentence (their strongest
+    answer to what the posting asks first) and one full sentence of proof behind it. Read blind in sets of three by
+    fresh readers: gs9 above the live GPT wording in 22 of 23 pairs; s12 at high effort above the live Claude
+    wording in 21 of 23; the owner's own pair first on both; the introduction read as notes in 0 and 1 of 23 (live
+    22 and 22). gs9 sent back 0 of 40 pages; s12 0 of 23 at high.
     For the owner:
-    - **A yes or a no to s9 and to gs6, each by name** (`CLAUDE.md` §3a). `s8.md` (`5bf637d4a0c9`) is the other
-      Claude wording: s9 with "two or three sentences", fuller second sentences, notes in 5 of 23, and below the
-      live wording on the owner's own pair.
-    - **On a yes**: the live files copied to `libs/scaffolds/history/` as `write_cv.2026-12-09.pre-s9.md` and
-      `write_cv_gpt.2026-12-09.pre-gs6.md`, the chosen drafts copied in byte for byte, `ATS_MEASURED` stamped with
-      the new pair (270 of 272 as counted here, from `cv-ats-s9-haiku` and `cv-ats-gs6-sol`), the tests that look
-      for a phrase in a rendered prompt read first, the gates, one commit, no push.
-    - **A check reads "five Year 6 cohorts" as five years** (`checks._YEARS_SAID`) and sends a teacher's CV back
-      for a length "their documents do not" give; "Prepared five cohorts for KS2 SATs" is her own line. Twice in
-      this round, each a second call on a person's plan. A digit after "Year" is a school year: a small fix with
-      a test, not done, it is a production check. Beside it: "within a year" for their "within twelve months" is
-      sent back as well, which is the rule as written.
-    - **GPT's gs6 sent back 3 of 26 first drafts** (the live GPT wording 1): two for bullets on one verb, one for
-      the check above. The draft before it had none in 26, so it may be chance; it is one look, and it is said.
-    - **GPT's file does not have s9's last three sentences** (two sentences and no third, "a job before a project of
-      their own" in the plan, two tools at most). Sol wrote two sentences in 21 of 23 without them. Adding them is
-      26 pages and one reader on the ChatGPT plan.
-    - **Not mended, the readers' own list**: an unrelated fact joined to the end of the second sentence with "and",
-      "there" pointing back at the employer (both about a third of Sol's), the introduction's result not backed
-      under its job or said again there (item 61's, still), a German CV by Haiku with one fact shifted (her score
-      given to the team), one of Haiku's two Hungarian CVs in the third person, the posting's title on 15 of 34
-      pages (16).
+    - **A yes or a no, by name**: gs9 for GPT; for Claude s12 with CVs at high effort, or s9 at medium
+      (`CLAUDE.md` §3a).
+    - **A CV's effort** (`libs.settings.DEFAULT_CLAUDE_EFFORT["cv"]` is medium; Admin's AI tab has the control). s12
+      at medium is not better than s9: it reads stronger where it holds and slips more (under the live wording
+      in 6 of 23 to 2). At high the slips went: 21.8k tokens out and 88 s a CV against 13.2k and 63 s. With a
+      yes to s12 the default goes to high in the same commit, or the owner sets it in Admin.
+    - **On a yes**: the live files copied to `libs/scaffolds/history/` (`write_cv.2026-12-09.pre-s12.md` or
+      `.pre-s9.md`, `write_cv_gpt.2026-12-09.pre-gs9.md`), the chosen drafts copied in byte for byte,
+      `ATS_MEASURED` stamped with the new pair (264 of 272 with s12 at high and gs9, the eight being the driver's
+      licence dates of item 61, as now; 270 with s9 at medium),
+      the tests that look for a phrase in a rendered prompt read first, the gates, one commit, no push.
+    - **Done beside it, in code** (`services/docgen/checks.py`, with a test): three mistakes of the checks that
+      each cost a person a second call are mended: "five Year 6 cohorts" read as five years, "within a year"
+      refused for their "within twelve months", and "studia I stopnia" read as "I" (item 61's first point).
+    - **A check misses an "I" that opens the first bullet of a job still held**: after a date ending "Present",
+      `_TITLE_NUMERAL` takes "Present I" for a title and its numeral. Mending it sends back more pages, so it
+      is said and not done.
+    - **Two bullets on one verb** was 11 of the 16 first drafts sent back that afternoon; with the final check
+      ending on every bullet's first word it was none of 103 pages. The check itself sends a page back for one
+      repeated verb anywhere on it: whether that is worth a person's second call is the owner's.
+    - **Not mended, the readers' own list, the same from three of them**: a second fact joined on with "and"
+      in another tense; a result that rises by itself inside the sentence; a duty where a thin record has no
+      scale. And: GPT says a change of field as a wish in 2 of 10 other-language pairs; one of Haiku's two
+      Hungarian CVs mixes persons; the introduction's result is sometimes its bullet's sentence again (item 61's,
+      still); the posting's title on 5 of 17 Claude pages (7).
     - **The profile's rule is written out in both prompt files** (owner, 2026-12-03: "copy the prompt and name it
       gpt"), so every change to it is made twice and read twice. Left: it is what lets each be tuned on its writer.
-    - Not run this round: the two reviewers (§3b gates 2 and 9), a native-level read, more than one sample a pair.
+    - Not run: s9 at high effort; s12 at high in the other languages and for the smallest page; the two reviewers (§3b gates
+      2 and 9); a native-level read; more than one sample a pair.
+
+67. **What people change in a made document, kept for the owner to read** (owner, 2026-12-09: "I would like to
+    see the difference in the backend, and save some, so I can optimize my prompts and see what is the most
+    common thing people are changing"). **Not built: it needs the owner's decision first**, because three
+    published pages promise otherwise today. Privacy §3: "We look at the totals, not at any one person". Data
+    use: "We don't ... use your CV or documents for anything other than your own documents, match scores and
+    word suggestions". Terms 7.1: permission "only as needed to provide Mahoraga to you". And a changed term
+    reaches existing accounts by email 30 days ahead (Terms 19).
+    - **A, totals only** (recommended to start): per change, which part of the document it was in (summary, a
+      job's points, skills, the header), how many words went in and out, and the wording version and model that
+      wrote the document. Answers "what do people change most" with no person's words read. One clause added to
+      "Improving Mahoraga", no notice period needed for a count.
+    - **B, the words themselves**, before and after, in an Admin tab: needs Privacy §3, Data use and Terms 7.1
+      changed, the 30 days' notice, and a way to say no; or a switch each person turns on ("help improve the
+      writing"), which needs no notice because nobody is in it until they choose.
+    - Either way: a `document_edits` collection owned by the person (so deleting the account deletes it and the
+      export holds it), written by the `render` worker, which today logs only `words_added`. The person keeps
+      only the newest document either way: a save replaces it.
+    - Until then a changed document still carries the `prompt_version` and `model` it was written with, and
+      nothing marks it as changed: a bench reading kept documents by wording reads a person's words as the
+      wording's.
+
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

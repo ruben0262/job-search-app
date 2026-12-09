@@ -126,8 +126,8 @@ services:
   #
   #     docker compose -f deploy/compose.yml --profile full up -d
 
-  # `docgen` lane. **The only container with a browser in it** (CODE_STRUCTURE.md §5): one Chrome,
-  # kept for the life of the worker. An instant document is a render; an AI-written one is one or
+  # `docgen` lane. **A container with a browser in it**, as only `render` below is besides (CODE_STRUCTURE.md
+  # §5): one Chrome, kept for the life of the worker. An instant document is a render; an AI-written one is one or
   # two model calls on the key that pays for it, then the same render.
   #
   # `mem_limit` is the point of the isolation, not a formality. Chrome is spiky and this box has
@@ -139,7 +139,7 @@ services:
   # It waits for its download in `built_documents`, which the worker empties after
   # `document_keep_hours` and the nightly backup leaves out (`BACKED_UP = False`).
   docgen:
-    build:
+    build: &docgen_image
       context: ..
       dockerfile: deploy/docker/Dockerfile.docgen
       args:
@@ -171,6 +171,35 @@ services:
     restart: always
     mem_limit: 1500m
     cpus: 2
+
+  # `render` lane: a person's change to a CV or cover letter of theirs, printed again. The docgen image,
+  # started with the word `render`, so it works that lane and nothing else (`services/docgen/__main__.py`):
+  # docgen takes a minute or two over a document, and a person saving a changed word is at the button
+  # (owner, 2026-12-09: "worker down should be avoided at all times ... workers at the ready").
+  #
+  # **More than one, which docgen must never be.** No AI account is touched here, so nothing of anybody's
+  # sign-in can be retired by two at once. `replicas` is how many are at the ready: one goes on answering
+  # while another restarts or is rebuilt, and a save is a print of about an eighth of a second, so one
+  # worker alone keeps up with some eight saves a second. Each is a browser of its own: 700 MB measured
+  # after 288 prints, with no growth (2026-12-09), so the ceiling is a guard, as docgen's is.
+  #
+  # No key, no proxy, no /tmp in memory: it reads one document and writes it back. Stopped in Docker's ten
+  # seconds, which is eighty prints.
+  render:
+    build: *docgen_image
+    command: ["render"]
+    profiles: ["full"]
+    environment:
+      MONGODB_URI: ${MONGODB_URI:?set it in certificates/server.env — see deploy/server.env.example}
+      MONGODB_DB: ${MONGODB_DB:-mahoraga}
+      LOG_DIR: /var/log/jobsearch
+    volumes:
+      - ../logs:/var/log/jobsearch
+    deploy:
+      replicas: 2
+    restart: always
+    mem_limit: 1g
+    cpus: 1
 
   # `notify` lane. **This is the one that messages real people**, which is why the whole group is
   # behind a profile rather than started by default.

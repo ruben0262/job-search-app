@@ -2450,8 +2450,8 @@ button.main {
   max-width: 22rem;
 }
 
-/* Made: its download in the document's colour, the one on the card's edge (green a CV, blue a cover letter), and
-   joined to it the circling arrow that makes it again, a picture alone. */
+/* Made: the document in its colour, the one on the card's edge (green a CV, blue a cover letter), opened by a
+   tap, and joined to it the circling arrow that makes it again, a picture alone. */
 .make.made.cv {
   --made: var(--made-cv);
 }
@@ -2460,16 +2460,16 @@ button.main {
   --made: var(--made-cover);
 }
 
-.make.made > :is(.button, .again) {
+.make.made > :is(.open, .again) {
   border-color: color-mix(in srgb, var(--made) 45%, transparent);
 }
 
-.make.made > .button {
+.make.made > .open {
   background: color-mix(in srgb, var(--made) 9%, transparent);
   color: var(--made);
 }
 
-.make.made > .button:has(+ .again) {
+.make.made > .open:has(+ .again) {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -5711,23 +5711,177 @@ input[type="checkbox"]:disabled {
   padding: 0;
 }
 
+/* One made document: what it is and its job, which a tap opens, and its pictures at the end (`.file-acts`), the
+   three of them on the row at a phone's width too. */
 .made-list li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.65rem 0;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
   border-bottom: 1px solid var(--hairline);
 }
 
-.made-actions {
+.app main .made-open,
+.made-open {
   display: flex;
-  gap: 0.5rem;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0 0.5rem;
+  min-width: 0;
+  padding: 0.35rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.made-open:hover:not([disabled]) {
+  background: none;
+  color: var(--accent-text);
+  transform: none;
 }
 
 .made .toolbar {
   margin: 0.5rem 0 0.25rem;
+}
+
+.made > button {
+  margin-right: 0.5rem;
+}
+
+/* ── a made document, opened ────────────────────────────────────────────────────────────────── */
+
+/* Its sheet (`docview.tsx`, `Sheet`'s `wide`): room for a page of A4 at its printed size beside the page it was
+   opened on, and narrower, as much as there is. What scrolls is a desk the page lies on, its scrollbar's room kept
+   whether or not it shows: the page is fitted to the width, and a bar that came and went would fit it twice. */
+.sheet.wide {
+  width: min(calc(210mm + 2 * var(--card-pad) + 1.25rem), calc(100% - 3rem));
+}
+
+.sheet.wide .sheet-body {
+  background: var(--bg);
+  scrollbar-gutter: stable;
+}
+
+.sheet.wide .sheet-foot {
+  align-items: center;
+}
+
+/* Why a change was not saved, in sight however far down the page is scrolled. */
+.sheet.wide .banner {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+/* How long it is, at the other end from its buttons. */
+.doc-pages {
+  margin-right: auto;
+  white-space: nowrap;
+}
+
+.doc-hint {
+  margin: 0 0 0.6rem;
+}
+
+/* The page: a sheet of A4, white in either theme as paper is, drawn at the size there is room for
+   (`docview.tsx` scales it and gives `.doc-stage` the height that leaves). `all: initial` first: a shadow root
+   still inherits the site's colour, type and alignment (`.thumb .picture`). */
+.doc-paper {
+  all: initial;
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 22%), 0 10px 28px -14px rgb(0 0 0 / 40%);
+  transform-origin: 0 0;
+}
+
+/* Where a printed page ends (`pagesOf`): a dashed line in each margin of the sheet at that height, the next page's
+   number under the right one. In the margins and not across the words, which run on between them here and are
+   not cut by a line. On paper, so in ink's greys whatever the theme. Never typed in or clicked. */
+.doc-paper::part(page-end) {
+  position: absolute;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  padding: 0.2rem 0 0 calc(100% - var(--right));
+  color: rgb(0 0 0 / 55%);
+  font: var(--text-2xs) / 1.2 var(--font-body);
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.doc-paper::part(page-end)::before,
+.doc-paper::part(page-end)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--left);
+  border-top: 1px dashed rgb(0 0 0 / 45%);
+}
+
+.doc-paper::part(page-end)::after {
+  right: 0;
+  left: auto;
+  width: var(--right);
+}
+
+/* Typed in: an edge in the purple says so, and the pointer is a caret's. */
+.doc-stage.typing .doc-paper {
+  outline: 2px solid var(--accent);
+  cursor: text;
+}
+
+/* On a small screen, read bigger or typed in at the screen's width, from its left edge: as long as its words, a
+   thumb's margin around them. */
+.doc-paper.reflow {
+  min-height: 0;
+  margin: 0;
+  padding: 0.75rem;
+}
+
+/* Being saved: held still until the server has it. */
+.doc-stage[aria-busy="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* On a phone a document takes the whole screen, every pixel of width its page can have, and is not dragged: it
+   is read and typed in, and a finger moving down it scrolls it. Clear of the phone's own bar at the top. */
+@media (max-width: 599px) {
+  .sheet.wide {
+    --drag: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-top-width: 0;
+    border-radius: 0;
+  }
+
+  .sheet.wide .sheet-head {
+    padding-top: calc(0.6rem + env(safe-area-inset-top));
+    touch-action: auto;
+  }
+
+  .sheet.wide .sheet-head::before {
+    content: none;
+  }
+
+  .sheet.wide .sheet-body {
+    padding: 0.6rem 0.5rem 1rem;
+  }
 }
 
 /* ── the jobs page's filters ────────────────────────────────────────────────────────────────── */
@@ -6347,11 +6501,11 @@ button.calendar-day .calendar-date {
   border-top: 1px solid var(--hairline);
 }
 
-.sheet-foot button {
+.sheet-foot :is(button, .button) {
   white-space: nowrap;
 }
 
-.sheet-foot button:last-child {
+.sheet-foot :is(button, .button):last-child {
   flex: 0 1 15rem;
 }
 

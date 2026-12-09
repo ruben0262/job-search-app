@@ -143,7 +143,8 @@ export function Banner({ level, children }: { level: "error" | "warning" | "info
 
 /** A question over the page that needs an answer before anything else: the browser's own dialog, which
  * sits above everything. A box positioned by hand inside the page sat under the bar at the top, held
- * there by the page's fade-in. Escape or a tap outside it is `onClose`, the answer that changes nothing. Its
+ * there by the page's fade-in. Escape or a tap outside it is `onClose`, the answer that changes nothing (but not
+ * the second click of a double click on the button that opened it, which lands outside it and shut it again). Its
  * answers are its last `.row`, the one that does it first: on a phone, one under another at the foot of the
  * screen; wider, in a small box in the middle, the one that does it at the right. Only for what cannot be taken
  * back (Skip, a delete): anything else is asked in its place on the page. */
@@ -168,7 +169,7 @@ export function Prompt({ title, onClose, dismissable = true, children }: {
               if (!dismissable) event.preventDefault();
             }}
             onClick={(event) => {
-              if (dismissable && event.target === dialog.current) dialog.current?.close();
+              if (dismissable && event.target === dialog.current && event.detail < 2) dialog.current?.close();
             }}>
       <div className="prompt-body">
         <h2>{title}</h2>
@@ -182,11 +183,13 @@ export function Prompt({ title, onClose, dismissable = true, children }: {
  * buttons that finish it (`foot`) in one that stays at its foot. Closed by Close, Escape, Back or a tap outside.
  * On a phone it rises from the foot of the screen, and its title bar drags it down shut or up to all of it
  * (`drag.ts`); wider, it is a panel down the right (`styles.css`). The whole job opens in one, and so do Filters
- * and an alert. */
-export function Sheet({ title, onClose, foot, children }: {
+ * and an alert. `wide` is for a document (`docview.tsx`): a page's width where there is room, and all of a phone's
+ * screen, not dragged. `onClose` answering false keeps it open: what is in it has changes nobody has kept. */
+export function Sheet({ title, onClose, foot, wide = false, children }: {
   title: string;
-  onClose: () => void;
+  onClose: () => boolean | void;
   foot?: ReactNode;
+  wide?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -201,11 +204,20 @@ export function Sheet({ title, onClose, foot, children }: {
   // Back closes it and stays on the page (`route.ts`).
   useBack(onClose);
   return (
-    // × and a tap outside close it themselves: the page that opened it takes it away, and an open
+    // ×, Escape and a tap outside close it themselves: the page that opened it takes it away, and an open
     // dialog taken out of the page is closed. Through the browser's own `close` event, the page was
     // not always told: after a CV was made in it, the sheet shut and stayed mounted, so tapping the
-    // job again opened nothing (2026-11-03). Escape still closes it the browser's way.
-    <dialog ref={dialog} className="sheet" aria-label={title} onClose={onClose}
+    // job again opened nothing (2026-11-03). Escape is asked here too, before the browser shuts it: one with
+    // changes in it may stay. Shut by the browser all the same (a second Escape with nothing done between, which it
+    // does not ask about), one that is to stay is opened again.
+    <dialog ref={dialog} className={wide ? "sheet wide" : "sheet"} aria-label={title}
+            onCancel={(event) => {
+              event.preventDefault();
+              onClose();
+            }}
+            onClose={() => {
+              if (onClose() === false) dialog.current?.showModal();
+            }}
             // The dialog itself is only hit outside its content: that is a tap on the backdrop. A click goes on up:
             // a link in a sheet is the site's own change of page (`route.ts`), where stopped here it was the
             // browser's, the whole site loaded again from More (2026-12-08); a card under one asks `closest("dialog")`.
@@ -453,6 +465,16 @@ export function BinIcon() {
             stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
       <path d="M6 7l.8 11.2A2 2 0 008.8 20h6.4a2 2 0 002-1.8L18 7"
             stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** A pencil: change it. */
+export function EditIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4.5 19.5l.9-3.9L16.2 4.8a1.6 1.6 0 012.3 0l.7.7a1.6 1.6 0 010 2.3L8.4 18.6l-3.9.9zM14.5 6.5l3 3"
+            stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

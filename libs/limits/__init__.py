@@ -71,6 +71,14 @@ LIMITS: tuple[Limit, ...] = (
           choices=(10, 25, 50, 100)),
     # Each alert costs a set lookup a new job, not a query (`libs.alerts`), so the ceiling is about a page a
     # person can still read, and a chat they can still follow, not about load.
+    # A change to a made document, not another document written through it (owner, 2026-12-09: "150 words
+    # plus is the ceiling of a change, not more otherwise its out of proportions"). It took the place of a
+    # ceiling on how often: 120 saves an hour, which the owner did not want. Counted by the worker that prints
+    # the change (`services.docgen.run.edit`): words brought in; words taken out or moved are not.
+    Limit("words_per_change", "Words added in one change to a made document", 150, "words",
+          "How many new words one save may bring into a CV or cover letter made here. Words taken out or "
+          "moved do not count, and there is no ceiling on how often a document is changed.",
+          choices=(50, 100, 150, 300, 500)),
     Limit("alerts_per_account", "Alerts", 10, "alerts",
           "How many named alerts this account may have, its My search alert included.",
           choices=(3, 5, 10, 20, 50)),

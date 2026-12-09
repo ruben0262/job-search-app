@@ -11,9 +11,10 @@ import { t } from "./i18n";
 
 export type Toast = {
   text: ReactNode;
-  /** Where to go about it: "Open Settings", "See them in My search". */
-  /** `download`: a file the server hands over, not a page of the site (`route.ts`). */
-  links?: { href: string; label: string; download?: boolean }[];
+  /** Where to go about it: "Open Settings", "See them in My search". `download`: a file the server hands over,
+   * not a page of the site (`route.ts`). `act`: something done here and now in place of going anywhere (a document
+   * opened over the page). */
+  links?: ({ label: string } & ({ href: string; download?: boolean } | { act: () => void }))[];
 };
 
 /** How long one stays: two lines read and a link reached. Paused while it is pointed at or focused. */
@@ -96,12 +97,20 @@ function Item({ notice }: { notice: Shown }) {
       <p>{notice.text}</p>
       {notice.links?.length ? (
         <div className="row">
-          {notice.links.map((link, index) => (
-            <a key={link.href} href={link.href} download={link.download} onClick={() => dismiss(notice.id)}
+          {notice.links.map((link, index) => ("act" in link ? (
+            <button key={link.label} type="button" className={index ? "secondary small" : "small"}
+                    onClick={() => {
+                      dismiss(notice.id);
+                      link.act();
+                    }}>
+              {link.label}
+            </button>
+          ) : (
+            <a key={link.label} href={link.href} download={link.download} onClick={() => dismiss(notice.id)}
                className={index ? "button secondary small" : "button small"}>
               {link.label}
             </a>
-          ))}
+          )))}
         </div>
       ) : null}
       <button type="button" className="toast-close" aria-label={t.common.close} onClick={() => dismiss(notice.id)}>×</button>

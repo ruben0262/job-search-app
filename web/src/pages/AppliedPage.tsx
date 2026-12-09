@@ -361,8 +361,8 @@ function AppliedCard({ job, busy, onUndo, onProgress }: {
   const cover = useBuild(job.id, "cover");
   const documents = (
     <div className="job-docs">
-      <MakeDocument doc={cv} kind="cv" existing={made.cv} />
-      <MakeDocument doc={cover} kind="cover" existing={made.cover} />
+      <MakeDocument doc={cv} kind="cv" title={job.title} existing={made.cv} />
+      <MakeDocument doc={cover} kind="cover" title={job.title} existing={made.cover} />
     </div>
   );
   // Anywhere on the card but its buttons and links opens the whole job, as on Jobs; a click in a box it opened

@@ -2553,6 +2553,49 @@
         "title": "DocumentList",
         "type": "object"
       },
+      "DocumentPage": {
+        "description": "A made document as the site shows it.",
+        "properties": {
+          "download_url": {
+            "title": "Download Url",
+            "type": "string"
+          },
+          "html": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Html"
+          },
+          "margin": {
+            "title": "Margin",
+            "type": "string"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          }
+        },
+        "required": [
+          "html",
+          "margin",
+          "pages",
+          "download_url"
+        ],
+        "title": "DocumentPage",
+        "type": "object"
+      },
       "DocumentRow": {
         "properties": {
           "chars": {
@@ -2648,6 +2691,40 @@
           "description"
         ],
         "title": "Draft",
+        "type": "object"
+      },
+      "EditStatus": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "saving",
+              "saved",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "EditStatus",
         "type": "object"
       },
       "Feed": {
@@ -5017,6 +5094,21 @@
           "rejected"
         ],
         "title": "OutcomeRow",
+        "type": "object"
+      },
+      "PageEdit": {
+        "properties": {
+          "body": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "PageEdit",
         "type": "object"
       },
       "PasswordChange": {
@@ -13552,7 +13644,7 @@
     },
     "/saved": {
       "delete": {
-        "description": "Delete the kept documents My documents shows, to make room: the older ones, the ones a search\nfound, or all of them. Named one by one, so a call that names none deletes nothing.",
+        "description": "Delete the kept documents My documents names: one by its bin, or the ones it shows, to make room (the\nolder ones, the ones a search found, or all of them). Named one by one, so a call that names none deletes\nnothing. The one way a document is deleted: the route for one alone went as its button came to ask first,\nas the button for several does (2026-12-09).",
         "operationId": "delete_many_saved_delete",
         "parameters": [
           {
@@ -13617,17 +13709,17 @@
         ]
       }
     },
-    "/saved/{document_id}": {
-      "delete": {
-        "description": "Delete one kept document.",
-        "operationId": "delete_one_saved__document_id__delete",
+    "/saved/edits/{edit_id}": {
+      "get": {
+        "description": "Where one change is: the page asks until it is saved or was not. One no worker has taken in the time\nits lane is given is given up here, so \"Saving\u2026\" has an end and the person can save again: the same\nclock that tells an admin the lane has stalled (`libs.ops.health`), not one of its own.",
+        "operationId": "edit_status_saved_edits__edit_id__get",
         "parameters": [
           {
             "in": "path",
-            "name": "document_id",
+            "name": "edit_id",
             "required": true,
             "schema": {
-              "title": "Document Id",
+              "title": "Edit Id",
               "type": "integer"
             }
           }
@@ -13637,7 +13729,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SavedDocuments"
+                  "$ref": "#/components/schemas/EditStatus"
                 }
               }
             },
@@ -13654,7 +13746,101 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Delete One",
+        "summary": "Edit Status",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/saved/{document_id}/page": {
+      "get": {
+        "description": "One of their documents as its page. Scoped to the caller, like everything here.",
+        "operationId": "page_saved__document_id__page_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Page",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Their change to a document they made, to be printed again: answered at once with where it is\n(`edit_status` says when it is saved). Nothing is kept here: the worker cleans what they sent and writes\nthe page and its PDF together (`services.docgen.__main__.render`), or neither.",
+        "operationId": "change_page_saved__document_id__page_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Page",
         "tags": [
           "documents"
         ]
