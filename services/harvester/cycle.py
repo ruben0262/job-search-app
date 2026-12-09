@@ -19,7 +19,7 @@ from libs.corpus.archive import DEFAULT_ARCHIVE_DIR, archive_expired
 from libs.corpus.ats import AtsRepository
 from libs.corpus.ats_urls import tokens_from_urls
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
-from libs.corpus.geo import allows, posting_country, wanted_countries
+from libs.corpus.geo import allows, posting_country
 from libs.corpus.keys import content_key
 from libs.corpus.repository import TYPED, CorpusRepository
 from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE
@@ -34,11 +34,17 @@ from libs.settings import (
     BOARDS_SHARE_OF_RUN,
     HARVEST_CYCLE_BUDGET_SECONDS,
     HARVEST_CYCLE_WARN_FRACTION,
+    read_everywhere,
 )
 from libs.tenant.repository import TenantRepository
 from services.harvester.describe import describe_pending
 from services.harvester.fetch import make_shared_client
-from services.harvester.source_config import ATS_SOURCES, DEFAULT_HARVEST_WINDOW_HOURS, union_locations
+from services.harvester.source_config import (
+    ATS_SOURCES,
+    DEFAULT_HARVEST_WINDOW_HOURS,
+    kept_countries,
+    union_locations,
+)
 from services.harvester.sources import REGISTRY, JobLink, Source
 from services.harvester.sources.ats import FETCHERS, session, spellings
 
@@ -127,7 +133,7 @@ def run_cycle(
         # longest ago first: the rest are the next run's first.
         with timed("gather", report.timings):
             _gather(db, corpus, source_configs, ats, run_source=run_source, report=report,
-                    wanted=wanted_countries(union_locations(configs)),
+                    wanted=kept_countries(union_locations(configs), everywhere=read_everywhere(db)),
                     until=started + HARVEST_CYCLE_BUDGET_SECONDS * BOARDS_SHARE_OF_RUN)
 
         # 5b. Fetch the postings' own text for rows that arrived with a thin snippet, and can still be shown.
@@ -161,7 +167,7 @@ def run_cycle(
                 until=min(monotonic() + BOARD_LOOKUP_BUDGET_SECONDS, started + HARVEST_CYCLE_BUDGET_SECONDS))
 
     logger.info(
-        "harvest: %d links, %d duplicates, %d in no country anybody picked, %d new, %d withdrawn and closed, "
+        "harvest: %d links, %d duplicates, %d in no country read, %d new, %d withdrawn and closed, "
         "%d described", report.links_found, report.duplicates_total, report.elsewhere, report.new_jobs,
         report.closed, report.described)
     report_timings(report.timings, event="harvest.timing", log=logger,

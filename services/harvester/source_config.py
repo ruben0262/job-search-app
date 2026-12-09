@@ -7,7 +7,7 @@ from uuid import UUID
 
 from libs import settings
 from libs.contracts.config import migrate_config
-from libs.corpus.geo import allows, wanted_countries
+from libs.corpus.geo import allows, continent_of, wanted_countries
 from services.harvester.fetch import NAV_KEY, REED_KEY
 from services.harvester.sources import REGISTRY
 from services.harvester.sources.http_apis import APPRENTICESHIPS_KEY
@@ -95,6 +95,16 @@ def union_locations(configs: Mapping[UUID, Mapping]) -> list[str]:
     return sorted(locations)
 
 
+def kept_countries(locations: list[str], *, everywhere: bool) -> frozenset[str] | None:
+    """The countries a run reads and keeps jobs in, LinkedIn and every board: those the active accounts picked
+    (`union_locations`), in Europe alone unless Admin says every country (`settings.read_everywhere`). `None`
+    where nobody picked one, which My search lets nobody do: nothing is narrowed then."""
+    wanted = wanted_countries(locations)
+    if wanted is None or everywhere:
+        return wanted
+    return frozenset(code for code in wanted if continent_of(code) == "EU")
+
+
 def build_source_configs(
     configs: Mapping[UUID, Mapping],
     *,
@@ -102,11 +112,11 @@ def build_source_configs(
     freshness: Mapping[str, int] | None = None,
     results: Mapping[str, int] | None = None,
     queries: Mapping[str, int] | None = None,
+    everywhere: bool = True,
 ) -> dict[str, dict]:
     """Platform defaults plus the union-derived filters, for every enabled source."""
     env = env if env is not None else os.environ
-    locations = union_locations(configs)
-    wanted = wanted_countries(locations)
+    wanted = kept_countries(union_locations(configs), everywhere=everywhere)
 
     # Every board in `HARVEST_SOURCES`, the one list, which Admin's per-source controls read too, with an
     # adapter here: LinkedIn is a pass of its own. A board needing a key only with it: one that 401s every
@@ -137,7 +147,7 @@ def build_source_configs(
         if depth and source in RESULT_KEYS:
             cfg[RESULT_KEYS[source]] = int(depth)
         if source == "adzuna":
-            cfg["countries"] = adzuna_countries(locations)
+            cfg["countries"] = adzuna_countries(wanted)
             # `queries_per_cycle`, not `results_per_query`: this is how many calls the source may make,
             # which is what the free tier meters.
             if max_queries := (queries or {}).get("adzuna"):
@@ -154,8 +164,8 @@ def _apply_window(cfg: dict, window: int) -> None:
         cfg["posted_within_hours"] = window
 
 
-def adzuna_countries(locations: list[str]) -> list[str]:
-    """The Adzuna country codes the active users' locations actually admit.
+def adzuna_countries(wanted: frozenset[str] | None) -> list[str]:
+    """The Adzuna country codes of the countries read (`kept_countries`).
 
     `libs.corpus.geo` is the one place that turns a place into countries, and it is reused here
     rather than restated: a second mapping is the defect this project ships most often. Adzuna
@@ -163,5 +173,4 @@ def adzuna_countries(locations: list[str]) -> list[str]:
     """
     from services.harvester.sources.http_apis import ADZUNA_COUNTRIES  # noqa: PLC0415
 
-    wanted = wanted_countries(locations) or frozenset()
-    return sorted({code.lower() for code in wanted} & ADZUNA_COUNTRIES)
+    return sorted({code.lower() for code in wanted or ()} & ADZUNA_COUNTRIES)

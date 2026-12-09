@@ -17,6 +17,7 @@ from libs.settings import (
     TERMS_BUDGET_SECONDS,
     freshness_hours,
     queries_per_cycle,
+    read_everywhere,
     results_per_query,
     snapshot,
 )
@@ -45,7 +46,8 @@ def source_configs_for(db) -> dict[str, dict]:
         results={name: results_per_query(stored, name) for name in HARVEST_SOURCES
                  if results_per_query(stored, name)},
         # Adzuna's calls a run, the one source metered by the call.
-        queries={name: calls for name in HARVEST_SOURCES if (calls := queries_per_cycle(stored, name))})
+        queries={name: calls for name in HARVEST_SOURCES if (calls := queries_per_cycle(stored, name))},
+        everywhere=read_everywhere(stored))
 
 
 def main(argv: list[str] | None = None) -> int:

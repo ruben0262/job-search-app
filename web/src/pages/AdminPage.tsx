@@ -54,7 +54,7 @@ const PLATFORM: [string, string, string, number[], (n: number) => string][] = [
    [6, 12, 24, 36, 48, 72, 96, 168, 336, 504, 720], (h) => (h < 48 ? `${h} hours` : `${h / 24} days`)],
   ["proxy_exits", "Proxy addresses", "LinkedIn pages read at once, one an address. Match the proxy.",
    [1, 2, 3, 4, 5, 6, 7, 8, 10, 12], String],
-  ["linkedin_everywhere", "LinkedIn reads", "Every country needs more proxy addresses: the US and Canada are a third.",
+  ["read_everywhere", "Jobs read in", "LinkedIn and every board. Outside Europe needs more proxy addresses.",
    [0, 1], (n) => (n ? "Every country" : "Europe only")],
   ["corpus_retention_days", "Jobs kept for", "Then archived. At least the shelf life.",
    [7, 10, 15, 21, 30, 60, 90], (n) => `${n} days`],

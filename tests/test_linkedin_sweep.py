@@ -300,7 +300,7 @@ def test_linkedin_is_read_in_europe_alone_until_admin_says_every_country(db, sit
     assert {asked["location"] for asked in fake.asked} == {"Germany"}
     assert db[CorpusJob.COLLECTION].distinct("country") == ["DE"]
 
-    put(db, "linkedin_everywhere", 1)
+    put(db, "read_everywhere", 1)
     fake.asked.clear()
     _pass(db, now=NOW + timedelta(minutes=15))
     assert {asked["location"] for asked in fake.asked} == {"Germany", "United States", "Canada"}

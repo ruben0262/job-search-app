@@ -20,7 +20,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
-from libs.corpus.geo import COUNTRIES, COUNTRY_LABELS, continent_of
+from libs.corpus.geo import COUNTRY_LABELS
 from libs.corpus.postings import posted_from
 from libs.corpus.repository import CorpusRepository
 from libs.corpus.site_limits import (
@@ -36,11 +36,11 @@ from libs.obs import audit
 from libs.proxy import ENV as PROXY_ENV
 from libs.proxy import site_proxy
 from libs.secrets import redacting
-from libs.settings import HARVEST_CYCLE_BUDGET_SECONDS, freshness_hours, linkedin_everywhere, proxy_exits
+from libs.settings import HARVEST_CYCLE_BUDGET_SECONDS, freshness_hours, proxy_exits, read_everywhere
 from libs.tenant.repository import TenantRepository
 from services.harvester.fetch import make_site_client
 from services.harvester.governor import linkedin_enabled
-from services.harvester.source_config import union_locations
+from services.harvester.source_config import kept_countries, union_locations
 from services.harvester.sources.base import JobLink
 
 logger = logging.getLogger(__name__)
@@ -108,12 +108,12 @@ def searched_as(code: str) -> str:
 SEARCHED: dict[str, str] = {searched_as(code): code for code in COUNTRY_LABELS}
 
 
-def wanted_places(configs: dict) -> list[str]:
-    """LinkedIn's name for every country somebody picked, each once; a region is read as its countries.
-    LinkedIn lists no further than 1,000 jobs, and the EU lists ~660 in 15 minutes (2026-11-04), so the
-    30 minutes a sweep reaches back would lose ~300 every run. Its biggest country lists ~110."""
-    codes = {code for slug in union_locations(configs) if slug in COUNTRIES
-             for code in COUNTRIES[slug].countries}
+def wanted_places(configs: dict, *, everywhere: bool) -> list[str]:
+    """LinkedIn's name for every country read (`source_config.kept_countries`), each once; a region is read
+    as its countries. LinkedIn lists no further than 1,000 jobs, and the EU lists ~660 in 15 minutes
+    (2026-11-04), so the 30 minutes a sweep reaches back would lose ~300 every run. Its biggest country lists
+    ~110."""
+    codes = kept_countries(union_locations(configs), everywhere=everywhere) or ()
     return sorted(searched_as(code) for code in codes if code in COUNTRY_LABELS)
 
 
@@ -258,10 +258,9 @@ def run_pass(db, *, now: datetime | None = None, sweep=None) -> LinkedInReport:
 def _swept(db, corpus: CorpusRepository, report: LinkedInReport, *, now: datetime, proxy: str, readers: int,
            sweep) -> None:
     """Every place's new jobs, each stored once, and when each place was read whole."""
-    picked = wanted_places(TenantRepository(db).active_configs())
-    # Europe alone unless Admin says every country (`libs.settings.DEFAULT_LINKEDIN_EVERYWHERE`).
-    places = picked if linkedin_everywhere(db) else [p for p in picked if continent_of(SEARCHED[p]) == "EU"]
-    outside = sorted(set(picked) - set(places))
+    configs = TenantRepository(db).active_configs()
+    places = wanted_places(configs, everywhere=read_everywhere(db))
+    outside = sorted(set(wanted_places(configs, everywhere=True)) - set(places))
     if not places:
         logger.warning("linkedin: no country was read: nobody active picked one in Europe, and Admin → "
                        "Settings has LinkedIn read Europe alone (not read: %s)", outside or "none")

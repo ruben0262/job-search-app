@@ -14,29 +14,36 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
-## 2026-12-09, night — LinkedIn read in Europe alone, until there are more proxy addresses
+## 2026-12-09, night — Jobs read in Europe alone, LinkedIn and every board, until there are more proxy addresses
 
 The owner, of the entry below: "how about we give up on the us and canada jobs for now and focus only on europe,
-we can upgrade when we have more proxies as well".
+we can upgrade when we have more proxies as well"; then "is it possible to limit the company boards also from the
+us and canada and leave it as an option to turn on in admin too?"
 
 **What changed**
 
-- **A setting, `linkedin_everywhere`, in Admin → Settings as "LinkedIn reads"**: Europe only (0, the default) or
-  every country somebody picked (1). The LinkedIn pass drops the countries outside Europe from its list
-  (`linkedin._swept`), Europe being the site's own (`geo.continent_of`, the continents its picker shows). Of the
-  countries a person can pick, only the United States and Canada are outside it: 42,604 of the 115,717 LinkedIn
-  jobs of the day before, 37%, picked by one and two of seven active accounts.
-- The pass's summary line says what it did not read and where to change it; with nothing left to read it warns.
+- **A setting, `read_everywhere`, in Admin → Settings as "Jobs read in"**: Europe only (0, the default) or every
+  country somebody picked (1). Europe is the site's own (`geo.continent_of`, the continents its picker shows). Of
+  the countries a person can pick, only the United States and Canada are outside it: 42,604 of the 115,717
+  LinkedIn jobs of the day before, 37%, picked by one and two of seven active accounts.
+- **One question for every source**: `source_config.kept_countries`, the countries the active accounts picked,
+  narrowed to Europe by the setting. LinkedIn sweeps those countries (`linkedin.wanted_places`), a board's job is
+  kept only in one of them (`cycle._ingest`, counted as "in no country read"), Adzuna is asked for those alone,
+  and the source check and coverage report (`check_sources.py`, `coverage.py`) judge by the same. It was first
+  built as `linkedin_everywhere`, LinkedIn's alone, and renamed before it was pushed.
+- LinkedIn's summary line says what it did not read and where to change it; with nothing left to read it warns.
 - A setting and not a line of code because it is meant to change back (CLAUDE.md §1): with more proxy addresses,
   Admin turns it to every country.
 
-**What it does not change**: the company boards still store jobs in the United States and Canada for anybody
-who picked them, so those people's Jobs pages keep the boards' jobs there, and none from LinkedIn. The jobs
-already stored stay until their shelf life ends. Turned back on after a long while, a country is read back to
-its last full read as far as a job can still be shown, LinkedIn's thousandth job at most (`sweep_window`).
+**What it does not change**: the jobs already stored stay until their shelf life ends. A person can still pick
+the United States or Canada in My search, and sees no new job there while it is Europe only. Turned back on after
+a long while, a LinkedIn country is read back to its last full read as far as a job can still be shown,
+LinkedIn's thousandth job at most (`sweep_window`).
 
-**Test**, failing on the commit before: two accounts with Germany, the United States and Canada; Germany alone is
-read, all three once Admin says every country (`test_linkedin_sweep`).
+**Tests**, failing on the commit before each: two accounts with Germany, the United States and Canada; Germany
+alone is swept, all three once Admin says every country (`test_linkedin_sweep`). A board listing London, Austin and
+Toronto keeps London and asks Adzuna for Britain alone, then all three of each once Admin says every country
+(`test_harvest_cycle`, through `source_configs_for`, the run's own start).
 
 ## 2026-12-09, night — Text read: Workday's texts asked for in the session of its lists, one company's refusal no longer every company's, and what caps LinkedIn
 

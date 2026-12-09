@@ -4339,8 +4339,6 @@ export interface components {
             };
             /** Job Max Age Hours */
             job_max_age_hours: number;
-            /** Linkedin Everywhere */
-            linkedin_everywhere: number;
             /** Members Channel Url */
             members_channel_url: string;
             /** Price Was */
@@ -4353,6 +4351,8 @@ export interface components {
             };
             /** Proxy Exits */
             proxy_exits: number;
+            /** Read Everywhere */
+            read_everywhere: number;
             /** Source Freshness Hours */
             source_freshness_hours: {
                 [key: string]: number;

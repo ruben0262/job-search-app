@@ -4371,12 +4371,14 @@ work, or opening and closing sessions faster, would help):
       9,500 texts). Nine addresses is half as much again, twelve double; Admin's "Proxy addresses" has to say
       the same number. More describers on the same addresses read no more, and the proxy already sends each
       request from its next address.
-    - **Decided 2026-12-09: LinkedIn in Europe alone** (owner: "focus only on europe, we can upgrade when we have
-      more proxies"). The United States and Canada were 37% of its jobs a day (32,300 and 10,094 of 115,708),
-      picked by one and two of seven accounts. Built as Admin → Settings, "LinkedIn reads", Europe only by
-      default (CHANGELOG 2026-12-09, night). With more addresses: "Every country", and "Proxy addresses" to
-      match. Owed after the deploy: no LinkedIn job stored in either, and the text queue back near none at the
-      busiest hour (10:00 to 13:00 UTC).
+    - **Decided 2026-12-09: jobs read in Europe alone, LinkedIn and the boards** (owner: "focus only on europe,
+      we can upgrade when we have more proxies ... limit the company boards also"). The United States and Canada
+      were 37% of LinkedIn's jobs a day (32,300 and 10,094 of 115,708), picked by one and two of seven accounts.
+      Built as Admin → Settings, "Jobs read in", Europe only by default (CHANGELOG 2026-12-09, night). With more
+      addresses: "Every country", and "Proxy addresses" to match. Owed after the deploy: no job of any source
+      stored in either, and the text queue back near none at the busiest hour (10:00 to 13:00 UTC).
+    - **People who picked the United States or Canada** still can, and see no new job there meanwhile. Whether
+      My search should stop offering them is the owner's; nothing tells those people now.
     - **2,252 Workday jobs were given up with no text** and are still in their shelf life (698 found since
       12-06, 543 on 11-30 and 12-01, 995 from 11-23 to 11-27). Setting `describe_failures` back to 0 for them
       lets the reader ask each once more: read, closed if taken down, or given up again. A write to the

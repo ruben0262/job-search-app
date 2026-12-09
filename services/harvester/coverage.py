@@ -21,11 +21,12 @@ from time import monotonic
 
 from libs.corpus.ats import AtsRepository
 from libs.corpus.filters import parse_date
-from libs.corpus.geo import allows, posting_country, wanted_countries
+from libs.corpus.geo import allows, posting_country
 from libs.corpus.repository import CorpusRepository
+from libs.settings import read_everywhere
 from libs.tenant.repository import TenantRepository
 from services.harvester.fetch import make_shared_client
-from services.harvester.source_config import ATS_SOURCES, union_locations
+from services.harvester.source_config import ATS_SOURCES, kept_countries, union_locations
 from services.harvester.sources import REGISTRY, JobLink, Source, http_apis
 
 logger = logging.getLogger(__name__)
@@ -77,7 +78,8 @@ def coverage(db, source_configs: dict[str, dict], *, hours: float, budget_second
     now = datetime.now(UTC)
     start, end = now - timedelta(hours=hours), now - TOO_RECENT
     corpus, boards = CorpusRepository(db), _ReadOnlyBoards(AtsRepository(db))
-    wanted = wanted_countries(union_locations(TenantRepository(db).active_configs()))
+    wanted = kept_countries(union_locations(TenantRepository(db).active_configs()),
+                            everywhere=read_everywhere(db))
     until = monotonic() + budget_seconds
     read = read or _listed
 

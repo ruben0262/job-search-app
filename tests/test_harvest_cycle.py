@@ -93,6 +93,36 @@ def test_a_board_keeps_only_jobs_in_a_country_somebody_picked_and_any_it_cannot_
     assert (report.new_jobs, report.elsewhere) == (2, 2)
 
 
+def test_jobs_outside_europe_are_read_by_no_board_until_admin_says_every_country(ctx, monkeypatch):
+    """The owner, 2026-12-09: "give up on the us and canada jobs for now and focus only on europe ... limit
+    the company boards also from the us and canada and leave it as an option to turn on in admin". One switch
+    for LinkedIn and every board: a job in a country picked outside Europe is not kept, nor are its countries
+    asked of Adzuna, until Admin says every country."""
+    from libs.settings import put
+    from services.harvester.__main__ import source_configs_for
+
+    s = ctx
+    _active_user(s)  # the United Kingdom
+    american = _active_user(s)
+    TenantRepository(s).save_config(american.id, {"keywords": ["nurse"],
+                                                  "locations": ["united_states", "canada"]})
+    found = [JobLink(url=f"https://boards.greenhouse.io/acme/jobs/{n}", title="Nurse", company=f"Acme {n}",
+                     location=where, source="greenhouse")
+             for n, where in enumerate(["London", "Austin, TX", "Toronto, Canada"])]
+    monkeypatch.setenv("ADZUNA_APP_ID", "x")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "y")
+
+    def run():
+        run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [list(found)],
+                  describe=False)
+        kept = sorted(s[CorpusJob.COLLECTION].distinct("location"))
+        return kept, source_configs_for(s)["adzuna"]["countries"]
+
+    assert run() == (["London"], ["gb"])
+    put(s, "read_everywhere", 1)
+    assert run() == (["Austin, TX", "London", "Toronto, Canada"], ["ca", "gb", "us"])
+
+
 def test_a_job_its_board_says_was_withdrawn_is_closed_here(ctx):
     """NAV's feed reports a withdrawn ad, and its terms ask that it leave at once (2026-11-23): the job stored
     from it is closed, so it is shown to nobody, and a withdrawn ad never stored is not stored then."""

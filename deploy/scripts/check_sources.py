@@ -22,17 +22,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from libs.corpus.geo import allows, posting_country, wanted_countries
+from libs.corpus.geo import allows, posting_country
 from libs.corpus.repository import CorpusRepository
 from libs.db import database, ensure_schema
 from libs.obs import configure
 from libs.secrets import install
+from libs.settings import read_everywhere
 from libs.tenant.repository import TenantRepository
 from services.harvester import linkedin
 from services.harvester.__main__ import source_configs_for
 from services.harvester.coverage import coverage
 from services.harvester.cycle import _run_source, run_cycle
-from services.harvester.source_config import ATS_SOURCES, union_locations
+from services.harvester.source_config import ATS_SOURCES, kept_countries, union_locations
 
 
 def _age(links) -> str:
@@ -103,7 +104,8 @@ def main(argv: list[str] | None = None) -> int:
         linkedin.run_pass(db, sweep=sweep)
         listed["linkedin"] = found
 
-    wanted = wanted_countries(union_locations(TenantRepository(db).active_configs()))
+    wanted = kept_countries(union_locations(TenantRepository(db).active_configs()),
+                            everywhere=read_everywhere(db))
     print(f"\n{'board':16s} {'listed':>7s} {'newest':>8s} {'in corpus':>10s}  note")
     for key in sorted(set(configs) | set(listed) | set(failed)):
         links = listed.get(key, [])
