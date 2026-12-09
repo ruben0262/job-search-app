@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -278,6 +279,48 @@ def test_an_unreadable_description_leaves_the_arrangement_unknown(repo):
     repo.set_description(job_id, "We build things. You will build things with us. " * 8)
 
     assert _get(s, job_id).workplace is None
+
+
+# ── full-time, part-time, a contract (2026-12-09) ─────────────────────────────────────────────
+
+def test_a_jobs_hours_and_term_are_read_as_it_is_found_and_again_as_its_text_and_page_arrive(repo):
+    """What the Jobs page and alerts filter on (`libs.corpus.employment`): its board's words first, then its
+    text for what they leave out, then its own page's words over its text."""
+    repo, s = repo
+    said = repo.add(url=_u(), source="test", title="Engineer", employment_stated="Part-time")
+    unsaid = repo.add(url=_u(), source="test", title="Engineer")
+    assert (_get(s, said).employment, _get(s, unsaid).employment) == (["part_time"], ["full_time"])
+
+    for job_id in (said, unsaid):
+        repo.set_description(job_id, "A 12 month fixed-term contract, 37.5 hours per week. " * 4)
+    assert _get(s, said).employment == ["part_time", "contract"], "the board's hours, its text's term"
+    assert _get(s, unsaid).employment == ["full_time", "contract"]
+
+    repo.set_posting_metadata(unsaid, employment_stated="Part-time, Permanent")
+    assert _get(s, unsaid).employment == ["part_time"]
+
+
+def test_every_stored_job_is_read_again_once_for_each_version_of_the_reader(repo, monkeypatch, tmp_path):
+    """The deploy's schema step (`python -m libs.db`) reads every stored job again with a reader that has
+    changed, its file's bytes being its version: the jobs stored before it, and those it reads better. And
+    on every deploy the jobs with no reading, stored by the code before while the deploy ran."""
+    from libs.corpus import employment
+    from libs.corpus.repository import read_employment
+
+    repo, s = repo
+    job_id = repo.add(url=_u(), source="test", title="Part-time Barista")
+    s[CorpusJob.COLLECTION].update_one({"_id": job_id}, {"$set": {"employment": ["full_time"]}})
+
+    assert read_employment(s) == 1 and _get(s, job_id).employment == ["part_time"]
+    s[CorpusJob.COLLECTION].update_one({"_id": job_id}, {"$set": {"employment": ["full_time"]}})
+    assert read_employment(s) == 0, "every job once for a reader"
+    s[CorpusJob.COLLECTION].update_one({"_id": job_id}, {"$unset": {"employment": ""}})
+    assert read_employment(s) == 1 and _get(s, job_id).employment == ["part_time"], "one with none, always"
+    s[CorpusJob.COLLECTION].update_one({"_id": job_id}, {"$set": {"employment": ["full_time"]}})
+    newer = tmp_path / "employment.py"
+    newer.write_bytes(Path(employment.__file__).read_bytes() + b"\n")
+    monkeypatch.setattr(employment, "__file__", str(newer))
+    assert read_employment(s) == 1 and _get(s, job_id).employment == ["part_time"], "every job for a new one"
 
 
 def test_a_new_row_carries_the_country_it_was_read_from(repo):

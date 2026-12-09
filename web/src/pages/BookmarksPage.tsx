@@ -4,7 +4,7 @@
  * place of its own in the menu since 2026-12-04, where it was the second of three tabs inside Jobs. */
 import { useEffect, useState } from "react";
 
-import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, type Narrow, SitesSection, WhereSection, WIDE,
+import { CompaniesSection, FilterSheet, Finder, FiltersOn, KindSection, MoreFilters, type Narrow, SitesSection, WhereSection, WIDE,
          folded, narrowed, narrowing, showing } from "../finder";
 import { t } from "../i18n";
 import { keep, peek } from "../kept";
@@ -49,6 +49,7 @@ export function BookmarksPage({ onChanged }: {
                      onClose={() => setChoosing(false)}>
           <WhereSection narrow={narrow} set={set} offers={offers} />
           <MoreFilters on={folded(narrow)}>
+            <KindSection employment={narrow.employment} set={set} />
             <CompaniesSection company={narrow.company} set={set} />
             <SitesSection narrow={narrow} set={set} offers={offers} />
           </MoreFilters>

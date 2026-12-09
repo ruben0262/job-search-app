@@ -4304,6 +4304,10 @@ work, or opening and closing sessions faster, would help):
       ends, and three more refusals: "Ez {} új szó, egy mentésbe viszont legfeljebb {} fér. Vegyél ki belőle és
       mentsd újra.", "Ez a dokumentum már nincs meg. Készítsd el újra az állásánál." and "Ezt a dokumentumot
       közben újra elkészítetted. Nyisd meg az újat."
+    - **Job type, in Hungarian** (2026-12-09), for the native reader: the filter's title "Állás típusa", its three
+      choices "Teljes munkaidő", "Részmunkaidő" and "Határozott idejű" (Contract: fixed-term, temporary or
+      freelance, of which "határozott idejű" names the first), and the line under it, "A határozott idejű
+      állások között az ideiglenes és a vállalkozói munkákat is látod."
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap

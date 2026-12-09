@@ -14,6 +14,79 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-09, late night — Full-time, part-time or a contract: every job read as one, and a "Job type" filter
+
+The owner: "Add full-time, part-time, contract — add time jobs filtering to the mix and make sure we can recognise
+and track all jobs and categorise them, and it would be best to do so on a 95% accuracy at least from all the
+sources ... check all the sources and confirm the correctness".
+
+**What changed**
+
+- **A reader, by rules and no AI** (`libs/corpus/employment.py`, CLAUDE.md §0): a job is full-time, part-time or
+  both, and a contract or not (`EMPLOYMENT`). It believes, in order, the board's own field, then the title, then
+  the text: a labelled line ("Job type: Part-time"), a phrase that means nothing else, the hours a week (35 or
+  more full-time, 30 or fewer part-time). With nothing said a job is full-time and not a contract. A contract is
+  fixed-term, temporary, freelance, B2B, interim, seasonal, a maternity cover or work as it is needed (zero hours,
+  bank, casual, Behovsanställning), in the languages of the boards read.
+- **Kept on the job**: `employment_stated`, the board's own words ("Teilzeit, befristet"), and `employment`, the
+  reading, made as the job is stored and again as its text arrives and as its own page is read
+  (`CorpusRepository.add`, `set_description`, `set_posting_metadata`).
+- **Each board's own field, passed on** (`JobLink.employment`): Greenhouse's company fields named Employment,
+  Time, Employee, Job or Worker Sub-Type (on 7,000 of 11,176 jobs of 79 boards), Ashby, Lever's commitment,
+  SmartRecruiters, Recruitee, Breezy, Personio, Workable, Himalayas, Just Join IT, No Fluff Jobs, Jobicy, Adzuna,
+  Arbeitnow, Platsbanken, Reed (its list's flags and number, which agree with its details API on 200 of 200),
+  Teaching Vacancies, Feina Activa, the Czech labour office (its kinds of relationship, fixed-term where the ad ends
+  on a date or offers only a DPP or DPČ), the Bundesagentur's details, Profession.hu's box beside the ad, and NHS
+  Jobs: its feed's contract type, and its hours from its own full-time and part-time lists, asked for the same
+  window (two more requests a run; its feed says nothing of hours). The describer keeps what a job's own page says:
+  LinkedIn's "Employment type", a page's JSON-LD `employmentType`, Workday's `timeType`, NAV's extent and engagement
+  type, No Fluff Jobs' contracts.
+- **The filter**: "Job type" under More filters on Jobs, Bookmarks, Applied, every alert and the map, one
+  definition (`libs.matching.narrowing`, `/feed?employment=`): Full-time and Part-time are that and not a contract,
+  Contract is a contract whatever its hours, and the kinds picked add to each other.
+- **The jobs already stored**: the deploy's schema step reads every stored job once for each version of the reader
+  (its file's bytes), and on every deploy those with no reading, which the code before stores while the deploy
+  runs (`read_employment`): 60,877 jobs in 28 s on the dev copy, read as 88.8% full-time, 4.9% full-time
+  contracts, 4.4% part-time, 1.0% either hours, 0.7% part-time contracts, 0.2% all three.
+
+**Measured** on samples of each board's live jobs taken that day (scripts in the session's scratch space, not kept),
+the board's own word taken for the truth and every disagreement read by hand:
+
+- **With the board's field, as a new job is read**: hours right on 3,946 of 3,946, contract or not on 98.5% of
+  3,687, both on 98.3% of 3,098, over 20 boards of 88 to 332 jobs each. All 55 disagreements were read and the
+  reader is right in each: the board's word leaves out what the title or text says ("FULL_TIME" for "Class Teacher
+  (Maternity Cover)", "plný úvazek" for "na dobu určitou"): Teaching Vacancies 39, the Czech labour office 6,
+  Breezy 3, Teamtailor 3, Ashby 2, Himalayas 1. Every distinct value each board sent (363) was also read beside
+  its reading; one family was wrong and is fixed: Arbeitnow's "Permanent contract" and "Indefinite contract
+  (unbefristeter Arbeitsvertrag)", read as contracts, 7 of 600 jobs (the sample's own labels had made the same
+  mistake, and were corrected).
+- **Boards with no field**, read by hand: Remote OK 60 of 60, Net-Empregos 59 of 60, HZZ 60 of 60 on contract and
+  59 of 60 on hours, Working Nomads 22 of 23; Teamtailor (whose feed has none) 95.0% both from its text; a
+  Greenhouse job whose company adds no field 100% hours, 97.1% contract from its text. LinkedIn: 30 of 30 hours by
+  its own word, a sample its refusals (429) cut short.
+- **Text alone**, how the jobs stored before this are read until their shelf life ends: 85.6% hours, 84.3%
+  contract, 71.3% both. Below 95%: for those jobs the filter is wrong about one time in six until they age out.
+- Two readings of text found wrong and fixed: a privacy notice's "Independent Contractors" (Himalayas) and
+  "employment or an independent contractor role" (Remote OK) read as contracts.
+- **Not measured here**: NAV (no token on this machine), Adzuna, Findwork and the apprenticeships (no keys); their
+  words are those their APIs document.
+
+**What it does not do**: no label on a job card and no counts beside the choices. A job offered either as
+employment or as B2B ("permanent, b2b") reads as a contract, so Full-time does not show it (1 of 150 Just Join IT
+jobs, none of 120 No Fluff Jobs). An internship is not a kind of its own and reads as not a contract. The hours a
+week that decide (35 and 30) are constants in the reader.
+
+**The owner's to decide**: what the choices mean. As built, Full-time leaves out full-time contracts, as LinkedIn's
+filter does; the other way, Full-time shows every full-time job, contracts with them. The Hungarian is on ROADMAP 65
+for the native reader.
+
+**Tests**, failing on the commit before with only the reader and the job's two fields added, each at its own line:
+the reader's cases (`test_employment`), each board's field read into what a new job is stored as
+(`test_harvester_sources`: the eight company boards in one test, and a line in 15 of the boards' own tests), the
+describer's reads (`test_postings`, `test_describe`), the stored reading and the deploy's re-read
+(`test_corpus_repository`), and the filter on `/feed`, the map and alerts (`test_dashboard`, `test_map`,
+`test_alerts`).
+
 ## 2026-12-09, night — Jobs read in Europe alone, LinkedIn and every board, until there are more proxy addresses
 
 The owner, of the entry below: "how about we give up on the us and canada jobs for now and focus only on europe,

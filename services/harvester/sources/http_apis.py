@@ -134,7 +134,7 @@ def gather_himalayas(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                 out.append(JobLink(
                     url=url, title=j.get("title", ""), company=j.get("companyName", ""),
                     location=", ".join(loc) if isinstance(loc, list) else str(loc),
-                    source="himalayas", date_posted=iso,
+                    source="himalayas", date_posted=iso, employment=j.get("employmentType") or "",
                     snippet=_striptags(j.get("description")) or j.get("excerpt", ""), is_remote=True))
             yield out
 
@@ -175,6 +175,8 @@ def gather_justjoinit(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                     url=f"https://justjoin.it/job-offer/{slug}", title=j.get("title", ""),
                     company=j.get("companyName", ""), location=loc,
                     source="justjoinit", date_posted=posted, snippet=skills,
+                    employment=", ".join([j.get("workingTime") or ""] + [str(kind.get("type")) for kind in
+                                                                          j.get("employmentTypes") or []]),
                     is_remote=(True if wt == "remote" else (False if wt == "office" else None)),
                 ))
             yield out
@@ -215,7 +217,7 @@ def gather_nofluffjobs(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                 out.append(JobLink(
                     url=f"https://nofluffjobs.com/job/{slug}", title=title,
                     company=j.get("name", ""), location=_nofluffjobs_place(j.get("location")), source=label,
-                    date_posted=iso, snippet=title,
+                    date_posted=iso, snippet=title, employment=(j.get("salary") or {}).get("type") or "",
                     # fullyRemote=false could be hybrid — unknown, not on-site.
                     is_remote=(True if j.get("fullyRemote") else None),
                 ))
@@ -293,6 +295,7 @@ def gather_jobicy(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                 out.append(JobLink(
                     url=url, title=j.get("jobTitle", ""), company=j.get("companyName", ""),
                     location=j.get("jobGeo") or "Remote", source="jobicy", date_posted=j.get("pubDate"),
+                    employment=", ".join(j.get("jobType") or []),
                     # The whole text: the excerpt is 150 characters, and kept as the job's text it was never
                     # read in full, as anything past `MIN_DESCRIPTION` counts as described.
                     snippet=_striptags(j.get("jobDescription") or j.get("jobExcerpt")), is_remote=True))
@@ -397,6 +400,7 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                     company=(j.get("company") or {}).get("display_name", ""),
                     location=(j.get("location") or {}).get("display_name", ""),
                     source="adzuna", date_posted=iso,
+                    employment=", ".join(j.get(key) or "" for key in ("contract_time", "contract_type")),
                     snippet=_striptags(j.get("description")), is_remote=None,
                 ))
             yield out
@@ -421,15 +425,32 @@ def gather_profession(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
         if "hibrid" in low or "hybrid" in low:
             location += " (Hybrid)"
         return JobLink(url=url, title=title, company=posting["company"], location=location, source="profession",
-                       date_posted=posted, snippet=posting["description"],
+                       date_posted=posted, snippet=posting["description"], employment=posting.get("employment") or "",
                        is_remote=True if ("remote" in low or "távmunka" in low) else None)
 
     yield from sitemap_board(cfg, logger, [f"{PROFESSION}/sitemap-listings-index-hu.xml"], job,
-                             at_once=PROFESSION_AT_ONCE)
+                             at_once=PROFESSION_AT_ONCE, read=_profession_page)
+
+
+# The box beside a Profession.hu ad of its hours, schedule and kind of employment, each a bullet: its JSON-LD
+# gives only the kind ("Alkalmazotti jogviszony").
+_PROFESSION_BOX = re.compile(r'classificationType">(.*?)</div>', re.S)
+
+
+def _profession_page(response: httpx.Response) -> dict | None:
+    """A Profession.hu ad's page: its JSON-LD, and the words of the box beside it ("Teljes munkaidő, Kötött
+    munkarend, Alkalmazotti jogviszony")."""
+    page = response.raise_for_status().text
+    posting = jsonld_posting(page)
+    if posting and (box := _PROFESSION_BOX.search(page)):
+        posting["employment"] = ", ".join(html.unescape(word).strip()
+                                          for word in re.findall(r'bullet-wrapper">([^<]+)<', box.group(1)))
+    return posting
 
 
 def sitemap_board(cfg: dict[str, Any], logger, indexes: list[str],
-                  job: Callable[[str, dict, str | None], JobLink], *, at_once: int) -> Iterator[list[JobLink]]:
+                  job: Callable[[str, dict, str | None], JobLink], *, at_once: int,
+                  read: Callable[[httpx.Response], dict | None] | None = None) -> Iterator[list[JobLink]]:
     """A board read from the sitemaps it publishes: every listing changed since the last full read (`sitemap_listed`),
     and each one not stored yet read from its own page, `at_once` at a time, whose schema.org JobPosting gives its
     title, company, place and whole text (`job` makes it a job, dated by `_went_up`). Not a wider window: a listing
@@ -444,7 +465,8 @@ def sitemap_board(cfg: dict[str, Any], logger, indexes: list[str],
         changed = sitemap_listed(client, indexes, since_of(cfg))
         known = stored(list(changed))
         new = [url for url in changed if url not in known]
-        for url, posting in job_pages(client, new, at_once=at_once, until=cfg.get("until"), logger=logger):
+        for url, posting in job_pages(client, new, at_once=at_once, until=cfg.get("until"), logger=logger,
+                                      read=read):
             yield [job(url, posting, _went_up(changed[url], posting["posted"]))]
 
 
@@ -532,6 +554,7 @@ def gather_arbeitnow(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
             yield [JobLink(url=j["url"], title=j.get("title", ""), company=j.get("company_name", ""),
                            location=j.get("location", ""), source="arbeitnow",
                            date_posted=epoch_to_iso(j.get("created_at")), snippet=_striptags(j.get("description")),
+                           employment=", ".join(j.get("job_types") or []),
                            # Not remote could be hybrid: unknown, not on-site.
                            is_remote=True if j.get("remote") else None)
                    for j in body.get("data") or []
@@ -595,6 +618,8 @@ def gather_platsbanken(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                     location=", ".join(part for part in (
                         where.get("municipality"), "Sweden" if country in (None, "", "Sverige") else country) if part),
                     source="platsbanken", snippet=_striptags((ad.get("description") or {}).get("text")),
+                    employment=", ".join((ad.get(key) or {}).get("label") or "" for key in (
+                        "working_hours_type", "employment_type", "duration")),
                     date_posted=_local(posted, _STOCKHOLM) if posted else None,
                     application_url=apply if apply.startswith("http") else None))
             yield out
@@ -651,9 +676,18 @@ def reed_list(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                              until=until):
         yield [JobLink(url=REED + j["url"], title=j.get("jobTitle") or "", company=j.get("ouName") or "",
                        location=_in_uk(j.get("displayLocationName")), source="reed",
-                       date_posted=_local(j.get("dateCreated"), _LONDON),
+                       date_posted=_local(j.get("dateCreated"), _LONDON), employment=_reed_kind(j),
                        is_remote=True if j.get("workingOption") == "remote" else None)
                for j in jobs if j.get("url") and is_within_hours(_local(j.get("displayDate"), _LONDON), max_age)]
+
+
+def _reed_kind(job: dict) -> str:
+    """Its hours and term in words, from its list's flags and the number of its kind, which Reed's own filters
+    give (2026-12-09): 1 permanent, 2 contract, 4 temporary."""
+    return ", ".join(word for word in ("Full-time" if job.get("isFullTime") else "",
+                                       "Part-time" if job.get("isPartTime") else "",
+                                       {1: "Permanent", 2: "Contract", 4: "Temporary"}.get(job.get("jobType"), ""))
+                     if word)
 
 
 def _reed_sitemaps(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
@@ -685,7 +719,7 @@ def _reed_sitemaps(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink
                                       logger=logger):
             yield [JobLink(url=url, title=posting["title"], company=posting["company"],
                            location=_in_uk(posting["location"]), source="reed", date_posted=posting["posted"],
-                           snippet=posting["description"])]
+                           snippet=posting["description"], employment=posting.get("employment") or "")]
     except Unfinished as stop:
         logger.warning("reed: its sitemaps' net stopped, %s; the list's read stands", stop)
     logger.info("reed: its sitemaps were rebuilt; %d jobs changed in the window, %d the list had not given, the "
@@ -733,7 +767,9 @@ def gather_teachingvacancies(cfg: dict[str, Any], logger) -> Iterator[list[JobLi
                     url=j["url"], title=j.get("title") or "",
                     company=(j.get("hiringOrganization") or {}).get("name") or "",
                     location=f"{town}, United Kingdom".lstrip(", "), source="teachingvacancies",
-                    date_posted=j.get("datePosted"), snippet=_striptags(j.get("description"))))
+                    date_posted=j.get("datePosted"), snippet=_striptags(j.get("description")),
+                    employment=", ".join(kinds if isinstance(kinds := j.get("employmentType") or [], list)
+                                         else [kinds])))
             yield out
 
 
@@ -799,7 +835,9 @@ def gather_feinaactiva(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                  for part in ("content", "experience", "requirements", "studies", "contract", "workingHours"))
         out.append(JobLink(url=url, title=(ad.findtext("title") or "").strip(),
                            company=(ad.findtext("company") or "").strip(), location=f"{town}, Spain".lstrip(", "),
-                           source="feinaactiva", date_posted=posted, snippet="\n\n".join(p for p in parts if p)))
+                           source="feinaactiva", date_posted=posted, snippet="\n\n".join(p for p in parts if p),
+                           employment=", ".join((ad.findtext(part) or "").strip()
+                                                for part in ("contract", "workingHours"))))
     yield out
 
 
@@ -864,7 +902,8 @@ def gather_uradprace(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                 out.append(JobLink(url=url, title=(ad.get("pozadovanaProfese") or {}).get("cs") or "",
                                    company=(ad.get("zamestnavatel") or {}).get("nazev") or "",
                                    location=f"{town}, Czechia".lstrip(", "), source="uradprace", date_posted=posted,
-                                   snippet=text, application_url=apply if apply.startswith("http") else None))
+                                   snippet=text, application_url=apply if apply.startswith("http") else None,
+                                   employment=_cz_kinds(ad)))
             yield out
             # Its jobs are stored once the run asks for the next batch: only then is the file read.
             keep([(day, response.headers.get("etag"), True)])
@@ -880,6 +919,19 @@ def _forget(_polls) -> None:
 def _cz_code(ad: dict, field: str) -> str:
     """The last part of one of its codes: "novy" of "TypyZmenOpenData/novy"."""
     return ((ad.get(field) or {}).get("id") or "").rsplit("/", 1)[-1]
+
+
+# Its kinds of working relationship, in words.
+_CZ_KINDS = {"plny": "plný úvazek", "zkraceny": "zkrácený úvazek", "dpp": "dohoda o provedení práce",
+             "dpc": "dohoda o pracovní činnosti", "sluzebni": "služební poměr"}
+
+
+def _cz_kinds(ad: dict) -> str:
+    """Its hours and term in words: each kind of relationship it offers, and "na dobu určitou" (for a fixed time)
+    where it ends on a date or is offered only as an agreement to do work (a DPP or DPČ), work as it is needed."""
+    codes = [(kind.get("id") or "").rsplit("/", 1)[-1] for kind in ad.get("pracovnePravniVztahy") or []]
+    fixed = ad.get("terminUkonceniPracovnihoPomeru") or (codes and set(codes) <= {"dpp", "dpc"})
+    return ", ".join([_CZ_KINDS[code] for code in codes if code in _CZ_KINDS] + (["na dobu určitou"] if fixed else []))
 
 
 def _cz_text(ad: dict) -> str:
@@ -965,8 +1017,19 @@ def _arbeitsagentur_job(job: dict, read: dict) -> JobLink:
                    location=", ".join(part for part in (where.get("ort"), "Germany" if land == "DEUTSCHLAND"
                                                         else land.title()) if part),
                    source="arbeitsagentur", snippet=text.strip(), application_url=job.get("externeURL"),
+                   employment=_arbeitsagentur_kinds(read),
                    date_posted=_went_up(_local(job.get("aenderungsdatum"), _BERLIN),
                                         job.get("datumErsteVeroeffentlichung")))
+
+
+def _arbeitsagentur_kinds(read: dict) -> str:
+    """Its hours and term in words, from its details' flags: "Vollzeit, Teilzeit, befristet"."""
+    return ", ".join(word for word, said in (
+        ("Vollzeit", read.get("arbeitszeitVollzeit")),
+        ("Teilzeit", any(value for key, value in read.items() if key.startswith("arbeitszeitTeilzeit"))),
+        ("befristet", read.get("vertragsdauer") == "BEFRISTET"),
+        ("unbefristet", read.get("vertragsdauer") == "UNBEFRISTET"),
+        ("freiberuflich", read.get("stellenangebotsart") == "SELBSTAENDIGKEIT")) if said)
 
 
 # ── HZZ Burza rada (Croatia's employment service) ────────────────────
@@ -1090,14 +1153,23 @@ def gather_nhsjobs(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     Newest first, 100 a page, back to the last full read. Its text is a cut of the advert, 142 to 153 characters,
     and its pages' terms forbid copying them without an agreement, so they are never read: a job's text is that cut
     and the facts its feed gives, pay, contract and closing date (owner, 2026-12-07), and one still too short to be
-    shown is passed over. Times are London's, written without an offset, to the nanosecond."""
+    shown is passed over. Times are London's, written without an offset, to the nanosecond. Its feed says nothing
+    of a job's hours, and its lists of full-time and of part-time jobs do: read first, as far back, a job offered
+    both ways being on both (2026-12-09)."""
     since, max_age, until = since_of(cfg), cfg.get("max_age_hours", 48), cfg.get("until")
     short = 0
     with make_shared_client() as client:
-        def page(number: int) -> list:
+        def page(number: int, **only: str) -> list:
             return list(ET.fromstring(client.get(NHS_JOBS, params={
-                "sort": "publicationDateDesc", "limit": NHS_PAGE, "page": number + 1,
+                "sort": "publicationDateDesc", "limit": NHS_PAGE, "page": number + 1, **only,
             }).raise_for_status().content).iter("vacancyDetails"))
+
+        hours: dict[str | None, list[str]] = {}
+        for pattern in ("full-time", "part-time"):
+            for items in newest_first(lambda number, pattern=pattern: page(number, workingPattern=pattern),
+                                      _nhs_posted, since, size=NHS_PAGE, until=until):
+                for item in items:
+                    hours.setdefault(item.findtext("id"), []).append(pattern)
 
         for items in newest_first(page, _nhs_posted, since, size=NHS_PAGE, until=until):
             out = []
@@ -1111,7 +1183,9 @@ def gather_nhsjobs(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                 town = (item.findtext("locations/location") or item.findtext("location") or "").split(",")[0]
                 out.append(JobLink(url=url, title=(item.findtext("title") or "").strip(),
                                    company=(item.findtext("employer") or "").strip(), location=_in_uk(town.strip()),
-                                   source="nhsjobs", date_posted=posted, snippet=text))
+                                   source="nhsjobs", date_posted=posted, snippet=text,
+                                   employment=", ".join([*hours.get(item.findtext("id"), []),
+                                                         item.findtext("type") or ""])))
             yield out
     if short:
         logger.info("nhsjobs: %d jobs passed over, under %d characters with their facts", short, MIN_DESCRIPTION)

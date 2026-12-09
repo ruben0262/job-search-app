@@ -13,7 +13,7 @@ from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
 from libs import fit
-from libs.corpus import geo, langfilter, pay, workfilter
+from libs.corpus import employment, geo, langfilter, pay, workfilter
 from libs.corpus.freshness import DATE_ONLY, PlatformWindows, showable
 from libs.corpus.geo import PLACES_FILE, posting_place
 from libs.corpus.keys import canonical_url, content_key
@@ -184,9 +184,11 @@ class CorpusRepository:
             easy_apply: bool | None = None, applicants: int | None = None,
             reposted: bool | None = None, workplace: str | None = None,
             fetched_at: datetime | None = None,
-            discovered_via: str | None = None, within: str | None = None) -> int | None:
+            discovered_via: str | None = None, within: str | None = None,
+            employment_stated: str | None = None) -> int | None:
         """Insert if absent: the new id, or `None` when the URL is already stored. `within` is the country the
-        board listed it in, where it lists a country at a time (`geo.posting_place`)."""
+        board listed it in, where it lists a country at a time (`geo.posting_place`); `employment_stated` what
+        the board says of its hours and term, in its words."""
         # Read once here, for everyone, rather than per user per query.
         country, city = posting_place(location, title=title, within=within)
         job = CorpusJob(
@@ -208,6 +210,9 @@ class CorpusRepository:
             applicants=applicants,
             reposted=reposted,
             workplace=workplace,
+            # Full-time, part-time, a contract: read again as its text arrives (`set_description`).
+            employment_stated=employment_stated,
+            employment=employment.read(employment_stated, title, None),
             # How the row got here.
             discovered_via=discovered_via,
         )
@@ -247,7 +252,8 @@ class CorpusRepository:
         job has (`libs.corpus.terms`), in the same write: a job's words are found the moment its text is."""
         description = description[:MAX_DESCRIPTION]
         row = self._corpus.find_one({"_id": job_id}, {"title": 1, "location": 1, "is_remote": 1,
-                                                      "workplace": 1, "described_at": 1})
+                                                      "workplace": 1, "described_at": 1,
+                                                      "employment_stated": 1})
         if row is None:
             return False
         if texts(self._db, [job_id]).get(job_id) == description:
@@ -263,7 +269,8 @@ class CorpusRepository:
                    "salary_top_eur": pay.top_eur(description),
                    **terms_of(row["title"], description, vocabulary), "terms_at": now(),
                    # What the fit score reads of it (`libs.fit`), read from the text and kept beside it.
-                   "fit_version": fit.VERSION}
+                   "fit_version": fit.VERSION,
+                   "employment": employment.read(row.get("employment_stated"), row["title"], description)}
         if len(description) >= MIN_DESCRIPTION and not row.get("described_at"):
             # A whole job from now: alerts wait for this, not for the posting to be found.
             changes["described_at"] = now()
@@ -337,12 +344,18 @@ class CorpusRepository:
                              applicants_caption: str | None = None,
                              easy_apply: bool | None = None, reposted: bool | None = None,
                              workplace: str | None = None,
-                             posted_at: datetime | None = None) -> bool:
+                             posted_at: datetime | None = None,
+                             employment_stated: str | None = None) -> bool:
         """Record what the posting's own page said. True if that changed anything stored."""
         values = {name: value for name, value in (
             ("applicants", applicants), ("applicants_caption", applicants_caption),
             ("easy_apply", easy_apply), ("reposted", reposted),
             ("workplace", workplace)) if value is not None}
+        if employment_stated and (row := self._corpus.find_one({"_id": job_id}, {"title": 1})):
+            # What the page says of its hours and term decides what it says of them, over its title and text.
+            values["employment_stated"] = employment_stated
+            values["employment"] = employment.read(employment_stated, row["title"],
+                                                   texts(self._db, [job_id]).get(job_id))
         changed = bool(values) and self._corpus.update_one(
             {"_id": job_id}, {"$set": values}).modified_count > 0
         if posted_at is not None:
@@ -405,3 +418,25 @@ def read_places(db: Database) -> int:
             changed += corpus.bulk_write(writes, ordered=False).modified_count
             writes = []
     return changed + (corpus.bulk_write(writes, ordered=False).modified_count if writes else 0)
+
+
+def read_employment(db: Database) -> int:
+    """Every stored posting's hours and term (`libs.corpus.employment`) read again, once for each version
+    of its reader (a counter of `next_ids` for each), and how many changed: a posting is read as it is stored
+    and as its text and page arrive, so a better reader would reach only the postings stored after it. And
+    every time, those with no reading: stored by the code before, which runs until the deploy restarts it.
+    A posting stored before 2026-12-09 has no words of its board's for it, and is read from its title and
+    text alone: 60,877 in 28 s on the dev copy."""
+    reader = sha256(Path(employment.__file__).read_bytes()).hexdigest()[:16]
+    every = next_ids(db, f"corpus.read_employment.{reader}")[0] == 1
+    corpus, changed = db[CorpusJob.COLLECTION], 0
+    rows = corpus.find({} if every else {"employment": None},
+                       {"title": 1, "employment_stated": 1, "employment": 1}).batch_size(1_000)
+    while batch := [row for _, row in zip(range(1_000), rows, strict=False)]:
+        written = texts(db, (row["_id"] for row in batch))
+        writes = [UpdateOne({"_id": row["_id"]}, {"$set": {"employment": kinds}}) for row in batch
+                  if (kinds := employment.read(row.get("employment_stated"), row.get("title") or "",
+                                               written.get(row["_id"]))) != row.get("employment")]
+        if writes:
+            changed += corpus.bulk_write(writes, ordered=False).modified_count
+    return changed

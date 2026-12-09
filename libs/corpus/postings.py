@@ -71,6 +71,9 @@ _LINKEDIN_HOSTS = {"linkedin.com", "www.linkedin.com"}
 
 _APPLICANTS = re.compile(r"num-applicants__caption[^>]*>\s*([^<]+)<")
 _POSTED = re.compile(r"posted-time-ago__text[^>]*>\s*([^<]+)<")
+# LinkedIn's own word for a job's hours and term, under its text: "Full-time", "Part-time", "Contract",
+# "Temporary".
+_EMPLOYMENT = re.compile(r"Employment type\s*</h3>\s*<span[^>]*>\s*([^<]+?)\s*<")
 _CLOSED = re.compile(r"no longer accepting applications", re.I)
 
 _JLT_RE = re.compile(r'"jobLocationType"\s*:\s*"([^"]+)"', re.I)
@@ -166,6 +169,16 @@ def jsonld_description(html_text: str) -> str | None:
 _LOCALITY = re.compile(r'itemprop="addressLocality"[^>]*>\s*([^<]+?)\s*<')
 
 
+def jsonld_employment(html_text: str) -> str | None:
+    """What a page's JSON-LD says of the job's hours and term (`employmentType`), a word or several:
+    "FULL_TIME", "PART_TIME, TEMPORARY", "Alkalmazotti jogviszony"."""
+    for obj in _jsonld_objects(html_text):
+        kinds = obj.get("employmentType")
+        kinds = kinds if isinstance(kinds, list) else [kinds]
+        return ", ".join(str(each) for each in kinds if each) or None
+    return None
+
+
 def jsonld_posting(html_text: str) -> dict | None:
     """Title, company, location, description and when it went up from a page's JSON-LD, or None if absent. Its
     town from the page's microdata where the JSON-LD names none: Profession.hu's hybrid and remote ads give it
@@ -188,7 +201,8 @@ def jsonld_posting(html_text: str) -> dict | None:
                 "company": (company or "").strip(),
                 "location": (place or "").strip(),
                 "description": strip_html(obj.get("description") or ""),
-                "posted": str(obj.get("datePosted") or "") or None}
+                "posted": str(obj.get("datePosted") or "") or None,
+                "employment": jsonld_employment(html_text)}
     return None
 
 
@@ -518,7 +532,7 @@ def fetch_job(url: str, *, client: httpx.Client, snippet: str = "", title: str =
     snippet = (snippet or "").strip()
     job_id = linkedin_id(url)
     out = Posting(description="", applicants=None, reposted=None, workplace=None,
-                  posted_at=None, application_url=None, easy_apply=None, accepting=None)
+                  posted_at=None, application_url=None, easy_apply=None, accepting=None, employment=None)
 
     for board, posting_address, api, read in _FROM_API:
         if (found := posting_address.search(url or "")) is not None:
@@ -566,6 +580,7 @@ def _fetch_board(url: str, *, client: httpx.Client, snippet: str, title: str,
                 out["accepting"] = parse_accepting(response.text)
                 out["application_url"] = extract_ats_url(response.text)
                 out["workplace"] = parse_workplace(response.text)
+                out["employment"] = jsonld_employment(response.text)
                 body = jsonld_description(response.text)
                 text = body or strip_html(response.text, _PAGE_PART.get(httpx.URL(url).host))
                 if len(text) > len(snippet):
@@ -635,6 +650,7 @@ def _nav_ad(entry: dict, out: Posting) -> str | None:
         out["application_url"] = ad["applicationUrl"]
     with contextlib.suppress(KeyError, TypeError, ValueError):
         out["posted_at"] = dt.datetime.fromisoformat(ad["published"]).astimezone(dt.UTC)
+    out["employment"] = ", ".join(str(ad[key]) for key in ("extent", "engagementtype") if ad.get(key)) or None
     return strip_html(ad.get("description") or "")
 
 
@@ -647,21 +663,24 @@ def _reed_job(job: dict, out: Posting) -> str | None:
     return strip_html(job.get("jobDescription") or "")
 
 
-def _workday_job(answer: dict, _out: Posting) -> str | None:
+def _workday_job(answer: dict, out: Posting) -> str | None:
     """A job from Workday's own job-board API, the one its list is read from: `None` for one it no longer
-    has."""
+    has. Its hours as the company says them ("Full time")."""
     info = answer.get("jobPostingInfo") or {}
+    out["employment"] = info.get("timeType") or None
     return strip_html(info.get("jobDescription") or "") if info else None
 
 
-def _nofluff_text(posting: dict) -> str:
+def _nofluff_text(posting: dict, out: Posting | None = None) -> str:
     """A No Fluff Jobs posting as one text: the pay first, so the salary is read off it, then the job,
-    what it asks for and what the days hold."""
+    what it asks for and what the days hold. And the kinds of contract it pays under ("b2b, permanent")."""
     def section(heading: str, items: list) -> str:
         lines = [f"• {item}" for item in items if item]
         return f"{heading}\n\n" + "\n".join(lines) if lines else ""
 
     salary = (posting.get("essentials") or {}).get("originalSalary") or {}
+    if out is not None:
+        out["employment"] = ", ".join(salary.get("types") or {}) or None
     pay = [f"Salary: {pay['range'][0]:g} - {pay['range'][-1]:g} {salary.get('currency', '')} per "
            f"{str(pay.get('period') or 'month').lower()} ({kind.upper() if len(kind) <= 3 else kind})"
            for kind, pay in (salary.get("types") or {}).items() if pay.get("range")]
@@ -683,8 +702,7 @@ def _nofluff_text(posting: dict) -> str:
 # an ad that has gone. Reed's `/jobs/` are closed to crawlers by its `robots.txt`, and its key opens its API
 # (`services.harvester.fetch`). NAV's feed is what its terms let a job site read, its token what opens it.
 _FROM_API = (
-    ("nofluff", _NOFLUFF_SLUG, "https://nofluffjobs.com/api/posting/{}",
-     lambda posting, _out: _nofluff_text(posting)),
+    ("nofluff", _NOFLUFF_SLUG, "https://nofluffjobs.com/api/posting/{}", _nofluff_text),
     ("platsbanken", _PLATSBANKEN_ID, "https://jobsearch.api.jobtechdev.se/ad/{}", _platsbanken_ad),
     ("reed", _REED_ID, "https://www.reed.co.uk/api/1.0/jobs/{}", _reed_job),
     ("nav", _NAV_ID, "https://pam-stilling-feed.nav.no/api/v1/feedentry/{}", _nav_ad),
@@ -722,6 +740,7 @@ def _fetch_linkedin(job_id: str, *, client: httpx.Client, snippet: str, title: s
             out["workplace"] = parse_workplace(response.text)
             out["posted_at"] = parse_posted_at(response.text)
             out["application_url"] = parse_application_url(response.text, client)
+            out["employment"] = (said := _EMPLOYMENT.search(response.text)) and html.unescape(said.group(1))
             text = strip_html(response.text, "show-more-less-html__markup")
             if len(text) >= 100:
                 tally("li_ok")

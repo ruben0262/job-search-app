@@ -23,6 +23,14 @@ def _read(batches) -> list[JobLink]:
     return [job for batch in batches for job in batch]
 
 
+def _kinds(link: JobLink) -> list[str]:
+    """Full-time, part-time, a contract: what a job is stored as from what its board said, before its text
+    is read (`libs.corpus.employment`)."""
+    from libs.corpus.employment import read
+
+    return read(link.as_corpus_row()["employment_stated"], link.title, None)
+
+
 # ── the one-factory rule ──────────────────────────────────────────────────────────────────────
 
 def test_no_adapter_builds_its_own_http_client():
@@ -256,7 +264,8 @@ def test_just_join_it_is_read_page_by_page_back_to_the_last_full_read(monkeypatc
         when = (datetime.now(UTC) - timedelta(hours=hours_ago)).isoformat()
         return {"slug": f"acme-dev-{n}", "title": f"Python Developer {n}", "companyName": "Acme",
                 "city": "Kraków", "workplaceType": "remote", "publishedAt": when,
-                "requiredSkills": [{"name": "Python"}]}
+                "requiredSkills": [{"name": "Python"}], "workingTime": "part_time",
+                "employmentTypes": [{"type": "b2b"}]}
 
     pages = {0: [offer(1, 1), offer(2, 5)], 2: [offer(3, 20), offer(4, 30)], 4: [offer(5, 40), offer(6, 50)]}
     asked: list[str] = []
@@ -276,6 +285,7 @@ def test_just_join_it_is_read_page_by_page_back_to_the_last_full_read(monkeypatc
     assert [link.url.rsplit("-", 1)[1] for link in links] == ["1", "2", "3"], "within 24 hours, newest first"
     assert len(asked) == 3, "the third page had nothing inside the window, so no fourth was asked for"
     assert links[0].is_remote is True and links[0].company == "Acme"
+    assert _kinds(links[0]) == ["part_time", "contract"], "its hours, and paid as a business (B2B)"
 
     pages.pop(2)
     kept: list[JobLink] = []
@@ -307,6 +317,7 @@ def test_arbeitnow_is_read_whole_its_order_being_rough(monkeypatch):
             "url": f"https://www.arbeitnow.com/jobs/companies/acme/support-engineer-{n}",
             "title": "Support Engineer", "company_name": "Vinny", "location": "Berlin", "remote": n == 1,
             "description": "<p>Help our customers by email and phone.</p>",
+            "job_types": ["Student college", "parttime fixed term"],
             "created_at": int((now - timedelta(hours=hours)).timestamp())} for n, hours in pages[page]],
             "links": {"next": f"/api/job-board-api?page={page + 1}" if page < 3 else None}})
 
@@ -323,6 +334,7 @@ def test_arbeitnow_is_read_whole_its_order_being_rough(monkeypatch):
     assert (job.title, job.company, job.location, job.is_remote) == (
         "Support Engineer", "Vinny", "Berlin", True)
     assert job.snippet == "Help our customers by email and phone."
+    assert _kinds(job) == ["part_time", "contract"]
     assert abs(parse_date(job.date_posted) - (now - timedelta(hours=0.5))) < timedelta(seconds=2)
     assert slept == [http_apis.ARBEITNOW_PACE] * 2 and http_apis.ARBEITNOW_PACE >= 3, "at two, refused (429)"
 
@@ -388,6 +400,7 @@ def _reed_site(monkeypatch, pages: dict[int, list[tuple[int, float]]], *, sitema
                     "jobDetail": {"jobId": n, "jobTitle": "Support Worker", "ouName": "Acme Care",
                                   "displayLocationName": "Glasgow",
                                   "workingOption": "remote" if n == 1 else None,
+                                  "isFullTime": False, "isPartTime": True, "jobType": 4,
                                   "displayDate": london(hours), "dateCreated": london(hours + 1)}}
                 for n, hours in jobs]}}}}
             return httpx.Response(200, text=f'<script id="__NEXT_DATA__" type="application/json">'
@@ -408,7 +421,8 @@ def _reed_site(monkeypatch, pages: dict[int, list[tuple[int, float]]], *, sitema
         posting = {"@context": "https://schema.org", "@type": "JobPosting", "title": "Cook & Cleaner",
                    "datePosted": "2026-12-01T01:41:08.907Z", "hiringOrganization": {"name": "Acme"},
                    "jobLocation": {"address": {"addressLocality": "Leeds"}},
-                   "description": "<p>Cook for the residents.</p>"}
+                   "description": "<p>Cook for the residents.</p>",
+                   "employmentType": ["PART_TIME", "TEMPORARY"]}
         return httpx.Response(200, text=f'<script type="application/ld+json">{_json.dumps(posting)}</script>')
 
     monkeypatch.setattr(http_apis, "REED_PAGE", 2)
@@ -439,6 +453,7 @@ def test_reed_is_read_from_its_sites_list_back_to_the_last_full_read(monkeypatch
     assert (job.title, job.company, job.location, job.is_remote) == ("Support Worker", "Acme Care",
                                                                       "Glasgow, United Kingdom", True)
     assert posting_country(job.location) == "GB" and job.snippet == "", "its text is read from the API after"
+    assert _kinds(job) == ["part_time", "contract"], "part-time and temporary, its list's flag and number"
     assert "GET /sitemap/live-jobs-1.xml" not in asked, "rebuilt before the last full read: not read again"
 
     asked.clear()
@@ -469,6 +484,7 @@ def test_reeds_sitemaps_bring_each_job_the_list_did_not_once_they_are_rebuilt(mo
     assert (job.url, job.title, job.company, job.location) == (
         f"{http_apis.REED}/jobs/support-worker/7", "Cook & Cleaner", "Acme", "Leeds, United Kingdom")
     assert job.snippet == "Cook for the residents." and job.date_posted == "2026-12-01T01:41:08.907Z"
+    assert _kinds(job) == ["part_time", "contract"], "as its page's JobPosting says"
 
 
 def test_a_refusal_ends_reeds_safety_net_and_not_its_read_and_asks_no_more(monkeypatch):
@@ -523,6 +539,7 @@ def test_teaching_vacancies_is_read_newest_first_back_to_the_day_of_the_last_ful
                 "title": "Science Teacher", "description": "<p>Teach science to Key Stage 3 and 4.</p>",
                 "datePosted": (datetime.now(UTC).date() - timedelta(days=days_ago)).isoformat(),
                 "hiringOrganization": {"name": "Harris Academy"},
+                "employmentType": ["PART_TIME", "TEMPORARY"],
                 "jobLocation": {"address": {"addressLocality": "Royal Leamington Spa"}}}
 
     pages = {1: [job(1, 0), job(2, 0)], 2: [job(3, 1), job(4, 9)], 3: [job(5, 0)]}
@@ -545,6 +562,7 @@ def test_teaching_vacancies_is_read_newest_first_back_to_the_day_of_the_last_ful
     assert (links[0].company, links[0].location) == ("Harris Academy", "Royal Leamington Spa, United Kingdom")
     assert posting_country(links[0].location) == "GB"
     assert links[0].snippet == "Teach science to Key Stage 3 and 4."
+    assert _kinds(links[0]) == ["part_time", "contract"]
 
 
 def test_each_boards_key_goes_to_its_own_api_and_nowhere_else(monkeypatch):
@@ -657,6 +675,7 @@ def test_feina_activa_reads_catalonias_offers_inside_the_window_with_their_whole
     assert posting_country(links[0].location) == "ES"
 
     assert links[0].date_posted == f"{datetime.now(UTC):%Y-%m-%d}", "the day it went up, in ISO"
+    assert _kinds(links[0]) == ["full_time", "contract"], "a temporary contract (2 months), full days"
 
 def test_platsbanken_reads_what_went_up_inside_the_window_in_stockholm_time(monkeypatch):
     """Sweden's public employment service (JobTech's JobSearch, ads under CC0): what went up in the window's
@@ -674,6 +693,8 @@ def test_platsbanken_reads_what_went_up_inside_the_window_in_stockholm_time(monk
                 "workplace_address": {"municipality": "Vara", "country": "Sverige"},
                 "publication_date": "2026-11-22T20:36:58",
                 "description": {"text": "Vi söker en undersköterska.\nHeltid, dagtid."},
+                "working_hours_type": {"label": "Deltid"}, "employment_type": {"label": "Vanlig anställning"},
+                "duration": {"label": "3 månader \u2013 upp till 6 månader"},
                 "application_details": {"url": f"https://jobs.example.se/apply/{n}" if n % 2 else None}}
 
     asked: list[dict] = []
@@ -699,6 +720,7 @@ def test_platsbanken_reads_what_went_up_inside_the_window_in_stockholm_time(monk
     assert posting_country(one.location) == "SE", "kept for the people who picked Sweden"
     assert one.application_url == "https://jobs.example.se/apply/1" and links[0].application_url is None
     assert one.snippet == "Vi söker en undersköterska.\nHeltid, dagtid."
+    assert _kinds(one) == ["part_time", "contract"], "its fields over what its text says"
 
 
 def test_czechias_labour_office_is_read_from_each_days_file_not_read_yet_however_late_it_came(monkeypatch):
@@ -736,6 +758,8 @@ def test_czechias_labour_office_is_read_from_each_days_file_not_read_yet_however
                 "zamestnavatel": {"nazev": "RONELT s.r.o.", "ico": "14011298"},
                 "upresnujiciInformace": {"cs": words}, "mesicniMzdaOd": 35000, "mesicniMzdaDo": 45000,
                 "typMzdy": {"id": "TypMzdy/mesic"}, "pocetHodinTydne": 40,
+                "pracovnePravniVztahy": [{"id": "PracovnepravniVztah/zkraceny"}],
+                "terminUkonceniPracovnihoPomeru": "2027-06-30",
                 "urlAdresa": "https://ronelt.cz/kariera/",
                 "vyhodyVolnehoMista": [{"popis": "Náborový příspěvek 50 000 Kč"}],
                 "mistoVykonuPrace": {"pracoviste": [workplace]},
@@ -783,6 +807,7 @@ def test_czechias_labour_office_is_read_from_each_days_file_not_read_yet_however
     assert "Náborový příspěvek" in job.snippet
     assert not any(contact in job.snippet for contact in ("petra@", "608744722", "Bastlová"))
     assert parse_date(job.date_posted) == went_up.replace(tzinfo=prague)
+    assert _kinds(job) == ["part_time", "contract"], "a shortened week, until a date"
 
 
 def test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job_read_whole(monkeypatch):
@@ -818,7 +843,9 @@ def test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job
         if "/jobdetails/" in request.url.path:
             asked.append(request.url.path.rsplit("/", 1)[1])
             text = "### Ihre Aufgaben\n**Pläne** zeichnen."
-            return httpx.Response(200, json={"stellenangebotsBeschreibung": text})
+            return httpx.Response(200, json={
+                "stellenangebotsBeschreibung": text, "arbeitszeitVollzeit": False,
+                "arbeitszeitTeilzeitVormittag": True, "vertragsdauer": "BEFRISTET"})
         return httpx.Response(200, json={"ergebnisliste": pages.get(int(request.url.params["page"]), [])})
 
     monkeypatch.setattr(http_apis, "make_shared_client", lambda **kw: httpx.Client(
@@ -835,6 +862,7 @@ def test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job
     assert (one.title, one.company, one.location) == (
         "Bauzeichner (m/w/d)", "blue-ing. GmbH", "Berlin, Germany")
     assert one.snippet == "Ihre Aufgaben\nPläne zeichnen."
+    assert _kinds(one) == ["part_time", "contract"], "Teilzeit, befristet"
     assert parse_date(one.date_posted) == now.replace(tzinfo=berlin)
 
 
@@ -951,21 +979,26 @@ def test_nhs_jobs_is_read_newest_first_from_its_feed_alone_its_text_with_its_fac
     cut = ("Right to work: we actively promote diversity and inclusion. This role may be eligible for "
            "sponsorship under the Skilled Worker route. We recommend tha...")
 
-    def vacancy(ref: str, hours: float, salary: str = "£32073.00 to £39043.00", words: str = cut) -> str:
+    def vacancy(ref: str, hours: float, salary: str = "£32073.00 to £39043.00", words: str = cut,
+                kind: str = "Permanent") -> str:
         posted = f"{now - timedelta(hours=hours):%Y-%m-%dT%H:%M:%S}.581746258"
         return (f"<vacancyDetails><id>{ref}</id><title>Porter</title><description>{words}</description>"
-                f"<employer>Leeds Teaching Hospitals</employer><type>Permanent</type>"
+                f"<employer>Leeds Teaching Hospitals</employer><type>{kind}</type>"
                 f"<salary>{salary}</salary><closeDate>2026-12-21</closeDate><postDate>{posted}</postDate>"
                 f"<url>https://beta.jobs.nhs.uk/candidate/jobadvert/{ref}</url>"
                 "<locations><location>Leeds, LS9 7TA</location></locations></vacancyDetails>")
 
     pages = {1: vacancy("A1", 0.2) + vacancy("A2", 0.3, salary="£12.50 to £13.80")
-             + vacancy("A3", 0.4, "", "x"), 2: vacancy("A4", 9) + vacancy("A5", 60)}
+             + vacancy("A3", 0.4, "", "x"), 2: vacancy("A4", 9, kind="Fixed-Term") + vacancy("A5", 60)}
+    # Its lists by working pattern: A1 offered both ways.
+    patterns = {"full-time": vacancy("A1", 0.2) + vacancy("A4", 9),
+                "part-time": vacancy("A1", 0.2) + vacancy("A2", 0.3)}
     asked: list[str] = []
 
     def feed(request: httpx.Request) -> httpx.Response:
-        asked.append(request.url.path + "?page=" + request.url.params.get("page", ""))
-        body = pages.get(int(request.url.params["page"]), "")
+        pattern, number = request.url.params.get("workingPattern"), int(request.url.params["page"])
+        asked.append(f"{request.url.path} {pattern or 'every job'} {number}")
+        body = (patterns[pattern] if number == 1 else "") if pattern else pages.get(number, "")
         return httpx.Response(200, text=f"<nhsJobs>{body}</nhsJobs>")
 
     monkeypatch.setattr(http_apis, "NHS_PAGE", 3)
@@ -974,7 +1007,8 @@ def test_nhs_jobs_is_read_newest_first_from_its_feed_alone_its_text_with_its_fac
     cfg = {"since": datetime.now(UTC) - timedelta(hours=1), "max_age_hours": 48}
     jobs = _read(http_apis.gather_nhsjobs(cfg, logging.getLogger("test")))
 
-    assert asked == ["/api/v1/search_xml?page=1", "/api/v1/search_xml?page=2"], "its feed, to the last read"
+    assert asked == [f"/api/v1/search_xml {each}" for each in (
+        "full-time 1", "part-time 1", "every job 1", "every job 2")], "its feed, to the last read"
     assert [job.url.rsplit("/", 1)[1] for job in jobs] == ["A1", "A2", "A4"], "not the short one, nor the old"
     one, two = jobs[:2]
     assert (one.title, one.company, one.location) == (
@@ -983,6 +1017,8 @@ def test_nhs_jobs_is_read_newest_first_from_its_feed_alone_its_text_with_its_fac
     assert one.snippet.startswith(cut)
     assert "Salary: £32,073 to £39,043 a year. Contract: Permanent. Closes 2026-12-21." in one.snippet
     assert "Salary: £12.50 to £13.80 an hour." in two.snippet
+    assert [_kinds(job) for job in jobs] == [
+        ["full_time", "part_time"], ["part_time"], ["full_time", "contract"]], "its lists' hours, its type"
     went_up = now - timedelta(hours=0.2) + timedelta(microseconds=581746)
     assert parse_date(one.date_posted) == went_up.replace(tzinfo=UTC)
 
@@ -1113,6 +1149,46 @@ def test_an_ashby_jobs_lists_are_lists_not_a_paragraph_each(monkeypatch):
     assert link.snippet == "About the role\n\n• Ship it\n• Own it"
 
 
+@pytest.mark.parametrize(("fetch", "answer", "kinds"), [
+    # The fields a company adds to its jobs, by their names; Workday's words, as several companies sync them.
+    ("fetch_greenhouse", {"jobs": [{"absolute_url": "https://acme.example/1", "title": "Engineer",
+                                    "metadata": [
+        {"name": "Time Type", "value": "Part time"},
+        {"name": "Worker Sub - Type", "value": "Fixed Term (Fixed Term)"},
+        {"name": "Workplace Type", "value": "Hybrid"}]}]}, ["part_time", "contract"]),
+    ("fetch_ashby", {"jobs": [{"jobUrl": "https://acme.example/1", "title": "Engineer",
+                               "employmentType": "PartTime"}]}, ["part_time"]),
+    ("fetch_lever", [{"hostedUrl": "https://acme.example/1", "text": "Engineer", "createdAt": 0,
+                      "categories": {"commitment": "Fixed-term"}}], ["full_time", "contract"]),
+    ("fetch_smartrecruiters", {"content": [{"id": "1", "name": "Engineer",
+                                            "typeOfEmployment": {"id": "part-time", "label": "Part-time"}}]},
+     ["part_time"]),
+    ("fetch_recruitee", {"offers": [{"careers_url": "https://acme.example/1", "title": "Engineer",
+                                     "employment_type_code": "parttime_fixed_term"}]},
+     ["part_time", "contract"]),
+    ("fetch_breezy", [{"url": "https://acme.example/1", "name": "Engineer",
+                       "type": {"id": "contract", "name": "Contract"}}], ["full_time", "contract"]),
+    ("fetch_personio", "<workzag-jobs><position><id>1</id><name>Engineer</name>"
+                       "<employmentType>freelance</employmentType><schedule>part-time</schedule>"
+                       "</position></workzag-jobs>", ["part_time", "contract"]),
+    ("fetch_workable", {"name": "Acme", "jobs": [{"url": "https://acme.example/1", "title": "Engineer",
+                                                  "employment_type": "Part-time"}]}, ["part_time"]),
+])
+def test_what_a_company_board_says_of_a_jobs_hours_and_term_is_what_it_is_stored_as(
+        monkeypatch, fetch, answer, kinds):
+    """Each board's own field for it, read before the job's text is (owner, 2026-12-09: full-time, part-time
+    and contract jobs told apart on every board)."""
+    from services.harvester.sources import ats
+
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(
+        lambda _request: httpx.Response(200, text=answer) if isinstance(answer, str)
+        else httpx.Response(200, json=answer))))
+
+    (job,), _etag = getattr(ats, fetch)("acme")
+
+    assert _kinds(job) == kinds
+
+
 def test_a_jobicy_job_is_kept_whole_not_its_teaser(monkeypatch):
     """The 150-character excerpt counted as described (past `MIN_DESCRIPTION`), so it was never read in
     full: every Jobicy card ended "industry leaders&hellip;"."""
@@ -1124,7 +1200,7 @@ def test_a_jobicy_job_is_kept_whole_not_its_teaser(monkeypatch):
 
     job = {"url": "https://jobicy.com/jobs/1-engineer", "jobTitle": "Go Engineer", "companyName": "Canonical",
            "jobGeo": "Anywhere", "pubDate": datetime.now(UTC).isoformat(),
-           "jobExcerpt": "Canonical is a leading provider&hellip;",
+           "jobExcerpt": "Canonical is a leading provider&hellip;", "jobType": ["Part-Time"],
            "jobDescription": "<p>Canonical is a leading provider of open source software.</p>"
                              "<ul><li>Go</li></ul>"}
     monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
@@ -1133,6 +1209,7 @@ def test_a_jobicy_job_is_kept_whole_not_its_teaser(monkeypatch):
     (link,) = _read(http_apis.gather_jobicy({"max_age_hours": 24}, logging.getLogger("test")))
 
     assert link.snippet == "Canonical is a leading provider of open source software.\n\n• Go"
+    assert _kinds(link) == ["part_time"]
 
 
 # ── one set of headers (2026-11-03) ───────────────────────────────────────────────────────────
@@ -1212,7 +1289,11 @@ PROFESSION_AD = """<html><head><script type="application/ld+json">
  "description":
    "<p>Főbb feladatok: gyártási és gyártástechnológiai folyamatok tervezése, fejlesztése.</p>\
 <ul><li>Gépészmérnöki végzettség</li></ul>"}
-]}</script></head><body>...</body></html>"""
+]}</script></head><body><div class="my-auto classificationType">
+<span class="bullet-wrapper">Részmunkaidő</span>
+<span class="bullet-wrapper">Kötött munkarend</span>
+<span class="bullet-wrapper">Alkalmazotti jogviszony</span>
+</div></body></html>"""
 
 
 def _profession(monkeypatch, *, changed: dict[str, float],
@@ -1292,6 +1373,7 @@ def test_profession_lists_every_ad_and_reads_each_new_one_from_its_own_page(monk
     assert job.snippet.startswith("Főbb feladatok") and job.snippet.endswith("\n\n• Gépészmérnöki végzettség")
     assert job.date_posted[11:19], "dated by its sitemap, to the second"
     assert jobs[2].date_posted == "2026-11-25", "edited today, it went up on the day its page says"
+    assert _kinds(job) == ["part_time"], "the box beside it: its JSON-LD says only that it is employment"
 
 
 def test_a_profession_ad_is_one_ad_whatever_its_address_says_before_its_number():
@@ -1354,7 +1436,8 @@ def _himalayas(monkeypatch, *, old_from_page: int = 99,
         return httpx.Response(200, json={"jobs": [{
             "title": title, "companyName": f"Company {page}-{n}", "pubDate": int(posted.timestamp()),
             "guid": f"https://himalayas.app/jobs/{page}-{n}", "description": f"<p>{title} wanted.</p>",
-            "locationRestrictions": ["Germany"]} for n, title in enumerate(page_titles)]})
+            "locationRestrictions": ["Germany"], "employmentType": "Contractor"}
+            for n, title in enumerate(page_titles)]})
 
     monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
         transport=httpx.MockTransport(answer)))
@@ -1375,6 +1458,7 @@ def test_himalayas_is_read_as_its_newest_list_every_job_kept_however_many_words(
     assert len(requests) == 4, "three pages inside the window, and the first with nothing in it"
     assert len(links) == 60, "twenty a page, three pages, whoever has a word for them"
     assert {"Welder", "Sales Manager"} <= {link.title for link in links}
+    assert _kinds(links[0]) == ["full_time", "contract"]
 
 
 def test_a_himalayas_job_listed_late_under_an_earlier_time_is_read(monkeypatch):
@@ -1453,7 +1537,8 @@ def _nofluffjobs(monkeypatch, renewed_hours: dict[int, float], *, posted_days_ag
         hours = renewed_hours.get(page, 500)
         return httpx.Response(200, json={"totalPages": 130, "postings": [
             {"url": f"job-{page}-{n}", "title": title, "name": "Acme", "renewed": at(hours),
-             "posted": at(hours + (posted_days_ago * 24 if page > 1 else 0)), "fullyRemote": True}
+             "posted": at(hours + (posted_days_ago * 24 if page > 1 else 0)), "fullyRemote": True,
+             "salary": {"from": 20000, "to": 25000, "type": "b2b", "currency": "PLN"}}
             for n, title in enumerate(("Backend Developer", "Accountant", "Welder"))]})
 
     monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
@@ -1476,6 +1561,7 @@ def test_no_fluff_jobs_is_read_newest_first_until_a_page_has_nothing_new(monkeyp
     assert [int(request.url.params["page"]) for request in requests] == [1, 2, 3], "page 3 is all old"
     assert {link.title for link in links} == {"Backend Developer", "Accountant", "Welder"}
     assert {link.url for link in links} == {f"https://nofluffjobs.com/job/job-1-{n}" for n in range(3)}
+    assert _kinds(links[0]) == ["full_time", "contract"], "paid as a business (B2B)"
 
 
 def test_a_no_fluff_jobs_posting_is_where_its_first_town_is_or_at_least_in_its_country(monkeypatch):
@@ -1637,6 +1723,8 @@ def test_never_more_boards_are_read_at_once_than_the_client_has_connections():
 
 def test_adzuna_is_asked_each_countrys_newest_with_no_word_two_countries_a_run(monkeypatch):
     """Its free tier allows ~250 calls a day: two a run, a country each, every country in turn."""
+    from datetime import UTC, datetime
+
     from libs.settings import PLATFORM_TICK_MIN
     from services.harvester.source_config import build_source_configs
     from services.harvester.sources import base, http_apis
@@ -1647,7 +1735,11 @@ def test_adzuna_is_asked_each_countrys_newest_with_no_word_two_countries_a_run(m
 
     def answer(request):
         asked.append(request.url)
-        return httpx.Response(200, json={"results": []})
+        country = request.url.path.split("/")[4]
+        return httpx.Response(200, json={"results": [{
+            "redirect_url": f"https://www.adzuna.{country}/land/ad/1", "title": "Pflegekraft",
+            "created": f"{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}", "contract_time": "part_time",
+            "contract_type": "contract"}]})
 
     monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
         transport=httpx.MockTransport(answer)))
@@ -1655,13 +1747,15 @@ def test_adzuna_is_asked_each_countrys_newest_with_no_word_two_countries_a_run(m
         {uuid.uuid4(): {"sections": [{"keywords": ["nurse", "welder"],
                                       "locations": ["germany", "france", "spain"]}]}},
         env={"ADZUNA_APP_ID": "id"})["adzuna"]
+    found = []
     for run in range(2):
         monkeypatch.setattr(base.time, "time", lambda run=run: run * PLATFORM_TICK_MIN * 60.0)
-        _read(http_apis.gather_adzuna(cfg, logging.getLogger("test")))
+        found += _read(http_apis.gather_adzuna(cfg, logging.getLogger("test")))
 
     assert not [url for url in asked if "what" in url.params], "no word is asked"
     assert sorted(url.path.split("/")[4] for url in asked) == ["de", "es", "fr"], "two, then the third"
     assert {url.params["sort_by"] for url in asked} == {"date"}
+    assert [_kinds(job) for job in found] == [["part_time", "contract"]] * 3
 
 
 # ── a board that did not answer, one with nothing open, one that is gone (2026-11-20) ─────────

@@ -16,16 +16,21 @@ export type Offers = Schema<"Offers">;
 type Place = Schema<"FeedPlace">;
 
 /** What every list is narrowed by, named as the server takes it: the search, remote only, and as many
- * continents, countries, towns ("DE/Berlin"), job sites and employers as are picked. The Jobs page saves them
- * with its other filters (`JobFilters`), and an alert keeps them (`AlertIn`). */
-export type Narrow = Pick<Schema<"JobFilters">, "q" | "remote" | "continent" | "country" | "city" | "source" | "company">;
+ * continents, countries, towns ("DE/Berlin"), job sites, employers and kinds of job as are picked. The Jobs page
+ * saves them with its other filters (`JobFilters`), and an alert keeps them (`AlertIn`). */
+export type Narrow = Pick<Schema<"JobFilters">,
+  "q" | "remote" | "continent" | "country" | "city" | "source" | "company" | "employment">;
+/** Full-time, part-time, a contract. */
+type Kind = Narrow["employment"][number];
+const KINDS: Kind[] = ["full_time", "part_time", "contract"];
 /** Where a job is: the places picked, and remote only. */
 type Where = Pick<Narrow, "remote" | "continent" | "country" | "city">;
 
 /** Nothing narrowed: what "Clear all" goes back to. */
-export const WIDE: Omit<Narrow, "q"> = { remote: false, continent: [], country: [], city: [], source: [], company: [] };
+export const WIDE: Omit<Narrow, "q"> = {
+  remote: false, continent: [], country: [], city: [], source: [], company: [], employment: [] };
 
-const LISTS = ["continent", "country", "city", "source", "company"] as const;
+const LISTS = ["continent", "country", "city", "source", "company", "employment"] as const;
 
 /** The question for these filters: each one that is on, by its name. */
 export function narrowed(narrow: Narrow, params = new URLSearchParams()): URLSearchParams {
@@ -59,11 +64,13 @@ export function narrowing(narrow: Omit<Narrow, "q">, offers: Offers): [string, P
     ...narrow.source.map((each): [string, Partial<Narrow>] => [
       offers.sources.find((board) => board.name === each)?.label ?? each, without("source", each)]),
     ...narrow.company.map((each): [string, Partial<Narrow>] => [each, without("company", each)]),
+    ...narrow.employment.map((each): [string, Partial<Narrow>] => [t.finder.kinds[each], without("employment", each)]),
   ];
 }
 
-/** How many of these filters are folded under "More filters": the job sites and employers picked. */
-export const folded = (narrow: Pick<Narrow, "source" | "company">) => narrow.source.length + narrow.company.length;
+/** How many of these filters are folded under "More filters": the job sites, employers and kinds picked. */
+export const folded = (narrow: Pick<Narrow, "source" | "company" | "employment">) =>
+  narrow.source.length + narrow.company.length + narrow.employment.length;
 
 /** One in, or out if it was in. */
 export const toggled = (list: string[], value: string) =>
@@ -299,6 +306,31 @@ export function CompaniesSection({ company, set }: {
       <h3>{t.finder.companies}</h3>
       <Words tone="plain" label={t.finder.companies} hint={t.finder.companiesHint} placeholder={t.finder.typeCompany}
              values={company} onChange={(next) => set({ company: next })} />
+    </section>
+  );
+}
+
+/** The kinds of job they want, any one of those tapped: full-time and part-time the regular jobs, and contracts
+ * (fixed-term, temporary, freelance) whatever their hours, as LinkedIn sorts them (`libs.matching.narrowing`). */
+export function KindSection({ employment, set }: {
+  employment: Kind[];
+  set: (change: Pick<Narrow, "employment">) => void;
+}) {
+  return (
+    <section className="filter-group">
+      <h3>{t.finder.kind}</h3>
+      <p className="filter-hint">{t.finder.kindHint}</p>
+      <div className="chips" role="group" aria-label={t.finder.kind}>
+        {KINDS.map((each) => {
+          const pressed = employment.includes(each);
+          return (
+            <button key={each} type="button" className={pressed ? "chip on" : "chip"} aria-pressed={pressed}
+                    onClick={() => set({ employment: toggled(employment, each) as Kind[] })}>
+              {t.finder.kinds[each]}
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }

@@ -16,7 +16,8 @@ the pause having gone. And every alert stored before 2026-12-08 is put in the sh
 (`libs.alerts.reshaped`), before the prune, which removes the old fields it reads. And every company board
 given up before a failed poll was told from a missing board is asked again, once ever
 (`libs.corpus.ats.revive_all_once`). And every stored posting's country and town is read again, once for each
-reader of places (`libs.corpus.repository.read_places`). And every stored Profession.hu and Reed posting's
+reader of places (`libs.corpus.repository.read_places`), and its hours and term, once for each version of
+their reader (`libs.corpus.repository.read_employment`). And every stored Profession.hu and Reed posting's
 canonical address made its number, once ever (`libs.corpus.repository.canonical_once`). And with `--prune`,
 the stored rows of settings removed since (`libs.settings.drop_removed`).
 """
@@ -26,7 +27,7 @@ import sys
 
 from libs.alerts import alerts_for_existing, paused_for_existing, reshaped
 from libs.corpus.ats import revive_all_once
-from libs.corpus.repository import canonical_once, read_places
+from libs.corpus.repository import canonical_once, read_employment, read_places
 from libs.db import database, ensure_schema
 from libs.db.models import MODELS
 from libs.llm.accounts import settle
@@ -52,6 +53,8 @@ def main() -> int:
         print(f"ats_tokens: {revived} board(s) given up before 2026-11-20 are asked again")
     if placed := read_places(db):
         print(f"corpus: {placed} posting(s) given another town or country by a new reader of places")
+    if kinds := read_employment(db):
+        print(f"corpus: {kinds} posting(s) read again as full-time, part-time or a contract")
     if canonical := canonical_once(db):
         print(f"corpus: {canonical} Profession.hu and Reed posting(s) known by their number")
     prune = "--prune" in sys.argv[1:]

@@ -154,11 +154,14 @@ def test_metadata_is_kept_even_when_the_description_came_back_thin(repo):
     job_id = _linkedin(corpus)
 
     fragment = ('<span class="num-applicants__caption"> 12 applicants </span>'
-                '<h1>Engineer (Hybrid)</h1>')
+                '<h1>Engineer (Hybrid)</h1>'
+                '<h3 class="description__job-criteria-subheader">Employment type</h3>'
+                '<span class="description__job-criteria-text">Contract</span>')
     describe_pending(corpus, FakeClient(fragment), linkedin=True)
 
     job = get(session, CorpusJob, job_id)
     assert (job.applicants, job.workplace) == (12, "hybrid")
+    assert job.employment == ["full_time", "contract"], "its page's word for its hours and term"
 
 
 def _posting(repo):

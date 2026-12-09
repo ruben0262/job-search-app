@@ -254,10 +254,22 @@ def fetch_greenhouse(token: str, etag: str | None = None,
             return None
         return JobLink(url=url, title=(j.get("title") or "").strip(),
                        company=(j.get("company_name") or token).strip(), location=loc,
-                       source="greenhouse", date_posted=date,
+                       source="greenhouse", date_posted=date, employment=_greenhouse_kind(j),
                        snippet=(j.get("title") or ""), is_remote=(True if "remote" in loc.lower() else None))
 
     return _postings(body, "absolute_url", keep), new_etag
+
+
+# The fields a company adds to its Greenhouse jobs for their hours and term, by their names: "Employment Type",
+# "Time Type", "Employee Type", "Job Type", "Worker Sub - Type". On 7,000 of 11,176 jobs of 79 boards
+# (2026-12-09); "Shift Type" and "Workplace Type" say something else.
+_GREENHOUSE_KIND = re.compile(r"(?i)^(?:employment|employee|time|job|worker sub\W*) ?type\b")
+
+
+def _greenhouse_kind(job: dict) -> str:
+    """What a company's own fields say of a Greenhouse job's hours and term: "Full-time, Regular"."""
+    return ", ".join(str(field["value"]) for field in job.get("metadata") or []
+                     if field.get("value") and _GREENHOUSE_KIND.search(field.get("name") or ""))
 
 
 def fetch_ashby(token: str, etag: str | None = None,
@@ -273,7 +285,7 @@ def fetch_ashby(token: str, etag: str | None = None,
         loc = (j.get("location") or "").strip()
         return JobLink(url=url, title=(j.get("title") or "").strip(),
                        company="", location=loc, source="ashby",
-                       date_posted=j.get("publishedAt"),
+                       date_posted=j.get("publishedAt"), employment=j.get("employmentType") or "",
                        # The HTML, whose lists are lists: the plain text makes each item a paragraph.
                        snippet=(strip_html(j.get("descriptionHtml") or "") or j.get("descriptionPlain")
                                 or j.get("title") or ""),
@@ -297,6 +309,7 @@ def fetch_lever(token: str, etag: str | None = None,
         return JobLink(url=url, title=(j.get("text") or "").strip(),
                        company="", location=loc, source="lever",
                        date_posted=epoch_to_iso(j.get("createdAt")),
+                       employment=(j.get("categories") or {}).get("commitment") or "",
                        snippet=_lever_text(j) or j.get("text") or "",
                        is_remote=(True if "remote" in loc.lower() else None))
 
@@ -332,6 +345,8 @@ def fetch_smartrecruiters(token: str, etag: str | None = None,
         out.append(JobLink(url=f"https://jobs.smartrecruiters.com/{ident}/{jid}",
                            title=(j.get("name") or "").strip(), company=company, location=loc_str,
                            source="smartrecruiters", date_posted=j.get("releasedDate"),
+                           employment=": ".join(x for x in ((j.get("typeOfEmployment") or {}).get("id"),
+                                                            (j.get("typeOfEmployment") or {}).get("label")) if x),
                            snippet=(j.get("name") or ""),
                            is_remote=(True if (loc.get("remote") or "remote" in loc_str.lower()) else None)))
     return out, new_etag
@@ -352,7 +367,7 @@ def fetch_recruitee(token: str, etag: str | None = None,
         loc = (j.get("location") or ", ".join(x for x in [j.get("city"), j.get("country")] if x)).strip()
         return JobLink(url=url, title=(j.get("title") or "").strip(),
                        company=(j.get("company_name") or token).strip(), location=loc,
-                       source="recruitee", date_posted=date,
+                       source="recruitee", date_posted=date, employment=j.get("employment_type_code") or "",
                        snippet=strip_html(j.get("description") or "") or j.get("title") or "",
                        is_remote=(True if (j.get("remote") or "remote" in loc.lower()) else None))
 
@@ -376,6 +391,7 @@ def fetch_breezy(token: str, etag: str | None = None,
         out.append(JobLink(url=url, title=(j.get("name") or "").strip(),
                            company=token.replace("-", " ").title(), location=loc_str, source="breezy",
                            date_posted=j.get("published_date"), snippet=(j.get("name") or ""),
+                           employment=(j.get("type") or {}).get("name") or "",
                            is_remote=(True if (loc.get("is_remote") or "remote" in loc_str.lower()) else None)))
     return out, new_etag
 
@@ -468,6 +484,8 @@ def fetch_personio(token: str, etag: str | None = None,
                            company=(pos.findtext("subcompany") or "").strip() or token,
                            location=loc, source="personio",
                            date_posted=date, snippet=f"{title}\n{desc}",
+                           employment=", ".join(x for x in ((pos.findtext("employmentType") or "").strip(),
+                                                            (pos.findtext("schedule") or "").strip()) if x),
                            is_remote=(True if "remote" in hay else None)))
     return out, new_etag
 
@@ -490,6 +508,7 @@ def fetch_workable(token: str, etag: str | None = None,
         loc = ", ".join(x for x in [j.get("city"), j.get("country")] if x)
         out.append(JobLink(url=url, title=(j.get("title") or "").strip(), company=company,
                            location=loc, source="workable", date_posted=date,
+                           employment=j.get("employment_type") or "",
                            snippet=" · ".join(x for x in [j.get("title"), j.get("department")] if x),
                            is_remote=(True if (j.get("telecommuting") or "remote" in loc.lower())
                                       else None)))

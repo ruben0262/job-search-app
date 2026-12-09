@@ -430,15 +430,19 @@ def test_an_alerts_filters_keep_what_the_jobs_pages_keep(db):
     from libs.matching import Ask, narrowing, on_lists, page, scan_for
 
     user, word = _person(db, alert=False)
-    jobs = [_posting(db, word, country="DK", source="greenhouse", company="The LEGO Group"),
-            _posting(db, word, country="DE", city="Berlin", source="lever"),
-            _posting(db, word, country="DE", city="Munich", source="greenhouse"),
-            _posting(db, word, country="FR", source="linkedin", company="LEGO System A/S")]
+    jobs = [_posting(db, word, country="DK", source="greenhouse", company="The LEGO Group",
+                     employment=["full_time"]),
+            _posting(db, word, country="DE", city="Berlin", source="lever", employment=["part_time"]),
+            _posting(db, word, country="DE", city="Munich", source="greenhouse",
+                     employment=["full_time", "contract"]),
+            _posting(db, word, country="FR", source="linkedin", company="LEGO System A/S",
+                     employment=["full_time"])]
     db[CorpusJob.COLLECTION].update_one({"_id": jobs[2].id}, {"$set": {"is_remote": False}})
     ids = [job.id for job in jobs]
     filters = [{"country": ["DE"]}, {"city": ["DE/Berlin"]}, {"continent": ["EU"]},
                {"country": ["DE"], "city": ["DE/Berlin"]}, {"country": ["FR"], "city": ["DE/Berlin"]},
-               {"source": ["greenhouse"]}, {"company": ["LEGO"]}, {"remote": True}]
+               {"source": ["greenhouse"]}, {"company": ["LEGO"]}, {"remote": True},
+               {"employment": ["full_time"]}, {"employment": ["part_time", "contract"]}]
 
     caught = on_lists(db, {index: Ask(user.id, ids, None, tuple(narrowing(**each)))
                            for index, each in enumerate(filters)})
@@ -1255,13 +1259,14 @@ LEGO = {"name": "LEGO jobs", "words": [], "company": ["LEGO"], "country": ["DK"]
 def test_an_alert_is_made_listed_changed_and_deleted(api):
     http, _, _ = api
 
-    made = http.post("/alerts", json={**LEGO, "words": ["  Brick Designer ", "brick designer"]})
+    made = http.post("/alerts", json={**LEGO, "words": ["  Brick Designer ", "brick designer"],
+                                      "employment": ["part_time", "contract", "part_time"]})
     assert made.status_code == 200, made.text
     alert = made.json()
-    kept = ("name", "words", "company", "country", "city", "on")
+    kept = ("name", "words", "company", "country", "city", "employment", "on")
     # Words as words are compared, each once.
     assert [alert[key] for key in kept] == [
-        "LEGO jobs", ["brick designer"], ["LEGO"], ["DK"], ["DE/Berlin"], True]
+        "LEGO jobs", ["brick designer"], ["LEGO"], ["DK"], ["DE/Berlin"], ["part_time", "contract"], True]
 
     page = http.get("/alerts").json()
     assert [each["name"] for each in page["alerts"]] == ["LEGO jobs"]
@@ -1344,6 +1349,7 @@ def test_an_alert_must_look_for_something_somewhere_it_knows(api):
     assert http.post("/alerts", json={"name": "Denmark", "country": ["DK"]}).status_code == 200
     assert http.post("/alerts", json={**LEGO, "country": ["Atlantis"]}).status_code == 422
     assert http.post("/alerts", json={**LEGO, "source": ["myspace"]}).status_code == 422
+    assert http.post("/alerts", json={**LEGO, "employment": ["internship"]}).status_code == 422
     assert http.post("/alerts", json={**LEGO, "channels": ["carrier pigeon"]}).status_code == 422
     assert http.post("/alerts", json={"name": "Good fits", "min_fit": 7}).status_code == 200, (
         "a match score is a thing to look for")

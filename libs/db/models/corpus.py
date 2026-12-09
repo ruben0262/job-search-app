@@ -10,6 +10,8 @@ from libs.db import Document, now
 
 # How a posting is worked, and the switches My search offers for it. `None` on a posting is unknown.
 WORKPLACES = ("remote", "hybrid", "onsite")
+# Its hours and its term (`libs.corpus.employment`): full-time, part-time or both, and a contract or not.
+EMPLOYMENT = ("full_time", "part_time", "contract")
 
 
 # The index a person's list is read from, by its name: the read names it to the database (`libs.matching`).
@@ -134,6 +136,11 @@ class CorpusJob(Document):
     easy_apply: bool | None = None
     reposted: bool | None = None
     workplace: str | None = None
+    # What the board itself says of its hours and term, in its words ("Part-time", "Teilzeit, befristet"),
+    # from its list or the job's own page; and what the job is, of `EMPLOYMENT`, read from them, its title and
+    # its text (`libs.corpus.employment`) whenever one of them changes. None: not read yet.
+    employment_stated: str | None = None
+    employment: list[str] | None = None
     closed_at: datetime | None = None
     # The top of the pay its text states, in euros a year (`libs.corpus.pay`), read when the text is stored:
     # what a person's minimum salary is compared with, in the database. None: none stated, or no period.

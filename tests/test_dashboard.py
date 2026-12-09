@@ -561,6 +561,24 @@ def test_jobs_from_the_employers_named_and_from_no_other(api):
         "every filter holds"
 
 
+def test_jobs_of_the_kinds_picked_and_of_no_other(api):
+    """"Job type" (owner, 2026-12-09: full-time, part-time, contract): full-time or part-time is that and not
+    a contract, a contract is one whatever its hours, and kinds picked together add to each other."""
+    http, db, _, jobs = api
+    for job, kinds in zip(jobs[:2], (["part_time"], ["full_time", "contract"]), strict=True):
+        db[CorpusJob.COLLECTION].update_one({"_id": job.id}, {"$set": {"employment": kinds}})
+
+    def found(*kinds: str) -> set[int]:
+        return set(_ids(http.get("/feed", params={"employment": list(kinds)}).json()))
+
+    assert found("part_time") == {jobs[0].id}
+    assert found("contract") == {jobs[1].id}
+    assert found("full_time") == set(), "a full-time contract is a contract"
+    assert found("full_time", "contract") == {jobs[1].id}
+    assert found("part_time", "contract") == {jobs[0].id, jobs[1].id}
+    assert http.get("/feed", params={"employment": "internship"}).status_code == 422
+
+
 def test_a_card_names_the_country_its_place_was_read_as(api):
     http, db, _, jobs = api
     db[CorpusJob.COLLECTION].update_one({"_id": jobs[0].id}, {"$set": {"country": "DE"}})

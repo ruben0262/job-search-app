@@ -959,6 +959,9 @@ export const en = {
     companies: "Companies",
     companiesHint: "Only jobs from these employers.",
     typeCompany: "Type a company",
+    kind: "Job type",
+    kindHint: "Contract means fixed-term, temporary or freelance.",
+    kinds: { full_time: "Full-time", part_time: "Part-time", contract: "Contract" },
     showing: (total: number, cut: boolean) => `Show ${total}${cut ? "+" : ""} ${total === 1 && !cut ? "job" : "jobs"}`,
     // The continents, by the code the server sends; a country is named by the browser, in the reader's language.
     continents: { EU: "Europe", AS: "Asia", AF: "Africa", NA: "North America", SA: "South America", OC: "Oceania",

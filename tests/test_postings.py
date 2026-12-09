@@ -23,6 +23,16 @@ GUEST_FRAGMENT = """
   Airflow and dbt, own the ingestion layer end to end, and pair with the analytics team on the
   models they depend on. Five years of experience preferred.
 </div>
+<ul class="description__job-criteria-list">
+  <li class="description__job-criteria-item">
+    <h3 class="description__job-criteria-subheader">
+      Employment type
+    </h3>
+    <span class="description__job-criteria-text description__job-criteria-text--criteria">
+        Part-time
+    </span>
+  </li>
+</ul>
 """
 
 # Serialised rather than written out: a job description is too long to hand-write inline.
@@ -38,6 +48,7 @@ JSONLD_PAGE = """
     "hiringOrganization": {"name": "Acme Ltd"},
     "jobLocationType": "TELECOMMUTE",
     "jobLocation": {"address": {"addressLocality": "Berlin"}},
+    "employmentType": ["PART_TIME", "TEMPORARY"],
     "description": "<p>Build and own the warehouse. Postgres, dbt, Airflow. You are the first "
                    "data hire and will set the standards everyone after you works to.</p>",
 }))
@@ -160,7 +171,8 @@ def test_the_json_ld_description_is_preferred_over_the_whole_page():
 def test_the_json_ld_posting_carries_title_company_and_location():
     posting = postings.jsonld_posting(JSONLD_PAGE)
     assert posting == {"title": "Data Engineer", "company": "Acme Ltd", "location": "Berlin",
-                       "description": posting["description"], "posted": None}
+                       "description": posting["description"], "posted": None,
+                       "employment": "PART_TIME, TEMPORARY"}
 
 
 def test_a_page_without_json_ld_yields_none_rather_than_an_empty_posting():
@@ -181,6 +193,7 @@ def test_a_thin_snippet_triggers_a_fetch_of_the_page():
     result = postings.fetch_job("https://example.com/job/1", client=client, snippet="short")
     assert "warehouse" in result.description
     assert result["workplace"] == "remote"
+    assert result["employment"] == "PART_TIME, TEMPORARY", "what the page says of its hours and term"
     assert client.requested == ["https://example.com/job/1"]
 
 
@@ -193,6 +206,7 @@ def test_a_linkedin_url_goes_to_the_guest_endpoint():
     assert result["applicants"] == 200
     # Unknown, not denied: the marker is on no page we can fetch.
     assert result["reposted"] is None
+    assert result["employment"] == "Part-time", "LinkedIn's own word for it, under its text"
     assert client.requested[0].endswith("/jobPosting/4321")
 
 
@@ -249,6 +263,7 @@ def test_a_no_fluff_jobs_posting_is_read_from_its_api_not_its_script_built_page(
         "Requirements:\n\n• PHP\n• Symfony\n\n• Five years with PHP\n\n"
         "Nice to have:\n\n• MongoDB\n\nDaily tasks:\n\n• Designing backend services\n• Code reviews")
     assert salary.extract(result.description)["max"] == 135
+    assert result["employment"] == "b2b", "the contract its pay is under"
 
 
 def test_a_no_fluff_jobs_posting_that_is_gone_is_said_so_by_its_api():
@@ -322,7 +337,8 @@ def test_a_workday_job_is_read_from_its_own_job_board_api_never_its_page():
         asked.append(str(request.url))
         if request.url.path.startswith("/wday/cxs/"):
             return httpx.Response(200, json={"jobPostingInfo": {
-                "jobDescription": "<p>Run the forklift and keep the yard in order.</p>" * 10}})
+                "jobDescription": "<p>Run the forklift and keep the yard in order.</p>" * 10,
+                "timeType": "Part time"}})
         return httpx.Response(200, text="<html><body>Workday</body></html>")
 
     client = httpx.Client(transport=httpx.MockTransport(workday))
@@ -331,6 +347,7 @@ def test_a_workday_job_is_read_from_its_own_job_board_api_never_its_page():
     assert asked == ["https://circlek.wd3.myworkdayjobs.com/wday/cxs/circlek/Global_Careers/job/Oslo/"
                      "Lagermedarbeider_R123"]
     assert result.description.startswith("Run the forklift and keep the yard in order.")
+    assert result["employment"] == "Part time"
 
 
 def test_a_workday_job_its_api_denies_was_taken_down_and_its_walls_page_is_a_refusal():
@@ -368,12 +385,14 @@ def test_a_nav_ad_is_read_whole_from_its_feed_entry_with_when_it_went_up_and_whe
     """NAV's feed entry holds the ad: its text, when it was published and its own link to apply."""
     client, asked = _api_and_pages(httpx.Response(200, json={"status": "ACTIVE", "ad_content": {
         "description": "<p>Kjør varebil i Kirkenes.</p>" * 10, "published": "2026-11-23T00:00:00+01:00",
-        "applicationUrl": "https://jobs.example.no/apply/7"}}))
+        "applicationUrl": "https://jobs.example.no/apply/7", "extent": "Deltid",
+        "engagementtype": "Vikariat"}}))
     result = postings.fetch_job(NAV_AD, client=client, title="Sjåfør")
     assert asked == ["https://pam-stilling-feed.nav.no/api/v1/feedentry/f387cf21-95ff-48ed-86c0-0717bb0dc3c5"]
     assert result.description.startswith("Kjør varebil i Kirkenes.")
     assert result["application_url"] == "https://jobs.example.no/apply/7"
     assert result["posted_at"] == dt.datetime(2026, 11, 22, 23, 0, tzinfo=dt.UTC)
+    assert result["employment"] == "Deltid, Vikariat", "its hours and its term"
 
 
 def test_a_nav_ad_it_has_withdrawn_is_gone():

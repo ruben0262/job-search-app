@@ -21,6 +21,7 @@ from libs.corpus.repository import TYPED
 from libs.corpus.texts import texts
 from libs.db import get, now
 from libs.db.models import BuiltDocument, CorpusJob, User, UserJobState
+from libs.db.models.corpus import EMPLOYMENT
 from libs.db.models.tenant import record_state
 from libs.documents import about
 from libs.documents.saved import for_jobs
@@ -77,17 +78,21 @@ CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 Town = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}/.+$", max_length=90)]
 # An employer, by whole words of its name: "LEGO" is "The LEGO Group" too.
 Employer = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+# Full-time, part-time, a contract (`libs.db.models.corpus.EMPLOYMENT`).
+Kind = Literal[tuple(EMPLOYMENT)]
 
 
 class Narrowing(BaseModel):
     """The filters every list has and every alert keeps, named as `/feed` takes them (`narrowing`): remote
-    only, as many continents, countries, towns ("DE/Berlin"), job sites and employers as are picked."""
+    only, as many continents, countries, towns ("DE/Berlin"), job sites and employers as are picked, and the
+    kinds of job (`libs.matching.narrowing`)."""
     remote: bool = False
     source: list[str] = Field([], max_length=60)
     continent: list[Continent] = Field([], max_length=len(CONTINENTS))
     country: list[CountryCode] = Field([], max_length=250)
     city: list[Town] = Field([], max_length=200)
     company: list[Employer] = Field([], max_length=20)
+    employment: list[Kind] = Field([], max_length=len(EMPLOYMENT))
 
 
 class JobFilters(Narrowing):
@@ -239,11 +244,12 @@ def narrowing(*, q: str | None = Query(None, max_length=200), remote: bool | Non
               country: list[CountryCode] = Query([], max_length=250),
               city: list[Town] = Query([], max_length=200),
               source: list[str] = Query([], max_length=60),
-              company: list[Employer] = Query([], max_length=20)) -> list[dict]:
+              company: list[Employer] = Query([], max_length=20),
+              employment: list[Kind] = Query([], max_length=len(EMPLOYMENT))) -> list[dict]:
     """What a list's own filters ask of a job, as a request names them: `libs.matching.narrowing`, the one
     definition behind Jobs, Bookmarks, Applied and every alert."""
     return narrowed(q=q, remote=remote, continent=continent, country=country, city=city, source=source,
-                    company=company)
+                    company=company, employment=employment)
 
 
 class Feed(Offers):

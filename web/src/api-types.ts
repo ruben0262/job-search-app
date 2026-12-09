@@ -2695,6 +2695,11 @@ export interface components {
             continent: ("EU" | "AS" | "AF" | "NA" | "SA" | "OC" | "AN")[];
             /** Country */
             country?: string[] | null;
+            /**
+             * Employment
+             * @default []
+             */
+            employment: ("full_time" | "part_time" | "contract")[];
             /** Min Fit */
             min_fit?: number | null;
             /** Name */
@@ -2743,6 +2748,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Employment
+             * @default []
+             */
+            employment: ("full_time" | "part_time" | "contract")[];
             /** Found */
             found: number;
             /** Id */
@@ -2797,6 +2807,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Employment
+             * @default []
+             */
+            employment: ("full_time" | "part_time" | "contract")[];
             /** Found */
             found: number;
             /** Id */
@@ -3632,6 +3647,11 @@ export interface components {
              * @default []
              */
             country: string[];
+            /**
+             * Employment
+             * @default []
+             */
+            employment: ("full_time" | "part_time" | "contract")[];
             /** Made */
             made?: boolean | null;
             /** Min Fit */
@@ -6633,6 +6653,7 @@ export interface operations {
                 city?: string[];
                 source?: string[];
                 company?: string[];
+                employment?: ("full_time" | "part_time" | "contract")[];
             };
             header?: never;
             path?: never;
@@ -7515,6 +7536,7 @@ export interface operations {
                 city?: string[];
                 source?: string[];
                 company?: string[];
+                employment?: ("full_time" | "part_time" | "contract")[];
             };
             header?: never;
             path?: never;
@@ -7659,6 +7681,7 @@ export interface operations {
                 city?: string[];
                 source?: string[];
                 company?: string[];
+                employment?: ("full_time" | "part_time" | "contract")[];
             };
             header?: never;
             path?: never;
@@ -7984,6 +8007,7 @@ export interface operations {
                 word?: string[];
                 source?: string[];
                 company?: string[];
+                employment?: ("full_time" | "part_time" | "contract")[];
                 min_fit?: number | null;
             };
             header?: never;
@@ -8023,6 +8047,7 @@ export interface operations {
                 word?: string[];
                 source?: string[];
                 company?: string[];
+                employment?: ("full_time" | "part_time" | "contract")[];
                 min_fit?: number | null;
             };
             header?: never;
@@ -8061,6 +8086,7 @@ export interface operations {
                 word?: string[];
                 source?: string[];
                 company?: string[];
+                employment?: ("full_time" | "part_time" | "contract")[];
                 min_fit?: number | null;
             };
             header?: never;

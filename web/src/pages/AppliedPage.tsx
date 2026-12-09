@@ -9,7 +9,7 @@ import type { CSSProperties, MouseEvent } from "react";
 
 import { api, type Schema } from "../api";
 import { useBuild } from "../documents";
-import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, type Narrow, SitesSection, WhereSection, WIDE,
+import { CompaniesSection, FilterSheet, Finder, FiltersOn, KindSection, MoreFilters, type Narrow, SitesSection, WhereSection, WIDE,
          folded, narrowed, narrowing, toggled } from "../finder";
 import { locale, t } from "../i18n";
 import { textsAhead } from "../jobtext";
@@ -172,6 +172,7 @@ export function AppliedPage() {
           </section>
           <WhereSection narrow={picks} set={set} offers={offers} />
           <MoreFilters on={folded(picks)}>
+            <KindSection employment={picks.employment} set={set} />
             <CompaniesSection company={picks.company} set={set} />
             <SitesSection narrow={picks} set={set} offers={offers} />
           </MoreFilters>

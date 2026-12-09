@@ -9,7 +9,7 @@ import { useEffect, useId, useState } from "react";
 
 import { AlertsForMembers, PhoneSetup, TelegramSetup, usePhone, type Phone } from "../alerts";
 import { api, type Schema } from "../api";
-import { CompaniesSection, MoreFilters, type Offers, ScoreSection, SitesSection, WhereSection, WIDE, folded,
+import { CompaniesSection, KindSection, MoreFilters, type Offers, ScoreSection, SitesSection, WhereSection, WIDE, folded,
          narrowing } from "../finder";
 import { t } from "../i18n";
 import { peek, useKept } from "../kept";
@@ -196,8 +196,8 @@ function wouldHaveFound(saved: Saved, days: number): string {
 }
 
 function draftOf(alert: Alert): Draft {
-  const { name, words, min_fit, remote, continent, country, city, source, company, channels, on } = alert;
-  return { name, words, min_fit, remote, continent, country, city, source, company, channels, on };
+  const { name, words, min_fit, remote, continent, country, city, source, company, employment, channels, on } = alert;
+  return { name, words, min_fit, remote, continent, country, city, source, company, employment, channels, on };
 }
 
 /** Making or changing an alert, in a sheet: a name; its words, My search's until they are changed here; the
@@ -237,10 +237,10 @@ function AlertForm({ page, alert, phone, jobFilters, onChanged, onClose, onSaved
   // leaves its own; places picked there are its own, and none My search's, as the Jobs page shows then; the
   // search box, the time and the order say how a list is shown, not what reaches it.
   const copy = () => {
-    const { min_fit, remote, continent, country, city, source, company, word = [] } = jobFilters;
+    const { min_fit, remote, continent, country, city, source, company, employment, word = [] } = jobFilters;
     const placed = continent.length + country.length + city.length > 0;
     set({ min_fit: page.scores ? min_fit ?? null : null, remote, continent, country: placed ? country : null, city,
-          source, company, ...(word.length ? { words: word } : {}) });
+          source, company, employment, ...(word.length ? { words: word } : {}) });
   };
 
   return (
@@ -285,6 +285,7 @@ function AlertForm({ page, alert, phone, jobFilters, onChanged, onClose, onSaved
             </button>
           ) : null}
           <MoreFilters on={folded(draft)}>
+            <KindSection employment={draft.employment} set={set} />
             <CompaniesSection company={draft.company} set={set} />
             <SitesSection narrow={draft} set={set} offers={offers} />
           </MoreFilters>

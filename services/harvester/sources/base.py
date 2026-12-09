@@ -102,6 +102,9 @@ class JobLink:
     # The country the board itself listed the job in, for a board read a country at a time (LinkedIn's sweep
     # of one): what decides between places of one name (`libs.corpus.geo.posting_place`).
     within: str | None = None
+    # What the board says of its hours and term, in its own words or its codes made words ("Part-time",
+    # "Teilzeit, befristet"): what `libs.corpus.employment` trusts first.
+    employment: str = ""
 
     def as_corpus_row(self) -> dict[str, Any]:
         """Keyword arguments for `CorpusRepository.add()`."""
@@ -119,6 +122,9 @@ class JobLink:
             "easy_apply": self.easy_apply,
             # Inferred from what the source gave us.
             "workplace": classify(self.title, self.location, self.snippet, self.is_remote),
+            # A board's fields joined as it gave them, the ones it left empty out ("Contract, " is "Contract").
+            "employment_stated": ", ".join(word for part in self.employment.split(",") if (word := part.strip()))
+                                 or None,
             # How it was found, carried through to the row rather than dropped here.
             "discovered_via": self.found_via or None,
             "within": self.within,
