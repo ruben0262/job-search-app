@@ -23,8 +23,10 @@ export function worded(key: LineKey, wait: number): { text: string; more: string
 }
 
 const LOCK = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10.5V8a5 5 0 0110 0v2.5M5.5 10.5h13v10h-13z" /></svg>;
-/** A card's tick. */
-const TICK = <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" /><path d="M6 10.4l2.6 2.6 5.6-5.6" /></svg>;
+/** A tick and a cross, each in its ring: what a card gives and lacks, and on the landing page what each way of
+ * searching does and leaves to you (`Versus`). */
+export const TICK = <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" /><path d="M6 10.4l2.6 2.6 5.6-5.6" /></svg>;
+export const CROSS = <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" /><path d="M7 7l6 6M13 7l-6 6" /></svg>;
 
 /** How much less a plan costs than the price it is shown as reduced from, in whole per cent; null with no
  * such price, or one that is not higher. Worked out here from the two prices, so the card cannot say a saving
@@ -153,7 +155,7 @@ function PriceCard({ kind, said, wait, href, preview, onChoose, busy, lit = fals
         ))}
         {said.lacks.map(line).map(({ text, more }) => (
           <li key={text} className="out">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" /><path d="M7 7l6 6M13 7l-6 6" /></svg>
+            {CROSS}
             <span><span className="unseen">{t.offer.notIncluded}</span><span className="line">{text}</span><Explain text={more} about={text} /></span>
           </li>
         ))}

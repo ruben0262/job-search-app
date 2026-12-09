@@ -4286,6 +4286,10 @@ work, or opening and closing sessions faster, would help):
     - **Three Hungarian phrases made shorter to fit** (2026-12-07), for the native reader: the map's stages
       "Kódtörés" and "Bemérés" (were "Visszafejtés", "Helymeghatározás"), and "Munkakör vagy készség" (was "...
       hozzáadása") in My search's box.
+    - **The landing page's three ways of searching, in Hungarian** (2026-12-09), for the native reader: its
+      title "Kérdezd a ChatGPT-t / Bújd az állásoldalakat / Vagy légy az első", "Mi megy magától és mi marad
+      rád.", the table's fifteen answers ("Amit egy webes keresés kidob", "Másolgatsz, kérdezgetsz, formázol"
+      among them), and the line over the prices, "Állást keresni itt is ingyen lehet. A lépéselőnyért fizetsz."
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap

@@ -2578,9 +2578,186 @@
   }
 }
 
-/* A phrase a title keeps whole (`#price`): the line breaks between phrases, never inside one. */
+/* A phrase a title keeps whole (`#price`, `#why`): the line breaks between phrases, never inside one, unless a
+   phrase alone is wider than the screen, and then inside it. Kept by `nowrap`, three of the Hungarian ones ran
+   up to 50px off a 320px and a 360px phone, where the page clips them unseen (2026-12-09). */
 .landing .keep {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* ── the same search, three ways (`Versus`) ────────────────────────────────────────────────── */
+
+/* Each thing a search needs, a row: its name, what Mahoraga does of it, lit and ticked, and what the two other
+   ways leave to you, crossed and quiet, so the lit one is read without reading. On a phone ours runs across and
+   the other two sit side by side under it, each under its own name. */
+.landing .versus {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.landing .versus-names {
+  display: none;
+}
+
+.landing .versus-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-block: 24px;
+  border-top: 1px solid var(--hairline);
+}
+
+.landing .versus-row h3,
+.landing .versus-row .ours {
+  grid-column: 1 / -1;
+}
+
+/* The narrowest phones: the other two one under the other, where side by side each was four lines of two words. */
+@media (max-width: 359px) {
+  .landing .versus-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.landing .versus-row h3 {
+  font: 600 var(--text-xl)/1.2 var(--font-body);
+  letter-spacing: -0.03em;
+}
+
+.landing .versus-row p {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  color: var(--muted);
+  font-size: var(--text-control);
+  line-height: 1.4;
+}
+
+.landing .versus-row p b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--dim);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.landing .versus-row .ours {
+  padding: 14px;
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  border-radius: 18px;
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.landing .versus-row .ours b {
+  color: var(--accent-text);
+}
+
+/* The marks: a cross in a grey ring, and ours a tick on the purple itself. */
+.landing .versus-row p > svg {
+  width: 22px;
+  height: 22px;
+}
+
+.landing .versus-row circle {
+  fill: rgba(var(--ink-rgb), 0.07);
+}
+
+.landing .versus-row path {
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.landing .versus-row .ours circle {
+  fill: var(--accent);
+}
+
+.landing .versus-row .ours path {
+  stroke: var(--accent-ink);
+}
+
+/* With room for it, a table: the names once over their columns, ours lit from its name to its last answer. */
+@media (min-width: 860px) {
+  .landing .versus-names,
+  .landing .versus-row {
+    display: grid;
+    grid-template-columns: minmax(0, 0.7fr) repeat(3, minmax(0, 1fr));
+    gap: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .landing .versus-names b {
+    padding: 20px 22px;
+    color: var(--muted);
+    font: 600 var(--text-lg)/1.2 var(--font-body);
+    letter-spacing: -0.02em;
+  }
+
+  .landing .versus-names .ours {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid rgba(var(--accent-rgb), 0.45);
+    border-bottom: 0;
+    border-radius: 22px 22px 0 0;
+    background: rgba(var(--accent-rgb), 0.12);
+    color: var(--ink);
+  }
+
+  .landing .versus-names .mark {
+    width: 24px;
+    height: 24px;
+    color: var(--accent-text);
+  }
+
+  .landing .versus-row h3,
+  .landing .versus-row .ours {
+    grid-column: auto;
+  }
+
+  .landing .versus-row > * {
+    padding: 20px 22px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .landing .versus-row h3 {
+    padding-left: 0;
+    font-size: var(--text-lg);
+  }
+
+  .landing .versus-row p {
+    font-size: var(--text-base);
+  }
+
+  .landing .versus-row .ours {
+    border-color: var(--hairline) rgba(var(--accent-rgb), 0.45);
+    border-bottom: 0;
+    border-radius: 0;
+  }
+
+  .landing .versus-row:last-child .ours {
+    border-bottom: 1px solid rgba(var(--accent-rgb), 0.45);
+    border-radius: 0 0 22px 22px;
+  }
+
+  /* Said once, over the columns: each answer keeps its own for whatever reads the words and not the table. */
+  .landing .versus-row p b {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* ── pricing ───────────────────────────────────────────────────────────────────────────────── */

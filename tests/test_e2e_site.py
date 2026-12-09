@@ -736,6 +736,11 @@ CARDS_OFF = """() => [...document.querySelectorAll('.price-card')].filter((card)
   return box.left < -1 || box.right > innerWidth + 1;
 }).map((card) => card.querySelector('h3').textContent)"""
 
+# A title wider than its own box, which the landing page clips too: three Hungarian titles, each phrase of
+# them kept on one line, ran up to 50px off a 320px and a 360px phone (2026-12-09).
+TITLES_OFF = """() => [...document.querySelectorAll('.landing :is(h1, h2, h3)')]
+  .filter((title) => title.scrollWidth > title.clientWidth + 1).map((title) => title.textContent)"""
+
 
 def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, capsys):
     """A phone, a tablet and a laptop: on the landing page and the Jobs page, nothing past the screen's
@@ -744,7 +749,8 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
     too, whose longer words ran the bar off a phone and the price lines onto two (2026-12-05), and whose
     sections, centred on the screen, ran under the bar's buttons from 1024px to 1280px (2026-12-07). And the
     app in Hungarian: a card asking whether they applied, its answer's word in two at 320px, and a look's
-    Change past its card (2026-12-07)."""
+    Change past its card (2026-12-07). And the landing page's titles, a phrase of which was kept on one line
+    however narrow the phone (2026-12-09)."""
     base, email, _ = site
     sizes = (320, 360, 390, 768, 820, 1024, 1280, 1440)
     with sync_api.sync_playwright() as playwright:
@@ -757,6 +763,7 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
             hungarian.set_viewport_size({"width": width, "height": 900})
             assert hungarian.evaluate(FAULTS) == NO_FAULTS, f"Hungarian landing at {width}px"
             assert hungarian.evaluate(CARDS_OFF) == [], f"Hungarian landing at {width}px"
+            assert hungarian.evaluate(TITLES_OFF) == [], f"Hungarian landing at {width}px"
             _one_line_each(hungarian)
 
         page = browser.new_context(**STILL, viewport={"width": 1280, "height": 900}).new_page()
@@ -766,6 +773,7 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate(FAULTS) == NO_FAULTS, f"landing at {width}px"
             assert page.evaluate(CARDS_OFF) == [], f"landing at {width}px"
+            assert page.evaluate(TITLES_OFF) == [], f"landing at {width}px"
 
         _sign_up(page, base, email, capsys, member=False)
         page.goto(f"{base}/#/upgrade")

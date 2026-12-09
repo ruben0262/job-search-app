@@ -1,10 +1,10 @@
 /** The landing page, for anybody signed out: the promise first, then what Mahoraga is, how it works for
- * them, the app itself, the plans, the start, and last a question for a person, under the wheel. It lies
- * flat in its halo as the page opens and turns to face you as you scroll (owner, 2026-11-06: concept C, in
- * one purple). Written for somebody scrolling past rather than reading (owner, 2026-11-07): each section a
- * big title saying what it is, keywords first, and a picture of it moving. Who it speaks to and why each
- * line says what it says: `docs/saas/MESSAGING.md` (owner, 2026-11-17). The motion is CSS; this file says
- * where the page is and what it has counted. */
+ * them, the app itself, the same search done three ways, the plans, the start, and last a question for a
+ * person, under the wheel. It lies flat in its halo as the page opens and turns to face you as you scroll
+ * (owner, 2026-11-06: concept C, in one purple). Written for somebody scrolling past rather than reading
+ * (owner, 2026-11-07): each section a big title saying what it is, keywords first, and a picture of it
+ * moving. Who it speaks to and why each line says what it says: `docs/saas/MESSAGING.md` (owner,
+ * 2026-11-17). The motion is CSS; this file says where the page is and what it has counted. */
 import { Fragment, Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode }
   from "react";
 
@@ -19,7 +19,7 @@ import { ThemeToggle } from "../theme";
 import { Error, Field, useAction } from "../ui";
 import { Mark, Wheel } from "../wheel";
 import { Alerts, Phone } from "./Demo";
-import { Arrow, PriceCards, type Pricing } from "./pricecards";
+import { Arrow, CROSS, PriceCards, TICK, type Pricing } from "./pricecards";
 import { Reviews } from "./Reviews";
 import "./landing.css";
 
@@ -322,6 +322,22 @@ export function Landing() {
           <Reviews />
         </section>
 
+        {/* The same search three ways, before the prices (owner, 2026-12-09, of what people asked after reading
+            the page: "why is this better than chatgpt or claude or ai finding me jobs", "than me just generating
+            cv or cover letter via ai", "why should i pay for something that is free"). Shown side by side and
+            never asked as a question, which would hand the doubt to a visitor who did not have it. Not in the
+            dock, which holds six to a phone's width: See it working stays lit over it. */}
+        <section id="why" className="section" aria-labelledby="why-title">
+          <div className="head center" data-reveal>
+            <h2 id="why-title">
+              <span className="keep">{t.landing.versus[0]}</span> <span className="keep">{t.landing.versus[1]}</span>{" "}
+              <span className="glow keep">{t.landing.versus[2]}</span>
+            </h2>
+            <p className="lp-lede">{t.landing.versusLede}</p>
+          </div>
+          <Versus />
+        </section>
+
         {/* Free, a week behind; Starter, sooner and alerted; or a member, first and seen (owner, 2026-11-12 and
             2026-11-16). Every word on the cards is set in Admin; which card ticks what is the server's. The title
             is what the plans buy, a better search than everybody else's, then the call to join (owner,
@@ -336,6 +352,9 @@ export function Landing() {
               <span className="keep">{t.landing.price[0]}</span> <span className="keep">{t.landing.price[1]}</span>{" "}
               <span className="glow keep">{t.landing.price[2]}</span>
             </h2>
+            {/* Why pay to find jobs, which is free (asked of the page, 2026-12-09): it is free here too, and the
+                cards under this differ by how soon a job is seen. No plan is named. */}
+            <p className="lp-lede">{t.landing.priceLede}</p>
           </div>
           {pricing ? <PriceCards pricing={pricing} /> : null}
         </section>
@@ -527,6 +546,32 @@ function AtsArt() {
         ))}
       </div>
       <span className="ats-badge"><svg viewBox="0 0 20 20"><path d="M5.5 10.4l3 3 6-6.4" /></svg>{t.landing.art.passes}</span>
+    </div>
+  );
+}
+
+/** The same job search three ways (`#why`): each thing a search needs, what Mahoraga does of it, ticked and lit,
+ * and what is left to somebody asking an AI or checking job sites, crossed, as a pricing card marks what it gives
+ * and lacks. Across under the three names on a laptop; on a phone ours over the other two, each under its own
+ * name. Every answer carries its name, so it reads whole to whatever does not see the columns. */
+function Versus() {
+  const names = ["Mahoraga", ...t.landing.rivals];
+  return (
+    <div className="versus">
+      <div className="versus-names" aria-hidden="true">
+        {names.map((name, i) => <b key={name} className={i ? undefined : "ours"}>{i ? null : <Mark />}{name}</b>)}
+      </div>
+      {t.landing.tasks.map(([task, ...answers], row) => (
+        <div key={task} className="versus-row" data-reveal style={after(row * 0.06)}>
+          <h3>{task}</h3>
+          {answers.map((answer, i) => (
+            <p key={names[i]} className={i ? undefined : "ours"}>
+              {i ? CROSS : TICK}
+              <span><b>{names[i]}</b> {answer}</span>
+            </p>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

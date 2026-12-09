@@ -117,8 +117,8 @@ week"), with no figure beside them. The evidence for each stays linked in `Landi
 
 ## 7. The page, section by section
 
-Order: **Hero → Where the jobs come from → What it is → How it works → See it working → Pricing → Get started →
-Ask us.** "Why it
+Order: **Hero → Where the jobs come from → What it is → How it works → See it working → The same search, three
+ways → Pricing → Get started → Ask us.** "Why it
 works" and its five figures are gone. What earned its place moved into the hero ("Be first. Be seen.") and
 How it works (the benefits). The onboarding steps now appear once, in Get started, instead of twice.
 
@@ -193,7 +193,41 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
 - **New jobs on your phone.** A notification the moment a job you want is posted, with a link straight to
   its CV. The phone's alerts come from "Mahoraga" under the site's wheel, with no platform's name or logo.
 
+### The same search, three ways (`#why`): what people asked after reading the page
+- People shown the page asked (owner, 2026-12-09): "why is this better than chatgpt or claude or ai finding me
+  jobs?", "why is this better than me just generating cv or cover letter via ai?", "why should i pay for
+  something that is free, like finding jobs". The page answered none of them. Each of the sites the owner named
+  as competition answers its own on its page: Sprout with a table against "Using AI Tools (ChatGPT, etc.)" and
+  "Traditional (No AI)", Career Hound with five lines against LinkedIn/Indeed straight under its hero,
+  RemoteJobsFinder with seven questions and answers.
+- **Ask ChatGPT. Check job sites. Or be first.** ("Or be first." in the purple.) Under it: *What's done for
+  you, and what's left to you.*
+- One table, five rows, three columns. Mahoraga's column is lit and ticked, the other two crossed and quiet, so
+  the answer is seen before a word is read:
+
+  | | Mahoraga | ChatGPT or Claude | Job sites |
+  |---|---|---|---|
+  | **New jobs** | The moment they're posted | When you ask | When you check each site |
+  | **Where it looks** | LinkedIn, job boards and company career pages | What a web search finds | One site at a time |
+  | **Alerts** | On your phone, the moment a job is posted | You ask again every day | A separate one on every site |
+  | **What fits you** | A match score on every job | You paste your CV and every job | You read every job |
+  | **A CV for each job** | One tap, made to pass official ATS checks | You paste, prompt and fix the layout | The same CV for every job |
+
+  On a phone each row is its name, Mahoraga's answer across in the purple, and the other two under it, each
+  under its own name.
+- **Shown, never asked.** A question in a title ("Why not just ChatGPT?") hands the doubt to a visitor who did
+  not have it; three ways side by side answer the one who did and only show the other what they get.
+- **Every cell of the other two is what the reader does themselves** ("when you ask", "you paste, prompt and
+  fix the layout"), which is true of asking any AI and of any job site and needs no measuring. Nothing about how
+  well another product works: no "days old", no "misses jobs", no "can't".
+- **The CV row is honest that an AI writes a CV.** Here it is their own ChatGPT or Claude that writes it (the
+  line under How it works' tiles). What the row claims is the work taken off them, and the ATS check.
+- No button: the price cards and theirs come next. Not in the dock, which holds six to a phone's width.
+
 ### Pricing (`#price`)
+- Under the title, the answer to "why pay for something that is free" (2026-12-09): *Finding jobs is free here
+  too. **What you pay for is a head start.*** It names no plan (rule 6); "a head start" is true of both paid
+  plans, each of which sees a job days before the free one does, where "first" would be true of one.
 - **Search smarter. Beat the crowd. Join now.** It was "Skip the grind…". Owner, that night: "the grind
   remains but we beat the way most people are searching for jobs". Another candidate: *Stop searching
   like everyone else. Join now.* The card words are set in Admin and are not changed here.
@@ -218,6 +252,20 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
 - The footer's last link is **Contact**, which jumps here. It replaced the link to the owner's own site.
 
 ## 8. Open for the owner
+
+- **What the four other sites show that this page still does not** (compared 2026-12-09; none built, each is
+  the owner's to decide):
+  - *People and numbers.* RemoteJobsFinder: Trustpilot, 4.8 from 238 reviews. Sprout: "750,000+ job seekers",
+    4.8 on the App Store. Career Hound: "25,000+ people", some fifty reviews and its maker's face and name.
+    Built In: eight employers' logos. This page has no figure and no person on it; the reviews stay hidden
+    until the first real one (below).
+  - *Real jobs before signing up.* RemoteJobsFinder lists twenty with "Today" on each, Career Hound three with
+    their pay, Built In's jobs page says "44 Minutes Ago". Here the map's lights are made-up titles (owner,
+    2026-12-06) and the phone is a made-up job. A few real, just-found jobs with their age would show "the
+    moment it's posted" and not only say it; whether an age on the page gives away how often the sites are read
+    is the owner's call.
+  - *The product or its result in the first screen.* RemoteJobsFinder opens on an inbox of recruiters'
+    replies, Career Hound on its jobs list, Sprout on its three apps. This page opens on the wheel.
 
 - **"Every job site."** Left as it is for now (owner, 2026-11-17). The site reads LinkedIn, Adzuna, Reed, 26
   sources in all (2026-11-24) and company career pages. It does not read Indeed, Totaljobs or StepStone directly. A

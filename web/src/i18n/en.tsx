@@ -983,7 +983,27 @@ export const en = {
     liveLede: <>This is your Jobs page. Tap <strong>Make my CV</strong> and watch one written for this job.</>,
     onPhone: "New jobs on your phone",
     onPhoneLede: "A notification the moment a job you want is posted, with a link straight to its CV.",
+    // The same search three ways, before the prices (owner, 2026-12-09, of what people asked after reading the
+    // page: "why is this better than chatgpt or claude or ai finding me jobs", "than me just generating cv or
+    // cover letter via ai", "why should i pay for something that is free, like finding jobs"). Each row a thing a
+    // search needs, then what Mahoraga does of it, and what is left to somebody asking an AI or checking job
+    // sites: said of what they do themselves, never of how well another product works.
+    versus: ["Ask ChatGPT.", "Check job sites.", "Or be first."],
+    versusLede: "What's done for you, and what's left to you.",
+    rivals: ["ChatGPT or Claude", "Job sites"],
+    tasks: [
+      ["New jobs", "The moment they're posted", "When you ask", "When you check each site"],
+      ["Where it looks", "LinkedIn, job boards and company career pages", "What a web search finds",
+       "One site at a time"],
+      ["Alerts", "On your phone, the moment a job is posted", "You ask again every day",
+       "A separate one on every site"],
+      ["What fits you", "A match score on every job", "You paste your CV and every job", "You read every job"],
+      ["A CV for each job", "One tap, made to pass official ATS checks", "You paste, prompt and fix the layout",
+       "The same CV for every job"],
+    ] as [task: string, ours: string, ai: string, sites: string][],
     price: ["Search smarter.", "Beat the crowd.", "Join now."],
+    // What the cards under it differ by, how soon a job is seen: finding one costs nothing on any of them.
+    priceLede: <>Finding jobs is free here too. <strong>What you pay for is a head start.</strong></>,
     start: ["Start in", "a few minutes."],
     startLede: "Two steps. You do the first one, once.",
     paths: [

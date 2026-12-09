@@ -14,6 +14,50 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-09 — The landing page beside four others: the same search three ways before the prices
+
+The owner: "do a full comparisons of our landing page with these sites that are technically our direct competition
+[remotejobsfinder.co, usesprout.com, careerhound.io, builtin.com] ... what they are all doing great, at least one
+thing ... which we are currently not doing, and I would like to implement that idea into our landing page ... easily
+digestible and easy to understand". And what people shown the page had asked: "why is this better than chatgpt or
+claude or ai finding me jobs?", "why is this better than me just generating cv or cover letter via ai?", "why should
+i pay for something that is free, like finding jobs".
+
+- **What the four do that this page did not.** Each was read whole, RemoteJobsFinder drawn in a browser, its page
+  being script alone. Three things stood out. *They answer "why this and not what you use now" on the page*: Sprout
+  with a table against "Using AI Tools (ChatGPT, etc.)" and "Traditional (No AI)", Career Hound with five lines
+  against LinkedIn/Indeed straight under its hero, RemoteJobsFinder with seven questions and answers. *They show
+  people or numbers*: a Trustpilot 4.8 from 238 reviews, "750,000+ job seekers", "25,000+ people" and a maker's
+  face, eight employers' logos. *Three show real jobs before signing up*, with "Today" or "44 Minutes Ago" on each.
+  This page did none of the three. The first is built here, being what the owner's own viewers asked for; the other
+  two need a decision or real reviews, and are written down for the owner (`docs/saas/MESSAGING.md` §8).
+- **The same search, three ways** (`#why`, `Versus` in `Landing.tsx`), between See it working and the prices: "Ask
+  ChatGPT. Check job sites. Or be first." over one table of five rows (new jobs, where it looks, alerts, what fits
+  you, a CV for each job) and three columns. Mahoraga's is lit and ticked, the other two crossed and quiet, so the
+  answer is seen before a word is read. On a phone a row is its name, ours across in the purple, the other two under
+  it; under 360px one under the other. No endless motion, no new request, no number typed.
+- **Shown, never asked, and nothing said of another product's quality.** A question in a title hands the doubt to a
+  visitor who did not have it. Every cell of the other two is what the reader does themselves ("when you ask", "you
+  paste, prompt and fix the layout"), true of any AI chat and any job site and needing no measurement; no "days
+  old", no "can't". The CV row does not pretend an AI cannot write a CV: here it is the person's own ChatGPT or
+  Claude that does (the line under How it works).
+- **Why pay for what is free**, where it is asked, over the cards: "Finding jobs is free here too. What you pay for
+  is a head start." It names no plan; "a head start" is true of both paid plans, "first" of one.
+- **A phrase of a title ran off a narrow phone in Hungarian**, found measuring the new title. A title's phrases
+  were kept whole by `nowrap`, and the page clips sideways, so `FAULTS` could not see it: "Előzd meg a tömeget" ran
+  50px off a 320px phone and 10px off a 360px one, "A többit mi intézzük" 30px and "Keress okosabban" 2px at 320px.
+  A phrase is now a box no wider than its title (`.keep`: `inline-block`, `max-width: 100%`), so it breaks inside
+  only when it alone is wider than the screen; English is laid out as it was. `TITLES_OFF` in the walk of every
+  size holds it: on `6a2b90d` it fails at "Hungarian landing at 320px" (scratch worktree, its own build).
+- **Words**: English and Hungarian (`hu_lint.py`: 0 errors, 0 warnings); the Hungarian for a native reader is listed
+  in ROADMAP 65. The tick and the cross are the pricing cards' own, shared (`pricecards.tsx`).
+- **Gates** (`scripts/gates.sh`, on battery): contracts 2 kept, ruff clean, schema, the API's contract unchanged, the
+  site built, `affected: 12 of 95 test files`, 193 passed, none skipped. `no test reaches: docs/saas/MESSAGING.md,
+  docs/saas/ROADMAP.md`: words about the page, which want no test. The suite's layout check was also run on the
+  dev site in both languages at its eight widths: clean.
+- **Not measured**: what the section does to sign-ups. It answers three questions real readers asked; whether it
+  moves anybody is not known until visitors are counted before and after.
+
 ## 2026-12-08 — On a phone: a page from More opens at once, sheets and the map's jobs drag by their top, the map read ahead
 
 The owner: "if we pull up the more menu and click a page you can see a load bar at the top momentarily and the page
