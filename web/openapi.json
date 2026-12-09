@@ -836,20 +836,6 @@
             ],
             "title": "Country"
           },
-          "employment": {
-            "default": [],
-            "items": {
-              "enum": [
-                "full_time",
-                "part_time",
-                "contract"
-              ],
-              "type": "string"
-            },
-            "maxItems": 3,
-            "title": "Employment",
-            "type": "array"
-          },
           "min_fit": {
             "anyOf": [
               {
@@ -988,20 +974,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "employment": {
-            "default": [],
-            "items": {
-              "enum": [
-                "full_time",
-                "part_time",
-                "contract"
-              ],
-              "type": "string"
-            },
-            "maxItems": 3,
-            "title": "Employment",
-            "type": "array"
-          },
           "found": {
             "title": "Found",
             "type": "integer"
@@ -1085,7 +1057,6 @@
           "country",
           "city",
           "company",
-          "employment",
           "name",
           "words",
           "min_fit",
@@ -1175,20 +1146,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "employment": {
-            "default": [],
-            "items": {
-              "enum": [
-                "full_time",
-                "part_time",
-                "contract"
-              ],
-              "type": "string"
-            },
-            "maxItems": 3,
-            "title": "Employment",
-            "type": "array"
-          },
           "found": {
             "title": "Found",
             "type": "integer"
@@ -1276,7 +1233,6 @@
           "country",
           "city",
           "company",
-          "employment",
           "name",
           "words",
           "min_fit",
@@ -2771,6 +2727,15 @@
         "title": "EditStatus",
         "type": "object"
       },
+      "Employment": {
+        "enum": [
+          "full_time",
+          "part_time",
+          "contract"
+        ],
+        "title": "Employment",
+        "type": "string"
+      },
       "Feed": {
         "properties": {
           "arrived": {
@@ -3667,20 +3632,6 @@
             },
             "maxItems": 250,
             "title": "Country",
-            "type": "array"
-          },
-          "employment": {
-            "default": [],
-            "items": {
-              "enum": [
-                "full_time",
-                "part_time",
-                "contract"
-              ],
-              "type": "string"
-            },
-            "maxItems": 3,
-            "title": "Employment",
             "type": "array"
           },
           "made": {
@@ -8259,6 +8210,13 @@
         "additionalProperties": false,
         "description": "Everything a user can configure about what they want to see.",
         "properties": {
+          "employment": {
+            "items": {
+              "$ref": "#/components/schemas/Employment"
+            },
+            "title": "Employment",
+            "type": "array"
+          },
           "languages": {
             "items": {
               "$ref": "#/components/schemas/Language"
@@ -10616,25 +10574,6 @@
               "title": "Company",
               "type": "array"
             }
-          },
-          {
-            "in": "query",
-            "name": "employment",
-            "required": false,
-            "schema": {
-              "default": [],
-              "items": {
-                "enum": [
-                  "full_time",
-                  "part_time",
-                  "contract"
-                ],
-                "type": "string"
-              },
-              "maxItems": 3,
-              "title": "Employment",
-              "type": "array"
-            }
           }
         ],
         "responses": {
@@ -12022,25 +11961,6 @@
               "title": "Company",
               "type": "array"
             }
-          },
-          {
-            "in": "query",
-            "name": "employment",
-            "required": false,
-            "schema": {
-              "default": [],
-              "items": {
-                "enum": [
-                  "full_time",
-                  "part_time",
-                  "contract"
-                ],
-                "type": "string"
-              },
-              "maxItems": 3,
-              "title": "Employment",
-              "type": "array"
-            }
           }
         ],
         "responses": {
@@ -12331,25 +12251,6 @@
               },
               "maxItems": 20,
               "title": "Company",
-              "type": "array"
-            }
-          },
-          {
-            "in": "query",
-            "name": "employment",
-            "required": false,
-            "schema": {
-              "default": [],
-              "items": {
-                "enum": [
-                  "full_time",
-                  "part_time",
-                  "contract"
-                ],
-                "type": "string"
-              },
-              "maxItems": 3,
-              "title": "Employment",
               "type": "array"
             }
           }
@@ -12908,25 +12809,6 @@
           },
           {
             "in": "query",
-            "name": "employment",
-            "required": false,
-            "schema": {
-              "default": [],
-              "items": {
-                "enum": [
-                  "full_time",
-                  "part_time",
-                  "contract"
-                ],
-                "type": "string"
-              },
-              "maxItems": 3,
-              "title": "Employment",
-              "type": "array"
-            }
-          },
-          {
-            "in": "query",
             "name": "min_fit",
             "required": false,
             "schema": {
@@ -13102,25 +12984,6 @@
           },
           {
             "in": "query",
-            "name": "employment",
-            "required": false,
-            "schema": {
-              "default": [],
-              "items": {
-                "enum": [
-                  "full_time",
-                  "part_time",
-                  "contract"
-                ],
-                "type": "string"
-              },
-              "maxItems": 3,
-              "title": "Employment",
-              "type": "array"
-            }
-          },
-          {
-            "in": "query",
             "name": "min_fit",
             "required": false,
             "schema": {
@@ -13259,25 +13122,6 @@
               },
               "maxItems": 20,
               "title": "Company",
-              "type": "array"
-            }
-          },
-          {
-            "in": "query",
-            "name": "employment",
-            "required": false,
-            "schema": {
-              "default": [],
-              "items": {
-                "enum": [
-                  "full_time",
-                  "part_time",
-                  "contract"
-                ],
-                "type": "string"
-              },
-              "maxItems": 3,
-              "title": "Employment",
               "type": "array"
             }
           },

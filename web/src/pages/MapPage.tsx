@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { api, type Schema } from "../api";
 import { draggable, useDrawer } from "../drag";
-import { CompaniesSection, FilterSheet, Finder, FiltersOn, KindSection, MoreFilters, ScoreSection, SitesSection, WhereSection,
+import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, ScoreSection, SitesSection, WhereSection,
          folded, narrowing, showing, toggled } from "../finder";
 import { count, t } from "../i18n";
 import { JobView } from "../jobview";
@@ -40,8 +40,8 @@ type Place = { kind: "continent" | "country"; code: string } | null;
 /** What the map is narrowed to beside a search (`map_routes.narrowed`), none by default: the filters a Jobs page
  * has that mean something for every job, and any one of their own words (`mine`). */
 type Narrow = { mine: boolean; remote: boolean; word: string[]; source: string[]; company: string[];
-                employment: Schema<"JobFilters">["employment"]; min_fit: number | null };
-const WIDE: Narrow = { mine: false, remote: false, word: [], source: [], company: [], employment: [], min_fit: null };
+                min_fit: number | null };
+const WIDE: Narrow = { mine: false, remote: false, word: [], source: [], company: [], min_fit: null };
 /** The places are the map's own: none is ever picked in its filters. */
 const NOWHERE = { continent: [], country: [], city: [], continents: [], countries: [], cities: [] };
 
@@ -209,9 +209,7 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
   const question = new URLSearchParams({ ...(q ? { q } : {}), ...(narrow.mine ? { mine: "true" } : {}),
                                          ...(narrow.remote ? { remote: "true" } : {}),
                                          ...(narrow.min_fit ? { min_fit: `${narrow.min_fit}` } : {}) });
-  for (const key of ["word", "source", "company", "employment"] as const) {
-    for (const each of narrow[key]) question.append(key, each);
-  }
+  for (const key of ["word", "source", "company"] as const) for (const each of narrow[key]) question.append(key, each);
   const asked = question.toString();
   const { view, asking } = useLive(asked, shown, (ping) => pipe.current?.add(ping));
 
@@ -368,7 +366,6 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
                 </div>
               </section>
             ) : null}
-            <KindSection employment={narrow.employment} set={set} />
             <CompaniesSection company={narrow.company} set={set} />
             <SitesSection narrow={narrow} set={set} offers={offers} />
           </MoreFilters>

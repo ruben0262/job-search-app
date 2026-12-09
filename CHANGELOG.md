@@ -14,6 +14,22 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-10 — Job type set once, in My search
+
+The owner, of the "Job type" filter under More filters: "ideally we would set it up once in the my search, its
+most appropriate there". It is now three switches on My search beside "How do you want to work?", all on until
+one is switched off, kept in the search (`UserConfigSchema.employment`) and asked of the database with its other
+conditions (`libs.tenant.filters`): the Jobs list and every alert follow it, as they follow the ways of working
+and the languages. At least one stays on, as with the ways of working.
+
+Taken out with it, the same day it was committed and before any deploy: the chips under More filters on Jobs,
+Saved, Applied, alerts and the map, their query parameter and the alert's field. One place decides it
+(CLAUDE.md §1). The map shows every incoming job without My search, as before, so it has no job type; Saved and
+Applied are jobs a person kept themselves.
+
+Test, failing on the commit before (the search refused the field): My search's switches decide which kinds
+reach /feed; and a search with none on is refused.
+
 ## 2026-12-09, late night — Full-time, part-time or a contract: every job read as one, and a "Job type" filter
 
 The owner: "Add full-time, part-time, contract — add time jobs filtering to the mix and make sure we can recognise

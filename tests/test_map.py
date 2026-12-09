@@ -166,8 +166,7 @@ def test_the_map_is_narrowed_by_the_filters_a_jobs_page_has_and_offers_what_they
     """The Jobs page's filters on the map (owner, 2026-12-08: "move those filters from the jobs page to the
     map filters"): the job sites and employers picked, every one of the person's own words picked, and a match
     score, which the jobs of their list alone have kept. The list beside it offers what they can pick."""
-    lego = _job(db, "Data Analyst", "DK", "Copenhagen", source="greenhouse", terms=["sql"],
-                employment=["part_time"])
+    lego = _job(db, "Data Analyst", "DK", "Copenhagen", source="greenhouse", terms=["sql"])
     db[CorpusJob.COLLECTION].update_one({"_id": lego.id}, {"$set": {"company": "LEGO A/S"}})
     insert(db, Word(id="sql"))
     user = _signed_in(running, db, subscription_status="active")
@@ -177,7 +176,6 @@ def test_the_map_is_narrowed_by_the_filters_a_jobs_page_has_and_offers_what_they
     assert _map(running, source="greenhouse")["countries"] == {"DK": 1}
     assert _map(running, company="acme")["total"] == 6
     assert _map(running, company="LEGO", source="linkedin")["total"] == 0, "every filter holds"
-    assert _map(running, employment="part_time")["countries"] == {"DK": 1}
     assert _map(running, word="sql")["countries"] == {"DK": 1}
     assert _map(running, word="welder")["countries"] == {"PL": 1}
     assert _map(running, word=["sql", "welder"])["total"] == 0, "every word picked, as on the Jobs page"

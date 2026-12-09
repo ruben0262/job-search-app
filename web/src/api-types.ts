@@ -2695,11 +2695,6 @@ export interface components {
             continent: ("EU" | "AS" | "AF" | "NA" | "SA" | "OC" | "AN")[];
             /** Country */
             country?: string[] | null;
-            /**
-             * Employment
-             * @default []
-             */
-            employment: ("full_time" | "part_time" | "contract")[];
             /** Min Fit */
             min_fit?: number | null;
             /** Name */
@@ -2748,11 +2743,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /**
-             * Employment
-             * @default []
-             */
-            employment: ("full_time" | "part_time" | "contract")[];
             /** Found */
             found: number;
             /** Id */
@@ -2807,11 +2797,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /**
-             * Employment
-             * @default []
-             */
-            employment: ("full_time" | "part_time" | "contract")[];
             /** Found */
             found: number;
             /** Id */
@@ -3334,6 +3319,11 @@ export interface components {
              */
             state: "saving" | "saved" | "failed";
         };
+        /**
+         * Employment
+         * @enum {string}
+         */
+        Employment: "full_time" | "part_time" | "contract";
         /** Feed */
         Feed: {
             /** Arrived */
@@ -3647,11 +3637,6 @@ export interface components {
              * @default []
              */
             country: string[];
-            /**
-             * Employment
-             * @default []
-             */
-            employment: ("full_time" | "part_time" | "contract")[];
             /** Made */
             made?: boolean | null;
             /** Min Fit */
@@ -5218,6 +5203,8 @@ export interface components {
          * @description Everything a user can configure about what they want to see.
          */
         UserConfigSchema: {
+            /** Employment */
+            employment?: components["schemas"]["Employment"][];
             /** Languages */
             languages?: components["schemas"]["Language"][];
             /** Min Salary */
@@ -6653,7 +6640,6 @@ export interface operations {
                 city?: string[];
                 source?: string[];
                 company?: string[];
-                employment?: ("full_time" | "part_time" | "contract")[];
             };
             header?: never;
             path?: never;
@@ -7536,7 +7522,6 @@ export interface operations {
                 city?: string[];
                 source?: string[];
                 company?: string[];
-                employment?: ("full_time" | "part_time" | "contract")[];
             };
             header?: never;
             path?: never;
@@ -7681,7 +7666,6 @@ export interface operations {
                 city?: string[];
                 source?: string[];
                 company?: string[];
-                employment?: ("full_time" | "part_time" | "contract")[];
             };
             header?: never;
             path?: never;
@@ -8007,7 +7991,6 @@ export interface operations {
                 word?: string[];
                 source?: string[];
                 company?: string[];
-                employment?: ("full_time" | "part_time" | "contract")[];
                 min_fit?: number | null;
             };
             header?: never;
@@ -8047,7 +8030,6 @@ export interface operations {
                 word?: string[];
                 source?: string[];
                 company?: string[];
-                employment?: ("full_time" | "part_time" | "contract")[];
                 min_fit?: number | null;
             };
             header?: never;
@@ -8086,7 +8068,6 @@ export interface operations {
                 word?: string[];
                 source?: string[];
                 company?: string[];
-                employment?: ("full_time" | "part_time" | "contract")[];
                 min_fit?: number | null;
             };
             header?: never;

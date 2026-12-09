@@ -899,6 +899,7 @@ export const en = {
     pickCountry: "pick a country",
     pickWay: "pick how you work",
     pickLanguage: "pick a language",
+    pickKind: "pick a job type",
     typeName: "type your name",
     wait: "wait a moment",
     reading: "Reading what we found…",
@@ -924,6 +925,12 @@ export const en = {
     andMore: (list: string, n: number) => `${list} and ${n} more`,
     // How a person works, by the server's value, where this language words it: English is the server's own.
     workplaces: {} as Record<string, [name: string, hint: string]>,
+    kind: "Job type",
+    kinds: {
+      full_time: ["Full-time", "Full hours, no end date"],
+      part_time: ["Part-time", "Fewer hours, no end date"],
+      contract: ["Contract", "Fixed-term, temporary or freelance, any hours"],
+    } as Record<"full_time" | "part_time" | "contract", [name: string, hint: string]>,
   },
 
   finder: {
@@ -959,9 +966,6 @@ export const en = {
     companies: "Companies",
     companiesHint: "Only jobs from these employers.",
     typeCompany: "Type a company",
-    kind: "Job type",
-    kindHint: "Contract means fixed-term, temporary or freelance.",
-    kinds: { full_time: "Full-time", part_time: "Part-time", contract: "Contract" },
     showing: (total: number, cut: boolean) => `Show ${total}${cut ? "+" : ""} ${total === 1 && !cut ? "job" : "jobs"}`,
     // The continents, by the code the server sends; a country is named by the browser, in the reader's language.
     continents: { EU: "Europe", AS: "Asia", AF: "Africa", NA: "North America", SA: "South America", OC: "Oceania",

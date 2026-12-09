@@ -25,14 +25,13 @@ from libs.corpus.geo import CONTINENTS, countries_in
 from libs.corpus.words import norm
 from libs.db import find_one, get, now
 from libs.db.models import CorpusJob, CountedMap, User
-from libs.db.models.corpus import EMPLOYMENT
 from libs.documents.saved import for_jobs
 from libs.matching import green_words, marks, narrowing, with_words
 from libs.membership import PLANS, jobs_as_of, tier
 from libs.settings import PLATFORM_TICK_MIN
 from libs.tenant.filters import UserFilters, candidate_conditions
 from libs.tenant.repository import TenantRepository
-from services.api.dashboard_routes import Employer, FeedSource, Kind, bookmarked
+from services.api.dashboard_routes import Employer, FeedSource, bookmarked
 from services.api.deps import current_user, get_db
 from services.api.saved_routes import JobDocument, job_document
 
@@ -104,7 +103,6 @@ class MapJobs(BaseModel):
 def narrowed(request: Request, background: BackgroundTasks, *, q: str | None = Query(None, max_length=100),
              remote: bool = False, mine: bool = False, word: list[str] = Query([], max_length=50),
              source: list[str] = Query([], max_length=60), company: list[Employer] = Query([], max_length=20),
-             employment: list[Kind] = Query([], max_length=len(EMPLOYMENT)),
              min_fit: int | None = Query(None, ge=1, le=10), db: Database = Depends(get_db)) -> list[dict]:
     """What the map is narrowed to, each a condition, none by default: every job coming in (owner, 2026-12-07:
     "by default it just shows the corpus without the users filters so they can see all the jobs incoming");
@@ -118,8 +116,7 @@ def narrowed(request: Request, background: BackgroundTasks, *, q: str | None = Q
     user_id = current_user(request, db) if mine or min_fit else None
     theirs = green_words(TenantRepository(db).get_config(user_id)) if mine else None
     return [*({"title": {"$regex": re.escape(each), "$options": "i"}} for each in words),
-            *narrowing(remote=True if remote else None, source=source, company=company,
-                       employment=employment),
+            *narrowing(remote=True if remote else None, source=source, company=company),
             *([with_words(db, theirs)] if theirs is not None else []),
             *(with_words(db, [norm(each)]) for each in word),
             *([_fits(db, user_id, min_fit, background)] if min_fit else [])]

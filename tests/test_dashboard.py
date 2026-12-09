@@ -145,6 +145,25 @@ def test_a_red_word_takes_a_job_off_the_page(api):
     assert _ids(http.get("/feed").json()) == [jobs[0].id]
 
 
+def test_my_search_shows_the_kinds_of_job_switched_on_and_no_other(api):
+    """Job type, set once in My search (owner, 2026-12-09): full-time or part-time is that and not a contract,
+    a contract is one whatever its hours, and kinds switched on together add to each other."""
+    http, db, _, jobs = api
+    for job, kinds in zip(jobs[:2], (["part_time"], ["full_time", "contract"]), strict=True):
+        db[CorpusJob.COLLECTION].update_one({"_id": job.id}, {"$set": {"employment": kinds}})
+    search = http.get("/onboarding/review").json()["config"]
+
+    def found(*kinds: str) -> set[int]:
+        assert http.put("/onboarding/config", json={**search, "employment": list(kinds)}).status_code == 200
+        return set(_ids(http.get("/feed").json())) & {jobs[0].id, jobs[1].id}
+
+    assert found("full_time", "part_time", "contract") == {jobs[0].id, jobs[1].id}
+    assert found("part_time") == {jobs[0].id}
+    assert found("contract") == {jobs[1].id}
+    assert found("full_time") == set(), "a full-time contract is a contract"
+    assert found("part_time", "contract") == {jobs[0].id, jobs[1].id}
+
+
 def test_the_feed_pages_and_reports_the_total_behind_the_page(api):
     """The pager needs the count under the same filters as the page, or "1 of 3" lies."""
     http, _, _, _ = api
@@ -559,24 +578,6 @@ def test_jobs_from_the_employers_named_and_from_no_other(api):
     assert _ids(http.get("/feed", params={"company": ["novo nordisk", "Maersk"]}).json()) == [jobs[1].id]
     assert _ids(http.get("/feed", params={"company": "LEGO", "source": "greenhouse"}).json()) == [], \
         "every filter holds"
-
-
-def test_jobs_of_the_kinds_picked_and_of_no_other(api):
-    """"Job type" (owner, 2026-12-09: full-time, part-time, contract): full-time or part-time is that and not
-    a contract, a contract is one whatever its hours, and kinds picked together add to each other."""
-    http, db, _, jobs = api
-    for job, kinds in zip(jobs[:2], (["part_time"], ["full_time", "contract"]), strict=True):
-        db[CorpusJob.COLLECTION].update_one({"_id": job.id}, {"$set": {"employment": kinds}})
-
-    def found(*kinds: str) -> set[int]:
-        return set(_ids(http.get("/feed", params={"employment": list(kinds)}).json()))
-
-    assert found("part_time") == {jobs[0].id}
-    assert found("contract") == {jobs[1].id}
-    assert found("full_time") == set(), "a full-time contract is a contract"
-    assert found("full_time", "contract") == {jobs[1].id}
-    assert found("part_time", "contract") == {jobs[0].id, jobs[1].id}
-    assert http.get("/feed", params={"employment": "internship"}).status_code == 422
 
 
 def test_a_card_names_the_country_its_place_was_read_as(api):

@@ -6,12 +6,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from libs.contracts.config import migrate_config
+from libs.corpus.employment import CONTRACT
 from libs.corpus.freshness import PlatformWindows, platform_windows, showable
 from libs.corpus.geo import wanted_countries
 from libs.corpus.langfilter import READ_AS
 from libs.corpus.repository import TYPED
 from libs.db.models import CorpusJob, UserJobState
-from libs.db.models.corpus import WORKPLACES
+from libs.db.models.corpus import EMPLOYMENT, WORKPLACES
 from libs.limits import limit_default
 
 # The catalogue's ceiling, for a caller with no user to resolve against — a test, or a direct construction.
@@ -41,6 +42,8 @@ class UserFilters:
     # The ways of working they switched on: remote, hybrid, onsite. All three is anything.
     workplaces: frozenset[str] = frozenset(WORKPLACES)
     languages: frozenset[str] = field(default_factory=frozenset)
+    # The kinds of job they switched on: full-time, part-time, a contract. All three is any.
+    employment: frozenset[str] = frozenset(EMPLOYMENT)
 
     @classmethod
     def from_config(cls, config: dict | None, *, max_age_hours: int,
@@ -67,6 +70,7 @@ class UserFilters:
             # another admits that one too (`langfilter.READ_AS`).
             languages=frozenset(read for code in config.get("languages") or []
                                 for read in (str(code).lower(), *READ_AS.get(str(code).lower(), ()))),
+            employment=frozenset(config.get("employment") or EMPLOYMENT),
         )
 
 
@@ -144,6 +148,13 @@ def _their_own(filters: UserFilters) -> list[dict]:
     if filters.languages:
         # The stored code, detected once when the text was stored, never per reader.
         asked.append({"language": {"$in": [None, *sorted(filters.languages)]}})
+    if not filters.employment >= set(EMPLOYMENT):
+        # As LinkedIn sorts them: full-time or part-time a job that is not a contract, and a contract whatever
+        # its hours (a six-month full-time cover is a contract), read as the job was stored
+        # (`libs.corpus.employment`).
+        asked.append({"$or": [{"employment": kind} if kind == CONTRACT
+                               else {"employment": {"$eq": kind, "$ne": CONTRACT}}
+                               for kind in sorted(filters.employment)]})
     return asked
 
 

@@ -1,5 +1,6 @@
-/** My search: the words that find and hide your jobs, where you can work and in which languages. Kept by itself
- * a moment after each change (2026-12-04): no Save to find, and no "Save your changes?" on the way out.
+/** My search: the words that find and hide your jobs, where you can work, in which languages and which kinds
+ * of job. Kept by itself a moment after each change (2026-12-04): no Save to find, and no "Save your changes?"
+ * on the way out.
  *
  * The same form is onboarding's second screen ("Is this right?"), with the name for your CVs on top and the
  * button that opens your jobs at its foot.
@@ -16,6 +17,9 @@ type Section = Config["sections"][number];
 type Place = NonNullable<Section["locations"]>[number];
 type Language = NonNullable<Config["languages"]>[number];
 type Way = NonNullable<Section["workplaces"]>[number];
+type Kind = NonNullable<Config["employment"]>[number];
+/** Full-time, part-time, a contract: all three until some are switched off (`libs.contracts.config`). */
+const KINDS = Object.keys(t.search.kinds) as Kind[];
 
 /** My search's title, and what the words do, said so they are chosen with care (owner, 2026-11-12). */
 export function WordsPage() {
@@ -79,6 +83,7 @@ export function WordsForm({ withName = false, onFinish }: {
     section.locations?.length ? null : said.pickCountry,
     section.workplaces?.length ? null : said.pickWay,
     config.languages?.length ? null : said.pickLanguage,
+    (config.employment ?? KINDS).length ? null : said.pickKind,
   ].filter(Boolean);
   const missing = withName && !name.trim() ? [...lacking, said.typeName] : lacking;
   const ready = missing.length === 0;
@@ -105,6 +110,7 @@ export function WordsForm({ withName = false, onFinish }: {
   };
   const patch = (changes: Partial<Section>) => edit({ ...config, sections: [{ ...section, ...changes }] });
   const ways = section.workplaces ?? [];
+  const kinds = config.employment ?? KINDS;
 
   return (
     <form onSubmit={(event) => {
@@ -153,6 +159,23 @@ export function WordsForm({ withName = false, onFinish }: {
               </label>
             );
           })}
+        </div>
+      </fieldset>
+
+      <fieldset className="picker">
+        <legend>{said.kind}</legend>
+        <div className="picker-grid">
+          {KINDS.map((kind) => (
+            <label key={kind} className="pick">
+              <input type="checkbox" role="switch" checked={kinds.includes(kind)}
+                     onChange={() => edit({ ...config, employment: kinds.includes(kind)
+                       ? kinds.filter((each) => each !== kind) : [...kinds, kind] })} />
+              <span>
+                {said.kinds[kind][0]}
+                <span className="pick-hint">{said.kinds[kind][1]}</span>
+              </span>
+            </label>
+          ))}
         </div>
       </fieldset>
 

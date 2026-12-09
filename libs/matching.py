@@ -18,7 +18,6 @@ from pymongo.database import Database
 
 from libs.contracts.config import migrate_config
 from libs.corpus import pay
-from libs.corpus.employment import CONTRACT
 from libs.corpus.freshness import PlatformWindows, platform_windows
 from libs.corpus.geo import continent_of, countries_in
 from libs.corpus.texts import JOINED
@@ -323,19 +322,14 @@ def places(continents: list[str], countries: list[str], cities: list[str]) -> di
 
 def narrowing(*, q: str | None = None, remote: bool | None = None, continent: Sequence[str] = (),
               country: Sequence[str] = (), city: Sequence[str] = (), source: Sequence[str] = (),
-              company: Sequence[str] = (), employment: Sequence[str] = ()) -> list[dict]:
+              company: Sequence[str] = ()) -> list[dict]:
     """What a list's own filters ask of a job, each a condition: the one definition behind Jobs, Bookmarks,
     Applied and every alert (owner, 2026-11-24: "filtering ... not just the jobs page, but the bookmarks, and
     applied"; 2026-12-08, alerts "configured the same way as the filters are on the jobs page"). The search
     reaches a job's title, company, place and link; remote only, or not remote; in the places picked
     (`places`); from one of the job sites picked; from one of the employers named, by whole words of their
-    name ("LEGO" is "The LEGO Group" too); of a kind picked (`EMPLOYMENT`), as LinkedIn sorts them:
-    full-time or part-time a job that is not a contract, and a contract whatever its hours (a six-month
-    full-time cover is a contract), so that "Full-time" alone is the regular jobs, and with "Contract" the
-    contracts as well."""
+    name ("LEGO" is "The LEGO Group" too)."""
     where = places(list(continent), list(country), list(city))
-    kinds = [{"employment": kind} if kind == CONTRACT else {"employment": {"$eq": kind, "$ne": CONTRACT}}
-             for kind in dict.fromkeys(employment)]
     employers = pattern(list(company))
     named = _UNICODE + employers.pattern if employers else ""
     return [condition for on, condition in (
@@ -346,8 +340,7 @@ def narrowing(*, q: str | None = None, remote: bool | None = None, continent: Se
         (remote is not None, {"is_remote": True} if remote else {"is_remote": {"$ne": True}}),
         (where is not None, where),
         (bool(source), {"source": {"$in": list(source)}}),
-        (bool(named), {"company": {"$regex": named, "$options": "i"}}),
-        (bool(kinds), {"$or": kinds})) if on]
+        (bool(named), {"company": {"$regex": named, "$options": "i"}})) if on]
 
 
 @dataclass

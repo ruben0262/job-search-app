@@ -204,6 +204,7 @@ def test_finishing_needs_a_cv_a_name_and_a_whole_search_and_nothing_else(api):
     ({"locations": []}, "pick at least one country"),
     ({"workplaces": []}, "switch on at least one way of working"),
     ({"languages": []}, "pick at least one language"),
+    ({"employment": []}, "switch on at least one kind of job"),
 ])
 def test_a_search_missing_a_part_is_not_saved_and_onboarding_does_not_finish(api, change, said):
     """At least three green words, one country, one way of working and one language (owner, 2026-11-04):
@@ -212,7 +213,7 @@ def test_a_search_missing_a_part_is_not_saved_and_onboarding_does_not_finish(api
     _upload_cv(http)
     http.put("/onboarding/identity", json={"full_name": "Jane Doe"})
     section, account = dict(CONFIG["sections"][0]), {"languages": CONFIG["languages"]}
-    (account if "languages" in change else section).update(change)
+    (account if change.keys() & {"languages", "employment"} else section).update(change)
 
     response = http.put("/onboarding/config", json={"sections": [section], **account})
 

@@ -190,8 +190,7 @@ def _tidy(db: Database, user_id: _uuid.UUID, body: AlertIn) -> dict:
     own = body.country is not None or body.continent or body.city
     return {"name": body.name, "words": words, "min_fit": body.min_fit, "remote": body.remote, **once,
             "country": list(dict.fromkeys(body.country or [])) if own else None,
-            "company": tidy_names(body.company), "employment": list(dict.fromkeys(body.employment)),
-            "on": body.on}
+            "company": tidy_names(body.company), "on": body.on}
 
 
 def _theirs(db: Database, user_id: _uuid.UUID, alert_id: int) -> Alert:

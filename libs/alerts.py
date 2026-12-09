@@ -89,8 +89,7 @@ class Rule:
         alert = self.alert
         return Ask(alert.user_id, jobs, alert.words, tuple(narrowing(
             remote=True if alert.remote else None, continent=alert.continent, country=alert.country or [],
-            city=alert.city, source=alert.source, company=alert.company, employment=alert.employment)),
-            own_places=alert.own_places)
+            city=alert.city, source=alert.source, company=alert.company)), own_places=alert.own_places)
 
 
 class Pass(NamedTuple):

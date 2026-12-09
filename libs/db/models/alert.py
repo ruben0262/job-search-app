@@ -50,8 +50,6 @@ class Alert(Document):
     city: list[str] = field(default_factory=list)
     source: list[str] = field(default_factory=list)
     company: list[str] = field(default_factory=list)
-    # The kinds of job, of `libs.db.models.corpus.EMPLOYMENT`, as `narrowing` reads them.
-    employment: list[str] = field(default_factory=list)
     channels: list[str] = field(default_factory=lambda: ["bell", "push", "telegram"])
     on: bool = True
     # Alerts announce what is new: a job reaches this alert only if it joined the person's list after this.

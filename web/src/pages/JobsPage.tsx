@@ -7,7 +7,7 @@ import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { AlertsOffer } from "../alerts";
 import { api, request, type Ready, type Schema } from "../api";
 import { useBuild } from "../documents";
-import { CompaniesSection, FilterSheet, Finder, FiltersOn, KindSection, MoreFilters, type Offers, ScoreSection, SitesSection, SLIDERS,
+import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, type Offers, ScoreSection, SitesSection, SLIDERS,
          WhereSection, WIDE, folded, narrowed, narrowing, showing } from "../finder";
 import { nameOf, said, t } from "../i18n";
 import { textsAhead } from "../jobtext";
@@ -482,7 +482,6 @@ function JobFilters({ filters, set, clear, on, scoring, offers, words, showing: 
             </Field>
           </section>
         ) : null}
-        <KindSection employment={filters.employment} set={set} />
         <CompaniesSection company={filters.company} set={set} />
         <SitesSection narrow={filters} set={set} offers={offers} />
         <section className="filter-group">

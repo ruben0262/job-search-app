@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from pydantic_core import PydanticCustomError
 
 from libs.corpus.geo import CITY_COUNTRY, COUNTRIES
-from libs.db.models.corpus import WORKPLACES
+from libs.db.models.corpus import EMPLOYMENT, WORKPLACES
 
 # Current shape version, stored on `user_config.schema_version`. 3 (2026-11-06): one section, with no board
 # of its own (`migrate_config`).
@@ -27,6 +27,8 @@ MIN_GREEN_WORDS = 3
 
 # The ways of working a person can switch on: remote, hybrid, on site. More than one is either of them.
 Workplace = StrEnum("Workplace", {name.upper(): name for name in WORKPLACES})
+# Full-time, part-time, a contract (`libs.corpus.employment`).
+Employment = StrEnum("Employment", {name.upper(): name for name in EMPLOYMENT})
 
 # What each is called, wherever a person reads it (My search, an alert, the admin), and what it means.
 # Job sites' own names for them are `libs.corpus.workfilter.NAMES`.
@@ -208,11 +210,14 @@ class UserConfigSchema(BaseModel):
     # Person-level, not search-level: a candidate is not more senior on one job board than another.
     seniority: list[Seniority] = Field(default_factory=list)
     languages: list[Language] = Field(default_factory=list)
+    # The kinds of job wanted, any one of them: all three, until some are switched off (owner, 2026-12-09:
+    # "set it up once in the my search").
+    employment: list[Employment] = Field(default_factory=lambda: list(EMPLOYMENT))
     # A year's pay in `salary_currency`. `libs.matching` drops a posting whose stated top is below it.
     min_salary: int | None = Field(default=None, ge=0, le=500_000)
     salary_currency: Currency = Currency.EUR
 
-    @field_validator("seniority", "languages")
+    @field_validator("seniority", "languages", "employment")
     @classmethod
     def _clean_enums(cls, values: list) -> list:
         return _deduplicate(values)
@@ -227,6 +232,8 @@ class UserConfigSchema(BaseModel):
     def _enough_to_search(self) -> UserConfigSchema:
         if not self.languages:
             raise PydanticCustomError("no_language", "pick at least one language")
+        if not self.employment:
+            raise PydanticCustomError("no_kind", "switch on at least one kind of job")
         if len({word.lower() for section in self.sections for word in section.keywords}) < MIN_GREEN_WORDS:
             raise PydanticCustomError("few_words", "add at least {least} green words",
                                       {"least": MIN_GREEN_WORDS})
