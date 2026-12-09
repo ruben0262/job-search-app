@@ -1132,6 +1132,10 @@ export const hu: Messages = {
       <strong>korán</strong> ott leszel, <strong>az állásra szabott önéletrajzzal.</strong></>,
     howItWorks: "Így működik",
     sources: ["Egyenesen a forrásból", "Amint megjelenik egy állás"],
+    sourcesLede: (names: string[]) => <>A cégek először {names.length
+      ? `olyan karrieroldalakon hirdetnek, mint ${new Intl.ListFormat("hu").format(names)}`
+      : "a saját karrieroldalukon hirdetnek"}. Mi egyenesen onnan hozzuk az állásokat,{" "}
+      <strong>még mielőtt a LinkedIn kitenné őket,</strong> így elsőként jelentkezhetsz.</>,
     what: ["Minden állásoldal", "Egy listában"],
     whatLede: "Mindet átnézzük helyetted és csak a hozzád illő állásokat tartjuk meg. Nem kell többé egyenként "
       + "végigjárnod az oldalakat.",
@@ -1162,7 +1166,8 @@ export const hu: Messages = {
     onPhone: "Új állások a telefonodon",
     onPhoneLede: "Szólunk, amint megjelenik egy neked való állás, és a link egyenesen az önéletrajzodhoz visz.",
     versus: ["Kérdezd a ChatGPT-t", "Bújd az állásoldalakat", "Vagy légy az első"],
-    versusLede: "Mi megy magától és mi marad rád.",
+    versusLede: <>Jelentkezz elsőként, az állásra szabott önéletrajzzal.{" "}
+      <strong>Így jutsz el az interjúig.</strong></>,
     rivals: ["ChatGPT vagy Claude", "Állásoldalak"],
     tasks: [
       ["Új állások", "Amint megjelennek", "Amikor rákérdezel", "Amikor megnézed az oldalt"],

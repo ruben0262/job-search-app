@@ -111,14 +111,16 @@ week"), with no figure beside them. The evidence for each stays linked in `Landi
    offers"): no "as a member", no "on a paid plan", no "Free plan". **No way of sending an alert named**
    (no Telegram, no browser): "a notification" is enough. **Never how often the sites are read**
    (confidential): jobs show up "the moment they're posted". The ATS checks are **official** (owner). Every
-   number comes from the server, never typed. No outcome we haven't measured ("more interviews", "3×
-   replies").
+   number comes from the server, never typed. **The outcome is said, and with no figure** (owner, 2026-12-09:
+   "there is a direct correlation between applying early, passing ATS systems ... a higher likelihood ... be
+   confident and say it"): applying early with a CV made for the job raises the chance of an interview. No
+   figure we haven't measured ("3× replies", "60% more interviews"), and never a promise of the job.
 7. **Every button says what happens.** One main button a screen. "No card needed." under it.
 
 ## 7. The page, section by section
 
-Order: **Hero → Where the jobs come from → What it is → How it works → See it working → The same search, three
-ways → Pricing → Get started → Ask us.** "Why it
+Order: **Hero → Where the jobs come from → What it is → How it works → The same search, three ways → See it
+working → Pricing → Get started → Ask us.** "Why it
 works" and its five figures are gone. What earned its place moved into the hero ("Be first. Be seen.") and
 How it works (the benefits). The onboarding steps now appear once, in Get started, instead of twice.
 
@@ -154,6 +156,26 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
 - It replaced "New jobs from all of these, the moment companies post them." (owner, 2026-11-24: "something more
   powerful", and never "these" or "them" on the page). "The moment a job goes live" says what the page
   description already says ("the moment they're posted"); it names no interval, which stays confidential.
+- Under the title, what the source is, for somebody who has never heard of a company board (owner, 2026-12-09:
+  "people don't know what company boards are ... there are these jobs that are in the background, where job
+  sites or other public sites don't even see them ... ask users if they know those sites they are visting from
+  linkedin or other job boards ... anybody that has been applying to jobs knows greenhouse or ashby"):
+  *Companies post jobs on their own career pages first, on sites like Greenhouse, Workday and Ashby. We get them
+  straight from there, **before they reach LinkedIn,** so you apply first.*
+  - **Two whole sentences, in words the page already uses** ("career pages", "straight from", "first"). A first
+    version opened on a question and three names standing alone ("Tapped Apply and landed on another site?
+    Greenhouse, Workday, Ashby. ..."), and the owner, 2026-12-09: "its not even in proper sentences ... it has
+    to be coherent and easy to understand and shorter too ... more powerful and strong and impactful instead of
+    just dancing around the point". So: where jobs are posted first, that we get them there, what that gives.
+  - **Said flat** (owner, of the same version's "often before it reaches LinkedIn": "its a fact that jobs are
+    posted on the company job boards not on linkedin first ... they need to create the application before they
+    list anything on linked in ... so be bold and confident about that"). It gives no time and no interval
+    (rule 6).
+  - The three names are shown only while the harvest reads them, by the server's own names (`KNOWN` in
+    `Landing.tsx`, looked up in `/stats`), joined as the language joins a list: a name typed into the sentence
+    would outlive its source. With none, the first sentence ends at "first".
+  - "Some jobs never reach LinkedIn" is true and was in the first version; it went for length. It is the next
+    thing to say here if the line is given room.
 - Each logo is the board's own icon, kept in the site (`web/public/boards`, whose README says where each came
   from), so nothing loads from the boards.
 
@@ -188,11 +210,6 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
   (owner: "worth mentioning it for sure"; Gemini taken off 2026-11-22). It sits under the tiles, not in the
   CV tile, which it made the tallest of its row.
 
-### See it working (`#live`): unchanged
-- **See it working.** This is your Jobs page. Tap **Make my CV** and watch one written for this job.
-- **New jobs on your phone.** A notification the moment a job you want is posted, with a link straight to
-  its CV. The phone's alerts come from "Mahoraga" under the site's wheel, with no platform's name or logo.
-
 ### The same search, three ways (`#why`): what people asked after reading the page
 - People shown the page asked (owner, 2026-12-09): "why is this better than chatgpt or claude or ai finding me
   jobs?", "why is this better than me just generating cv or cover letter via ai?", "why should i pay for
@@ -200,8 +217,16 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
   as competition answers its own on its page: Sprout with a table against "Using AI Tools (ChatGPT, etc.)" and
   "Traditional (No AI)", Career Hound with five lines against LinkedIn/Indeed straight under its hero,
   RemoteJobsFinder with seven questions and answers.
-- **Ask ChatGPT. Check job sites. Or be first.** ("Or be first." in the purple.) Under it: *What's done for
-  you, and what's left to you.*
+- **Under How it works and over See it working** (owner, 2026-12-09, of its first place, before the prices:
+  "below the how it works section and above the see it working section that's a better spot").
+- **Ask ChatGPT. Check job sites. Or be first.** ("Or be first." in the purple.) Under it: *Apply first, with a
+  CV made for the job. **That's how you land the interview.***
+  - The one place the page says the outcome (rule 6, the owner's decision of 2026-12-09). It is the hero's
+    promise ("gets you there early, with a CV made for the job") with what that is worth, over the table that
+    shows who does the early and the CV. No figure: nobody here has one.
+  - The owner's words for it, of a first version ("your chance of an interview goes up. Here's who does the
+    work."): "terrible phrasing ... something like land your interview", and of its second sentence, "corny".
+    A line under a title here says one thing and stops; it does not introduce the picture under it.
 - One table, five rows, three columns. Mahoraga's column is lit and ticked, the other two crossed and quiet, so
   the answer is seen before a word is read:
 
@@ -222,7 +247,12 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
   well another product works: no "days old", no "misses jobs", no "can't".
 - **The CV row is honest that an AI writes a CV.** Here it is their own ChatGPT or Claude that writes it (the
   line under How it works' tiles). What the row claims is the work taken off them, and the ATS check.
-- No button: the price cards and theirs come next. Not in the dock, which holds six to a phone's width.
+- No button. Not in the dock, which holds six to a phone's width: How it works stays lit over it.
+
+### See it working (`#live`): unchanged
+- **See it working.** This is your Jobs page. Tap **Make my CV** and watch one written for this job.
+- **New jobs on your phone.** A notification the moment a job you want is posted, with a link straight to
+  its CV. The phone's alerts come from "Mahoraga" under the site's wheel, with no platform's name or logo.
 
 ### Pricing (`#price`)
 - Under the title, the answer to "why pay for something that is free" (2026-12-09): *Finding jobs is free here

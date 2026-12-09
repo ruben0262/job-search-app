@@ -14,6 +14,235 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-09, evening — The CV's introduction as a summary and not notes: two wordings measured against the live pair, offered, neither made live
+
+The owner, of the introductions both live wordings write: "right now its not stitched together nicely so it flows,
+its not smooth, its just 3 random bullet points or facts about the user ... instead it should be an actual high
+quality, professional, strong summary about the user for the job they are applying for ... The rest of the cv is
+fine, its only the summary". Nothing under `libs/prompts/` has changed: `CLAUDE.md` §3a wants the owner's yes to a
+named version, and this entry is what that yes would be to.
+
+**Where it was.** Every live introduction is a label, then two sentences that each open on a bare verb and hold one
+fact: "Senior chef de partie with more than a decade in professional kitchens in Italy and Scotland. Brought food
+cost at Fennel & Flint down from 34% to 29% in the first year. Trains the two commis chefs in a brigade of eight,
+and takes the pass when the sous chef is off." The second and third could change places, neither points at the one
+before, and both are the bullets under them with the dots taken off. Counted by code, two bare-verb sentences
+running: 14 of 27 English introductions on Haiku, 18 of 27 on Sol. Fresh readers called the live introduction
+"notes" in 21 and 22 of 23.
+
+**Whose gap.** The wording's: three slots ("The second is the proof ... The third adds ... one more fact"), "Every
+clause of it carries a fact", and an example made of exactly a label and two bare-verb facts. And the judging's.
+The blind reader's brief said nothing about how an introduction reads, and its first criterion rewards a dense
+first line: in round five that reader ranked the drafts that wrote notes above the ones that did not, and the
+wording moved away from the three introductions the owner had approved by hand ("The A's are all good",
+2026-12-03). So the judging was mended before any draft was read (`CLAUDE.md` §3c, step 2).
+
+**What is offered.**
+
+| written by | file | version | would replace |
+|---|---|---|---|
+| Claude, and any model that is not GPT | `scripts/cvlab/variants/s9.md` | `322eaf913699` | `libs/prompts/write_cv.md` (`621cd4e9984b`) |
+| a GPT model | `scripts/cvlab/variants/gs6.md` | `6f82a6f675b3` | `libs/prompts/write_cv_gpt.md` (`b5b873b1778a`) |
+
+`s8.md` (`5bf637d4a0c9`) is kept beside s9 as the wording it was read against: s9 with "two or three sentences". The
+twelve drafts before them are in `libs/scaffolds/history/`, each with a row in its README.
+
+**What the wording changes**, in the profile's rule, the plan's fifth step and the first item of the final check;
+the rest of each prompt is as it is live.
+
+- The profile is **a summary with a line**: the plan finds the one thing about their work that this job turns on,
+  a plain fact with its scale (for a step up, work of the level above that they already do), from a job before a
+  project of their own.
+- **The first sentence** is still what a recruiter screens on (what they are called, how long, what they hold that
+  the posting requires), and then the line, in a clause that follows on, in 30 words or fewer.
+- **The second sentence** is what they have done there: the result that matters most, told whole with how it was
+  got, and with it the next thing of theirs this employer would want. It takes up what the first named ("there",
+  "that", "its"). Things share a sentence only as they truly belong, and figures are never added together.
+- **Two sentences** (Claude's; GPT's says two or three and writes two in 21 of 23), no more than 70 words (80 in
+  GPT's), one or two for a short record as before.
+- Each sentence's main verb is theirs and what came of the work follows it, so a result that is not theirs alone
+  still has them in it.
+- The final check asks for the line in one line of its own, tries the sentences in another order, counts three or
+  four facts, cuts a phrase that only links, and (Claude's) allows two tools and no word for their trade twice.
+- The example is rewritten to that shape, and a second one, for another trade, stands beside it.
+
+A made-up chef, by Haiku, and a made-up HR adviser, by Sol, after (before: above, and "HR Advisor with four years
+at Clydeview Housing & Care, a 1,200-person charity, and a CIPD Level 5 qualification. Reduced sickness absence
+from 6.8% to 5.1% and advises managers on employee relations issues before they escalate. Previously supported
+recruitment at the charity by handling pre-employment checks for new starters."):
+
+> Senior chef de partie with more than a decade in kitchens across Italy and Scotland, who runs the pass two days a
+> week when the sous chef is off. At Fennel & Flint, a 70-seat restaurant with around 110 covers on Saturday, cut
+> food cost from 34% to 29% in the first year, costing every dish again with the head chef and changing fish
+> supplier, while training two commis chefs.
+
+> HR Advisor with four years at Clydeview Housing & Care, a 1,200-person charity, who holds CIPD Level 5 and manages
+> 25–30 employee relations cases at a time. Has reduced absence there from 6.8% to 5.1% through manager training
+> and earlier occupational health referrals, and advises managers on resolving concerns fairly before they become
+> formal cases.
+
+**The numbers, each wording against the one it would replace, on the writer it is for.** 26 pairs a writer: the
+look's twelve, the eight held-out people, the owner's own record and five people no wording was changed for; 23 of
+them in English, which the readers read. One sample a pair.
+
+| | Claude live | Claude s9 | GPT live | GPT gs6 |
+|---|---|---|---|---|
+| read blind side by side, 23 pairs, a fresh reader: ranked above the live wording | | **19** | | **18** |
+| ranked first (Claude's sets hold three: live, s8, s9) | 1 | 11 (s8: 11) | 5 | 18 |
+| the introduction read as notes, of 23 | 21 | **1** | 22 | **1** |
+| the introduction as a piece of writing, of 10 | 4.96 | 6.52 | 4.52 | 6.61 |
+| the introduction and first job read alone, of 10 | 6.61 | 7.22 | 6.30 | 6.83 |
+| sentences of the introduction the reader would rewrite | 1.65 | 0.87 | 1.91 | 0.96 |
+| the order of the page, of 10 | 7.70 | 7.43 | 7.70 | 7.74 |
+| the owner's own pair | second | first of three | second | first |
+| the twelve people no wording was changed for: above live | | 9 | | 11 |
+| two bare-verb sentences running, by code | 14 of 27 | 0 of 23 | 18 of 27 | 1 of 23 |
+| a phrase of three words in four people's introductions | none | none | "a decade in" | none |
+| first drafts sent back by production's checks | 2 of 26 | 0 of 26 | 1 of 26 | 3 of 26 |
+| a figure not in their documents | none | none | none | none |
+| pages | 1 | 1, all | 1 | 1, all |
+| written for the smallest page (Halcyon), the four with most to say | | 1 page, 4 of 4 | | 1 page, 4 of 4 |
+| hits on the AI-language list | 0 | 0 | 0 | 0 |
+| the `/no-ai-language` checker, on the profile and the bullets | | pass 24 of 26 | | pass 25 of 26 |
+| ATS, every look (the seven checks), of 136 | 128 | 134 | 136 | 136 |
+| the posting's title on the page, of 17 | 7 | 6 | 9 | 9 |
+| tokens in, tokens out, seconds a CV | 9.7k, 14.1k, 56.8 s | 10.7k, 13.5k, 54.7 s | 22.9k, 862, 22.9 s | 23.8k, 934, 23.5 s |
+| ten CVs for a posting in another language: sent back; in the posting's language | 0; 10 | 0; 10 | 0; 10 | 0; 10 |
+
+The live wordings' sent-back counts are round five's, on the same pairs. The checker's three that did not pass:
+a watch (not a hit) on the owner's own CV on both writers, and on Haiku a driver's card dates ("valid 03.05.2023 –
+02.05.2028"), a line of a list. Together the two candidates' ATS count is 270 of 272 (`ATS_MEASURED` says 264 of
+the live pair); the two short are one office manager's page running to a second when redrawn in the two tightest
+looks.
+
+**How it was read.** Four fresh readers, each one agent with the brief of the skill's `references/cv.md` and coded
+sets, the candidate first in half of them. Each was first checked on the owner's own judgement: the live CV for
+three people beside the same page carrying the introduction the owner approved by hand. All four put the approved
+one first in 3 of 3 and called the live one notes in 3 of 3.
+
+- The introductions alone, the first three drafts of each writer (six pairs, four wordings a set): none of them
+  mended it. The third was notes as often as the live wording (4 of 6), and the one that was least so (2 of 6)
+  had dropped the results and was marked down for it.
+- GPT's gs6 beside the live wording, whole CVs: first in 18 of 23, clearly in 10 and never clearly behind.
+- Claude's s8 beside the live wording: first in 18 of 23, clearly in 5 and never clearly behind; notes in 4.
+- Claude's live, s8 and s9 in sets of three, a second reader: s9 above live in 19, s8 in 18 (the first reader's
+  count again), s9 above s8 in 12 of 23.
+
+**How it got there: eight drafts that linked three sentences, and one that wrote two.**
+
+- "Each sentence starts from something the one before has just named" (s1, gs1) came back as a phrase at the head
+  of every sentence: "There,", "On that platform,", "Alongside that service responsibility,". Cohesion asked for as
+  a device is the device.
+- Giving the paragraph one thing to be about did more (s2 on): a line in the first sentence, the rest behind it.
+  But asked for three sentences the models still wrote a label and two facts, and readers still called it notes.
+- **The number of sentences is the shape.** In the first whole-CV reads the five introductions still called notes
+  were five of the eight with three sentences; none of the thirty-eight with two was. s9 says two.
+- With "the one thing this job turns on" in the plan and without "from a job before any project of their own",
+  Haiku led the owner's own introduction with a project of theirs three times in three. The plan chooses the line,
+  so the plan has the condition (s8).
+
+**What got worse, and what did not move.**
+
+- **GPT's sends back more first drafts**: 3 of 26 against 1. Two are bullets that start on one verb (the draft
+  before it, gs5, had none in 26), and the third is the check's own mistake (below).
+- **Claude's is shorter**: 48 words an introduction against 55, and where s8 was clearly first (three pairs) it was
+  for a fuller second sentence. Among the seven held-out people s9 is above the live wording in 4 (s8 in 6), each
+  of the three close: a support worker's shift lead left out, a driver's cards, a developer's "where a webhook
+  relay built in Go retries merchant notifications" (the relay acting, its 1.5 million a day gone).
+- **Both cost about 900 tokens more in**, the prompt being longer; Claude's writes a little less out, GPT's a
+  little more.
+- **The readers' faults in the CVs they ranked first**: an unrelated fact joined to the end of the second sentence
+  with "and" (about 8 of 26 on Sol, "..., and takes part in the on-call rotation one week in six"); "there" pointing
+  back at the employer (9 of 26 on Sol); the introduction's result with nothing under its job to back it, or there
+  again in the same words. The last is round five's open fault and is not mended.
+- **One fact shifted in a German CV by Haiku**: "erreichte das Team mit 94 % CSAT den höchsten Wert" for her own
+  score being the team's best. One of ten; the live wording's ten had none.
+- **Haiku's Hungarian**: one of two in the third person (live: both). Not mended, better.
+- **The posting's title on the page**: 15 of 34 (16).
+- **The two files differ by three more sentences**: GPT's gs6 has no "two sentences only", "a job before a project"
+  in the plan, or "no more than two tools". Sol did not need them, and a sentence added to a prompt is read on its
+  own writer.
+
+**Not run**: the two reviewers of §3b gates 2 and 9; a native-level read of the other languages (the session read
+the German, Hungarian and English ones for voice and facts); more than one sample a pair, but for the owner's own
+record on Haiku (three); Affinda (no credits).
+
+**Code** (the bench's, nothing the site runs).
+
+- `scripts/cvlab/look.py`: a CV's line says how many of the profile's sentences after the first open on a bare
+  verb, with a `!` where two run (`as_bullets`); `blind --kind cv --intro` sets the introductions alone side by
+  side under a short posting; `--seed` on the command line. Two tests in `tests/test_cvlab.py`, each seen failing
+  first.
+- `.claude/skills/prompt-lab/references/cv.md`: the whole-CV reader's brief has a second criterion, the
+  introduction as a piece of writing, and the marks "summary" and "notes"; a brief for the introductions alone;
+  the check on the reader; round six and what it taught.
+
+**For the owner** (ROADMAP item 66): a yes or a no to s9 and to gs6, each by name. And found beside the work:
+`checks._YEARS_SAID` reads a teacher's "five Year 6 cohorts" as a length of five years and sends the CV back, a
+second call on her plan, twice in this round; "Prepared five cohorts for KS2 SATs" is her own line. It is a
+production check, so it is said and not changed.
+
+## 2026-12-09, later — The comparison under How it works, and what a company board is, said over the sources
+
+The owner, of the comparison built that morning: "perfect, lets make sure to add this below the how it works section
+and above the see it working section that's a better spot". And: "since people don't know what company boards are it
+would be worth explaining somewhere or phrase in a true but interest peaking, persuasive way to say that there are
+these jobs that are in the background, where job sites or other public sites don't even see them, you get instant
+access as soon as they post it ... or explain it in a way where you ask users if they know those sites they are
+visting from linkedin or other job boards ... We just need to package this in a much shorter and concise manner ...
+anybody that has been applying to jobs knows greenhouse or ashby". And of the first version, which said "often
+before it reaches LinkedIn" and no outcome: "its a fact that jobs are posted on the company job boards not on
+linkedin first ... since they need to create the application before they list anything on linked in ... so be bold
+and confident about that, and there is a direct correlation between applying early, passing ATS systems ... a higher
+likelihood with this app ... so again be confident and say it". And of the second version, which said both flat but
+in half-sentences: "terrible ways to phrase it ... its not even in proper sentences, remember to use similar language
+that's already on the site ... coherent and easy to understand and shorter too ... something like land your
+interview ... Here's who does the work is corny ... make it more powerful and strong and impactful instead of just
+dancing around the point". And, seeing the dev site's offer cards: "don't touch anything but what i said, that's it,
+change everything back to how it was, and only the additions that you made should stay. commit after".
+
+- **`#why` moved** between How it works and See it working (`Landing.tsx`); How it works stays lit in the dock over
+  it. Nothing else of it changed but one row, below.
+- **What the source is, in two sentences over the sources' logos** (`#sources`, which had a title and no line):
+  "Companies post jobs on their own career pages first, on sites like Greenhouse, Workday and Ashby. We get them
+  straight from there, **before they reach LinkedIn,** so you apply first." Where jobs are posted first, that we
+  get them there, what that gives, in the page's own words. Two versions before it opened on a question ("Tapped
+  Apply and landed on another site?") with the names standing alone as a sentence; the owner read them as
+  confusing and not proper sentences, and they are gone.
+- **The three names are the server's, not typed.** `KNOWN` in `Landing.tsx` picks which to name; each is shown only
+  while `/stats` lists it, under the name it gives. A name written into the sentence would outlive its source, as
+  the count of sources typed into this page once did (2026-11-06). With none read, the sentence stands without them.
+- **What it claims, flat** (the owner's decision): a company's career page has the job before LinkedIn does, since
+  a job site's copy links to it. No "often", no interval. "Some jobs never do", in the first two versions, went for
+  length.
+- **The outcome, said once, under the comparison's title**: "Apply first, with a CV made for the job. **That's how
+  you land the interview.**" (was "What's done for you, and what's left to you."). Rule 6 of
+  `docs/saas/MESSAGING.md` said no outcome that has not been measured; it now says the outcome is said with no
+  figure, by the owner's decision, and still no number that is not measured and no promise of the job. Nobody here
+  has measured it: the line is the owner's claim, of early applications and CVs made for the job.
+- **The names are joined as the language joins a list** (`Intl.ListFormat`, in each language's words file), now
+  that they sit inside a sentence: "Greenhouse, Workday and Ashby", "Greenhouse, Workday és Ashby".
+- **Nothing else of the page changed, and it was checked.** The offer cards the owner saw changed on the dev site
+  were the dev site's own: its API had been started by hand without `certificates/stripe.env`, so `/pricing` gave no
+  prices and no Starter card. Started as `scripts/dev.sh` starts it, the cards came back. Then the page as it was
+  before any of this work (6a2b90d, served beside this one against the same API) and the page now, at five widths in
+  both languages: the offer cards the same in every one of their 298 elements (text, place, size, colours, type), as
+  are the bar, the hero, What it is, Get started, Ask us and the dock; every title's letters where they were. Two
+  things differ and both are the morning's commit: the line over the prices, and two Hungarian titles that ran off a
+  320px and a 390px phone and now wrap. A row of the comparison reworded for this change ("Where it looks") was put
+  back as committed: nobody had asked for it.
+- **Words**: English and Hungarian (`hu_lint.py --changed`: 0 errors, 0 warnings); the Hungarian added to the
+  native reader's list, ROADMAP 65. `docs/saas/MESSAGING.md` §7: the order, the line and what it does not claim.
+- **Gates** (`scripts/gates.sh`, on this commit's tree alone in a detached worktree, other work in the tree left
+  out; run on each wording, the same numbers each time): contracts 2 kept, ruff clean, schema, the API's contract
+  unchanged, the site built, `affected: 12 of 95 test files`, 193 passed, none skipped. `no test reaches:
+  CHANGELOG.md, docs/saas/MESSAGING.md, docs/saas/ROADMAP.md`. The suite's layout check also run on the dev site in
+  both languages at its eight widths: clean. No new test: the lines are words, and the names are taken from the
+  server's list by construction.
+- **Open**: a figure for either claim. A job found on a company board and on LinkedIn has two first-seen times
+  here, where the LinkedIn sweep reaches it, so "how long before" could be measured; application outcomes are kept
+  (Applied, Admin's Outcomes), so "how much likelier" could be too, once enough people have marked theirs.
+
 ## 2026-12-09 — The landing page beside four others: the same search three ways before the prices
 
 The owner: "do a full comparisons of our landing page with these sites that are technically our direct competition

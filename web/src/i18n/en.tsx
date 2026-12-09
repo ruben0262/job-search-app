@@ -958,6 +958,15 @@ export const en = {
       there <strong>early,</strong> with <strong>a CV made for the job.</strong></>,
     howItWorks: "How it works",
     sources: ["Straight from the source.", "The moment a job goes live."],
+    // What the source is, for somebody who has never heard of a company board (owner, 2026-12-09: "people don't
+    // know what company boards are ... anybody that has been applying to jobs knows greenhouse or ashby"): two
+    // whole sentences in the page's own words, said flat (owner, of a first version in half-sentences that said
+    // "often": "its a fact that jobs are posted on the company job boards not on linkedin first ... be bold and
+    // confident"; "it has to be coherent and easy to understand and shorter too"). `names` are the best known
+    // of those the harvest reads, as the server names them, or none.
+    sourcesLede: (names: string[]) => <>Companies post jobs on their own career pages first
+      {names.length ? `, on sites like ${new Intl.ListFormat("en-GB").format(names)}` : null}. We get them
+      straight from there, <strong>before they reach LinkedIn or any job board,</strong> so you apply first.</>,
     what: ["Every job site.", "One list for you."],
     whatLede: "It reads them all for you and keeps only the jobs that fit. No more checking sites one by one.",
     how: ["You apply.", "We do the rest."],
@@ -983,13 +992,16 @@ export const en = {
     liveLede: <>This is your Jobs page. Tap <strong>Make my CV</strong> and watch one written for this job.</>,
     onPhone: "New jobs on your phone",
     onPhoneLede: "A notification the moment a job you want is posted, with a link straight to its CV.",
-    // The same search three ways, before the prices (owner, 2026-12-09, of what people asked after reading the
+    // The same search three ways, after How it works (owner, 2026-12-09, of what people asked after reading the
     // page: "why is this better than chatgpt or claude or ai finding me jobs", "than me just generating cv or
     // cover letter via ai", "why should i pay for something that is free, like finding jobs"). Each row a thing a
     // search needs, then what Mahoraga does of it, and what is left to somebody asking an AI or checking job
-    // sites: said of what they do themselves, never of how well another product works.
+    // sites: said of what they do themselves, never of how well another product works. The line under the title
+    // says what being first with a CV made for the job is worth (owner, 2026-12-09: "there is a direct
+    // correlation between applying early, passing ATS systems ... a higher likelihood ... be confident and say
+    // it"; and of "your chance of an interview goes up": "something like land your interview"). No figure.
     versus: ["Ask ChatGPT.", "Check job sites.", "Or be first."],
-    versusLede: "What's done for you, and what's left to you.",
+    versusLede: <>Apply first, with a CV made for the job. <strong>That's how you land the interview.</strong></>,
     rivals: ["ChatGPT or Claude", "Job sites"],
     tasks: [
       ["New jobs", "The moment they're posted", "When you ask", "When you check each site"],

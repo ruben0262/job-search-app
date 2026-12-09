@@ -4287,9 +4287,13 @@ work, or opening and closing sessions faster, would help):
       "Kódtörés" and "Bemérés" (were "Visszafejtés", "Helymeghatározás"), and "Munkakör vagy készség" (was "...
       hozzáadása") in My search's box.
     - **The landing page's three ways of searching, in Hungarian** (2026-12-09), for the native reader: its
-      title "Kérdezd a ChatGPT-t / Bújd az állásoldalakat / Vagy légy az első", "Mi megy magától és mi marad
-      rád.", the table's fifteen answers ("Amit egy webes keresés kidob", "Másolgatsz, kérdezgetsz, formázol"
+      title "Kérdezd a ChatGPT-t / Bújd az állásoldalakat / Vagy légy az első", the line under it, "Jelentkezz
+      elsőként, az állásra szabott önéletrajzzal. Így jutsz el az interjúig.", the table's fifteen answers ("Amit egy webes keresés kidob", "Másolgatsz, kérdezgetsz, formázol"
       among them), and the line over the prices, "Állást keresni itt is ingyen lehet. A lépéselőnyért fizetsz."
+      Since that evening also the line over the sources, "A cégek először olyan karrieroldalakon hirdetnek, mint
+      Greenhouse, Workday és Ashby. Mi egyenesen onnan hozzuk az állásokat, még mielőtt a LinkedIn kitenné őket,
+      így elsőként jelentkezhetsz." (the names with no article, since code cannot pick "a" or "az" for a name the
+      server gives).
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
@@ -4308,6 +4312,40 @@ work, or opening and closing sessions faster, would help):
     - **Left in English, by design or for now**: the help chat's answers (an AI, prompted in English; a prompt change
       is the owner's, CLAUDE.md §3a); city names in the alerts' place list (as the corpus has them: "Vienna", not
       "Bécs"); the server's messages `said` does not list, which show as the server wrote them.
+66. **The CV's introduction as a summary, not notes** (owner, 2026-12-09: "its just 3 random bullet points or facts
+    about the user ... it should be an actual high quality, professional, strong summary about the user for the job
+    they are applying for ... The rest of the cv is fine, its only the summary").
+    **Measured 2026-12-09, round six, and offered; nothing live** (CHANGELOG): `scripts/cvlab/variants/s9.md`
+    (`322eaf913699`) for Claude and `gs6.md` (`6f82a6f675b3`) for GPT. A line in the first sentence (the one thing
+    about their work the job turns on) and one full sentence behind it. Read blind beside the live wording by fresh
+    readers: above it in 19 of 23 pairs on Haiku and 18 of 23 on Sol, the owner's own pair first on both; the
+    introduction read as notes in 1 of 23 on each (live: 21 and 22). One page, nothing invented, ATS 270 of 272.
+    For the owner:
+    - **A yes or a no to s9 and to gs6, each by name** (`CLAUDE.md` §3a). `s8.md` (`5bf637d4a0c9`) is the other
+      Claude wording: s9 with "two or three sentences", fuller second sentences, notes in 5 of 23, and below the
+      live wording on the owner's own pair.
+    - **On a yes**: the live files copied to `libs/scaffolds/history/` as `write_cv.2026-12-09.pre-s9.md` and
+      `write_cv_gpt.2026-12-09.pre-gs6.md`, the chosen drafts copied in byte for byte, `ATS_MEASURED` stamped with
+      the new pair (270 of 272 as counted here, from `cv-ats-s9-haiku` and `cv-ats-gs6-sol`), the tests that look
+      for a phrase in a rendered prompt read first, the gates, one commit, no push.
+    - **A check reads "five Year 6 cohorts" as five years** (`checks._YEARS_SAID`) and sends a teacher's CV back
+      for a length "their documents do not" give; "Prepared five cohorts for KS2 SATs" is her own line. Twice in
+      this round, each a second call on a person's plan. A digit after "Year" is a school year: a small fix with
+      a test, not done, it is a production check. Beside it: "within a year" for their "within twelve months" is
+      sent back as well, which is the rule as written.
+    - **GPT's gs6 sent back 3 of 26 first drafts** (the live GPT wording 1): two for bullets on one verb, one for
+      the check above. The draft before it had none in 26, so it may be chance; it is one look, and it is said.
+    - **GPT's file does not have s9's last three sentences** (two sentences and no third, "a job before a project of
+      their own" in the plan, two tools at most). Sol wrote two sentences in 21 of 23 without them. Adding them is
+      26 pages and one reader on the ChatGPT plan.
+    - **Not mended, the readers' own list**: an unrelated fact joined to the end of the second sentence with "and",
+      "there" pointing back at the employer (both about a third of Sol's), the introduction's result not backed
+      under its job or said again there (item 61's, still), a German CV by Haiku with one fact shifted (her score
+      given to the team), one of Haiku's two Hungarian CVs in the third person, the posting's title on 15 of 34
+      pages (16).
+    - **The profile's rule is written out in both prompt files** (owner, 2026-12-03: "copy the prompt and name it
+      gpt"), so every change to it is made twice and read twice. Left: it is what lets each be tuned on its writer.
+    - Not run this round: the two reviewers (§3b gates 2 and 9), a native-level read, more than one sample a pair.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

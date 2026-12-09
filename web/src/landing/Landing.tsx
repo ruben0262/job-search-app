@@ -1,5 +1,5 @@
 /** The landing page, for anybody signed out: the promise first, then what Mahoraga is, how it works for
- * them, the app itself, the same search done three ways, the plans, the start, and last a question for a
+ * them, the same search done three ways, the app itself, the plans, the start, and last a question for a
  * person, under the wheel. It lies flat in its halo as the page opens and turns to face you as you scroll
  * (owner, 2026-11-06: concept C, in one purple). Written for somebody scrolling past rather than reading
  * (owner, 2026-11-07): each section a big title saying what it is, keywords first, and a picture of it
@@ -64,6 +64,11 @@ const perks = (ats: Reach["ats"] | undefined): [string, ReactNode, ReactNode][] 
   ) : text, arts[i]]);
 };
 
+/** The company boards' systems a reader is likeliest to have applied on, named in the line over the strip only
+ * while the harvest reads them, and as the server names them (`/stats`): a name typed into the sentence would
+ * outlive its source, as a count typed into this page once did (2026-11-06). */
+const KNOWN = ["greenhouse", "workday", "ashby"];
+
 /** "99": the share of CVs that passed every check, never rounded up to all of them. */
 function passRate(ats: NonNullable<Reach["ats"]>): number {
   return ats.passed === ats.of ? 100 : Math.min(99, Math.round((100 * ats.passed) / ats.of));
@@ -75,6 +80,7 @@ export function Landing() {
   const [pricing, setPricing] = useState<Pricing | null>(null);
   const [at, setAt] = useState(0);
   const socials = useSocials();
+  const known = KNOWN.flatMap((key) => reach?.boards.find((board) => board.key === key)?.name ?? []);
 
   useEffect(() => {
     api.get<Reach>("/stats").then(setReach).catch(() => undefined);
@@ -272,6 +278,7 @@ export function Landing() {
             <span className="keep">{t.landing.sources[0]}</span>{" "}
             <span className="glow keep">{t.landing.sources[1]}</span>
           </h2>
+          <p className="lp-lede" data-reveal>{t.landing.sourcesLede(known)}</p>
           {reach ? <Sources boards={reach.boards} /> : null}
         </section>
 
@@ -306,6 +313,24 @@ export function Landing() {
           <p className="lp-note">{t.landing.ownAi}</p>
         </section>
 
+        {/* The same search three ways (owner, 2026-12-09, of what people asked after reading the page: "why is
+            this better than chatgpt or claude or ai finding me jobs", "than me just generating cv or cover letter
+            via ai", "why should i pay for something that is free"), under How it works and over the app itself
+            (owner, that day: "below the how it works section and above the see it working section that's a
+            better spot"). Shown side by side and never asked as a question, which would hand the doubt to a
+            visitor who did not have it. Not in the dock, which holds six to a phone's width: How it works
+            stays lit over it. */}
+        <section id="why" className="section" aria-labelledby="why-title">
+          <div className="head center" data-reveal>
+            <h2 id="why-title">
+              <span className="keep">{t.landing.versus[0]}</span> <span className="keep">{t.landing.versus[1]}</span>{" "}
+              <span className="glow keep">{t.landing.versus[2]}</span>
+            </h2>
+            <p className="lp-lede">{t.landing.versusLede}</p>
+          </div>
+          <Versus />
+        </section>
+
         <section id="live" className="section">
           <div className="head" data-reveal>
             <h2>{t.landing.live[0]} <span className="glow">{t.landing.live[1]}</span></h2>
@@ -320,22 +345,6 @@ export function Landing() {
             </div>
           </div>
           <Reviews />
-        </section>
-
-        {/* The same search three ways, before the prices (owner, 2026-12-09, of what people asked after reading
-            the page: "why is this better than chatgpt or claude or ai finding me jobs", "than me just generating
-            cv or cover letter via ai", "why should i pay for something that is free"). Shown side by side and
-            never asked as a question, which would hand the doubt to a visitor who did not have it. Not in the
-            dock, which holds six to a phone's width: See it working stays lit over it. */}
-        <section id="why" className="section" aria-labelledby="why-title">
-          <div className="head center" data-reveal>
-            <h2 id="why-title">
-              <span className="keep">{t.landing.versus[0]}</span> <span className="keep">{t.landing.versus[1]}</span>{" "}
-              <span className="glow keep">{t.landing.versus[2]}</span>
-            </h2>
-            <p className="lp-lede">{t.landing.versusLede}</p>
-          </div>
-          <Versus />
         </section>
 
         {/* Free, a week behind; Starter, sooner and alerted; or a member, first and seen (owner, 2026-11-12 and

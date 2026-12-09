@@ -609,9 +609,15 @@
 
 .landing .source-strip h2 {
   max-width: none;
-  margin: 0 auto 22px;
+  margin: 0 auto 12px;
   font: 600 clamp(var(--text-xl), 3.4vw, var(--text-title))/1.2 var(--font-body);
   letter-spacing: -0.03em;
+}
+
+/* What the source is, in a few short sentences between the title and the logos it is about. */
+.landing .source-strip .lp-lede {
+  max-width: 62ch;
+  margin: 0 auto 26px;
 }
 
 .landing .source-strip .drift-row {
