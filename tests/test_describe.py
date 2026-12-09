@@ -369,6 +369,39 @@ def test_a_board_that_refuses_is_asked_once_a_pass_and_the_others_are_all_read(r
     assert all(get(session, CorpusJob, i).describe_failures == 0 for i in walled)
 
 
+def test_one_company_refusing_does_not_end_the_pass_for_the_other_companies_of_its_ats(repo):
+    """Every Workday company has a site and a wall of its own. Taken as one board, the first to refuse ended
+    the pass for every other, the ones answering among them: 44 of the 692 Workday jobs found in a day had
+    their text read and 458 were given up, where 371 of 390 were read before (server_db, 2026-12-09)."""
+    import json
+    from datetime import timedelta
+
+    from libs.db import now
+
+    corpus, session = repo
+    answering = [corpus.add(url=f"https://bolt.wd3.myworkdayjobs.com/careers/job/Oslo/Driver_R{n}",
+                            source="workday", title="Driver", company="Bolt") for n in range(3)]
+    # Found before the walled company's, so asked after them: newest first.
+    session[CorpusJob.COLLECTION].update_many({"_id": {"$in": answering}},
+                                              {"$set": {"first_seen_at": now() - timedelta(hours=1)}})
+    walled = [corpus.add(url=f"https://acme.wd1.myworkdayjobs.com/careers/job/Oslo/Picker_R{n}",
+                         source="workday", title="Picker", company="Acme") for n in range(3)]
+    details = json.dumps({"jobPostingInfo": {"jobDescription": "<p>Drive the van, keep its log.</p>" * 10}})
+
+    class OneWalled(FakeClient):
+        def get(self, url, **kwargs):
+            self.requested.append(url)
+            return FakeResponse("", 429) if "//acme." in url else FakeResponse(details, 200)
+
+    client = OneWalled()
+    report = describe_pending(corpus, client, linkedin=False)
+
+    assert report.described == 3 and all("Drive the van" in _text(session, i) for i in answering)
+    assert sum("//acme." in url for url in client.requested) == 1, "the one refusing: asked once, and left"
+    assert sorted(job.id for job in corpus.awaiting_description(linkedin=False)) == sorted(walled)
+    assert all(get(session, CorpusJob, i).describe_failures == 0 for i in walled)
+
+
 def test_pages_are_fetched_several_at_a_time_and_every_one_is_stored(repo):
     """Each page is a second or more through the proxy, so four go at once."""
     import threading

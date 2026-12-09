@@ -14,6 +14,68 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-09, night — Text read: Workday's texts asked for in the session of its lists, one company's refusal no longer every company's, and what caps LinkedIn
+
+The owner, of Admin's "Text read" row at 2,892 waiting, 1,443 of them over an hour: "we get jobs stuck on text
+read probably from linkedin or other sources, and its not read ... they should be read and queued up without me
+manually clicking the button ... if we can rotate faster or make more reading docker files ... or do we need to
+increase our proxies??"
+
+**What was found** (server_db, read only; Workday and LinkedIn asked from the laptop, the site proxy for the second)
+
+The row held two queues with two causes.
+
+- **Workday: 835 waiting, up to a day old, and not being read at all.** Found, read and given up a day: 390, 371
+  and 19 on 12-06; 751, 534 and 217 on 12-07; 692, 44 and 458 on 12-08; 635 and none read on 12-09. Three causes:
+  - *A job's details are answered to the session its company's list opened.* Asked by a client with no cookies, 23
+    of 24 details of four companies (`wd1`, `wd5`, `wd103`) answered Cloudflare's challenge (429) over twelve
+    minutes, and a challenged client is refused that company's list as well. Asked after the company's list on the
+    same client, none of 538 details of 17 companies drew a challenge, 60 of them in a row at 1.8 a second with no
+    pause; 3 answered gone and 8 "permission denied" (below). The run read the lists with one client
+    (`ats._http`) and the texts with a new one.
+  - *One refusal ended Workday for the run.* 12-07's rule, a board that refuses is asked once a pass, took a
+    board to be a source's name. Workday is 39 companies, each a site with a wall of its own: the first to refuse
+    left the answering ones unasked, and a day-old job of a refusing board counts as a failed read without being
+    asked, so 588 of two days' 1,535 were given up.
+  - *"Permission denied" is a job taken down.* Workday answers a 403 of its own, in JSON, for a job it no longer
+    shows: all 8 met were gone from their company's list. It was read as a refusal.
+- **LinkedIn: 1,613 waiting, the oldest 70 minutes, read late and not lost.** Its limit is a rate an address:
+  the describer read 200 a minute, and 141 while 90 more were read from here through the same six addresses, 231
+  together, about 39 an address, with 70 of 160 requests refused. The proxy sends from six addresses, each new
+  connection from the next, none failing (36 connections). A sweep takes 4 to 6 minutes with the describer idle
+  and up to the 11 it has beside it: three in a row from 17:10. An hour's new jobs reach 9,571 against the 9,000
+  to 9,500 texts the describer's share reads, so a busy hour leaves a tail, read newest first: of two days'
+  219,081 jobs 3,383 had their text more than an hour after they were found, one in a hundred of the worst
+  hour's after 216 minutes. That evening's tail, 734 jobs found at 17:21, was read by 18:47 with nothing
+  pressed. The United States is 28% of a day's LinkedIn jobs and Canada 9%, picked by one and two of seven
+  active accounts.
+
+**What changed**
+
+- **The run asks for the texts in the session its lists were read in**: `sources.ats.session()`, the cookies the
+  company boards answered with, which the text pass's client starts from (`cycle.run_cycle`). No request is
+  added and none is made to look like another: the run keeps what each site sent it between its two steps.
+- **A refusal stops the site that refused** (`describe.describe_pending`): `refusing` holds a job's site, never its
+  source, so a company behind its wall is asked once a pass and the other companies of its ATS are read.
+- **Workday's own "permission denied" closes the job** (`postings._TAKEN_DOWN`), as a 404 does. Its wall's 403 is
+  a page and stays a refusal.
+
+**Tests**, each failing on the commit before: a run stores a Workday job's text where the details are answered
+only to the list's session (`test_harvest_cycle`); one company refusing leaves another company's three jobs read
+and its own asked once (`test_describe`); a denied job is closed and a wall's page is not (`test_postings`).
+
+**Not changed, and why**
+
+- **LinkedIn's readers.** More describers on six addresses share the same 231 pages a minute, and a new address
+  for each request is what the proxy does already. What raises it is more addresses, with Admin's "Proxy
+  addresses" set to match (ROADMAP 67).
+- **Newest first.** While an hour's jobs outnumber what can be read, an older job waits whatever the order, and
+  the newest is the one an alert is for. "Read them next" changes the order, never how many are read.
+- **The jobs given up.** 2,252 Workday jobs still in their shelf life carry two failed reads and no text, 698 of
+  them found since 12-06. Bringing them back is a write to the production database, after this is deployed: the
+  owner's (ROADMAP 67).
+- **A Workday job added by its link** (`read_link`) is still asked with no session, so most companies refuse it.
+
 ## 2026-12-09, late night — Changes to a made document: workers of their own, a ceiling of words and not of saves, storage that counts the page, and the page drawn as its pages
 
 The owner, of the viewer built that evening: "worker down should be avoided at all times ... if docgen worker is
@@ -84,6 +146,108 @@ ceiling, give-up and storage tests name things the last commit does not have, so
 - What people change is logged as a count only (`docgen.edited ... words_added=`). Keeping the words themselves
   for the owner to read is not built: the Privacy, Data use and Terms pages promise today that a person's
   documents are used for their own documents and that totals, not any one person, are looked at. ROADMAP 67.
+
+## 2026-12-09, late — The CV's introduction becomes an abstract summary of the whole person: measured blind, the last drafts written for GPT, Claude's still to run; nothing made live
+
+The owner, to the entry below ("night"): "lets fix the rest of the issues and continue to create a strong,
+impressive and professional intro that summerises the entire individual like you are selling them, it should flow
+naturally and be super smooth to introduce the best person for the job. I don't know if its worth bringing stats
+here, but achievements that are truly big in the industry, experience, can all come along, and its enough to be
+abstract, i don't necassarily think we need to go into huge detail here just yet", with an example of their own
+(what they are and specialise in; what they have built; "Deep fluency in ...; experienced in ..."), "its not
+perfect, but you see there are no stats"; and "you can use haiku at high effort that makes sense and keep gpt the
+same". **This changes what an introduction is**: rounds six and seven wrote one claim and its proof in figures;
+the introduction is now a summary of the whole person, written to sell them, with the figures left under the jobs.
+Their offers (s9, s12, gs9) are superseded and in `libs/scaffolds/history/`. Nothing under `libs/prompts/` has
+changed.
+
+**The candidates**, in `scripts/cvlab/variants/`: `p4.md` (`05de1fdbde59`) for Claude, written at high effort, and
+`gp4.md` (`05ed2e2a0881`) for GPT. The same rule in both but for GPT's own sentences:
+
+- three sentences, no more than 75 words: what they are and their field (the side of their record the posting is
+  about, one credential, how long); what they have built, run or led, as kinds of work; what they are deeply
+  good at and the way they work;
+- abstract: kinds of work and fields of knowledge, no figures needed, one achievement truly big in their trade
+  allowed; **no fact is taken out of its job**, so every result stays under the job it was earned in;
+- it sells by saying size and difficulty in a word that has a fact of theirs behind it ("high-volume" for two
+  million events a day); a word with nothing behind it is praise and comes out;
+- true: a field is what most of their work has been, depth is years of it, what they do in someone's absence
+  says so ("Runs the pass when the sous chef is off"), nothing the posting asks for is claimed;
+- no frame every introduction shares, no noun twice where once would do, no trait, no empty praise.
+
+A made-up HR adviser and a made-up office manager, by Sol with gp4:
+
+> CIPD Level 5 qualified HR Advisor with four years advising managers in a housing and care charity. Manages a
+> substantial employee relations caseload, leads disciplinary investigations and has reduced sickness absence
+> through manager training and earlier occupational health referrals. Helps managers resolve absence and
+> performance issues fairly before they become formal cases and has hands-on experience in recruitment
+> administration for new starters.
+
+> Office Manager and PA with 26 years of experience across professional services, construction supply and legal
+> offices. Has run head office operations, led office moves and provided board-level support to managing and
+> finance directors. Handles complex diaries, last-minute travel and confidential correspondence alongside the
+> daily demands of facilities, suppliers and staff.
+
+**The judging, changed first** (`CLAUDE.md` §3c, step 2). The readers' brief counted "duties where a result or a
+scale could stand" and "a sentence with no fact in it" against an introduction: both now describe what is asked
+for. The round's brief (`.claude/skills/prompt-lab/references/cv-brief-summary.md`) says what the introduction is
+for and asks for its pitch, its flow, whether it is notes, whether it could be anybody's and whether the page
+backs it. Its check: the owner's own example set on their page beside the round-seven introduction, which the
+reader ranked first (pitch 7 to 5). And two checks that would have sent the new introduction back or let a real
+fault through, below.
+
+**The numbers so far.** One blind read of the introductions alone, three-way (the live wording, round seven's
+candidate, the second draft of the new one), 22 and 23 English pairs:
+
+| | Claude live | Claude s12 at high (round seven) | Claude p2 at high | GPT live | GPT gs9 (round seven) | GPT gp2 |
+|---|---|---|---|---|---|---|
+| ranked first of three | 1 | 4 | **17** of 22 | 0 | 7 | **16** of 23 |
+| above the live wording | | 12 | 18 | | 19 | 23 |
+| above round seven's | | | 18 | | | 16 |
+| how well it introduces and sells the person, of 10 | 5.82 | 5.91 | 6.82 | 5.52 | 6.04 | 6.83 |
+| how smoothly it reads, of 10 | 5.27 | 5.23 | 5.86 | 5.17 | 5.78 | 5.83 |
+| read as notes | 18 | 18 | 0 | 20 | 18 | 0 |
+| could be anybody's | 0 | 0 | 1 | 0 | 0 | 3 |
+| faults the reader counts in it | 2.86 | 2.68 | 2.64 | 2.91 | 2.26 | 2.91 |
+| the owner's own pair | third | second | first | second | third | first |
+| first drafts sent back | 2 of 26 | 0 of 23 | 0 of 26 | 1 of 26 | 0 of 40 | 0 of 40 |
+
+p2 at high: one page in all 26, nothing invented, 20.9k tokens out and 83 s a CV (the live wording at medium:
+14.6k, 59 s). gp2: one page, nothing invented, ATS 135 of 136, 883 tokens out, 22.5 s.
+
+**What that reader would still mend, and the two drafts written for it.** Smoothness is the low mark (5.8 of 10),
+and the reason is frames that the rule's own words and its two examples put into every trade: "specialising in"
+straight after the title (16 and 19 of 23 introductions), a last sentence strung between "from" and "to" (17 and
+16; the rule asked for "the span of the work they carry, from where it starts to where it ends", and Haiku also
+turned "carry" into an all-purpose "Carries ..."), "Uses X to ..." on Sol, a noun three times, a field forced on
+people whose job is one thing ("specialising in cleaning and preparing guest rooms"). p3 and p4 take each source
+out: no span in the rule or the examples, "their field" in whatever words suit it, where and at what level for a
+one-trade job, no noun twice. **gp4 written whole on Sol**: 0 of 40 sent back, one page in all (and in the look
+that holds least), nothing invented, ATS 136 of 136, ten of ten in the posting's language; of 27 English
+introductions "from ... to" in 1 and "specialising in" in 1; 55 words on average; and the same words said twice
+between the introduction and the page fell to 6.5 runs a CV from 9.2 under round seven's (Haiku at high:
+6.7 from 7.3), because nothing is taken out of its job.
+
+**Not run yet, and why.** Claude's usage window that began at 16:00 had written about 110 CVs (56 of them at high
+effort) and run four readers by 18:35, which is where the morning's window ran out; it resets at 21:00. So:
+p4 on Haiku at high (its 26 pairs, the four for the smallest page, the ten in another language, the ATS count),
+the whole-CV blind reads beside the live wording for p4 and gp4 (the rule for an offer, §3c.4), and a blind read
+of gp4 against gp2 are still to do. gp4 has been read by the session and by its filters, not blind. Also not
+run: the two reviewers, a native-level read, more than one sample a pair.
+
+**Code.**
+
+- `services/docgen/checks.py`, with tests in `tests/test_docgen.py`: a statement of what they are good at is no
+  longer sent back as a self-rating ("strong in", "strengths in"); empty praise still is ("excellent",
+  "exceptional", "highly skilled", "outstanding"). And the first person is read where a person could speak, one
+  place at a time (the profile, each bullet, each note under an entry): an "I" that opens the first bullet of a
+  job still held is now caught (it had passed for a title's numeral after the date's "Present"), and a title's
+  own numeral is not read at all. Over the 1,290 English CVs the bench had kept: three no longer sent back, none
+  newly.
+- The CV looks' reading aids: a number in the profile is no longer wanted, "rates itself" is empty praise only,
+  "anybody's words" added.
+- On a yes to a named pair, `libs.settings.DEFAULT_CLAUDE_EFFORT["cv"]` goes to high in the same commit (the
+  owner's "you can use haiku at high effort").
 
 ## 2026-12-09, night — The CV's summary stronger and sent back less: a wording for each writer read against the live pair and the afternoon's candidates, offered, nothing made live; three mistakes of the checks mended
 

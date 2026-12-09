@@ -52,6 +52,15 @@ def _http() -> httpx.Client:
     return _CLIENT
 
 
+def session() -> httpx.Cookies:
+    """The cookies the boards answered their lists with this run, which the run asks for their jobs' texts with
+    (`cycle.run_cycle`). Workday answers a job's details to the session its list opened and a Cloudflare
+    challenge (429) to a client with none, which also spoils that client for the company: asked with none, 23
+    of 24 details of four companies were refused, and none of 538 of 17 companies once the company's list was
+    asked on the same client, 60 of them in a row with no pause (2026-12-09)."""
+    return _http().cookies
+
+
 # ── token harvesting ─────────────────────────────────────────────────────
 # Lowercasing and dedup moved into AtsRepository.add_tokens: normalising at the storage boundary.
 def load_harvested(repo: AtsRepository, ats: str) -> list[str]:

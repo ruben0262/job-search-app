@@ -787,7 +787,7 @@ def test_the_text_pass_reads_no_page_once_the_runs_time_is_spent(db, monkeypatch
                                         source="greenhouse", title="Engineer", company="Acme")
 
     def run(pages: Pages):
-        monkeypatch.setattr(cycle, "make_shared_client", lambda: pages)
+        monkeypatch.setattr(cycle, "make_shared_client", lambda **_session: pages)
         return run_cycle(db, source_configs={}, run_source=lambda *_args: [])
 
     first = thin_job()
@@ -804,6 +804,39 @@ def test_the_text_pass_reads_no_page_once_the_runs_time_is_spent(db, monkeypatch
 
     assert run(too_late).described == 0
     assert too_late.requested == []
+
+
+def test_a_workday_jobs_text_is_asked_for_in_the_session_its_companys_list_opened(ctx, monkeypatch):
+    """Workday answers a job's details to the session its list opened, and a Cloudflare challenge (429) to a
+    client with none. The run read the lists with one client and asked for the texts with another: of the 635
+    Workday jobs it found in a day, none had its text read (server_db, 2026-12-09). Asked here, 23 of 24
+    details with no session were refused, and none of 538 after the company's list on the same client."""
+    import httpx
+
+    from services.harvester.sources import ats
+
+    _active_user(ctx)  # the United Kingdom
+
+    def workday(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            listed = {"title": "Store Manager", "externalPath": "/job/London/Store-Manager_R1",
+                      "postedOn": "Posted Today", "locationsText": "London"}
+            return httpx.Response(200, headers={"set-cookie": "session=opened; Path=/"},
+                                  json={"jobPostings": [listed]})
+        if "session=opened" not in request.headers.get("cookie", ""):
+            return httpx.Response(429, text="<html>Just a moment...</html>")
+        return httpx.Response(200, json={"jobPostingInfo": {
+            "jobDescription": "<p>Run the store, its stock and its people.</p>" * 10}})
+
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(workday)))
+    monkeypatch.setattr(cycle, "make_shared_client", lambda **kept: httpx.Client(
+        transport=httpx.MockTransport(workday), **kept))
+
+    report = run_cycle(ctx, source_configs=_sources(workday={"companies": ["acme:wd3:careers"],
+                                                              "use_harvested": False}))
+
+    assert (report.new_jobs, report.described) == (1, 1), report.describe_outcomes
+    assert ctx[CorpusJob.COLLECTION].find_one({"source": "workday"})["described_at"] is not None
 
 
 def test_links_the_last_run_stored_are_found_in_one_question_not_one_each(db):

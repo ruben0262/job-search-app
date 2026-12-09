@@ -4322,69 +4322,69 @@ work, or opening and closing sessions faster, would help):
     - **Left in English, by design or for now**: the help chat's answers (an AI, prompted in English; a prompt change
       is the owner's, CLAUDE.md §3a); city names in the alerts' place list (as the corpus has them: "Vienna", not
       "Bécs"); the server's messages `said` does not list, which show as the server wrote them.
-66. **The CV's introduction as a summary, not notes** (owner, 2026-12-09: "its just 3 random bullet points or facts
-    about the user ... it should be an actual high quality, professional, strong summary about the user for the job
-    they are applying for"; then, the same day: "optimize the prompts more and make sure we get no faults and rarely
-    any sendbacks ... powerful, and strong, and to the point, relevent to the job ... the most capable individuals").
-    **Measured 2026-12-09, rounds six and seven, and offered; nothing live** (CHANGELOG, two entries):
-    `scripts/cvlab/variants/gs9.md` (`a31463f597a7`) for GPT, and for Claude `s12.md` (`3191625c927c`) with a CV
-    written at high effort, or `s9.md` (`322eaf913699`) at medium. A line in the first sentence (their strongest
-    answer to what the posting asks first) and one full sentence of proof behind it. Read blind in sets of three by
-    fresh readers: gs9 above the live GPT wording in 22 of 23 pairs; s12 at high effort above the live Claude
-    wording in 21 of 23; the owner's own pair first on both; the introduction read as notes in 0 and 1 of 23 (live
-    22 and 22). gs9 sent back 0 of 40 pages; s12 0 of 23 at high.
+66. **The CV's introduction: a summary of the whole person, written to sell them** (owner, 2026-12-09, three
+    messages in a day: first "its just 3 random bullet points or facts about the user"; then "no faults and rarely
+    any sendbacks ... powerful, and strong"; then "summerises the entire individual like you are selling them ...
+    its enough to be abstract", with an example of their own and no figures in it, and "you can use haiku at high
+    effort ... keep gpt the same").
+    **In work; nothing live** (CHANGELOG 2026-12-09, three entries). Candidates in `scripts/cvlab/variants/`:
+    `p4.md` (`05de1fdbde59`) for Claude at high effort, `gp4.md` (`05ed2e2a0881`) for GPT: three sentences, what they
+    are and their field, what they have built, run or led, what they are deeply good at; abstract, no figures
+    needed, nothing taken out of its job. The second drafts were read blind (the introductions alone, against
+    the live wording and round seven's): first in 17 of 22 on Haiku and 16 of 23 on Sol, the owner's own pair
+    first on both, none read as notes. gp4 on Sol: 0 of 40 sent back, ATS 136 of 136.
+    Still to run, in this order:
+    - **p4 on Haiku at high effort**: its 26 pairs, the four for the smallest page, the ten in another language,
+      the ATS count (about 40 CVs at some 21k tokens out each).
+    - **The whole-CV blind reads beside the live wording**, p4 and gp4, with
+      `.claude/skills/prompt-lab/references/cv-brief-summary.md` and the owner's example as the check: the rule
+      for an offer (`CLAUDE.md` §3c.4). gp4 has been read by the session and its filters, not blind.
+    - Then the owner's yes or no to the pair by name, and on a yes: history copies of the live files, the drafts
+      copied in byte for byte, `libs.settings.DEFAULT_CLAUDE_EFFORT["cv"]` to high, `ATS_MEASURED` stamped with
+      the new pair, the tests that look for a phrase in a rendered prompt read first, the gates, one commit, no
+      push.
     For the owner:
-    - **A yes or a no, by name**: gs9 for GPT; for Claude s12 with CVs at high effort, or s9 at medium
-      (`CLAUDE.md` §3a).
-    - **A CV's effort** (`libs.settings.DEFAULT_CLAUDE_EFFORT["cv"]` is medium; Admin's AI tab has the control). s12
-      at medium is not better than s9: it reads stronger where it holds and slips more (under the live wording
-      in 6 of 23 to 2). At high the slips went: 21.8k tokens out and 88 s a CV against 13.2k and 63 s. With a
-      yes to s12 the default goes to high in the same commit, or the owner sets it in Admin.
-    - **On a yes**: the live files copied to `libs/scaffolds/history/` (`write_cv.2026-12-09.pre-s12.md` or
-      `.pre-s9.md`, `write_cv_gpt.2026-12-09.pre-gs9.md`), the chosen drafts copied in byte for byte,
-      `ATS_MEASURED` stamped with the new pair (264 of 272 with s12 at high and gs9, the eight being the driver's
-      licence dates of item 61, as now; 270 with s9 at medium),
-      the tests that look for a phrase in a rendered prompt read first, the gates, one commit, no push.
-    - **Done beside it, in code** (`services/docgen/checks.py`, with a test): three mistakes of the checks that
-      each cost a person a second call are mended: "five Year 6 cohorts" read as five years, "within a year"
-      refused for their "within twelve months", and "studia I stopnia" read as "I" (item 61's first point).
-    - **A check misses an "I" that opens the first bullet of a job still held**: after a date ending "Present",
-      `_TITLE_NUMERAL` takes "Present I" for a title and its numeral. Mending it sends back more pages, so it
-      is said and not done.
-    - **Two bullets on one verb** was 11 of the 16 first drafts sent back that afternoon; with the final check
-      ending on every bullet's first word it was none of 103 pages. The check itself sends a page back for one
-      repeated verb anywhere on it: whether that is worth a person's second call is the owner's.
-    - **Not mended, the readers' own list, the same from three of them**: a second fact joined on with "and"
-      in another tense; a result that rises by itself inside the sentence; a duty where a thin record has no
-      scale. And: GPT says a change of field as a wish in 2 of 10 other-language pairs; one of Haiku's two
-      Hungarian CVs mixes persons; the introduction's result is sometimes its bullet's sentence again (item 61's,
-      still); the posting's title on 5 of 17 Claude pages (7).
-    - **The profile's rule is written out in both prompt files** (owner, 2026-12-03: "copy the prompt and name it
-      gpt"), so every change to it is made twice and read twice. Left: it is what lets each be tuned on its writer.
-    - Not run: s9 at high effort; s12 at high in the other languages and for the smallest page; the two reviewers (§3b gates
-      2 and 9); a native-level read; more than one sample a pair.
+    - **Done in code beside it** (`services/docgen/checks.py`, with tests): five mistakes of the checks. Three
+      sent a page back for nothing ("five Year 6 cohorts" read as five years, "within a year" for their "within
+      twelve months", "studia I stopnia" read as "I", item 61's first point); one would have sent the new
+      introduction back ("strong in"); one missed an "I" that opened a first bullet. Over 1,290 kept CVs the
+      last change sends back none more and three fewer.
+    - **A CV at high effort costs a person more**: about 21k tokens out and 83 s against 14.6k and 59 s.
+    - **Two bullets on one verb** still sends a page back for one repeated verb anywhere on it: none of 143
+      pages since the final check ends on it, but whether it is worth a second call is the owner's.
+    - **The profile's rule is written out in both prompt files**, so every change is made twice and read twice.
+      Left: it is what lets each be tuned on its writer.
+    - Still Sol's: "hands-on experience" in 3 of 21, "Experienced in ..." opening 6 of 27 third sentences. Still
+      Haiku's until p4 is read: a last sentence strung between "from" and "to" (16 of 23 under p2).
+    - Not run: the two reviewers (§3b gates 2 and 9), a native-level read, more than one sample a pair.
 
-67. **What people change in a made document, kept for the owner to read** (owner, 2026-12-09: "I would like to
-    see the difference in the backend, and save some, so I can optimize my prompts and see what is the most
-    common thing people are changing"). **Not built: it needs the owner's decision first**, because three
-    published pages promise otherwise today. Privacy §3: "We look at the totals, not at any one person". Data
-    use: "We don't ... use your CV or documents for anything other than your own documents, match scores and
-    word suggestions". Terms 7.1: permission "only as needed to provide Mahoraga to you". And a changed term
-    reaches existing accounts by email 30 days ahead (Terms 19).
-    - **A, totals only** (recommended to start): per change, which part of the document it was in (summary, a
-      job's points, skills, the header), how many words went in and out, and the wording version and model that
-      wrote the document. Answers "what do people change most" with no person's words read. One clause added to
-      "Improving Mahoraga", no notice period needed for a count.
-    - **B, the words themselves**, before and after, in an Admin tab: needs Privacy §3, Data use and Terms 7.1
-      changed, the 30 days' notice, and a way to say no; or a switch each person turns on ("help improve the
-      writing"), which needs no notice because nobody is in it until they choose.
-    - Either way: a `document_edits` collection owned by the person (so deleting the account deletes it and the
-      export holds it), written by the `render` worker, which today logs only `words_added`. The person keeps
-      only the newest document either way: a save replaces it.
-    - Until then a changed document still carries the `prompt_version` and `model` it was written with, and
-      nothing marks it as changed: a bench reading kept documents by wording reads a person's words as the
-      wording's.
-
+67. **Text read keeping up** (owner, 2026-12-09: "too many jobs not being read are piling up ... they should be
+    read and queued up without me manually clicking the button ... or do we need to increase our proxies??").
+    **Built, not deployed** (CHANGELOG 2026-12-09, night): Workday's texts are asked for in the session its lists
+    were read in, a refusal stops one company's site and not every company of its ATS, and Workday's own
+    "permission denied" closes a job taken down. Owed after the deploy, from server_db: Workday's texts read a
+    day back near what is found (371 of 390 on 12-06; 44 of 692 on 12-08), and its waiting back near none
+    within two runs.
+    For the owner:
+    - **More proxy addresses is what raises LinkedIn's rate**: about 39 pages a minute an address, 231 on six,
+      which the sweep and the describer share; a busy hour's new jobs (up to 9,571) meet what is left (9,000 to
+      9,500 texts). Nine addresses is half as much again, twelve double; Admin's "Proxy addresses" has to say
+      the same number. More describers on the same addresses read no more, and the proxy already sends each
+      request from its next address.
+    - **The United States and Canada are 37% of LinkedIn's jobs a day** (32,300 and 10,094 of 115,708), picked by
+      one and two of seven active accounts. Whether they stay is the owner's: without them six addresses have
+      room to spare.
+    - **2,252 Workday jobs were given up with no text** and are still in their shelf life (698 found since
+      12-06, 543 on 11-30 and 12-01, 995 from 11-23 to 11-27). Setting `describe_failures` back to 0 for them
+      lets the reader ask each once more: read, closed if taken down, or given up again. A write to the
+      production database, and only after the deploy, or the reader that gave them up does it again.
+    - **A Workday job added by its link** is asked for with no session (`postings.read_link`), so most
+      companies refuse it. Asking the company's list first, as the run does, would be a request made to be let
+      in: not built without the owner's word.
+    - **Unexplained**: from 17:10 to 18:30 everything through the proxy was slower, texts at 110 to 135 a minute
+      against 180 to 200 that afternoon and three sweeps out of time, then back to 200 by 18:35. LinkedIn
+      refusing more, or something else using the proxy: the server's describer lines say which ("text(s) read
+      of N tried", its `li_http_429`s).
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

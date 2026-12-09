@@ -583,15 +583,25 @@ def _fetch_board(url: str, *, client: httpx.Client, snippet: str, title: str,
     return out
 
 
+# What a board's API answers for a posting it has taken down, beside a 404 or a 410: the status, and what the
+# answer says. Workday's is a 403 of its own, in JSON, where its wall's is a page: the eight met in 538
+# waiting jobs' details were each gone from their company's list (2026-12-09). Read as a refusal, one stopped
+# its company's other jobs for the pass, and every pass for a day.
+_TAKEN_DOWN = {"workday": (403, "permission denied")}
+
+
 def _from_api(board: str, address: str, read, *, client: httpx.Client, snippet: str, title: str,
               out: Posting, tally) -> Posting:
     """A posting from its board's API, for a board whose page holds no text to rely on (`_FROM_API`). `read`
     turns the answer into the text, or `None` for a posting the board no longer has, as a 404 or a 410 says
-    too. A text no longer than the one stored stays as it is: a short one is not shown."""
+    too, or the board's own words for it (`_TAKEN_DOWN`). A text no longer than the one stored stays as it
+    is: a short one is not shown."""
     try:
         response = client.get(address)
         text = read(json.loads(response.text), out) if response.status_code == 200 else None
-        if response.status_code in (404, 410) or (response.status_code == 200 and text is None):
+        status, said = _TAKEN_DOWN.get(board, (None, ""))
+        if (response.status_code in (404, 410) or (response.status_code == 200 and text is None)
+                or (response.status_code == status and said in response.text)):
             out["accepting"] = False
             tally(f"{board}_gone")
         elif text is not None and len(text) > len(snippet):
@@ -679,7 +689,8 @@ _FROM_API = (
     ("reed", _REED_ID, "https://www.reed.co.uk/api/1.0/jobs/{}", _reed_job),
     ("nav", _NAV_ID, "https://pam-stilling-feed.nav.no/api/v1/feedentry/{}", _nav_ad),
     # Its job page is a whole site for one text, and Workday's Cloudflare refused it (429) to 37 jobs every
-    # run (2026-12-07): its details, the JSON its own pages read, are the text alone.
+    # run (2026-12-07): its details, the JSON its own pages read, are the text alone. Answered to the session
+    # the company's list opened, which a run asks with (`services.harvester.sources.ats.session`).
     ("workday", _WORKDAY_JOB, "https://{0}.{1}.myworkdayjobs.com/wday/cxs/{0}/{2}{3}", _workday_job),
 )
 

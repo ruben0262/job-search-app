@@ -333,6 +333,25 @@ def test_a_workday_job_is_read_from_its_own_job_board_api_never_its_page():
     assert result.description.startswith("Run the forklift and keep the yard in order.")
 
 
+def test_a_workday_job_its_api_denies_was_taken_down_and_its_walls_page_is_a_refusal():
+    """Workday answers a job it no longer shows with a 403 of its own, in JSON: the eight met in 538 waiting
+    jobs' details were each gone from their company's list (2026-12-09). Read as a refusal, one stopped its
+    company's other jobs for the pass, every pass for a day. Its wall's answer is a page, and says nothing of
+    the job."""
+    job = "https://tsys.wd1.myworkdayjobs.com/tsys/job/Dublin/Corporate-Sales-Manager_R0078331-1"
+
+    def answering(response: httpx.Response) -> httpx.Client:
+        return httpx.Client(transport=httpx.MockTransport(lambda _request: response))
+
+    denied = postings.fetch_job(job, title="Corporate Sales Manager", client=answering(httpx.Response(
+        403, json={"errorCode": "S22", "httpStatus": 403, "message": "permission denied"})))
+    assert denied["accepting"] is False and not denied.get("throttled")
+
+    walled = postings.fetch_job(job, title="Corporate Sales Manager", client=answering(httpx.Response(
+        403, text="<html><title>Just a moment...</title></html>")))
+    assert walled["throttled"] is True and walled["accepting"] is not False
+
+
 def test_a_reed_job_its_api_refuses_is_asked_again_not_given_up():
     """Its API's limit is a 403: 158 of a run's jobs refused, every one read whole an hour later (2026-12-01).
     Counted against the job, two gave it up for good."""

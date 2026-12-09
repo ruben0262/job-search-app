@@ -6,6 +6,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from time import monotonic
+from urllib.parse import urlsplit
 
 from libs.corpus.freshness import PlatformWindows
 from libs.corpus.postings import Posting, ProxyUnusable, fetch_job
@@ -69,16 +70,22 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
     # is out of allowance for now, and asking on would spend what the next pass needs (measured
     # 2026-11-02: past it, 880 of 991 tries were refused; 25 minutes later, 10 of 12 were read).
     busy, lock, in_a_row = threading.Event(), threading.Lock(), [0]
-    # A board that refused a page refuses the next, behind its one wall: its other jobs wait for the next
+    # A site that refused a page refuses the next, behind its one wall: its other jobs wait for the next
     # pass, not each asked and refused in turn, which kept the wall up (2026-12-07: every waiting Workday job
     # asked every run, each refused in 0.1 s; 325 of 709 in two days read more than an hour late). One a day
-    # unanswered counts as refused with it, so it still leaves the queue (`UNANSWERED_FOR`).
+    # unanswered counts as refused with it, so it still leaves the queue (`UNANSWERED_FOR`). The site that
+    # answers, never its family: every Workday company has a site and a wall of its own, and taken as one
+    # board the first to refuse ended the pass for every other, the ones answering among them (server_db,
+    # 2026-12-09: 44 of the 692 found in a day read and 458 given up, where 371 of 390 were read before).
     refusing: set[str] = set()
+
+    def site(job: CorpusJob) -> str:
+        return urlsplit(job.url or "").netloc
 
     def fetch(job: CorpusJob) -> tuple[Posting | ProxyUnusable, dict[str, int]] | None:
         """The page and how it went, or `None` when the pass is out of time, the proxy refused, or the
-        board is refusing everything."""
-        if (refused.is_set() or busy.is_set() or job.source in refusing
+        job's site is refusing everything."""
+        if (refused.is_set() or busy.is_set() or site(job) in refusing
                 or (deadline is not None and monotonic() >= deadline)):
             return None
         outcomes: dict[str, int] = {}
@@ -97,14 +104,14 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
             if linkedin is not False and in_a_row[0] >= max(workers, 1):
                 busy.set()
             if posting.get("throttled") and job.source != "linkedin":
-                refusing.add(job.source)
+                refusing.add(site(job))
         return posting, outcomes
 
     skipped = 0
     with ThreadPoolExecutor(max_workers=max(workers, 1)) as pool:
         for job, fetched in zip(jobs, pool.map(fetch, jobs), strict=True):
             if fetched is None:
-                if job.source in refusing and job.first_seen_at < now() - UNANSWERED_FOR:
+                if site(job) in refusing and job.first_seen_at < now() - UNANSWERED_FOR:
                     _store(corpus, job, Posting(throttled=True), report)
                 else:
                     skipped += 1
@@ -123,8 +130,8 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
         logger.warning("describe: stopping at %d of %d, every try refused for %d page(s) in a row — "
                        "the rest are first in line next run", report.attempted, len(jobs), in_a_row[0])
     elif skipped and refusing and not quiet:
-        logger.info("describe: %d of %d left for the next run: %s refused us", skipped, len(jobs),
-                    ", ".join(sorted(refusing)))
+        logger.info("describe: %d of %d left for the next run: %d site(s) refused us, %s", skipped, len(jobs),
+                    len(refusing), ", ".join(sorted(refusing)[:5]))
     elif skipped and not report.proxy_error and not quiet:
         logger.info("describe: stopping at %d of %d, the pass is out of time — the rest are "
                     "first in line next run", report.attempted, len(jobs))

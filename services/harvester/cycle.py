@@ -40,7 +40,7 @@ from services.harvester.describe import describe_pending
 from services.harvester.fetch import make_shared_client
 from services.harvester.source_config import ATS_SOURCES, DEFAULT_HARVEST_WINDOW_HOURS, union_locations
 from services.harvester.sources import REGISTRY, JobLink, Source
-from services.harvester.sources.ats import FETCHERS, spellings
+from services.harvester.sources.ats import FETCHERS, session, spellings
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +132,9 @@ def run_cycle(
 
         # 5b. Fetch the postings' own text for rows that arrived with a thin snippet, and can still be shown.
         if describe:
-            with timed("describe", report.timings), make_shared_client() as client:
+            with timed("describe", report.timings), make_shared_client(cookies=session()) as client:
+                # In the session the company boards' lists were read in (`ats.session`): with a client of
+                # its own, none of the 635 Workday jobs found in a day had its text read (2026-12-09).
                 # In what is left of the run, and a job not reached waits for the next one. It had no bound
                 # of its own: two hundred pages at their 25 s each is 83 minutes, past the 14 the run is
                 # killed at, with every stage after this one never run (2026-11-20).
