@@ -1,0 +1,38 @@
+Naomi Ashdown
+Leeds | 0113 496 0172 | naomi.ashdown@example.com
+
+Supply chain professional moving into project management. APM PMQ. Eleven years in planning and purchasing, with two system rollouts and a warehouse move delivered alongside the day job.
+
+PROJECTS
+
+Move to a new 3PL warehouse - Northfell Outdoor, 2024
+Project manager for the move of all stock (11,000 SKUs) from our old warehouse to a new 3PL site in Doncaster.
+- Ran the project from supplier selection to go-live: plan, risk log, budget of £240,000, fortnightly steering group with the operations and finance directors
+- Six-week cutover with both sites live, finished on the planned date and £15,000 under budget
+- Coordinated IT, the 3PL, customer service, buying and carriers; wrote the cutover runbook and the go/no-go checklist
+- Orders shipped late in the first week after go-live: 0.8% against a target of under 2%
+
+RELEX replenishment system - Northfell Outdoor, 2021 to 2022
+Workstream lead for footwear and equipment.
+- Master data clean-up for 3,800 SKUs before migration
+- Wrote test scenarios and ran user acceptance testing for my categories
+- Trained three planners and wrote the user guide
+
+SAP S/4HANA rollout - Aldersyke Foods, 2019 to 2020
+Planning key user on the project team for 14 months (about two days a week).
+- Wrote and ran 140 UAT test cases for demand planning and MRP, logged defects and retested fixes with the system integrator
+- Took part in two rounds of integration testing (SIT) with production, warehouse and finance
+- Prepared the planning master data for cutover and worked the cutover weekend
+- Trained 12 users in planning and customer service
+
+EMPLOYMENT
+Northfell Outdoor, Leeds - Supply Planning Lead (Apr 2023 - now), Senior Supply Planner (Jan 2021 - Apr 2023)
+Aldersyke Foods, Wakefield - Demand Planner (Sep 2017 - Dec 2020)
+Brackenfold Home Ltd, Leeds - Purchasing & Inventory Analyst (Mar 2015 - Aug 2017), Stock Controller (Jul 2013 - Mar 2015)
+
+QUALIFICATIONS
+APM Project Management Qualification (PMQ), 2022
+BA (Hons) Business Management, 2:1, Leeds Beckett University, 2013
+
+TOOLS
+MS Project, Excel, Power BI, Jira, SAP S/4HANA, RELEX

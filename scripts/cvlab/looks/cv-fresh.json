@@ -1,0 +1,70 @@
+{
+  "kind": "cv",
+  "why": "Five more people no CV wording was changed for, each for a posting written for their own trade, read beside cv-held before a wording is offered and never to tune one on: a room attendant who already checks rooms and trains (housekeeper), a Level 2 working towards Level 3 for a posting that wants Level 2 or above (nursery-practitioner), a caseload held under supervision (paralegal), a Polish record for an English posting with a first-cycle degree a check reads as \"I\" (payroll), and a mechanic whose posting calls the job by another word (vehicle-tech). The pairs of rounds five and six, 2026-12-03 and 12-09.",
+  "pairs": [
+    [
+      "housekeeper",
+      "merlin-entertainments-housekeeping-room-attendant"
+    ],
+    [
+      "nursery-practitioner",
+      "n-family-club-early-years-educator"
+    ],
+    [
+      "paralegal",
+      "a1-personnel-conveyancing-paralegal"
+    ],
+    [
+      "payroll",
+      "adecco-payroll-administrator-f-m"
+    ],
+    [
+      "vehicle-tech",
+      "j-petty-motors-vehicle-mechanic"
+    ]
+  ],
+  "counts": [
+    {
+      "name": "ends on the job wanted",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:looking for|seeking|in search of)\\b[^.]*\\b(?:role|position|post|job|opportunity)\\b\\.?\\s*$"
+    },
+    {
+      "name": "a number in the profile",
+      "in": "first",
+      "good": "any",
+      "pattern": "\\d"
+    },
+    {
+      "name": "a trait sentence alone",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)(?:^|[.!?] )(?:reliable|punctual|calm|friendly|organised|organized|flexible|discreet|dependable|hard-?working)\\b[^.!?]{0,60}[.!?]"
+    },
+    {
+      "name": "rates itself",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:excellent|exceptional|outstanding|highly skilled|seasoned|accomplished|talented|dedicated)\\b"
+    },
+    {
+      "name": "opens on years",
+      "in": "first",
+      "good": "any",
+      "pattern": "(?i)^[^.]{0,80}\\b(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b[^.]{0,12}\\byears\\b"
+    },
+    {
+      "name": "names itself as the job's",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:applicant|applying|candidate|ideal fit|perfect fit|well[- ]suited|right fit)\\b"
+    },
+    {
+      "name": "anybody's words",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:proven track record|results[- ]driven|passionate|team player|detail[- ]oriented|(?:strong|excellent|good) communication|fast[- ]paced|hard[- ]working|highly motivated|wealth of experience|extensive experience)\\b"
+    }
+  ]
+}

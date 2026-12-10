@@ -521,6 +521,11 @@ export const en = {
     uses: { scores: "score every job for you", find: "find more jobs that fit you",
             write: "write your CVs and cover letters" },
     why: (uses: string, enough: number) => `We use it to ${uses}. Give us more than ${enough} words of detail.`,
+    context: (uses: string) =>
+      `What you write here is the context we use to ${uses}. The more you write, the better.`,
+    suggestion: "Suggestion:",
+    suggest: "an AI you already use, like ChatGPT or Claude, can summarise your work, projects and achievements. "
+      + "Copy it and paste it in here.",
     addMore: "Add more about yourself",
     written: (n: number, why: string) => `You have written ${n} ${n === 1 ? "word" : "words"}. ${why}`,
     tellUs: "Tell us about yourself",

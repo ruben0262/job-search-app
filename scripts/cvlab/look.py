@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import itertools
 import json
 import pathlib
 import random
@@ -125,11 +126,34 @@ BARE_BULLET_WORDS = 7
 _WORK_HEADING = re.compile(r"(?i)experience|employment|work|career|projects")
 
 
+# A sentence of the profile that opens on a bare verb is in a bullet's form ("Cut food cost from 34% to
+# 29%.", "Trains the two commis."). A label and then two of them running is the introduction the owner called
+# "3 random bullet points or facts about the user" (2026-12-09). Counted by how an English verb ends, so a
+# reading aid and no more: a plural noun that opens a sentence is counted too, and a verb in its plain form
+# ("Provide") is not.
+_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
+_OPENS_ON_VERB = re.compile(r"(?:[A-Z][a-z]+(?:ed|[^s]s)|Has|Is|Led|Ran|Cut|Built|Took|Brought|Wrote|Kept|"
+                            r"Made|Won|Set|Held|Taught|Saw|Drove|Grew|Sold|Got|Did|Spent|Gave|Met|Put|Came|"
+                            r"Went)\b")
+_NO_VERB = frozenset({"This", "Its", "Others", "Besides", "Always", "Sometimes", "Perhaps", "Afterwards",
+                      "Towards", "Previous", "Various", "Outdoors", "Indoors", "Overseas"})
+
+
+def as_bullets(profile: str) -> tuple[int, bool]:
+    """How many sentences of a profile open on a bare verb, and whether two of them come one after the
+    other. Its first sentence opens on what they are called and is not looked at: "Sales Assistant" and
+    "Accounts Clerk" end as a verb does."""
+    bare = [bool(_OPENS_ON_VERB.match(sentence)) and sentence.split()[0] not in _NO_VERB
+            for sentence in _SENTENCE.split(profile.strip())[1:]]
+    return sum(bare), any(a and b for a, b in itertools.pairwise(bare))
+
+
 def cv_line(row: dict, parts: list[str], posting: str) -> dict[str, str]:
     """What a CV's line says beside the look's counts: the order of its sections, the language it is in (and
     its posting's, where that is another), the words of its title
-    line and of the profile under it, its bullets and how many of them are a bare duty, what is said twice
-    in the same words, what the ATS checks failed (in the look it was
+    line and of the profile under it, how many of the profile's sentences open as a bullet does (with a `!`
+    where two of them run), its bullets and how many of them are a bare duty, what is said twice in the same
+    words, what the ATS checks failed (in the look it was
     written for, and in every look where the run drew them), the numbers found in no document of theirs, and
     its hits on the AI-language list, which production holds a letter to and the bench a CV too."""
     said = run.build.checks.ai_language(" ".join(parts).replace("**", ""), but=posting)
@@ -141,9 +165,11 @@ def cv_line(row: dict, parts: list[str], posting: str) -> dict[str, str]:
     bare = sum(1 for line in bullets if len(line.split()) <= BARE_BULLET_WORDS)
     # A CV is in its posting's language, whatever the person's documents are in (owner, 2026-12-03).
     written, asked = (run.build.checks.language(text) for text in (" ".join(parts), posting))
+    bare_verbs, running = as_bullets(summary)
     return {"order": " > ".join(part.split("\n", 1)[0].title() for part in parts[1:]),
             "language": written if written == asked else f"{written} ! the posting is {asked}",
             "title words": str(len(title.split())), "profile words": str(len(summary.split())),
+            "opens as a bullet": f"{bare_verbs}{' !' if running else ''}",
             "bullets": str(row.get("bullets")), "bare bullets": str(bare),
             "said twice": str(row.get("said_twice")),
             "ATS": f"{row.get('ats_score')} {' '.join(row.get('ats_failed') or [])}".strip(),
@@ -234,27 +260,31 @@ def read(name: str, results: pathlib.Path, variant: str, out: pathlib.Path, *, q
 
 # How much of a posting a CV's blind reader is shown: its median here is 3,678 characters (`build`).
 POSTING_SHOWN = 4_000
+# And how much where only the introductions are read: enough to know the job and what it asks first.
+POSTING_SHOWN_INTRO = 1_200
 
 
-def posting_of(job: str, person: str) -> str:
+def posting_of(job: str, person: str, shown: int = POSTING_SHOWN) -> str:
     """The posting a set of CVs was written for, as its reader is shown it: the title, the employer, the
-    place, and its text cut to `POSTING_SHOWN`."""
+    place, and its text cut to `shown`."""
     posting = fixture(job.removesuffix(f"--{person}"))
     text = " ".join((posting.get("description") or "").split())
-    cut = text if len(text) <= POSTING_SHOWN else f"{text[:POSTING_SHOWN]} [cut]"
+    cut = text if len(text) <= shown else f"{text[:shown]} [cut]"
     return (f"**The job:** {posting.get('title', '')}, {posting.get('company', '')}, "
             f"{posting.get('location', '')}\n\n> {cut}")
 
 
 def blind(out: pathlib.Path, versions: dict[str, str], sets: pathlib.Path, key: pathlib.Path, *,
           seed: int = 0, people: tuple[str, ...] = (), kind: str = "cover",
-          without: tuple[str, ...] = ()) -> int:
+          without: tuple[str, ...] = (), intro: bool = False) -> int:
     """Write the sets and their key: every document of `kind` kept under `out` for the same writer, person,
     posting and sample by each of `versions` (a name to the prompt version its documents are kept under), as
     plain text under letters A, B, … in an order of its own; `people` keeps it to those, and a posting whose
     slug begins with one of `without` is left out (one in a language the reader is not asked to judge). A CV
-    is set out below its header, as `cv_parts` reads it. Returns how many sets."""
-    suffix, noun = _SUFFIX[kind], {"cover": "Letter", "cv": "CV"}[kind]
+    is set out below its header, as `cv_parts` reads it; with `intro`, its introduction alone, for the read
+    that asks one thing, whether it is a summary or notes (owner, 2026-12-09: "The rest of the cv is fine, its
+    only the summary"). Returns how many sets."""
+    suffix, noun = _SUFFIX[kind], {"cover": "Letter", "cv": "Introduction" if intro else "CV"}[kind]
     shuffled, lines, coded = random.Random(seed), [], {}  # noqa: S311 - an order, not a secret
     for writer in sorted(folder for folder in out.iterdir() if folder.is_dir()):
         kept: dict[tuple[str, ...], dict[str, str]] = {}
@@ -265,7 +295,8 @@ def blind(out: pathlib.Path, versions: dict[str, str], sets: pathlib.Path, key: 
                     continue
                 person, _, job, sample = page.name.removesuffix(suffix).split("__")
                 written = page.read_text(encoding="utf-8")
-                text = run.letter_text(written) if kind == "cover" else "\n\n".join(cv_parts(written))
+                text = (run.letter_text(written) if kind == "cover"
+                        else "\n\n".join(cv_parts(written)[:1 if intro else None]))
                 kept.setdefault((person, job, sample), {})[name] = text
         for (person, job, sample), written in sorted(kept.items()):
             if (len(written) < len(versions) or (people and person not in people)
@@ -278,7 +309,8 @@ def blind(out: pathlib.Path, versions: dict[str, str], sets: pathlib.Path, key: 
             lines.append(f"\n\n## Set {number} ({len(order)} {noun.lower() if kind == 'cover' else noun}s)\n")
             if kind == "cv":
                 # A letter names the job it is for. A CV does not, and cannot be read for a job unseen.
-                lines.append(f"\n{posting_of(job, person)}\n")
+                shown = POSTING_SHOWN_INTRO if intro else POSTING_SHOWN
+                lines.append(f"\n{posting_of(job, person, shown)}\n")
             for label, name in zip("ABCDEF", order, strict=False):
                 # The signature is the person's name, which says nothing of the wording and is theirs to keep.
                 lines.append(f"\n### {noun} {number}{label}\n\n{written[name]}\n")
@@ -355,12 +387,15 @@ def main() -> None:
     parser.add_argument("--people", default="", help="blind: only these people, comma-separated")
     parser.add_argument("--kind", default="cover", choices=sorted(_SUFFIX), help="blind: letters or CVs")
     parser.add_argument("--without", default="", help="blind: leave out postings whose slug begins so")
+    parser.add_argument("--intro", action="store_true", help="blind, CVs: the introductions alone")
+    parser.add_argument("--seed", type=int, default=0, help="blind: another order of the sets' documents")
     args = parser.parse_args()
     if args.action == "blind":
         versions = dict(each.split("=", 1) for each in args.rest[1:])
         made = blind(pathlib.Path(args.out), versions, pathlib.Path(args.look), pathlib.Path(args.rest[0]),
                      people=tuple(filter(None, args.people.split(","))), kind=args.kind,
-                     without=tuple(filter(None, args.without.split(","))))
+                     without=tuple(filter(None, args.without.split(","))), intro=args.intro,
+                     seed=args.seed)
         print(f"{made} set(s) of {len(versions)} in {args.look}")
         return
     if args.action == "unblind":

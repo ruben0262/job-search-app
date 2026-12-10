@@ -15,9 +15,10 @@ never as one number to push up: a match rate rises with keyword stuffing too.
   letter never leaves this computer: strength out of 100, the share of the posting's 20 most used words
   the letter uses, and how much of it is "I/my" rather than "you/your".
 - `affinda`, for CVs: Affinda's resume parser, the kind of reader an applicant tracking system puts a CV
-  through, over its API on the owner's key (`certificates/affinda.env`). It gives no score. It says what
-  it read: the name, the email and phone, and each job and qualification with its employer and dates.
-  Those are compared with what the CV says, field by field. The file is deleted there once it is read.
+  through, over its API on the owner's key (`certificates/affinda.env`, the newest account in it). It
+  gives no score. It says what it read: the name, the email and phone, and each job and qualification
+  with its employer and dates. Those are compared with what the CV says, field by field. The file is
+  deleted there once it is read.
 
 Every answer is kept beside its document (`<document>.<checker>.json`) and never asked for again: the
 tools are free and limited, and an unchanged document gets the same answer.
@@ -31,6 +32,8 @@ import math
 import os
 import pathlib
 import re
+import unicodedata
+from collections.abc import Mapping
 from concurrent import futures
 from dataclasses import dataclass
 
@@ -38,7 +41,7 @@ logger = logging.getLogger("cvlab")
 
 RESYMATCH = "https://cultivatedculture.com/resume-scanner/"
 LETTER = "https://atsverification.com/tools/cover-letter-checker/"
-# The region the owner's key was made in; `AFFINDA_HOST` names another.
+# The region the owner's first key was made in; an account's `AFFINDA_HOST` line names another.
 AFFINDA = "https://api.eu1.affinda.com"
 
 # One answer is a page load, an upload and a scan: about 20 seconds when the site is well. Past this the
@@ -73,7 +76,9 @@ def measure(names: list[str], document: Document) -> dict[str, float | None]:
             continue
         kept = document.path.with_name(f"{document.path.name}.{name}.json")
         if kept.exists():
-            answer = json.loads(kept.read_text(encoding="utf-8"))
+            # What the tool said is kept whole, and what it means is read again: a mended comparison
+            # reaches the answers already paid for (2026-12-10: an accent, and 24 answers kept without it).
+            answer = _AGAIN[name](json.loads(kept.read_text(encoding="utf-8")), document)
         else:
             try:
                 # Playwright's objects belong to the thread that made them, and the bench writes cells on
@@ -284,17 +289,30 @@ def read_letter(shown: str) -> dict:
 
 # ── Affinda ───────────────────────────────────────────────────────────────────────────────────
 
+def affinda_account(env: Mapping[str, str]) -> tuple[str, str, str]:
+    """The key, the host and the collection of the newest account in `certificates/affinda.env`. A later
+    account's three lines end in its number (`AFFINDA_API_KEY2`, `AFFINDA_HOST2`, `AFFINDA_COLLECTION2`) and
+    the newest is the one in use: a trial's credits run out and the owner makes another (2026-12-10). An
+    account lives in one region and reads into its own collection, so the three are never mixed."""
+    numbers = [name.removeprefix("AFFINDA_API_KEY") for name, value in env.items()
+               if re.fullmatch(r"AFFINDA_API_KEY\d*", name) and value]
+    if not numbers:
+        raise RuntimeError("AFFINDA_API_KEY is not set (certificates/affinda.env)")
+    newest = max(numbers, key=lambda number: int(number or 1))
+    if not (collection := env.get(f"AFFINDA_COLLECTION{newest}")):
+        raise RuntimeError(f"AFFINDA_COLLECTION{newest} is not set (certificates/affinda.env)")
+    return env[f"AFFINDA_API_KEY{newest}"], env.get(f"AFFINDA_HOST{newest}") or AFFINDA, collection
+
+
 def affinda(document: Document) -> dict:
     """One CV through Affinda's resume parser, as an employer's system would receive it: our PDF (their
     own CV, which we hold as text, as a text file). Read there and deleted as soon as it is."""
     import httpx  # noqa: PLC0415 - only a run with this checker needs it
 
-    key, collection = os.environ.get("AFFINDA_API_KEY"), os.environ.get("AFFINDA_COLLECTION")
-    if not key or not collection:
-        raise RuntimeError("AFFINDA_API_KEY and AFFINDA_COLLECTION are not set (certificates/affinda.env)")
+    key, host, collection = affinda_account(os.environ)
     file = (("cv.pdf", document.pdf, "application/pdf") if document.pdf is not None
             else ("cv.txt", document.text.encode("utf-8"), "text/plain"))
-    answer = httpx.post(f"{os.environ.get('AFFINDA_HOST', AFFINDA)}/v3/documents",
+    answer = httpx.post(f"{host}/v3/documents",
                         headers={"Authorization": f"Bearer {key}"}, files={"file": file},
                         data={"collection": collection, "wait": "true", "deleteAfterParse": "true"},
                         timeout=TIMEOUT_MS / 1000)
@@ -342,6 +360,9 @@ def read_affinda(data: dict, document: Document) -> dict:
 
 
 CHECKERS = {"resymatch": (resymatch, "cv"), "letter": (letter, "cover"), "affinda": (affinda, "cv")}
+_AGAIN = {"resymatch": lambda kept, document: read_resymatch(kept["raw"], document),
+          "letter": lambda kept, _: read_letter(kept["shown"]),
+          "affinda": lambda kept, document: read_affinda(kept["raw"], document)}
 
 
 # ── shared ────────────────────────────────────────────────────────────────────────────────────
@@ -394,9 +415,11 @@ def _theirs(skill: str, documents: str) -> bool:
 
 
 def _flat(text: str | None) -> str:
-    """Its letters and figures alone: a parser tidies what it reads ("St. Brendans" for "St Brendan's",
-    "Tearooms" for "Tea Rooms", "Beans & Greens" for "Beans and Greens"), and that is the same name."""
-    return "".join(re.findall(r"[^\W_]+", (text or "").casefold().replace("&", " and ")))
+    """Its letters and figures alone, without their accents: a parser tidies what it reads ("St. Brendans"
+    for "St Brendan's", "Tearooms" for "Tea Rooms", "Beans & Greens" for "Beans and Greens", "Café" for the
+    "Cafe" beside a "Café Assistant"), and that is the same name."""
+    plain = unicodedata.normalize("NFKD", (text or "").casefold().replace("&", " and "))
+    return "".join(re.findall(r"[^\W_]+", "".join(each for each in plain if not unicodedata.combining(each))))
 
 
 def _same(read: str | None, written: str) -> bool:

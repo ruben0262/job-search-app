@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 
-import { AboutNudge, type AboutLength, countWords, needsMore } from "../about";
+import { AboutNudge, type AboutLength, countWords } from "../about";
 import { api, type Schema } from "../api";
 import { count, locale, said, t } from "../i18n";
 import { useKept } from "../kept";
@@ -41,7 +41,7 @@ async function suggested(): Promise<Set<string>> {
 export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
   /** What their plan gives (`libs.membership.PLANS`): a membership's makes CVs; without it, where they are. */
   areas: string[];
-  /** How much their About you says (`/dashboard`): too little, and a note over its box asks for more. */
+  /** How much their About you says (`/dashboard`): too little, and the note over its box asks for more. */
   about: AboutLength;
   /** Sent here to write About you (`?about`, from the bell's note): its box, ready to type in. */
   focus: boolean;
@@ -77,12 +77,12 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
       <Card title={t.documents.madeForYou}>
         <Made makes={makes} starter={starter} />
       </Card>
-      {/* What every document is made from. While About you says too little, a note over it says why it matters
-          (owner, 2026-11-22). */}
+      {/* What every document is made from. A note over About you says what it is used for, and asks for more
+          while it says too little (owner, 2026-11-22 and 2026-12-10). */}
       <Card title={t.documents.yourDetails}>
         <Files list={list} onChanged={saved} />
         <Identity />
-        {needsMore(about) ? <AboutNudge about={about} areas={areas} /> : null}
+        <AboutNudge about={about} areas={areas} />
         <AboutYou focus={focus} onSaved={() => {
           void saved();
           onChanged();

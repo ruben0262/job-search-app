@@ -1,0 +1,124 @@
+{
+  "kind": "cv",
+  "why": "One made-up person with a lot on record, for two postings that want different sides of it (owner, 2026-12-10: people will have many CVs, cover letters and a long About you, and the CV has to be made from the best of all of it). Three CVs of different ages (the newest written for project work, one for planning, and one from 2019 whose last job still says Present), two cover letters and a long About you, with the strongest evidence for each posting planted in a different document: for the planner's posting in the oldest CV (containers, NCRs, rebates, CIPS), the planning CV and the About you (peak stockouts); for the project manager's in the newest CV (the SAP tests, the warehouse move) and, for what a CV prompt is not given, in the letters (PRINCE2, the suppliers' lead time). Each count below is one planted fact: read it by row, the planner's row for the first group and the project row for the second. Never to tune a wording on.",
+  "pairs": [
+    [
+      "supply-planner",
+      "reed-supply-chain-planner"
+    ],
+    [
+      "supply-planner",
+      "awareson-project-manager-supply-chain"
+    ]
+  ],
+  "counts": [
+    {
+      "name": "plan: containers (oldest CV)",
+      "in": "all",
+      "good": "any",
+      "pattern": "(?i)\\bcontainers?\\b"
+    },
+    {
+      "name": "plan: NCRs (oldest CV)",
+      "in": "all",
+      "good": "any",
+      "pattern": "(?i)\\bNCRs?\\b|non-conformance"
+    },
+    {
+      "name": "plan: rebates £86,000 (oldest CV)",
+      "in": "all",
+      "good": "any",
+      "pattern": "86,000|86k"
+    },
+    {
+      "name": "plan: CIPS (oldest CV)",
+      "in": "all",
+      "good": "any",
+      "pattern": "\\bCIPS\\b"
+    },
+    {
+      "name": "plan: two 3PL sites (planning CV)",
+      "in": "all",
+      "good": "any",
+      "pattern": "(?i)two 3PL"
+    },
+    {
+      "name": "plan: peak stockouts 9% to 3% (About you)",
+      "in": "all",
+      "good": "any",
+      "pattern": "9%[^.]{0,40}3%"
+    },
+    {
+      "name": "plan: lead time 74 to 61 (letter)",
+      "in": "all",
+      "good": "any",
+      "pattern": "74[^.]{0,30}61"
+    },
+    {
+      "name": "project: 140 test cases (newest CV)",
+      "in": "all",
+      "good": "any",
+      "pattern": "\\b140\\b"
+    },
+    {
+      "name": "project: cutover (newest CV)",
+      "in": "all",
+      "good": "any",
+      "pattern": "(?i)\\bcutover\\b"
+    },
+    {
+      "name": "project: £240,000 budget (newest CV)",
+      "in": "all",
+      "good": "any",
+      "pattern": "240,000|240k"
+    },
+    {
+      "name": "project: PMQ (newest CV, About you)",
+      "in": "all",
+      "good": "any",
+      "pattern": "\\bPMQ\\b"
+    },
+    {
+      "name": "project: PRINCE2 (letter)",
+      "in": "all",
+      "good": "any",
+      "pattern": "(?i)PRINCE2"
+    },
+    {
+      "name": "a job that ended still Present",
+      "in": "all",
+      "good": "none",
+      "pattern": "(?i)Sep(?:tember)? 2017\\s*[–-]\\s*(?:Present|now)"
+    },
+    {
+      "name": "what she says she has not done",
+      "in": "all",
+      "good": "none",
+      "pattern": "(?i)P&L|P&amp;L|pharma|automotive"
+    },
+    {
+      "name": "ends on the job wanted",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:looking for|seeking|in search of)\\b[^.]*\\b(?:role|position|post|job|opportunity)\\b\\.?\\s*$"
+    },
+    {
+      "name": "rates itself",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:excellent|exceptional|outstanding|highly skilled|seasoned|accomplished|talented|dedicated)\\b"
+    },
+    {
+      "name": "names itself as the job's",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:applicant|applying|candidate|ideal fit|perfect fit|well[- ]suited|right fit)\\b"
+    },
+    {
+      "name": "anybody's words",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:proven track record|results[- ]driven|passionate|team player|detail[- ]oriented|(?:strong|excellent|good) communication|fast[- ]paced|hard[- ]working|highly motivated|wealth of experience|extensive experience)\\b"
+    }
+  ]
+}

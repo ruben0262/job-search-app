@@ -1,0 +1,19 @@
+ok so a bit about me that isnt really on my cv. ive been in supply chain since uni, started on the warehouse side doing stock control at brackenfold and worked my way into purchasing then planning. these days i lead the supply planning team at northfell (4 planners).
+
+what im proudest of: black friday / peak 2023. the year before we had stockouts on 9% of lines over peak week and it was chaos, customer service were getting hammered. i rebuilt how we plan peak - earlier supplier commitments, a separate peak forecast by category, daily replen calls with the 3pl for 3 weeks - and in 2023 stockouts over peak week were 3%. the ops director mentioned it at the company meeting which was nice.
+
+the warehouse move in 2024 was the hardest thing ive done. i was project manager on top of my normal job for about 8 months. we went live on the day we said we would. i did my APM PMQ in 2022 because i kept getting pulled into projects and wanted to do them properly, and honestly i enjoy the project side more and more. thats why im looking at two kinds of job at the moment: planning lead / supply chain manager type roles, or supply chain project manager roles. either would suit me.
+
+things i do outside the day job
+- i volunteer as stock coordinator at beckside community pantry on saturdays (since 2020). i built them a simple forecasting spreadsheet for what donations to ask for each week, and waste on short dated food went down by about a third in the first year
+- i ran "excel for people who hate excel" lunch sessions at northfell, 6 sessions, about 35 people came from across the business. still get asked for the recordings
+- shortlisted for Rising Star at the Northern Supply Chain Awards in 2022 (didnt win!)
+- did a python course in 2023 (evening class at leeds city college, 10 weeks) and wrote a script that pulls our supplier lead times every monday and flags the ones drifting. its basic but it saves the team about 2 hours a week
+
+other stuff: i speak french ok (lived in lyon for a year on erasmus, would say conversational not fluent). full driving licence. i do fell running at weekends and ive done the three peaks race twice, not sure thats relevant but people always ask about it in interviews.
+
+what i havent done: ive never had full p&l responsibility and ive never managed more than 4 people directly. i havent worked in pharma or automotive. my sql is basic, i can write a select and a join and thats about it. id rather be honest about that.
+
+what im looking for: leeds or hybrid within about an hour, or remote. i wouldnt relocate. happy with some travel. not interested in pure sales or account management roles.
+
+one thing that went wrong that i learned from: in 2019 at aldersyke i badly over forecast a new product launch (a vegan range) because i trusted the sales teams numbers without checking them against similar launches, and we wrote off a lot of stock. since then i always build a launch forecast from comparable products first and then talk to sales.

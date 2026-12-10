@@ -81,7 +81,7 @@
     {
       "name": "a number in the profile",
       "in": "first",
-      "good": "some",
+      "good": "any",
       "pattern": "\\d"
     },
     {
@@ -94,7 +94,7 @@
       "name": "rates itself",
       "in": "first",
       "good": "none",
-      "pattern": "(?i)\\b(?:strong|excellent|exceptional|outstanding|highly skilled|skilled|seasoned|accomplished|talented|expert|dedicated|experienced)\\b"
+      "pattern": "(?i)\\b(?:excellent|exceptional|outstanding|highly skilled|seasoned|accomplished|talented|dedicated)\\b"
     },
     {
       "name": "opens on years",
@@ -107,6 +107,12 @@
       "in": "first",
       "good": "none",
       "pattern": "(?i)\\b(?:applicant|applying|candidate|ideal fit|perfect fit|well[- ]suited|right fit)\\b"
+    },
+    {
+      "name": "anybody's words",
+      "in": "first",
+      "good": "none",
+      "pattern": "(?i)\\b(?:proven track record|results[- ]driven|passionate|team player|detail[- ]oriented|(?:strong|excellent|good) communication|fast[- ]paced|hard[- ]working|highly motivated|wealth of experience|extensive experience)\\b"
     }
   ]
 }

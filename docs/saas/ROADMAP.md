@@ -4309,6 +4309,11 @@ work, or opening and closing sessions faster, would help):
       határozatlan időre") and "Határozott idejű" ("Ideiglenes vagy vállalkozói munka is, bármennyi órában";
       Contract: fixed-term, temporary or freelance, of which "határozott idejű" names the first), and "válaszd ki
       az állás típusát" when none is on.
+    - **The note over About you, in Hungarian** (2026-12-10), for the native reader: "Amit ide írsz, azt arra
+      használjuk, hogy … Minél többet írsz, annál jobb." (the middle is what the plan gives, as before), and the
+      highlighted line under it, "Tipp: egy AI, amit már használsz (például a ChatGPT vagy a Claude), össze tudja
+      foglalni a munkádat, a projektjeidet és az eredményeidet. Másold be ide." ("Tipp:" for the English
+      "Suggestion:").
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
@@ -4331,36 +4336,58 @@ work, or opening and closing sessions faster, would help):
     messages in a day: first "its just 3 random bullet points or facts about the user"; then "no faults and rarely
     any sendbacks ... powerful, and strong"; then "summerises the entire individual like you are selling them ...
     its enough to be abstract", with an example of their own and no figures in it, and "you can use haiku at high
-    effort ... keep gpt the same").
-    **In work; nothing live** (CHANGELOG 2026-12-09, three entries). Candidates in `scripts/cvlab/variants/`:
-    `p4.md` (`05de1fdbde59`) for Claude at high effort, `gp4.md` (`05ed2e2a0881`) for GPT: three sentences, what they
-    are and their field, what they have built, run or led, what they are deeply good at; abstract, no figures
-    needed, nothing taken out of its job. The second drafts were read blind (the introductions alone, against
-    the live wording and round seven's): first in 17 of 22 on Haiku and 16 of 23 on Sol, the owner's own pair
-    first on both, none read as notes. gp4 on Sol: 0 of 40 sent back, ATS 136 of 136.
-    Still to run, in this order:
-    - **p4 on Haiku at high effort**: its 26 pairs, the four for the smallest page, the ten in another language,
-      the ATS count (about 40 CVs at some 21k tokens out each).
-    - **The whole-CV blind reads beside the live wording**, p4 and gp4, with
-      `.claude/skills/prompt-lab/references/cv-brief-summary.md` and the owner's example as the check: the rule
-      for an offer (`CLAUDE.md` §3c.4). gp4 has been read by the session and its filters, not blind.
-    - Then the owner's yes or no to the pair by name, and on a yes: history copies of the live files, the drafts
-      copied in byte for byte, `libs.settings.DEFAULT_CLAUDE_EFFORT["cv"]` to high, `ATS_MEASURED` stamped with
-      the new pair, the tests that look for a phrase in a rendered prompt read first, the gates, one commit, no
-      push.
+    effort ... keep gpt the same"; 2026-12-10: "I like the way its going, lets continue", and "we need to choose
+    the best best experience, projects and strongest, most professional and best sounding intro" from a person's
+    many CVs, letters and a long About you).
+    **Live since 2026-12-10** (owner: "i would look to reduce the claude time ... and then commit and use the
+    latest best prompts"; CHANGELOG 2026-12-09, three entries, and 2026-12-10, three). **`libs/prompts/write_cv.md`
+    is p6 (`da9f87af4374`) and `write_cv_gpt.md` is gp6 (`0b592b970e18`); Claude's CV effort stays at medium**,
+    where p6 takes 48 s a CV against the wording before's 51 s on the same 20 pairs (-3.1 ± 3.0 s; at high it
+    took 93 s). Three sentences: what they are and their field, what they have built, run or led, what they are
+    deeply good at; abstract, no figures needed, nothing taken out of its job, nothing ranked that their
+    documents do not rank, and each sentence held against the page under it. Both also give the CV prompt the
+    person's cover letters, which it never had.
+    Whole CVs read blind beside the wordings they replaced and the draft before them (one reader a writer,
+    2026-12-10): p6 first in 15 of 23 and above the replaced wording in all 23 (which was first in none; claims
+    a page does not back 38, 13 and 7 for the replaced wording, p4 and p6); gp6 first in 14 of 25, the replaced
+    wording last in all 25. First drafts sent back: p6 0 of 26, gp6 1 of 26 (a check's mistake, mended). One
+    page in all, in the look that holds least and in the posting's language; nothing invented; no Go on the page
+    of the developer who has none, and no rank among the languages of the one who gives none. ATS in every look:
+    gp6 136 of 136; p6 126 of 136 against the replaced wording's 128. Affinda, on the second account: name and
+    contact read on every page, entries and dates as the replaced wording's. A long record
+    (`scripts/cvlab/looks/cv-rich.json`): the facts planted in an old CV, the About you and a letter each reach
+    the page of the posting that wants them.
+    Everything in the paragraph above was measured with Haiku at high effort, as first offered.
+    At medium, as it runs: 0 of 20 sent back, one page in all 20, nothing invented, ATS 128 of 136 (the
+    driver's dates alone, as before), `ATS_MEASURED` 264 of 272 stamped with the new pair; the 20 introductions
+    read by the session. The wordings before are `libs/scaffolds/history/write_cv.2026-12-10.pre-p6.md` and
+    `write_cv_gpt.2026-12-10.pre-gp6.md`.
     For the owner:
-    - **Done in code beside it** (`services/docgen/checks.py`, with tests): five mistakes of the checks. Three
-      sent a page back for nothing ("five Year 6 cohorts" read as five years, "within a year" for their "within
-      twelve months", "studia I stopnia" read as "I", item 61's first point); one would have sent the new
-      introduction back ("strong in"); one missed an "I" that opened a first bullet. Over 1,290 kept CVs the
-      last change sends back none more and three fewer.
-    - **A CV at high effort costs a person more**: about 21k tokens out and 83 s against 14.6k and 59 s.
-    - **Two bullets on one verb** still sends a page back for one repeated verb anywhere on it: none of 143
-      pages since the final check ends on it, but whether it is worth a second call is the owner's.
+    - **p6 at medium was not read blind** beside the wording before; the blind read was of pages written at
+      high. Nor were the other-language look, the long page and the long record written again at medium. If CVs
+      read thinner than the examples, Admin's CV effort at high gives the measured pages for about 45 s and
+      11,400 tokens more a CV (a long record: 3 to 3.5 minutes against about 2).
+    - **The letters as an input** went live with the pair. Taking them out again needs both wordings written
+      once more without that block and that sentence, and measured (26 CVs a writer).
+    - **Haiku writes a licence's validity into the date slot** ("08.02.2024 - 07.02.2029", "Valid until
+      16.05.2028"), which the ATS date check refuses in every look: one CV of 17, under the wording before and the
+      drafts alike; Sol does not. Not this round's. A line in the Claude wording, or code that moves it out of
+      the slot (§0), is the owner's to ask for.
+    - **A skill taken from the posting**: Haiku wrote "transportation planning" on the planner's skills line,
+      which her documents never say and the posting does, under the wording before and under p6 alike; Sol did
+      not. It is §3b gate 10's and not this round's: a line in the Claude wording's skills rule, measured, if the
+      owner wants it.
+    - **Haiku's Polish introduction** is now in the first person, as Hungarian is ("Pracuję", "Projektuję",
+      "Dobrze znam"); it was in the third under p4. German and Dutch stay noun phrases. Read by the session
+      only.
+    - **Two bullets on one verb** still sends a page back for one repeated first word anywhere on it: none of the
+      52 pages of the final pair, and one of Haiku's ten in another language, for two licences set as a list
+      ("Driver CPC ...", "Driver card ..."). Of 2,075 kept English CVs it sent 66 back, 3 of them for such a
+      list. Whether it is worth a second call is the owner's.
     - **The profile's rule is written out in both prompt files**, so every change is made twice and read twice.
-      Left: it is what lets each be tuned on its writer.
-    - Still Sol's: "hands-on experience" in 3 of 21, "Experienced in ..." opening 6 of 27 third sentences. Still
-      Haiku's until p4 is read: a last sentence strung between "from" and "to" (16 of 23 under p2).
+      Left: it is what lets each be tuned on its writer ("combines ... with" and "hands-on" are Sol's alone).
+    - **`CLAUDE.md` §0 says a CV is done in under 20 s.** Sol takes 23 s; Haiku takes 48 s at medium effort. The
+      line or the target is the owner's to change.
     - Not run: the two reviewers (§3b gates 2 and 9), a native-level read, more than one sample a pair.
 
 67. **Text read keeping up** (owner, 2026-12-09: "too many jobs not being read are piling up ... they should be
@@ -4395,6 +4422,27 @@ work, or opening and closing sessions faster, would help):
       against 180 to 200 that afternoon and three sweeps out of time, then back to 200 by 18:35. LinkedIn
       refusing more, or something else using the proxy: the server's describer lines say which ("text(s) read
       of N tried", its `li_http_429`s).
+68. **Our own check of what a parser takes from a CV, with no key** (owner, 2026-12-10: "we could also reverse
+    engineer the affinda ATS system checks later, so we no longer have to use a key, but we get our own model
+    checking cv and cover letter passes, but i guess the ats system checking them is different though").
+    **Later; not built.** It is two things, and the owner's doubt is right about the second:
+    - **Whether the text comes out of the PDF whole, in order, with its headings and dates in a form a parser
+      takes** is already ours, with no key, for every CV and letter in all eight looks (`scripts/cvlab/run.py`
+      `ats_checks`, `ats_letter_checks`: pypdf and pdfminer), and production runs the readability part on every
+      document (`pdf.inspect_pdf`).
+    - **What a vendor's trained parser makes of a job's title, employer and dates** cannot be stood in for by
+      code of ours: a reader built from our own markup agrees with our markup. What can be had without a key is
+      what the kept answers show a real parser to miss. The bench holds 184 of Affinda's raw answers (124 from
+      November, 60 from the second account on 2026-12-10); over 148 of them: of 418 jobs, 10 not read, 10 with
+      the employer not read and 14 read without their dates; of 193 qualifications, licences and courses, 26 not
+      read, most of them a line with no school or awarding body. A check built from those shapes (an entry
+      with no organisation, an entry with no date) would warn before a page is made, for any look, at no cost.
+    - To build it: the list of shapes from the kept answers, each with its count; a check beside
+      `ats_checks`; then a held-out batch through the real parser once, to show the check predicts its misses.
+      A second, open parser as another reader would need a package installed: the owner's to allow.
+    - The second account is a trial in Affinda's global region (not the EU one), on the legacy `resume`
+      extractor so that results compare with November's; only made-up panel people are sent to it. Its newer
+      extractor ("resume-v4") has not been tried.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

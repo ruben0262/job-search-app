@@ -121,13 +121,25 @@ NUMBER_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", 
 # decade of exerience or half a decade").
 _YEARS_SAID = re.compile(rf"(?i)(?<![\d.,])\b(half\s+a|\d+(?:[.,]\d)?|an?|{'|'.join(NUMBER_WORDS)})\+?"
                          r"(\s+and\s+a\s+half)?\s+(year|decade)s?\b")
+# A school year is a name and no length: a teacher's own "Prepared five cohorts", written "five Year 6
+# cohorts", was read as five years and her CV sent back, on both writers (2026-12-09).
+_SCHOOL_YEAR = re.compile(r"\s+\d")
+# A length they gave in months is the same length in years: their "within twelve months", written "within a
+# year", was said back as a length their documents do not give (2026-12-09).
+_MONTHS_SAID = re.compile(rf"(?i)(?<![\d.,])\b(\d+|{'|'.join(NUMBER_WORDS)})\s+months\b")
+# Their "first year" somewhere is a year there: a nursery practitioner's "Spent my first year in the baby
+# room", written "including a year in the baby room", was said back the same way (2026-12-10).
+_FIRST_YEAR = re.compile(r"(?i)\bfirst\s+year\b")
 # A role still held, by how its dates end: "Mar 2021 – Present", "2019 – heute", "2020 – jelenleg".
 STILL_HELD = re.compile(r"(?i)\b(?:present|current|now|today|since|heute|aktuell|seit|pr[ée]sent|aujourd|"
                         r"depuis|actualidad|presente|desde|attuale|dal|jelenleg|napjainkig|obecnie|heden|nu)\b")
 _DATES = re.compile(r'(?is)<div class="entry">.*?(?:<span class="entry-date">(.*?)</span>|</div>)')
 # "Outstanding" of what is still owed or open is not praise: a site manager's "no outstanding snags" was said
-# back as rating himself (2026-12-03), and accounts are full of outstanding invoices.
-_SELF_RATING = re.compile(r"(?i)\b(?:strong in|strengths in|excellent|exceptional|highly skilled|"
+# back as rating himself (2026-12-03), and accounts are full of outstanding invoices. What they are good at,
+# said as the work itself ("strong in", "strengths in"), was sent back too until the introduction became a
+# summary of the whole person (owner, 2026-12-09: "summerises the entire individual like you are selling
+# them"): praise with nothing in it still is.
+_SELF_RATING = re.compile(r"(?i)\b(?:excellent|exceptional|highly skilled|"
                           r"outstanding(?!\s+(?:snags?|defects?|invoices?|balances?|debts?|payments?|amounts?|"
                           r"items?|issues?|queries|actions?|orders?|works?)\b))\b")
 
@@ -137,6 +149,13 @@ _Q = "'\u2019"  # an apostrophe, typed or curly
 _POSSESSIVE = re.compile(rf"(?<![\w{_Q}])(?:I[{_Q}](?:m|ve|d|ll)|my|me|mine)(?![\w{_Q}])", re.IGNORECASE)
 _BARE_I = re.compile(rf"(?<![\w{_Q}])I(?![\w{_Q}/])")
 _TITLE_NUMERAL = re.compile(r"[A-Z][a-z]+\s+$")
+# A person speaks in the profile, in a bullet or in the note under an entry, and each is read alone. Read as
+# one run of text, an "I" that opened the first bullet of a job stood after its date's "Present" and passed
+# for a title's numeral, while a Polish first-cycle degree, "studia I stopnia", in the title of a course, was
+# said back as the first person every time a CV was written for that person (2026-12-03, and again
+# 2026-12-09). A title is a name, kept as they wrote it, and is not read. Over the 1,290 English CVs the bench
+# had kept that day: three no longer sent back, none newly.
+_ENTRY_NOTE = re.compile(r'(?is)<p class="entry-desc">(.*?)</p>')
 
 # A colon in a sentence, the claim-colon-elaboration habit (`tailor_cover.md`, failure 4).
 _PROSE_COLON = re.compile(r"[^\W\d_]\s*:\s+\S")
@@ -233,7 +252,9 @@ def cv(body: str, sources: str = "", translated: bool = False) -> list[str]:
     if is_english(body):
         prose = text(_SKILLS.sub("", body))
         summary = text(" ".join(_PROFILE.findall(body)))
-        found += [*_words_of(prose, summary), *_profile(summary, sources, translated), *_bullets(items)]
+        spoken = [summary, *items, *map(text, _ENTRY_NOTE.findall(body))]
+        found += [*_words_of(prose, summary, spoken), *_profile(summary, sources, translated),
+                  *_bullets(items)]
         if said := ai_language(prose, but=sources):
             found.append(_reads_as_ai(said))
     else:
@@ -268,9 +289,10 @@ def _long(items: list[str]) -> list[str]:
     return []
 
 
-def _words_of(prose: str, summary: str) -> list[str]:
+def _words_of(prose: str, summary: str, spoken: list[str]) -> list[str]:
+    """`spoken` is each place a person could be speaking in, one at a time (`_ENTRY_NOTE`)."""
     found = [_said(words)] if (words := cliches(prose)) else []
-    if first_person(prose):
+    if any(map(first_person, spoken)):
         found.append('It says "I", "my" or "me". A CV never does.')
     if match := _THIRD_PERSON.search(summary) or _THIRD_PERSON_OPENS.search(prose):
         found.append(f'It calls them "{match.group(match.lastindex or 0)}". A CV uses no pronouns for the '
@@ -280,7 +302,10 @@ def _words_of(prose: str, summary: str) -> list[str]:
 
 def _profile(summary: str, sources: str, translated: bool = False) -> list[str]:
     found = []
-    stated = _lengths(sources)
+    stated = _lengths(sources) | {f"{float(_number(months)) / 12:g}": months
+                                  for months in _MONTHS_SAID.findall(sources)}
+    if first := _FIRST_YEAR.search(sources):
+        stated.setdefault("1", first.group(0))
     longest = max(map(float, stated), default=0.0)
     # A count of years is theirs only as they gave it. A decade is a round word, theirs when they gave that
     # long or longer: "more than two decades" is true of an office manager's "26 years".
@@ -456,6 +481,8 @@ def _lengths(prose: str) -> dict[str, str]:
     found: dict[str, str] = {}
     for said in _YEARS_SAID.finditer(prose):
         number, half, unit = (part.lower() if part else "" for part in said.groups())
+        if said.group(0).lower().endswith("year") and _SCHOOL_YEAR.match(prose, said.end()):
+            continue
         # "a year on a graduate scheme" is their "1 year".
         count = (0.5 if number.startswith("half") else 1.0 if number in ("a", "an")
                  else float(_number(number).replace(",", "."))) + (0.5 if half else 0)

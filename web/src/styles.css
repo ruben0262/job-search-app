@@ -5635,11 +5635,11 @@ input[type="checkbox"]:disabled {
 
 .storage-bar span.full { background: var(--danger); }
 
-/* About you's note, over its box while it says too little (owner, 2026-11-22): the menu's red dot begins it, so
-   the two read as one thing. */
+/* About you's note, over its box: what the text is used for, and a suggestion (owner, 2026-12-10). While it says
+   too little it asks for more (owner, 2026-11-22): the menu's red dot begins it, so the two read as one thing. */
 .about-nudge {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 0.25rem 0.65rem;
   margin-bottom: 1.15rem;
@@ -5649,7 +5649,11 @@ input[type="checkbox"]:disabled {
   background: rgba(var(--accent-rgb), 0.1);
 }
 
-.about-nudge::before {
+.about-nudge.asking {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.about-nudge.asking::before {
   content: "";
   width: 0.55rem;
   height: 0.55rem;
@@ -5657,15 +5661,26 @@ input[type="checkbox"]:disabled {
   background: var(--danger);
 }
 
-.about-nudge strong {
+.about-nudge > strong {
   font-size: var(--text-control);
 }
 
 .about-nudge span {
-  grid-column: 2;
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: 1.5;
+}
+
+.about-nudge.asking span {
+  grid-column: 2;
+}
+
+.about-nudge .about-tip {
+  color: var(--ink);
+}
+
+.about-tip strong {
+  color: var(--accent-text);
 }
 
 /* Its words as they are typed: a bar that fills up to what is enough and turns green past it, red over the most

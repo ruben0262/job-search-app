@@ -707,6 +707,55 @@ def test_what_a_resume_parser_read_is_compared_with_what_the_cv_says(tmp_path):
     # A number read with its country's code is the number.
     abroad = checkers.read_affinda({**data, "phoneNumbers": ["+353209150143"]}, document)["scores"]
     assert abroad["contact_read"] == 1.0
+    # And a name given the accent of the line above it ("Café Assistant" at a "Cafe") is the name.
+    saturday = {**tidied["workExperience"][1], "organization": "Beans and Greens Café"}
+    accented = {**tidied, "workExperience": [tidied["workExperience"][0], saturday]}
+    assert checkers.read_affinda(accented, chef)["scores"]["entries_read"] == 1.0
+
+
+def test_a_cv_goes_to_the_newest_affinda_account_with_that_accounts_own_region_and_collection(
+        tmp_path, monkeypatch):
+    """The owner's second key is another account in another region (2026-12-10). It was read by nothing, so
+    every CV went to the first account; and with the first account's host or collection it is refused."""
+    import httpx
+
+    sent = {}
+
+    def post(url, **request):
+        sent.update(url=url, key=request["headers"]["Authorization"],
+                    collection=request["data"]["collection"])
+        return httpx.Response(200, json={"data": {}}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", post)
+    for name in [name for name in os.environ if name.startswith("AFFINDA_")]:
+        monkeypatch.delenv(name)
+    first = {"AFFINDA_API_KEY": "one", "AFFINDA_HOST": "https://eu.example", "AFFINDA_COLLECTION": "first"}
+    for name, value in first.items():
+        monkeypatch.setenv(name, value)
+    checkers.affinda(_document(tmp_path))
+    assert sent == {"url": "https://eu.example/v3/documents", "key": "Bearer one", "collection": "first"}
+
+    monkeypatch.setenv("AFFINDA_API_KEY2", "two")
+    with pytest.raises(RuntimeError, match="AFFINDA_COLLECTION2"):
+        checkers.affinda(_document(tmp_path))       # never the second key into the first one's collection
+    monkeypatch.setenv("AFFINDA_HOST2", "https://global.example")
+    monkeypatch.setenv("AFFINDA_COLLECTION2", "second")
+    checkers.affinda(_document(tmp_path))
+    assert sent == {"url": "https://global.example/v3/documents", "key": "Bearer two", "collection": "second"}
+
+
+def test_a_kept_answer_is_read_again_and_not_trusted_for_the_marks_it_was_kept_with(tmp_path, monkeypatch):
+    """An answer costs a credit and is kept beside its document, with the marks made of it that day. A
+    comparison mended since has to reach it: 24 kept answers went on counting an accent as a job not read."""
+    for name in [name for name in os.environ if name.startswith("AFFINDA_")]:
+        monkeypatch.delenv(name)        # so nothing can be asked: the answer below is the kept one
+    document = _document(tmp_path, entries=(("Café Assistant", "Beans and Greens Cafe", "2026"),))
+    said = {"workExperience": [{"jobTitle": "Café Assistant", "organization": "Beans and Greens Café",
+                                "dates": {"startDate": "2026-02-01", "isCurrent": False}}]}
+    kept = document.path.with_name(f"{document.path.name}.affinda.json")
+    kept.write_text(json.dumps({"scores": {"entries_read": 0.0}, "raw": said}), encoding="utf-8")
+
+    assert checkers.measure(["affinda"], document)["affinda.entries_read"] == 1.0
 
 
 def test_a_written_cvs_jobs_are_listed_as_it_gives_them():
@@ -774,14 +823,17 @@ def test_the_letter_checkers_panel_is_read_as_numbers():
 
 def test_a_kept_answer_is_used_and_the_site_is_not_asked_again(tmp_path, monkeypatch):
     """The tools are free and limited: asking again about an unchanged document spends a scan for nothing."""
-    (tmp_path / "maya__live__job__1.html.resymatch.json").write_text(json.dumps({"scores": {"match": 41.0}}))
+    document = _document(tmp_path)
+    answer = checkers.read_resymatch(RESYMATCH_ANSWER, document)
+    (tmp_path / "maya__live__job__1.html.resymatch.json").write_text(json.dumps(answer))
 
     def asked(_):
         raise AssertionError("the site was asked again")
 
     monkeypatch.setitem(checkers.CHECKERS, "resymatch", (asked, "cv"))
 
-    assert checkers.measure(["resymatch"], _document(tmp_path)) == {"resymatch.match": 41.0}
+    assert answer["scores"] and checkers.measure(["resymatch"], document) == {
+        f"resymatch.{measure}": value for measure, value in answer["scores"].items()}
 
 
 def test_a_checker_is_only_asked_about_its_own_kind_of_document(tmp_path, monkeypatch):
@@ -1365,6 +1417,55 @@ def test_cvs_are_set_side_by_side_under_the_posting_they_were_written_for(tmp_pa
     assert found["next"] == {"first": 1, "of": 1, "place": 1.0, "six_seconds": 9.0}
     assert found["live"] == {"first": 0, "of": 1, "place": 2.0, "six_seconds": 4.0}
     assert "next > live" in capsys.readouterr().out
+
+
+def test_an_introduction_of_bullets_without_their_dots_is_marked_and_a_connected_one_is_not():
+    """Owner, 2026-12-09, of the introductions both wordings wrote: "its just 3 random bullet points or facts
+    about the user". A label and then two sentences that each open on a bare verb is that introduction, and
+    its line says so; one whose sentences start from the one before is not marked, nor is a single sentence
+    that opens on its verb."""
+    from scripts.cvlab import look
+
+    notes = ("Senior chef de partie with a decade in kitchens. Brought food cost down from 34% to 29%. "
+             "Trains the two commis chefs, and takes the pass when the sous chef is off.")
+    joined = ("Senior chef de partie with a decade in kitchens, the last three in a brigade of eight. There, "
+              "takes the pass two days a week and trains the two commis. In the same kitchen, worked with "
+              "the head chef to bring food cost down from 34% to 29%, a fall of 1.5 points a quarter.")
+    one = "Sales Assistant with three years at a homeware shop. Cashes up about 3,000 pounds a day."
+
+    assert look.as_bullets(notes) == (2, True)
+    assert look.as_bullets(joined) == (0, False), "a figure's full stop ends no sentence"
+    assert look.as_bullets(one) == (1, False), "a job title that ends as a verb does is not one"
+    line = look.cv_line({}, look.cv_parts(_cv_page(notes, _CV_JOB)), "")
+    assert line["opens as a bullet"] == "2 !"
+    assert look.cv_line({}, look.cv_parts(_cv_page(joined, _CV_JOB)), "")["opens as a bullet"] == "0"
+
+
+def test_the_introductions_alone_are_set_side_by_side_under_their_posting(tmp_path):
+    """Owner, 2026-12-09: "The rest of the cv is fine, its only the summary". The read that asks whether an
+    introduction is a summary or notes is shown the introductions and nothing under them, so a reader cannot
+    rank a page by its bullets, and less of the posting, which it needs only to know the job."""
+    from scripts.cvlab import look
+
+    person, slug = look.look("cv-quick")["pairs"][0]
+    versions = {"live": "aaa111", "next": "bbb222"}
+    for name, version in versions.items():
+        folder = tmp_path / "some-model@medium" / version
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"{person}__{name}__{slug}__1.html").write_text(
+            _cv_page(f"The {name} wording wrote this.", _CV_JOB), encoding="utf-8")
+
+    made = look.blind(tmp_path, versions, tmp_path / "sets.md", tmp_path / "key.json", kind="cv", intro=True)
+
+    sets, key = (tmp_path / "sets.md").read_text(), json.loads((tmp_path / "key.json").read_text())["1"]
+    assert made == 1 and look.fixture(slug)["title"] in sets
+    assert "Open and close the store" not in sets and "EXPERIENCE" not in sets
+    for label in "AB":
+        shown = sets.split(f"### Introduction 1{label}\n")[1].split("###")[0].strip()
+        assert shown == f"The {key[label]} wording wrote this."
+    whole = tmp_path / "whole.md"
+    look.blind(tmp_path, versions, whole, tmp_path / "key.json", kind="cv")
+    assert len(sets) < len(whole.read_text()), "less of the posting, and no page"
 
 
 def test_a_looks_folder_of_postings_holds_that_looks_postings_only(tmp_path):

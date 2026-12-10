@@ -239,12 +239,15 @@ def test_the_prompt_carries_the_job_and_everything_they_switched_on():
     assert "{{" not in prompt
 
 
-def test_a_cv_is_written_from_their_cvs_and_a_letter_from_their_letters_too():
-    """A letter needs their record and their voice; a CV needs only the record."""
+def test_a_cv_and_a_letter_are_each_written_from_their_cvs_and_their_letters():
+    """A letter needs their record and their voice. A CV needs the whole record, and part of it can be in a
+    letter alone: a certificate and a result that only a letter of hers gave were on no CV (2026-12-10)."""
     cv, letter = _request("cv").prompt, _request("cover").prompt
 
-    assert LETTER_TEXT not in cv
+    assert LETTER_TEXT in cv and CV_TEXT.strip() in cv
     assert LETTER_TEXT in letter and CV_TEXT.strip() in letter
+    for provider in build.GPT:  # the GPT models' own wording is given them too
+        assert LETTER_TEXT in _request("cv", provider=provider).prompt
     assert "Their name is Alice Example." in letter
 
 
@@ -925,13 +928,18 @@ GOOD_LETTER = _letter(
 
 def test_a_cv_that_talks_about_applying_or_rates_itself_is_sent_back_saying_so():
     """Four of the first twelve CVs Haiku 5.5 wrote opened on "applicant" or "applying for the role", and
-    three rated themselves ("Strong in"): the line a recruiter's six seconds go on (2026-11-11)."""
+    three rated themselves ("Strong in"): the line a recruiter's six seconds go on (2026-11-11). Since
+    2026-12-09 an introduction sums up the whole person, what they are good at with it (the owner: "like
+    you are selling them"): said as the work itself it stands, and praise with nothing in it is still sent
+    back."""
     applying = CV_BODY.replace("Backend engineer who", "Backend engineer applying for this role who")
-    rating = CV_BODY.replace("who cut", "strong in Python, who cut")
+    good_at = CV_BODY.replace("who cut", "strong in Python and billing systems, who cut")
+    rating = CV_BODY.replace("who cut", "with excellent Python, who cut")
 
     assert checks.cv(CV_BODY) == [], "a CV with nothing wrong is left alone"
     assert any('"applying"' in fault for fault in checks.cv(applying))
-    assert any('"strong in"' in fault for fault in checks.cv(rating))
+    assert checks.cv(good_at) == []
+    assert any('"excellent"' in fault for fault in checks.cv(rating))
     # What is still open or owed is "outstanding" too, and is not praise (a site manager's handover).
     assert checks.cv(CV_BODY.replace("who cut", "who left no outstanding snags and cut")) == []
     praised = CV_BODY.replace("who cut", "with outstanding results, who cut")
@@ -999,6 +1007,42 @@ def test_a_cv_names_nobody_and_states_no_length_of_experience_their_documents_do
     assert any('"half a decade"' in fault for fault in checks.cv(half_a, CV_TEXT + "\n4 years in billing."))
     ten = CV_BODY.replace("Backend engineer who", "Backend engineer with ten years in billing who")
     assert not any("years" in fault for fault in checks.cv(ten, CV_TEXT + "\nA decade in billing."))
+
+
+def test_a_cv_is_not_sent_back_for_a_school_year_a_year_given_in_months_or_a_numeral_in_a_title():
+    """Owner, 2026-12-09: "rarely any sendbacks". Four of the sixteen first drafts sent back that day were
+    the checks' own mistakes, each a second call on a person's plan: a teacher's "five Year 6 cohorts" read as
+    five years of experience (twice), "within a year" refused where her documents say "within twelve months",
+    and a Polish first-cycle degree, "studia I stopnia", read as the first person in the title of a course.
+    What each check is for still holds: a length nobody gave, and an "I" in a sentence."""
+    cohorts = CV_BODY.replace("Backend engineer who", "Backend engineer who prepared five Year 6 cohorts and")
+    assert not any("their documents do not" in fault for fault in checks.cv(cohorts, CV_TEXT))
+    worked_out = CV_BODY.replace("Backend engineer who", "Backend engineer with five years in billing who")
+    assert any('"five years"' in fault for fault in checks.cv(worked_out, CV_TEXT))
+
+    a_year = CV_BODY.replace("to 40ms.", "to 40ms within a year.")
+    assert not any("their documents do not" in fault
+                   for fault in checks.cv(a_year, CV_TEXT + "\nLatency came down within twelve months."))
+    # Their "first year" somewhere is a year too: "Spent my first year in the baby room", written "including a
+    # year in the baby room", was sent back (2026-12-10).
+    assert not any("their documents do not" in fault
+                   for fault in checks.cv(a_year, CV_TEXT + "\nSpent my first year on the latency work."))
+    assert any('"a year"' in fault for fault in checks.cv(a_year, CV_TEXT))
+
+    degree = '<span class="entry-title">Ekonomia, studia I stopnia (licencjat) · Uniwersytet</span>'
+    titled = CV_BODY.replace('<div class="section-title">Education</div>',
+                             f'<div class="section-title">Education</div><div class="entry">{degree}</div>')
+    assert checks.is_english(titled), "or the first person is not looked for at all"
+    assert not any('"I"' in fault for fault in checks.cv(titled, CV_TEXT))
+    spoken = titled.replace("in Python and Postgres", "in Python and Postgres, which I run")
+    assert any('"I"' in fault for fault in checks.cv(spoken, CV_TEXT))
+    # And one that opens the first bullet of a job still held: read after the date's "Present" it passed for
+    # a title's numeral, as "Design Engineer I" is, and went unseen.
+    opens = CV_BODY.replace("<li>Built the billing service", "<li>I built the billing service")
+    assert any('"I"' in fault for fault in checks.cv(opens, CV_TEXT))
+    promoted = CV_BODY.replace("<li>Built the billing",
+                               "<li>Promoted to Design Engineer I, then built the billing")
+    assert not any('"I"' in fault for fault in checks.cv(promoted, CV_TEXT))
 
 
 def test_end_to_end_testing_is_work_and_owning_something_end_to_end_is_filler():

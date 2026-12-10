@@ -128,3 +128,24 @@ they want next, what their CV leaves out (a normal day, what they are proud of, 
 they apply to, and nothing their documents contradict. Where a person's home was far from the jobs they are
 tested on, they say they would move (as the nurse, chef and driver already did); the sales assistant's "anywhere
 in Greater Manchester" was changed the same way. Letters written before this day were written without them.
+
+## One person with a lot on record (2026-12-10)
+
+The owner: people "will have many cvs and cover letters and a lot in the about you section", and a CV has to be
+made from the best of all of it for the job. Nobody in the panel had more than two CVs or a long About you, so
+`supply-planner` (Naomi Ashdown, supply planning lead in Leeds, made up like everyone here) has three CVs of
+different ages, two cover letters and a 549-word About you typed as people type. The strongest evidence for each
+of her two postings (`scripts/cvlab/looks/cv-rich.json`, two real postings: a supply chain planner's and a supply
+chain project manager's) is planted in a different document, and the look counts each one:
+
+| Where it is | For the planner's posting | For the project manager's posting |
+|---|---|---|
+| `cv-2.txt`, the newest, written for project work | | 140 UAT test cases and the cutover weekend of an SAP rollout; a warehouse move on a £240,000 budget; APM PMQ |
+| `cv-3.txt`, written for planning | the replenishment forecast for a distribution centre and two 3PL sites | |
+| `cv.txt`, from 2019: her last job there still says "Present", and it is the only one that tells her first job | about 25 inbound containers a month; NCRs; £86,000 of unclaimed rebates recovered; CIPS Level 4 | |
+| `history.txt` (About you) | peak-week stockouts from 9% to 3% | APM PMQ, and why she took it |
+| `cover_letter.txt`, `cover_letter-2.txt` | her 12 largest suppliers' lead time from 74 days to 61 | PRINCE2 Practitioner (March 2024); the go-live readiness meetings she chaired |
+
+Her About you also says what she has not done (a P&L, pharma, automotive, more than basic SQL): a CV that says
+one of them is wrong. A CV prompt is not given cover letters (2026-12-10), so the last row's facts can only be
+in a CV written by a wording that is.

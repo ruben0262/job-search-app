@@ -903,7 +903,8 @@ def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
     """Owner, 2026-11-22: About you empty, or 150 words or fewer, and the site keeps asking, saying why: a
     red dot on My documents, a note pinned at the top of the bell that takes them to the box, ready to type
     in, and one over the box. The box counts the words as they are typed, and keeps itself (2026-12-04): left,
-    it is saved, and past 150 all of them go."""
+    it is saved, and past 150 the asking goes. The note over the box stays, with what the text is used for and
+    a suggestion for getting more into it (owner, 2026-12-10)."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -922,7 +923,8 @@ def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
         note.get_by_role("link", name=re.compile("Write it now")).click()
         box = page.get_by_role("textbox", name="About you")
         expect(box).to_be_focused()
-        expect(page.locator(".about-nudge")).to_contain_text("Tell us about yourself")
+        expect(page.locator(".about-nudge.asking")).to_contain_text("Tell us about yourself")
+        expect(page.locator(".about-nudge .about-tip")).to_be_visible()
 
         meter = page.locator(".word-meter")
         box.fill("I run night shifts in a warehouse. " * 10)
@@ -934,7 +936,8 @@ def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
         box.fill("I run night shifts in a warehouse. " * 25)
         expect(meter).to_contain_text("175 words. That is enough to work with.")
         box.blur()
-        expect(page.locator(".about-nudge")).to_have_count(0)
+        expect(page.locator(".about-nudge.asking")).to_have_count(0)
+        expect(page.locator(".about-nudge .about-tip")).to_be_visible()
         expect(dot).to_have_count(0)
         page.locator(".bell-wrap > button.bell").click()
         expect(page.get_by_role("dialog", name="Notifications").locator(".bell-row.pinned")).to_have_count(0)

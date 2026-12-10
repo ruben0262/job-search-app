@@ -697,6 +697,10 @@ export const hu: Messages = {
     uses: { scores: "pontozzuk az állásokat", find: "több illő állást találjunk",
             write: "megírjuk az önéletrajzaidat és motivációs leveleidet" },
     why: (uses: string, enough: number) => `Arra használjuk, hogy ${uses}. Írj ${enough} szónál többet.`,
+    context: (uses: string) => `Amit ide írsz, azt arra használjuk, hogy ${uses}. Minél többet írsz, annál jobb.`,
+    suggestion: "Tipp:",
+    suggest: "egy AI, amit már használsz (például a ChatGPT vagy a Claude), össze tudja foglalni a munkádat, a "
+      + "projektjeidet és az eredményeidet. Másold be ide.",
     addMore: "Írj többet magadról",
     written: (n: number, why: string) => `Eddig ${n} szót írtál. ${why}`,
     tellUs: "Mesélj magadról",

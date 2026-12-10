@@ -14,6 +14,275 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-10 — The CV's new introduction is live, at medium effort so Claude takes no longer than before: p6 for Claude, gp6 for GPT, and a person's letters now reach their CV
+
+The owner, to the offer in the entry below: "i would look to reduce the claude time that's about it, and then
+commit and use the latest best prompts".
+
+**What is live.** `libs/prompts/write_cv.md` is the bench draft p6 byte for byte (version `da9f87af4374`) and
+`libs/prompts/write_cv_gpt.md` is gp6 (`0b592b970e18`). The wordings they replace are kept as
+`libs/scaffolds/history/write_cv.2026-12-10.pre-p6.md` (`621cd4e9984b`) and
+`write_cv_gpt.2026-12-10.pre-gp6.md` (`b5b873b1778a`), each with its README row. Both prompts now have a place
+for the person's cover letters (`{{letters}}`, a value `build.prepare` already made and no CV prompt used). No
+code changed for it.
+
+**Claude's time: the effort stays at medium.** The offer was p6 at high effort, at 93 s a CV. Measured again at
+medium (`libs.settings.DEFAULT_CLAUDE_EFFORT["cv"]`, unchanged, and still a dropdown in Admin), Haiku 5.5, the
+same 20 pairs (`cv` and `cv-held`), one sample a pair:
+
+| Haiku 5.5, the same 20 pairs | tokens out a CV | seconds a CV |
+| --- | --- | --- |
+| the wording before, medium | 12.6k | 51.1 |
+| p6, medium (live now) | 11.9k | 48.0 |
+| p6, high (as offered) | 23.2k | 92.7 |
+
+p6 at medium: none of the 20 first drafts sent back, one page in all 20, nothing invented, an introduction of
+60 words on average. Paired by person and posting, ± one standard error: p6 at medium less the wording before at medium, -3.1 ± 3.0 s
+and -767 ± 762 tokens out (no slower, no dearer); p6 at medium less p6 at high, -44.7 ± 5.1 s and
+-11,357 ± 1,334 tokens out. GPT is as measured below: about 900 tokens out and 23 s.
+
+**ATS in every look, at medium**: 128 of 136 for p6 (a driver's licence validity in the date slot, in each of
+the eight looks, as under the wording before) and 136 of 136 for gp6. `ATS_MEASURED` is 264 of 272 again, now
+stamped `da9f87af4374+0b592b970e18`; the posting's title is on 16 of the 34 pages, counted beside it.
+
+**What medium was and was not shown to do.** The session read all 20 introductions written at medium: three
+sentences each (two for the school leaver), nothing ranked that the record does not rank ("mostly Django and
+FastAPI" is the developer's own line), no Go for the developer who has none, no "main languages" for the one
+who lists five. **Not shown**: the blind read that put p6 first (15 of 23, above the wording before in all 23)
+was of pages written at high effort, and p6 at medium was not read blind beside the wording before; the
+other-language look, the long page and the long record were not written again at medium; Affinda read the
+high-effort pages. Not run at either effort: the two reviewers (§3b gates 2 and 9), a native-level read, more
+than one sample a pair. If CVs at medium read thinner than the examples, Admin's CV effort set to high gives
+the measured pages for 45 s more.
+
+**Test.** `test_a_cv_and_a_letter_are_each_written_from_their_cvs_and_their_letters` replaces
+`test_a_cv_is_written_from_their_cvs_and_a_letter_from_their_letters_too`, which held that a CV's prompt never
+carried a letter. Seen failing on the prompts before (1 failed), passing on these, for Claude and for both GPT
+providers.
+
+**Gates.** `scripts/gates.sh` on the whole change: contracts 2 kept, ruff clean, schema, API contract unchanged,
+the site built; affected 96 of 96 test files, 2,139 passed, 5 skipped (the Stripe tests that need a test key).
+No test reaches `CHANGELOG.md`, `docs/saas/ROADMAP.md` or the skill's two references, which are words.
+
+## 2026-12-10 — The CV's introduction, day two: read whole and blind on both writers, a rank nobody gave taken out, the person's letters given to the CV, Affinda's second account, and About you says what it is for; offered (made live the same day, the entry above)
+
+The owner, to the entry of 2026-12-09, late: "okay this is good, I like the way its going, lets continue with
+whats not done yet and we have a new affinda api key 2 lets use that"; "users will have many cvs and cover
+letters and a lot in the about you section ... its important that we are working with the best available
+information as possibe for the job ... we need to choose the best best experience, projects and strongest, most
+professional and best sounding intro"; "we should indicate on the about you section that its actually context
+that is used to build cv, cover letter and job match score, so we need as much info as possible do a Suggestion:
+highlighted and say AI can summerise their context and they can copy and paste it in here"; and, for later, "we
+could also reverse engineer the affinda ATS system checks ... so we no longer have to use a key".
+
+Nothing under `libs/prompts/` had changed when this was written. **Offered, for a yes or a no by name**: `scripts/cvlab/variants/p6.md`
+(`da9f87af4374`) for Claude, written at high effort, and `scripts/cvlab/variants/gp6.md` (`0b592b970e18`) for GPT.
+
+**What was still owed from yesterday, run first.** p4 on Haiku at high effort, 26 pairs: none sent back, one
+page in all, nothing invented, 18.8k tokens out and 75 s a CV; one page in the look that holds least (4 of 4)
+and in the posting's language (10 of 10). Then the read that decides an offer (`CLAUDE.md` §3c.4): whole CVs,
+blind, three at a time, one reader a writer, the owner's own example as the reader's check first.
+
+| whole CVs, blind, morning | Claude live (medium) | Claude p2 (high) | Claude p4 (high) | GPT live | GPT gp2 | GPT gp4 |
+|---|---|---|---|---|---|---|
+| ranked first of three | 0 | 10 | **12** of 22 | 0 | 11 | **12** of 23 |
+| mean place | 2.95 | 1.55 | 1.50 | 3.00 | 1.52 | 1.48 |
+| how well it introduces and sells the person, of 10 | 5.09 | 6.82 | 6.82 | 5.13 | 7.17 | 7.13 |
+| how smoothly it reads, of 10 | 5.14 | 6.50 | 6.73 | 5.09 | 6.61 | 6.74 |
+| read as notes | 22 | 0 | 0 | 23 | 0 | 0 |
+| faults the reader counts, a CV | 4.05 | 2.50 | 2.23 | 2.22 | 1.52 | 1.48 |
+| claims the page does not back, a CV | 1.59 | 0.55 | 0.50 | 0.35 | 0.35 | 0.35 |
+
+The live wording was first in none of 45 sets and last in every one of Sol's. Between two drafts of the same
+shape the places say nothing (12 to 10, 12 to 11); the reader's written faults do. In the introductions it
+ranked first, most often: a word said twice (13 of 23 mentions on the Haiku sets, 7 of 24 on Sol's), a size or a
+detail the page below does not carry (13, 7), a last sentence that lists duties or tools (8, 8). The check set:
+both readers marked the owner's example a summary and the fact-led introduction notes, and still put the
+fact-led one above it by a little, because the example's claims (quantitative trading, "at scale") are not on
+the made-up page it was set on. The reader tells the two shapes apart, and counts a claim the page does not
+carry.
+
+**What tracing against the records found that no reader could** (`CLAUDE.md` §3b gate 10). A developer who has
+shipped code in five languages and ranks none of them: "Works mainly in Python and Go" (Haiku, p2 and p4),
+"Works primarily on Python backends" (Sol, gp4). It is the very fault gate 10 gives as its example, and a reader
+holding only the page cannot see it.
+
+**The best of a long record** (the owner's new point), measured before anything was changed for it. A made-up
+person with a long record, `scripts/cvlab/panel/supply-planner`: three CVs (the newest written for project
+work, one for planning, one from 2019 whose last job still says "Present"), two cover letters and a 549-word
+About you that also says what she has not done. Two real postings from the corpus that each want a different
+side of her (a supply chain planner; a project manager in supply chain), as the look `cv-rich`, which counts a
+fact planted in each document on the page it belongs on and on the page it does not.
+
+- `services/docgen/build.py` already gives the CV prompt every switched-on CV whole (newest first), the About
+  you whole and their other documents. Both writers, on the live wording, put all six planner facts on the
+  planner's page (four of them only in the oldest CV, one only in the About you) and all four project facts on
+  the project page, with no stale "Present" and nothing she says she has not done. A page written for one side
+  still carries a line of the other where her history calls for it (the containers of an old job and her
+  purchasing diploma on the project page); the results that belong to the other side stay off it.
+  **Choosing from several CVs already works; nothing was changed for it.**
+- **A CV prompt was never given the person's cover letters.** `build.prepare` makes the value; only the letter
+  prompt had a place for it. The two facts that live only in a letter (a PRINCE2 Practitioner certificate; a
+  weekly call that brought twelve suppliers' lead time from 74 days to 61) were on no page. p5 and gp5 give the
+  CV prompt `<their_cover_letters>` and one sentence: what a letter says they did, achieved or hold is part of
+  their record; what it says of that job, of what they want, or in praise of themselves is not. With it, both
+  facts are on the right page; and the lines the seven panel people with a letter got from theirs carry no
+  wish and no praise. The builder needs no change.
+
+**The final drafts.** p6 and gp6 are p4 and gp4 with the letters, and with three things in the profile's rule and
+the final check:
+
+- nothing is ranked that their documents do not rank: of several languages or tools none is their "main" or
+  "primary" one, and they work "mainly" in none, unless they say so;
+- the profile is held against the page: whatever it says they have built, run, led or know well is shown by a
+  line under one of the jobs, and where no line shows it, that line goes in under its job or the claim comes out;
+- a word said twice in the profile (their trade, their workplace, the thing they work on) is said once;
+- in the GPT file alone, "combines ... with ..." joins the frames it is told not to build on and "hands-on
+  experience" the stock phrases: Sol wrote each in 6 of 30 introductions under gp4.
+
+| whole CVs, blind, the final pair | Claude live (medium) | Claude p4 (high) | Claude p6 (high) | GPT live | GPT gp4 | GPT gp6 |
+|---|---|---|---|---|---|---|
+| ranked first of three | 0 | 8 | **15** of 23 | 0 | 11 | **14** of 25 |
+| above the live wording | | 22 | 23 | | 25 | 25 |
+| mean place | 2.96 | 1.70 | 1.35 | 3.00 | 1.56 | 1.44 |
+| how well it introduces and sells the person, of 10 | 5.17 | 6.74 | 6.96 | 5.44 | 7.12 | 7.28 |
+| how smoothly it reads, of 10 | 4.87 | 6.48 | 6.83 | 4.92 | 6.56 | 6.68 |
+| read as notes | 21 | 0 | 0 | 25 | 0 | 0 |
+| faults the reader counts, a CV | 4.39 | 2.65 | 2.09 | 2.56 | 1.92 | 1.68 |
+| claims the page does not back, in all | 38 | 13 | 7 | 11 | 11 | 10 |
+| sentences the reader would rewrite, in all | 49 | 34 | 29 | 54 | 32 | 27 |
+| first drafts sent back, of 26 | 2 of 20 | 0 | 0 | 0 of 20 | 0 | 1 |
+| one page, of 26 | 20 of 20 | 26 | 26 | 20 of 20 | 26 | 26 |
+| invented numbers | 0 | 0 | 0 | 0 | 0 | 0 |
+| one page in the look that holds least, of 4 | | 4 | 4 | | 4 | 4 |
+| in the posting's language, one page, of 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| ATS, every check in every look, of 136 | 128 | 127 | 126 | 136 | 136 | 136 |
+| tokens out a CV | 12.6k | 18.8k | 23.7k | 888 | 916 | 902 |
+| seconds a CV | 51 | 75 | 94 | 23.4 | 23.4 | 22.6 |
+
+A second reader a writer, three at a time again (the live wording, yesterday's draft, the final one), the
+owner's example as its check: marked a summary, and the fact-led one notes, by both. **The final pair is first on
+both writers, above the live wording in all 48 sets, and ahead of the drafts it came from on every mark**; on
+Haiku the claims a page does not back fell by half again (13 to 7), which is what holding the profile against
+the page was for. What the readers would still mend in the introductions they ranked first: a last sentence that
+lists duties or tools (5 of 15 on Haiku, 4 of 14 on Sol), an opener such as "Deep in" or "Knows ... well" (3 on
+Haiku, 1 on Sol), a trade's word three or four times in one paragraph (Sol: "payroll", "planning").
+
+Read by the session, both writers: every introduction of the 52 pages and of the 28 of the filters, and each
+phrase in them that claims a size, a depth or a rank traced to the person's documents:
+
+- the developer with five languages: "Works in whichever language the team's service is written in, which has
+  meant Python, Go, Java and TypeScript" (Haiku), "Develops merchant onboarding and payout services in Python,
+  has shipped production code in Go and TypeScript" (Sol). No "main", "mainly", "primary" or "primarily" of a
+  tool or language in any of the 56 English introductions (p4 and gp4: one each, and p4's chef "from the main
+  part of two kitchens", the rule's own words come back);
+- the developer with Python and no Go, for the postings that ask for Go: Go on none of 17 pages of any wording;
+- "Combines ... with" and "hands-on": 0 of 30 on Sol under gp6 (6 of 30 each under gp4); a word of five letters
+  or more three times in one introduction: 1 of 25 on Haiku under p6 (8 of 27 under p4);
+- phrases a strict reader could question, each traced and each theirs: "Deep in Python" for her whose Python
+  services are the first line of a job held since March 2022 (Haiku, her second pair); "stays calm under
+  pressure" for a chef whose CV says "I work well under pressure" (Sol); "with a Saturday job" for one that ran
+  from February to June (Haiku, under p4 too);
+- the same words said twice between the introduction and the page: 8.5 runs a CV on Haiku (p4 10.4, the live
+  wording 6.8 on its 20), 5.9 on Sol (gp4 6.5, live 6.6).
+
+**The long record, on the final pair.** Both writers: all six planner facts on the planner's page and the
+letter's lead time with them; on the project page the letter's PRINCE2 certificate and the go-live meetings she
+chaired, with all four project facts on Sol and three on Haiku (the move is there "£15,000 under budget",
+without the budget's size); no stale "Present"; nothing she says she has not done. The same person and posting,
+the live wording and p6 on Haiku:
+
+> Supply Planning Lead at Northfell Outdoor, Leeds, with eleven years in planning, purchasing and inventory, and
+> an APM PMQ. As project manager, moved all 11,000 SKUs to a new 3PL site in Doncaster, bringing the six-week
+> cutover in on the planned date and £15,000 under a £240,000 budget. Earlier, as planning key user on an SAP
+> S/4HANA rollout at Aldersyke Foods, wrote and ran 140 UAT test cases for demand planning and MRP.
+
+> Supply planning lead with eleven years in supply chain across purchasing, inventory and forecasting in FMCG
+> manufacturing and e-commerce retail. Has project managed a warehouse move to a new 3PL site and worked the
+> testing and cutover of an SAP S/4HANA rollout while leading four planners. Plans replenishment across a
+> distribution center and two 3PL sites, and has carried the steering and go-live readiness work that comes
+> with a system or site change.
+
+**Affinda, on the second account.** `certificates/affinda.env` holds a second key (`AFFINDA_API_KEY2`); the first
+account's credits ran out in November. The new key is of Affinda's global region and not the EU one, and its
+account had no workspace: one was made through the API with a collection on the same legacy `resume` extractor
+as November's, so results compare. `scripts/cvlab/checkers.affinda_account` now takes the newest numbered key
+with the host and the collection of its own number. Made-up panel people only go to it. Read today, 60 CVs:
+
+| Affinda's parser, the `cv` look's 12 CVs | Claude live | Claude p6 | GPT live | GPT gp4 | GPT gp6 |
+|---|---|---|---|---|---|
+| name read | 12 | 12 | 12 | 12 | 12 |
+| email and phone read | 12 | 12 | 12 | 12 | 12 |
+| entries read (title and employer), mean | 0.854 | 0.871 | 0.942 | 0.907 | 0.902 |
+| dates read, of the entries read | 1.000 | 0.972 | 0.986 | 1.000 | 1.000 |
+
+The entries it misses are the same kinds under every wording and move from run to run on the same page (a chef's
+diploma line, byte for byte the same in two CVs, read in one and not the other): a qualification with no
+employer, an undated job. Nothing there is the introduction's. Two mistakes of the bench's own comparison were
+found and mended with it: "Café" and "Cafe" were not the same employer (accents are folded now), and a kept
+answer went on holding the marks it was first given (24 of them): a kept answer is now read again from what the
+parser sent.
+
+**The owner's later idea, written down and not built** (ROADMAP 68): our own check in place of the key. They are
+two things. Whether every word comes out of the PDF whole and in order is ours already, with no key, in all
+eight looks (`ats_checks`: pypdf and pdfminer). What a vendor's trained parser makes of a job's title, employer
+and dates is not something code of ours can stand in for: a reader built from our own markup would agree with
+our markup. What the kept answers (184 by now) can give without a key is the list of shapes a real parser has
+been seen to miss.
+
+**About you says what it is for** (`web/src/about.tsx`, `DocumentsPage.tsx`, `styles.css`, `i18n/en.tsx`,
+`i18n/hu.tsx`). The note over the box is now always there: "What you write here is the context we use to
+[what the person's plan does with it]. The more you write, the better.", and under it a highlighted
+"Suggestion: an AI you already use, like ChatGPT or Claude, can summarise your work, projects and achievements.
+Copy it and paste it in here." The red dot, the title and the ask stay only while it says too little, as
+before. What it is used for is named per plan, by the function that already did so (`usesOf`): a Free account
+is not told its text builds CVs it cannot make. Hungarian by the `hungarian` skill ("Tipp:"; `hu_lint` 0 errors,
+0 warnings; on the native reader's list, ROADMAP 65). Read in a browser at 320 and 1280 px in both languages.
+
+**Checks mended** (`services/docgen/checks.py`, tests in `tests/test_docgen.py`). A true introduction was sent
+back: "including a year in the baby room" for her own "Spent my first year in the baby room" (the one first
+draft of gp6's 26 that was sent back). Their "first year" somewhere is now a year. Seen failing without the
+line; a year nobody gave is still sent back. And `_NOTE` became `_ENTRY_NOTE`: the name was `build.py`'s too,
+which the relationship test of names refuses.
+
+**What did not move, and what is worse.**
+
+- **Claude's CV costs more, and p6 more than p4.** On the same 20 pairs p6 at high effort against the live
+  wording at medium: +10,590 ± 1,356 tokens out a CV (23.2k against 12.6k) and +41.6 ± 5.3 s (93 s against
+  51 s); p6 against p4 over 26: +4,857 ± 1,176 tokens and +19.3 ± 4.6 s, the price of holding the profile
+  against the page. A long record is slow on Haiku whatever the wording: 110 s and 146 s on the live wording at
+  medium, 184 s and 209 s on p6 at high. GPT did not move: +15 ± 17 tokens out, 23 s, and 1,680 more tokens in
+  (the letters and the longer rule).
+- **ATS in every look, Haiku: 126 of 136, from 128.** Eight of the ten are one CV in eight looks, under the
+  live wording as under the drafts: Haiku copies a licence's validity into the date slot ("08.02.2024 -
+  07.02.2029", "Valid until 16.05.2028"), which the date check refuses; Sol does not (136 of 136, all three
+  wordings). The other two are one full page (an office manager's, nine entries) that runs to a second page
+  when redrawn in the two looks that hold least; written for the look that holds least, 4 of 4 fit.
+- **A skill of the posting's on Haiku's skills line**: "transportation planning" for the planner, whose
+  documents never say it and whose posting does. The live wording writes it too ("transportation planning,
+  warehousing"); Sol writes neither. Not the round's, and gate 10's: raised.
+- **One of ten other-language pages sent back on Haiku** (none under p4): two licences set as a list under no
+  job, "Driver CPC ..." and "Driver card ...", read as two bullets on one verb. Over the 2,075 English CVs the
+  bench has kept, that check sent 66 back and 3 of them for such a list: left as it is, raised.
+- **Affinda's entries read** did not move on either writer (table above), nor the dates.
+- The introductions are longer than the live wording's by about nine words (56 and 55 against 47 and 46), and
+  the page by about 200 characters.
+
+**Not run**: the two reviewers (§3b gates 2 and 9), a native-level read (the Polish, Hungarian, German, Dutch
+and Italian pages were read by the session only), more than one sample a pair, and p6 without the letters (a no
+to the letters alone needs that pass).
+
+**Tests.** `tests/test_cvlab.py`: a CV goes to the newest Affinda account with that account's own region and
+collection (on the commit before, the second key was read by nothing); a kept answer is read again and not
+trusted for the marks it was kept with; an accent does not make two employers. `tests/test_docgen.py`: the
+"first year" case. `tests/test_e2e_site.py`: the note over About you stays once enough is written, its
+suggestion with it, and the ask goes.
+
+**Gates** (`scripts/gates.sh`, run after the last change to code): import boundaries, ruff, the schema, the
+API's contract kept, the site built; affected 96 of 96 test files, 2,139 passed, 5 skipped (the five Stripe
+tests that need a test key), none failed. No test reaches the three documents changed (the skill's two
+references and the roadmap), which need none; this entry was written after the run. Nothing is committed.
+
 ## 2026-12-10 — Job type set once, in My search
 
 The owner, of the "Job type" filter under More filters: "ideally we would set it up once in the my search, its
