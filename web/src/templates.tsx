@@ -1,7 +1,8 @@
-/** How your CVs and cover letters look: the one of each you use, and a sheet to pick another (owner,
- * 2026-11-07). The most popular first, then each job sector with its looks; one look can be in several.
- * Under them, the one colour both are made in (owner, 2026-11-17): every picture is drawn in it; and whether
- * CVs carry their photo, which stays on their device (owner, 2026-12-10; `photo.tsx`).
+/** How your CVs and cover letters look: first their photo, which stays on their device, and whether CVs carry it
+ * (owner, 2026-12-10: "add the photo above the cv and cover letter"; `photo.tsx`); then the look of each they use,
+ * and a sheet to pick another (owner, 2026-11-07), the most popular first, then each job sector with its looks; one
+ * look can be in several. Under them, the one colour both are made in (owner, 2026-11-17): every picture is drawn
+ * in it.
  *
  * Each picture is the look drawn in abstract shapes, not a document, at a quarter of its size: laid out by
  * the look's own stylesheet, with nothing written in it. Each look is named, and nothing more.
@@ -27,6 +28,10 @@ export function TemplatePicks() {
   if (!data) return <p className="muted small">{t.common.loading}</p>;
   return (
     <>
+      <PhotoPick on={data.photo} onTurned={async (on) => {
+        const next = await api.put<Templates>("/templates/photo", { on });
+        set(() => next);
+      }} />
       <p className="small muted">{t.looks.intro}</p>
       <div className="looks">
         {(["cv", "cover"] as const).map((kind) => {
@@ -51,10 +56,6 @@ export function TemplatePicks() {
         })}
       </div>
       <Colours data={data} onPicked={(next) => set(() => next)} />
-      <PhotoPick on={data.photo} onTurned={async (on) => {
-        const next = await api.put<Templates>("/templates/photo", { on });
-        set(() => next);
-      }} />
       {said ? <p className="small" role="status">{said}</p> : null}
       {open ? (
         <Picker kind={open} shelf={data[open]} onClose={() => setOpen(null)}

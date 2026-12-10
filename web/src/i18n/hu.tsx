@@ -744,6 +744,7 @@ export const hu: Messages = {
 
   photo: {
     onCvs: "Fénykép az önéletrajzaidon",
+    offer: "Fénykép az önéletrajzaidon, ha szeretnéd",
     why: "Magyarországon és Németországban sok munkaadó fényképes önéletrajzot vár.",
     choose: "Fénykép kiválasztása",
     change: "Fénykép cseréje",

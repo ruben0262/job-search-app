@@ -14,6 +14,30 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-10 — The photo over the looks and on onboarding's CV screen
+
+The owner, of the photo built that day: "lets add the photo above the cv and cover letter and make it appear, and
+only use the turn on button for usage ... lets also include it in the onboarding, not as something you need to tick
+but as something that clearly appears for users as well".
+
+- **My documents:** the photo is the first thing in "How your CVs and cover letters look", above the two looks. It
+  is in sight whether the switch is on or not, as the photo in the shape of its box on the page, or a head and
+  shoulders where there is none, with the buttons that pick and remove it. Picking one changes nothing on the
+  server; the switch alone decides whether CVs carry it. Before, the photo and its buttons showed only once the
+  switch was on.
+- **Onboarding:** the same photo under the CV upload on the first screen, with no switch and nothing that must be
+  done to go on. A photo added there turns the switch on (`PUT /templates/photo`, as the switch does); one taken
+  away there turns it off. That screen has no switch, so adding the photo is the only way to say it is wanted.
+  It is the one place where picking a photo turns the switch.
+- One part draws both (`Photo` in `photo.tsx`), with what sits beside it: the switch in My documents, a line
+  saying it is optional in onboarding (`photo.offer`, new in English and Hungarian).
+
+Tests: the photo test picks a photo with the switch off, and checks it shows and leaves `cv_photo` off until the
+switch is turned. The sign-up walk adds a photo on the CV screen and takes it away, checking `cv_photo` on, then
+off. Both failed on 6a42be0 (no photo to pick with the switch off, none in onboarding).
+
+---
+
 ## 2026-12-10 — A country's regions on the map, between it and a town
 
 The owner, of ROADMAP 70's three ways: "do the county step in the list". The map goes World › Europe › Hungary ›

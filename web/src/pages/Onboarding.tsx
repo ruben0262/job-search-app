@@ -1,4 +1,5 @@
 /** Two screens: your CV, then "Is this right?", the search read from it, to check (2026-12-04; there were four).
+ * Under the CV, their photo for CVs, in sight but never asked for (owner, 2026-12-10; `photo.tsx`).
  * Which one is the server's answer (`/dashboard`), held back only so a person stays on the CV's screen until they
  * press Next. The rest is asked for where it is used: About you by the bell and the menu's dot, a cover letter by
  * the first "Make my cover letter", alerts at the top of the jobs (`AlertsOffer`). */
@@ -7,6 +8,9 @@ import { useState } from "react";
 import { welcome } from "../alerts";
 import { api, type Schema } from "../api";
 import { t } from "../i18n";
+import { keep } from "../kept";
+import { PhotoOffer } from "../photo";
+import { TEMPLATES } from "../templates";
 import { ThemeToggle } from "../theme";
 import { Brand } from "../wheel";
 import { Files, useDocuments } from "./DocumentsPage";
@@ -56,6 +60,9 @@ export function Onboarding({ state, onChanged }: {
             <h1>{t.setup.upload}</h1>
             <p className="lede">{t.setup.uploadLede}</p>
             <Files list={list} only="cv" onChanged={changed} />
+            <PhotoOffer onTurned={async (on) => {
+              keep(TEMPLATES, await api.put<Schema<"Templates">>("/templates/photo", { on }));
+            }} />
             <button type="button" className="main" disabled={!hasCv} onClick={() => setViewing("review")}>
               {t.setup.next}
             </button>

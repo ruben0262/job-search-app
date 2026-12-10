@@ -572,6 +572,8 @@ export const en = {
   // not store the image which means they need to have the image on the device they are using the app from").
   photo: {
     onCvs: "Put my photo on my CVs",
+    // Onboarding's, under the CV, where there is no switch: a photo added is on their CVs.
+    offer: "A photo on your CVs, if you want one",
     why: "Employers in some countries, like Hungary and Germany, expect a photo on a CV.",
     choose: "Choose a photo",
     change: "Change photo",

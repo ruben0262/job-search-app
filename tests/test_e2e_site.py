@@ -126,6 +126,7 @@ def test_a_new_person_goes_from_sign_up_to_their_jobs(site, capsys):
         # A phone first: the site is built for one.
         page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
         _sign_up(page, base, email, capsys)
+        _a_photo_while_setting_up(page, email)
         _onboard(page)
 
         # Their jobs: the two that match, each saying why, and not the one that does not.
@@ -1917,6 +1918,23 @@ def _left_with_a_change_nobody_kept(page, kept) -> None:
     assert kept()["html"] == saved["html"], "given up, nothing was changed"
 
 
+def _photo() -> list[dict]:
+    """A picture to pick as their photo: shapes, not a face, a blue ground and a light oval where a head
+    would be."""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    shapes = Image.new("RGB", (900, 1200), (40, 90, 200))
+    ImageDraw.Draw(shapes).ellipse((250, 200, 650, 700), fill=(240, 200, 170))
+    picked = io.BytesIO()
+    shapes.save(picked, "JPEG", quality=90)
+    return [{"name": "me.jpg", "mimeType": "image/jpeg", "buffer": picked.getvalue()}]
+
+
+_A_PHOTO = _photo()
+
+
 def test_their_photo_stays_on_their_device_and_goes_into_the_cv_they_download(site, capsys):
     """Owner, 2026-12-10: a photo on a CV for the countries that expect one, and "we do not want to store
     personal data, and we avoid it if possible at all times". Switched on and picked in My documents, the
@@ -1924,30 +1942,27 @@ def test_their_photo_stays_on_their_device_and_goes_into_the_cv_they_download(si
     the ones printed; no request ever carries it to the server, and signing out takes it off the device."""
     import io
 
-    from PIL import Image, ImageDraw
     from pypdf import PdfReader
 
     from libs.db import database
 
     base, email, ids = site
-    # Shapes, not a face: a blue ground, a light oval where a head would be.
-    shapes = Image.new("RGB", (900, 1200), (40, 90, 200))
-    ImageDraw.Draw(shapes).ellipse((250, 200, 650, 700), fill=(240, 200, 170))
-    picked = io.BytesIO()
-    shapes.save(picked, "JPEG", quality=90)
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)
         sent: list[bytes] = []
         page.on("request", lambda request: sent.append(request.post_data_buffer or b""))
         page.goto(f"{base}/#/documents")
+        # In sight with the switch off, and picked, their CVs are as they were: the switch alone puts it on
+        # them (owner, 2026-12-10: "make it appear, and only use the turn on button for usage").
         switch = page.locator(".photo-pick").get_by_role("switch")
+        expect(switch).not_to_be_checked()
+        page.locator(".photo-pick input[type=file]").set_input_files(files=_A_PHOTO)
+        expect(page.locator(".photo-frame img")).to_be_visible()
+        db = database()
+        assert not db.users.find_one({"email": email}).get("cv_photo"), "a photo picked is not the switch"
         switch.click()
         expect(switch).to_be_checked()
-        page.locator(".photo-pick input[type=file]").set_input_files(
-            files=[{"name": "me.jpg", "mimeType": "image/jpeg", "buffer": picked.getvalue()}])
-        expect(page.locator(".photo-frame img")).to_be_visible()
 
-        db = database()
         user = db.users.find_one({"email": email})
         assert user["cv_photo"] is True, "the switch is kept"
         made = _a_made_cv(db, user["_id"], ids[TITLES[0]], photo=True)
@@ -3395,6 +3410,24 @@ def _upload(page) -> None:
     expect(page.get_by_text("cv.txt")).to_be_visible()
     page.get_by_role("button", name="Next").click()
     expect(page.get_by_role("button", name="Show me my jobs")).to_be_visible()
+
+
+def _a_photo_while_setting_up(page, email: str) -> None:
+    """Under the CV, their photo for CVs, with no switch to find (owner, 2026-12-10: "not as something you
+    need to tick but as something that clearly appears"): added, it is on their CVs; taken away, off them."""
+    from libs.db import database
+
+    users = database().users
+    photo = page.locator(".photo-pick")
+    expect(photo.get_by_role("switch")).to_have_count(0)
+    with page.expect_response(lambda answer: answer.url.endswith("/templates/photo")):
+        photo.locator("input[type=file]").set_input_files(files=_A_PHOTO)
+    expect(photo.locator(".photo-frame img")).to_be_visible()
+    assert users.find_one({"email": email})["cv_photo"] is True
+    with page.expect_response(lambda answer: answer.url.endswith("/templates/photo")):
+        photo.get_by_role("button", name="Remove photo").click()
+    expect(photo.locator(".photo-frame img")).to_have_count(0)
+    assert users.find_one({"email": email})["cv_photo"] is False
 
 
 def _onboard(page) -> None:

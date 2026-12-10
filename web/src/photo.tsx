@@ -11,7 +11,7 @@
  * dots an inch at 21 by 28 mm), as a JPEG drawn again from its pixels, which leaves behind whatever else the camera
  * wrote in the file, such as where it was taken. It is forgotten on sign-out with everything else the site keeps.
  */
-import { type MouseEvent, useState, useSyncExternalStore } from "react";
+import { type MouseEvent, type ReactNode, useState, useSyncExternalStore } from "react";
 
 import { ApiError, file } from "./api";
 import { t } from "./i18n";
@@ -173,10 +173,10 @@ export function withPhotoOnClick(event: MouseEvent<HTMLAnchorElement>): void {
 }
 
 /** A button that picks a picture from the phone or the computer as the photo. */
-export function PhotoButton({ label, onPicked }: { label: string; onPicked?: () => void }) {
+export function PhotoButton({ label, onPicked }: { label: string; onPicked?: () => Promise<void> }) {
   const pick = useAction(async (picked: File) => {
     await keepPhoto(picked);
-    onPicked?.();
+    await onPicked?.();
   });
   return (
     <>
@@ -194,33 +194,76 @@ export function PhotoButton({ label, onPicked }: { label: string; onPicked?: () 
   );
 }
 
-/** Beside the looks: whether CVs carry a photo, the photo on this device, and that it stays on this device. */
-export function PhotoPick({ on, onTurned }: { on: boolean; onTurned: (on: boolean) => Promise<void> }) {
+/** The photo on this device in the shape of its box on the page, or a head and shoulders where there is none, with
+ * the buttons that pick and remove it and where it is kept: in sight whether or not their CVs carry it (owner,
+ * 2026-12-10: "make it appear, and only use the turn on button for usage"). What sits beside it says what it is
+ * for; `onPicked` and `onRemoved` are what else a pick or a removal does. */
+function Photo({ children, onPicked, onRemoved }: {
+  children: ReactNode;
+  onPicked?: () => Promise<void>;
+  onRemoved?: () => Promise<void>;
+}) {
   const photo = usePhoto();
+  const remove = useAction(async () => {
+    forgetPhoto();
+    await onRemoved?.();
+  });
+  return (
+    <div className="photo-pick">
+      <div className="photo-row">
+        <span className="photo-frame">
+          {photo ? <img src={photo} alt={t.photo.yours} /> : (
+            <svg viewBox="0 0 30 40" aria-hidden="true">
+              <circle cx="15" cy="15" r="6" />
+              <path d="M4 38c0-7 5-12 11-12s11 5 11 12" />
+            </svg>
+          )}
+        </span>
+        <div className="photo-about">
+          {children}
+          <div className="photo-acts">
+            <PhotoButton label={photo ? t.photo.change : t.photo.choose} onPicked={onPicked} />
+            {photo ? (
+              <button type="button" className="secondary" disabled={remove.busy} onClick={() => void remove.run()}>
+                {t.photo.remove}
+              </button>
+            ) : null}
+          </div>
+          <Error>{remove.error}</Error>
+        </div>
+      </div>
+      <p className="small muted">{t.photo.onlyHere}</p>
+    </div>
+  );
+}
+
+/** Above the looks: the photo, and the switch that alone decides whether CVs carry it. */
+export function PhotoPick({ on, onTurned }: { on: boolean; onTurned: (on: boolean) => Promise<void> }) {
   const [said, setSaid] = useState<string | null>(null);
   const turn = useAction(async (next: boolean) => {
     await onTurned(next);
     setSaid(next ? t.photo.fromNow : null);
   });
   return (
-    <div className="photo-pick">
+    <Photo>
       <label className="pick">
         <input type="checkbox" role="switch" checked={on} disabled={turn.busy} onChange={() => void turn.run(!on)} />
         <span>{t.photo.onCvs}</span>
       </label>
       <p className="small muted">{t.photo.why}</p>
-      {on ? (
-        <div className="photo-row">
-          <span className="photo-frame">{photo ? <img src={photo} alt={t.photo.yours} /> : null}</span>
-          <div className="photo-acts">
-            <PhotoButton label={photo ? t.photo.change : t.photo.choose} />
-            {photo ? <button type="button" className="secondary" onClick={forgetPhoto}>{t.photo.remove}</button> : null}
-          </div>
-        </div>
-      ) : null}
-      {on ? <p className="small muted">{t.photo.onlyHere}</p> : null}
       {said ? <p className="small" role="status">{said}</p> : null}
       <Error>{turn.error}</Error>
-    </div>
+    </Photo>
+  );
+}
+
+/** Onboarding's, under their CV: the same photo with no switch to find (owner, 2026-12-10: "not as something you
+ * need to tick but as something that clearly appears"). Added, it is on their CVs; taken away, it is off them. */
+export function PhotoOffer({ onTurned }: { onTurned: (on: boolean) => Promise<void> }) {
+  return (
+    <Photo onPicked={() => onTurned(true)} onRemoved={() => onTurned(false)}>
+      <strong>{t.photo.offer}</strong>
+      <p className="small muted">{t.photo.why}</p>
+    </Photo>
   );
 }

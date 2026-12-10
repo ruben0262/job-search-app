@@ -4320,7 +4320,10 @@ work, or opening and closing sessions faster, would help):
       város" (made shorter to fit a phone, as the English "Job title or town" was), its list "Városok" and a
       town's "12 állás". Then the map's regions: "Régió választása" and "Város választása" beside the list, and
       Hungary's counties as "Hajdú-Bihar vármegye" (GeoNames' Hungarian names, each made "vármegye", as they are
-      called since 2023).
+      called since 2023). Then the photo on CVs (`photo` in `hu.tsx`), never put on this list when it was written:
+      "Fénykép az önéletrajzaidon" for the switch, "Fénykép az önéletrajzaidon, ha szeretnéd" over it on
+      onboarding's CV screen, "Fénykép kiválasztása", "Fénykép cseréje", "Fénykép törlése", and the line that it
+      stays on the device ("Soha nem tároljuk a fényképedet. Csak ezen a telefonon vagy gépen marad…").
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
@@ -4457,9 +4460,11 @@ work, or opening and closing sessions faster, would help):
 
 69. **A photo on a CV, which the platform never has** (owner, 2026-12-10: Hungary and others expect one; "we do not
     want to store personal data, and we avoid it if possible at all times"). **Built** (CHANGELOG 2026-12-10): a
-    switch beside the looks (`User.cv_photo`, the only thing kept), a box beside the name of every CV made with it on,
-    and the photo kept in the person's browser and put into the PDF as it downloads (`web/src/photo.tsx`), with the
-    note that it stays on that phone or computer. **The owner's calls:**
+    switch (`User.cv_photo`, the only thing kept), a box beside the name of every CV made with it on, and the photo
+    kept in the person's browser and put into the PDF as it downloads (`web/src/photo.tsx`), with the note that it
+    stays on that phone or computer. The photo is shown above the looks whether the switch is on or not, and the
+    switch alone puts it on CVs; on onboarding's CV screen it is there too, with no switch, and a photo added there
+    is on (owner, the same day). **The owner's calls:**
     - **`LEGAL_VERSION`** was not moved for the Privacy Policy's new "Your photo" line (added on the owner's yes)
       or the Cookie Policy's `cv-photo` row. Whether either moves it, and so the 30 days' email, is the owner's.
     - **Halcyon with a photo.** Over 110 CVs of the live wordings, the box took 10 of 880 onto a second page (8 of
