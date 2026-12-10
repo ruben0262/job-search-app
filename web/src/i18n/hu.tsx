@@ -1248,7 +1248,7 @@ export const hu: Messages = {
     hero: ["Vegyenek észre", "elsőként"],
     tagline: "Az álláskeresés, ami magától megy.",
     heroSub: <>Minden állásra egyre többen jelentkeznek és a válogatás már az első héten elkezdődik. A Mahoragával{" "}
-      <strong>korán</strong> ott leszel, <strong>az állásra szabott önéletrajzzal.</strong></>,
+      <strong>korábban</strong> ott leszel, <strong>egy állásra szabott önéletrajzzal.</strong></>,
     howItWorks: "Így működik",
     sources: ["Egyenesen a forrásból", "Amint megjelenik egy állás"],
     sourcesLede: (names: string[]) => <>A cégek először {names.length
@@ -1258,15 +1258,15 @@ export const hu: Messages = {
     what: ["Minden állásoldal", "Egy listában"],
     whatLede: "Mindet átnézzük helyetted és csak a hozzád illő állásokat tartjuk meg. Nem kell többé egyenként "
       + "végigjárnod az oldalakat.",
-    how: ["Jelentkezel", "A többit mi intézzük"],
+    how: ["Jelentkezz", "A többit mi intézzük"],
     howLede: "Órákig tartó keresés, átírás és nyilvántartás, amit megcsinálunk helyetted.",
     perks: [
-      ["Új állások percek alatt, nem napok", <>Az állások abban a percben itt vannak, ahogy felkerülnek az
+      ["Új állások nem napok, hanem percek alatt", <>Az állások abban a percben itt vannak, ahogy felkerülnek az
         oldalakra. Jelentkezz a többiek előtt.</>],
       ["Azonnali értesítés a telefonodon", <>Nem kell többé frissítgetned az állásoldalakat. Azonnal fogsz tudni
         minden új hirdetésről, kövess akár céget, várost vagy munkakört, vagy ezek kombinációit.</>],
       ["Illeszkedési pontszám minden álláson", <>Minden állás kap egy pontszámot 10-ből aszerint, mennyire illik
-        hozzád. Szűrj pontszámra, országra, távmunkára vagy állásoldalra egy kattintással.</>],
+        hozzád. Szűrj pontszámra, városra, távmunkára vagy állásoldalra egy kattintással.</>],
       ["Mentsd el későbbre", <>Még nem jelentkeznél? Kattints a könyvjelzőre és az állás minden részletével
         megvár, amíg jelentkezel vagy amíg le nem jár.</>],
       ["Minden álláshoz külön önéletrajz másodpercek alatt", <>Az alkalmazás egy kattintással elkészíti az
@@ -1285,7 +1285,7 @@ export const hu: Messages = {
     onPhone: "Új állások a telefonodon",
     onPhoneLede: "Szólunk, amint megjelenik egy neked való állás, és a link egyenesen az önéletrajzodhoz visz.",
     versus: ["Kérdezd a ChatGPT-t", "Bújd az állásoldalakat", "Vagy légy az első"],
-    versusLede: <>Jelentkezz elsőként, az állásra szabott önéletrajzzal.{" "}
+    versusLede: <>Jelentkezz elsőként, egy állásra szabott önéletrajzzal.{" "}
       <strong>Így jutsz el az interjúig.</strong></>,
     rivals: ["ChatGPT vagy Claude", "Állásoldalak"],
     tasks: [
@@ -1353,7 +1353,7 @@ export const hu: Messages = {
       list: [["Ápoló", "ápoló"], ["Idősotthoni ápoló", "ápoló · gondozás"], ["Gondozási koordinátor", "gondozás"]],
       yourWords: (why: string) => `A szavaid: ${why}`,
       yours: "Egy lista csak neked",
-      yoursLede: "Elöl a legjobb találatok és mindegyiknél látod, melyik szavad találta meg.",
+      yoursLede: "Elöl a legjobb találatok és mindegyiknél látod, melyik kulcsszavad találta meg.",
     },
     map: {
       title: "Minden új állás, amint megjelenik",
