@@ -4527,8 +4527,56 @@
         "title": "MapJobs",
         "type": "object"
       },
+      "MapRegion": {
+        "description": "A region of a country (`worldmap.Region`: a county of Hungary, a state of Germany), named in the\nlanguage the page is read in, the box round its towns on the map, [west, north, east, south], and its\ntowns with jobs as last counted (`towns_in`), busiest first.",
+        "properties": {
+          "box": {
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Box",
+            "type": "array"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "towns": {
+            "items": {
+              "$ref": "#/components/schemas/MapTown"
+            },
+            "title": "Towns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "box",
+          "towns"
+        ],
+        "title": "MapRegion",
+        "type": "object"
+      },
       "MapTown": {
-        "description": "A town offered by name, where it is on the map, and how many jobs the map shows in it.",
+        "description": "A town offered by name, where it is on the map, how many jobs the map shows in it, and the region it is\nin (`MapRegion`), if any.",
         "properties": {
           "country": {
             "title": "Country",
@@ -4537,6 +4585,17 @@
           "jobs": {
             "title": "Jobs",
             "type": "integer"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
           },
           "town": {
             "title": "Town",
@@ -4556,7 +4615,8 @@
           "town",
           "x",
           "y",
-          "jobs"
+          "jobs",
+          "region"
         ],
         "title": "MapTown",
         "type": "object"
@@ -12923,7 +12983,7 @@
     },
     "/map/jobs": {
       "get": {
-        "description": "The newest jobs of a country, a town in one (`towns`) or a continent, narrowed as the map is\n(`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's\nthe newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,\nwhich leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has\nthe same buttons.",
+        "description": "The newest jobs of a country, a region of one (`regions`), a town in one (`towns`) or a continent,\nnarrowed as the map is\n(`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's\nthe newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,\nwhich leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has\nthe same buttons.",
         "operationId": "map_jobs_map_jobs_get",
         "parameters": [
           {
@@ -12966,6 +13026,23 @@
                 }
               ],
               "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
             }
           },
           {
@@ -13251,6 +13328,54 @@
           }
         },
         "summary": "Pings",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/map/regions": {
+      "get": {
+        "description": "A country's regions, the map's step between it and a town (owner, 2026-12-10: \"do the county step in\nthe list\"): every one with a town GeoNames lists, each with its towns that have jobs. No outlines: the\nmap is fitted to its towns (ROADMAP 70).",
+        "operationId": "regions_map_regions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Z]{2}$",
+              "title": "Country",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MapRegion"
+                  },
+                  "title": "Response Regions Map Regions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Regions",
         "tags": [
           "map"
         ]

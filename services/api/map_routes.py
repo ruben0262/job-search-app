@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from pymongo.database import Database
 
-from libs import fit
+from libs import fit, languages
 from libs.corpus import worldmap
 from libs.corpus.boards import apply_on, board_name
 from libs.corpus.freshness import platform_windows
@@ -78,12 +78,24 @@ class Pings(BaseModel):
 
 
 class MapTown(BaseModel):
-    """A town offered by name, where it is on the map, and how many jobs the map shows in it."""
+    """A town offered by name, where it is on the map, how many jobs the map shows in it, and the region it is
+    in (`MapRegion`), if any."""
     country: str
     town: str
     x: float
     y: float
     jobs: int
+    region: str | None
+
+
+class MapRegion(BaseModel):
+    """A region of a country (`worldmap.Region`: a county of Hungary, a state of Germany), named in the
+    language the page is read in, the box round its towns on the map, [west, north, east, south], and its
+    towns with jobs as last counted (`towns_in`), busiest first."""
+    code: str
+    name: str
+    box: tuple[float, float, float, float]
+    towns: list[MapTown]
 
 
 class MapJob(BaseModel):
@@ -258,19 +270,38 @@ def towns(q: str = Query(min_length=2, max_length=60), db: Database = Depends(ge
     for place in sorted(found, key=order):
         if (point := worldmap.where(*place)) is not None:
             offered.append(MapTown(country=place[0], town=place[1], x=point[0], y=point[1],
-                                   jobs=jobs.get(place, 0)))
+                                   jobs=jobs.get(place, 0), region=worldmap.region_of(*place)))
         if len(offered) == TOWNS_OFFERED:
             break
     return offered
+
+
+@router.get("/map/regions", response_model=list[MapRegion])
+def regions(request: Request, country: str = Query(pattern=r"^[A-Z]{2}$"), db: Database = Depends(get_db),
+            _: _uuid.UUID = Depends(current_user)) -> list[MapRegion]:
+    """A country's regions, the map's step between it and a town (owner, 2026-12-10: "do the county step in
+    the list"): every one with a town GeoNames lists, each with its towns that have jobs. No outlines: the
+    map is fitted to its towns (ROADMAP 70)."""
+    language = languages.LANGUAGES.index(languages.of(request.headers.get("accept-language")))
+    held = worldmap.regions(country)
+    towns: dict[str, list[MapTown]] = {code: [] for code in held}
+    for town, jobs in towns_in(db, [country]).get(country, []):
+        region = worldmap.region_of(country, town)
+        if region in towns and (point := worldmap.where(country, town)) is not None:
+            towns[region].append(MapTown(country=country, town=town, x=point[0], y=point[1], jobs=jobs,
+                                         region=region))
+    return [MapRegion(code=code, name=(region.names[language:] or region.names)[0], box=region.box,
+                      towns=towns[code]) for code, region in held.items()]
 
 
 @router.get("/map/jobs", response_model=MapJobs)
 def map_jobs(narrow: list[dict] = Depends(narrowed), *,
              continent: Literal[tuple(CONTINENTS)] | None = None,
              country: str | None = Query(None, pattern=r"^[A-Z]{2}$"),
-             town: str | None = Query(None, max_length=100),
+             region: str | None = Query(None, max_length=10), town: str | None = Query(None, max_length=100),
              db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(current_user)) -> MapJobs:
-    """The newest jobs of a country, a town in one (`towns`) or a continent, narrowed as the map is
+    """The newest jobs of a country, a region of one (`regions`), a town in one (`towns`) or a continent,
+    narrowed as the map is
     (`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's
     the newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,
     which leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has
@@ -283,6 +314,9 @@ def map_jobs(narrow: list[dict] = Depends(narrowed), *,
         shown.append({"country": country or {"$in": countries_in([continent])}})
     if country and town:
         shown.append({"city": town})
+    elif country and region:
+        held = worldmap.regions(country).get(region)
+        shown.append({"city": {"$in": sorted(held.towns) if held else []}})
     waiting = 0
     if (behind := jobs_as_of(db, get(db, User, user_id))) is not None:
         waiting = db[CorpusJob.COLLECTION].count_documents(

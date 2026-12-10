@@ -14,6 +14,34 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-10 — A country's regions on the map, between it and a town
+
+The owner, of ROADMAP 70's three ways: "do the county step in the list". The map goes World › Europe › Hungary ›
+Hajdú-Bihar › Debrecen, with no outline of a region drawn or sent: the map is fitted to the region's towns.
+
+- **A region is GeoNames' first division of a country** (its `admin1` code: Hungary's 19 counties and Budapest,
+  Germany's 16 states, France's 13 regions, the UK's four nations), read from the file the towns already come from
+  (`scripts/build_places.py`): each town's region a fifth column of `towns.tsv.gz` (1.54 MB to 1.69 MB, never sent
+  to a browser), and `regions.tsv` naming the 3,779 that have a town, in each language the site is read in. A
+  European region's names are GeoNames' own in that language, short first ("Bajorország" for Bavaria), from its
+  per-country files, read at the build only; elsewhere its one name. Hungary's own are named alike from their
+  Hungarian names ("Békés vármegye", "Békés County"), where GeoNames mixed "megye", "vármegye" and none, English
+  with Hungarian ("Bekes County" beside "Baranya"), and Csongrád by its name before 2020. 33 towns under a region
+  code GeoNames has since retired (Újszeged among them) are in none.
+- **The newer GeoNames came with it**: 100 of 189,042 place lines and 135 town lines changed, the towns' mostly a
+  point moved by 0.01°.
+- **The list beside the map** offers a country's regions where it offered its continent's countries ("Pick a
+  region", each with its jobs, the most first), then a region's towns ("Pick a town"); the crumbs say the region,
+  and a town found by its name is in its region too, so the sea goes back out to it. A region's count and its
+  towns' are added from the map's own lights, so they follow its search and filters as a country's do.
+- **`/map/regions?country=`**, a country's regions with the box round their towns and those with jobs as last
+  counted, and **`/map/jobs?region=`**, a region's jobs: every town of it in the file, so a job counted since is
+  listed. Measured on the dev copy, warm, five runs' median: Hajdú-Bihar's list 86 ms (Hungary's 396 ms), Bavaria's
+  60 ms; `/map/regions` 5 ms for Hungary (12 KB) and 13 ms for Germany (83 KB, its 1,019 towns with jobs).
+- Tests: a country's regions, each with its own towns and jobs, in the page's language, and a region's list
+  (`test_map.py`); every region a town is in named in every language; the map walked from France to its region
+  and then a town (`test_e2e_site.py`). The first two fail on the commit before, the old nine pass there.
+
 ## 2026-12-10 — Pages a phone reads at a glance, keywords the server keeps, and towns on the map
 
 The owner: My search "is really difficult to digest ... the same sized text on mobile and on desktop ... hard to

@@ -4698,6 +4698,19 @@ def _finds_a_town(page) -> None:
     expect(page.get_by_role("region", name="Paris").locator(".map-job strong")).to_have_text(["Welder"])
     expect(search).to_have_value("")
 
+    # And by the step between a country and a town, its region (owner, 2026-12-10: "do the county step in the
+    # list"), each listing its own jobs.
+    from libs.corpus import worldmap
+
+    code = worldmap.region_of("FR", "Paris")
+    crumbs = page.get_by_role("navigation", name="Where on the map")
+    crumbs.get_by_role("button", name=re.compile(r"^\W*France$")).click()
+    page.get_by_label("Pick a region").select_option(code)
+    region = page.get_by_role("region", name=worldmap.regions("FR")[code].names[0])
+    expect(region.locator(".map-job strong")).to_have_text(["Welder"])
+    page.get_by_label("Pick a town").select_option("Paris")
+    expect(page.get_by_role("region", name="Paris").locator(".map-job strong")).to_have_text(["Welder"])
+
 
 def test_the_token_in_an_emailed_link_is_never_part_of_a_request(site, capsys):
     """The link in a confirmation email is `/verify#token=…`: what follows the `#` stays in the browser, so

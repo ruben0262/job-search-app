@@ -14,8 +14,16 @@ town in the US), and one that does is in the first in its country (`libs.corpus.
 three letters are left out.
 
 `towns.tsv.gz` is where each of those towns lies, for the world map (`libs.corpus.worldmap.where`): a line
-`country<TAB>town<TAB>lat<TAB>lon` in byte order, under the name `places.tsv.gz` gives the town, and of the
-towns of one name in a country the largest, as a posting gives only the name. Written here, from the same read
+`country<TAB>town<TAB>lat<TAB>lon<TAB>region` in byte order, under the name `places.tsv.gz` gives the town,
+and of the towns of one name in a country the largest, as a posting gives only the name. `region` is GeoNames'
+first division of the country the town is in (its `admin1` code: a county of Hungary, a state of Germany, a
+region of France), empty where GeoNames gives none, and `regions.tsv` names each in every language the site is
+read in (`country<TAB>region<TAB>name<TAB>name…`, in the order of `libs.languages.LANGUAGES`): the map's step
+between a country and a town (owner, 2026-12-10: "do the county step in the list"). A European region's names
+are GeoNames' own in each language, the short one first ("Hajdú-Bihar", "Bajorország"), and elsewhere its one
+name, which is GeoNames' English. Hungary's counties, the site's first readers' own, are named alike in each
+language from their Hungarian names ("Békés vármegye", "Békés County"), where GeoNames mixes "megye",
+"vármegye" and none, and English with Hungarian ("Bekes County", "Baranya"). Written here, from the same read
 of the same file, so a town a posting is given is a town the map can place (`tests/test_map.py`); built apart
 until 2026-12-05, from a later download, they could disagree.
 
@@ -42,7 +50,8 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from libs.corpus.geo import CITIES, COUNTRIES_FILE, PLACES_FILE, _fold
-from libs.corpus.worldmap import TOWNS_FILE
+from libs.corpus.worldmap import REGIONS_FILE, TOWNS_FILE
+from libs.languages import LANGUAGES
 
 SOURCE = "https://download.geonames.org/export/dump/"
 TOWNS = "cities1000"
@@ -53,12 +62,61 @@ OTHER_NAMES_ANYWHERE = 1_000_000
 EUROPE_TOO = {"AM", "AZ", "CY", "GE", "TR"}
 # Retired codes GeoNames still lists: Serbia and Montenegro, the Netherlands Antilles.
 RETIRED = {"CS", "AN"}
+# Hungary's capital, which is a county of none; and a county by the name it has had since 2020.
+BUDAPEST, RENAMED_HU = "05", {"06": "Csongrád-Csanád"}
 
 
 def _latin(name: str) -> bool:
     """Written in the Latin alphabet, as a European board writes it, and not a code like "WAW"."""
     return not name.isupper() and all(
         char.isascii() or "LATIN" in unicodedata.name(char, "") for char in name if char.isalpha())
+
+
+def _names(fetch, countries: set[str], wanted: set[str]) -> dict[tuple[str, str], str]:
+    """The regions' names in the site's languages, from these countries' GeoNames alternate names: by region
+    and language, the short name first, then the one GeoNames prefers, then the first; never one it marks
+    colloquial, historic or ended."""
+    found: dict[tuple[str, str], tuple[tuple[bool, bool, int], str]] = {}
+    for code in sorted(countries):
+        with zipfile.ZipFile(io.BytesIO(fetch(f"alternatenames/{code}.zip"))) as archive:
+            for order, line in enumerate(archive.read(f"{code}.txt").decode().splitlines()):
+                row = line.split("\t")
+                if (row[1] in wanted and row[2] in LANGUAGES and row[3] and not any(row[6:8])
+                        and not (len(row) > 9 and row[9])):
+                    rank = (row[5] != "1", row[4] != "1", order)
+                    if (row[1], row[2]) not in found or rank < found[(row[1], row[2])][0]:
+                        found[(row[1], row[2])] = (rank, row[3])
+    return {key: name for key, (_, name) in found.items()}
+
+
+def _called(names: dict[str, str | None], default: str, country: str, region: str, language: str) -> str:
+    """A region's name in a language, GeoNames' own where it gives none. A county of Hungary is a "vármegye"
+    in Hungarian, as it is called since 1 January 2023, and a "County" in English, of its Hungarian name."""
+    name = names.get(language) or default
+    if country != "HU" or region == BUDAPEST:
+        return name
+    base = RENAMED_HU.get(region) or (names.get("hu") or default).removesuffix(" vármegye").removesuffix(
+        " megye").removesuffix(" County")
+    return {"hu": f"{base} vármegye", "en": f"{base} County"}.get(language, name)
+
+
+def _write_regions(fetch, used: set[tuple[str, str]], continent: dict[str, str]) -> tuple[set, int]:
+    """`regions.tsv`: the regions the towns are in, each named in every language the site is read in. Those
+    named, and how many names GeoNames gave in a language."""
+    regions = []
+    for row in (line.split("\t") for line in fetch("admin1CodesASCII.txt").decode().splitlines() if line):
+        code, region = row[0].split(".", 1)
+        if (code, region) in used:
+            regions.append((code, region, row[1], row[3]))
+    names = _names(fetch, {code for code, *_ in regions if continent[code] == "EU"},
+                   {geonameid for *_, geonameid in regions})
+    lines = []
+    for code, region, name, geonameid in sorted(regions):
+        own = {language: names.get((geonameid, language)) for language in LANGUAGES}
+        called = (_called(own, name, code, region, language) for language in LANGUAGES)
+        lines.append("\t".join([code, region, *called]) + "\n")
+    REGIONS_FILE.write_text("".join(lines), encoding="utf-8")
+    return {(code, region) for code, region, *_ in regions}, len(names)
 
 
 def main() -> None:
@@ -70,8 +128,8 @@ def main() -> None:
     continent = {row[0]: "EU" if row[0] in EUROPE_TOO else row[8] for row in countries}
     # Each name's places, and how good a reading each is: (in Europe, people, its own name).
     found: dict[str, dict[tuple[str, str], tuple[bool, int, bool]]] = {}
-    # Where each town lies, the largest of its name in its country: (people, latitude, longitude).
-    points: dict[tuple[str, str], tuple[int, float, float]] = {}
+    # Where each town lies, the largest of its name in its country: (people, latitude, longitude, region).
+    points: dict[tuple[str, str], tuple[int, float, float, str]] = {}
 
     def offer(name: str, code: str, town: str, rank: tuple[bool, int, bool]) -> None:
         key = _fold(name)
@@ -89,7 +147,8 @@ def main() -> None:
                 continue
             european = continent[code] == "EU"
             if points.get((code, row[1]), (-1,))[0] < people:
-                points[(code, row[1])] = (people, float(row[4]), float(row[5]))
+                region = "" if row[10] == "00" else row[10]  # "00" is GeoNames' "not known".
+                points[(code, row[1])] = (people, float(row[4]), float(row[5]), region)
             other = set()
             if people >= (OTHER_NAMES_EUROPE if european else OTHER_NAMES_ANYWHERE):
                 other = {name for name in row[3].split(",") if name and _latin(name)} - own
@@ -112,14 +171,19 @@ def main() -> None:
         for (code, town), _ in sorted(found[key].items(), key=lambda item: item[1], reverse=True):
             lines.append(f"{key}\t{code}\t{renamed.get((code, town), town)}\n")
     PLACES_FILE.write_bytes(gzip.compress("".join(lines).encode(), compresslevel=9, mtime=0))
-    towns = sorted(f"{code}\t{renamed.get((code, town), town)}\t{lat:.2f}\t{lon:.2f}\n".encode()
-                   for (code, town), (_, lat, lon) in points.items() if "\t" not in town)
+    named, names = _write_regions(fetch, {(code, region) for (code, _), (*_, region) in points.items()},
+                                  continent)
+    # A region GeoNames no longer names (a code retired since) is none.
+    towns = sorted(f"{code}\t{renamed.get((code, town), town)}\t{lat:.2f}\t{lon:.2f}\t"
+                   f"{region if (code, region) in named else ''}\n".encode()
+                   for (code, town), (_, lat, lon, region) in points.items() if "\t" not in town)
     TOWNS_FILE.write_bytes(gzip.compress(b"".join(towns), compresslevel=9, mtime=0))
     COUNTRIES_FILE.write_text("".join(f"{row[0]}\t{continent[row[0]]}\t{row[4]}\n"
                                       for row in sorted(countries)), encoding="utf-8")
     size = PLACES_FILE.stat().st_size
     print(f"{len(found):,} names, {len(lines):,} places, {size:,} bytes -> {PLACES_FILE}")
     print(f"{len(towns):,} towns, {TOWNS_FILE.stat().st_size:,} bytes -> {TOWNS_FILE}")
+    print(f"{len(named):,} regions, {names:,} names in {', '.join(LANGUAGES)} -> {REGIONS_FILE}")
     print(f"{len(countries)} countries -> {COUNTRIES_FILE}")
 
 

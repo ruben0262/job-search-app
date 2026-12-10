@@ -14,6 +14,7 @@ from libs.corpus import worldmap
 from libs.corpus.geo import CITIES, PLACES_FILE
 from libs.db import insert, now
 from libs.db.models import BuiltDocument, CorpusJob, CountedMap, FitScore, User, UserConfig, Word
+from libs.languages import LANGUAGES
 from libs.settings import PLATFORM_TICK_MIN
 from tests.conftest import access_cookie, agreed
 
@@ -196,6 +197,42 @@ def test_the_map_is_narrowed_by_the_filters_a_jobs_page_has_and_offers_what_they
     assert running.get("/map/jobs").json()["match_scores"]
     assert _map(running, min_fit=8)["countries"] == {"DK": 1}
     assert _map(running, min_fit=5)["countries"] == {"DK": 1, "PL": 1}
+
+
+def test_a_country_is_gone_into_by_its_regions_each_listing_its_own_jobs(running, db, jobs):
+    """The step between a country and a town (owner, 2026-12-10: "do the county step in the list"): a
+    country's regions, each named in the language the page is read in, round its towns on the map and with
+    those that have jobs; and a region's list, its jobs alone."""
+    _signed_in(running, db, subscription_status="active")
+    _map(running)
+    bavaria, berlin = worldmap.region_of("DE", "Munich"), worldmap.region_of("DE", "Berlin")
+    english = {each["code"]: each for each in running.get("/map/regions", params={"country": "DE"}).json()}
+    hungarian = {each["code"]: each["name"] for each in running.get(
+        "/map/regions", params={"country": "DE"}, headers={"Accept-Language": "hu"}).json()}
+    assert len(english) == 16 and bavaria != berlin
+    assert [(town["town"], town["jobs"]) for town in english[bavaria]["towns"]] == [("Munich", 1)]
+    assert [(town["town"], town["jobs"]) for town in english[berlin]["towns"]] == [("Berlin", 2)]
+    x0, y0, x1, y1 = english[bavaria]["box"]
+    x, y = worldmap.where("DE", "Munich")
+    assert x0 < x < x1 and y0 < y < y1
+    assert hungarian[bavaria] != english[bavaria]["name"], "named in the language the page is read in"
+
+    listed = running.get("/map/jobs", params={"country": "DE", "region": bavaria}).json()["jobs"]
+    assert [job["title"] for job in listed] == ["Backend Engineer"]
+    assert running.get("/map/jobs", params={"country": "DE", "region": "nowhere"}).json()["jobs"] == []
+    found = running.get("/map/towns", params={"q": "munich"}).json()[0]
+    assert (found["town"], found["region"]) == ("Munich", bavaria), "a town found by name says its region"
+
+
+def test_every_region_a_town_is_in_is_named_in_every_language_the_site_is_read_in():
+    """A town's region (`towns.tsv.gz`) is named in `regions.tsv`, in each language: one with no name is a
+    step of the map with nothing to call it."""
+    lines = gzip.decompress(worldmap.TOWNS_FILE.read_bytes()).decode().splitlines()
+    used = {(row[0], row[4]) for row in (line.split("\t") for line in lines) if row[4]}
+    rows = [line.split("\t") for line in worldmap.REGIONS_FILE.read_text(encoding="utf-8").splitlines()]
+    names = {(row[0], row[1]): row[2:] for row in rows}
+    assert len(used) > 3_000 and not used - names.keys()
+    assert all(len(each) == len(LANGUAGES) and all(each) for each in names.values())
 
 
 def test_every_town_a_posting_can_be_given_has_its_point_on_the_map():

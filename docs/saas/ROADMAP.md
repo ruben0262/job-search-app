@@ -4318,7 +4318,9 @@ work, or opening and closing sessions faster, would help):
       box, "A kulcsszó legalább 2 betűs legyen.", "A kulcsszó legfeljebb 40 betűs lehet. Próbálj rövidebbet." and
       "Elérted a maximumot: 25 kulcsszavad van. Új hozzáadásához vegyél ki egyet."; the map's search box "Állás vagy
       város" (made shorter to fit a phone, as the English "Job title or town" was), its list "Városok" and a
-      town's "12 állás".
+      town's "12 állás". Then the map's regions: "Régió választása" and "Város választása" beside the list, and
+      Hungary's counties as "Hajdú-Bihar vármegye" (GeoNames' Hungarian names, each made "vármegye", as they are
+      called since 2023).
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
@@ -4484,6 +4486,11 @@ work, or opening and closing sessions faster, would help):
     - **No outlines, a county as a step in the list:** World, Europe, Hungary, Hajdú-Bihar, Debrecen, from the
       region GeoNames gives each town (the server's towns file, never sent to a browser), the map fitted to the
       county's towns. Nothing more drawn or sent to the page.
+
+    **The third built** (owner, 2026-12-10: "do the county step in the list"; CHANGELOG 2026-12-10). Outlines stay
+    the owner's call. Open: GeoNames' first division is uneven (the UK's four nations, Slovenia's 212
+    municipalities), and its names outside Hungary are in English where it has no Hungarian ("Thuringia", "State
+    of Berlin" on `/hu`).
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

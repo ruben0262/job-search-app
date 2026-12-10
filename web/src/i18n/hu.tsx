@@ -349,6 +349,8 @@ export const hu: Messages = {
              continent: "Kattints egy országra és megjelennek az állásai.", country: "Kattints a tengerre és visszajutsz." },
     pickContinent: "Kontinens választása",
     pickCountry: "Ország választása",
+    pickRegion: "Régió választása",
+    pickTown: "Város választása",
     whereHint: "Kattints a térképen egy kontinensre, aztán egy országra.",
     scoreHint: "Mennyire illik egy állás az önéletrajzodhoz. Pontszámot csak az Állások oldaladon lévő állások "
       + "kapnak.",

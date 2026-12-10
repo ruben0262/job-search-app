@@ -180,6 +180,9 @@ export const en = {
              country: "Tap the sea to go back out." },
     pickContinent: "Pick a continent",
     pickCountry: "Pick a country",
+    // A country's first division: a county of Hungary, a state of Germany, a region of France.
+    pickRegion: "Pick a region",
+    pickTown: "Pick a town",
     // The map's filters: none on is every job coming in.
     whereHint: "Tap the map to pick a continent, then a country.",
     scoreHint: "How well a job fits your CV. Only jobs on your Jobs list have one.",

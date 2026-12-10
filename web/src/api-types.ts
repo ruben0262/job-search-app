@@ -1784,7 +1784,8 @@ export interface paths {
         };
         /**
          * Map Jobs
-         * @description The newest jobs of a country, a town in one (`towns`) or a continent, narrowed as the map is
+         * @description The newest jobs of a country, a region of one (`regions`), a town in one (`towns`) or a continent,
+         *     narrowed as the map is
          *     (`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's
          *     the newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,
          *     which leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has
@@ -1811,6 +1812,28 @@ export interface paths {
          * @description The jobs read since the last look, the newest `PINGS` of them, oldest first.
          */
         get: operations["pings_map_pings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Regions
+         * @description A country's regions, the map's step between it and a town (owner, 2026-12-10: "do the county step in
+         *     the list"): every one with a town GeoNames lists, each with its towns that have jobs. No outlines: the
+         *     map is fitted to its towns (ROADMAP 70).
+         */
+        get: operations["regions_map_regions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3996,14 +4019,38 @@ export interface components {
             words: string[];
         };
         /**
+         * MapRegion
+         * @description A region of a country (`worldmap.Region`: a county of Hungary, a state of Germany), named in the
+         *     language the page is read in, the box round its towns on the map, [west, north, east, south], and its
+         *     towns with jobs as last counted (`towns_in`), busiest first.
+         */
+        MapRegion: {
+            /** Box */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Towns */
+            towns: components["schemas"]["MapTown"][];
+        };
+        /**
          * MapTown
-         * @description A town offered by name, where it is on the map, and how many jobs the map shows in it.
+         * @description A town offered by name, where it is on the map, how many jobs the map shows in it, and the region it is
+         *     in (`MapRegion`), if any.
          */
         MapTown: {
             /** Country */
             country: string;
             /** Jobs */
             jobs: number;
+            /** Region */
+            region: string | null;
             /** Town */
             town: string;
             /** X */
@@ -8100,6 +8147,7 @@ export interface operations {
             query?: {
                 continent?: ("EU" | "AS" | "AF" | "NA" | "SA" | "OC" | "AN") | null;
                 country?: string | null;
+                region?: string | null;
                 town?: string | null;
                 q?: string | null;
                 remote?: boolean;
@@ -8160,6 +8208,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Pings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    regions_map_regions_get: {
+        parameters: {
+            query: {
+                country: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapRegion"][];
                 };
             };
             /** @description Validation Error */
