@@ -29,7 +29,8 @@ class Alert(Document):
     INDEXES = (IndexModel("user_id", name="by_user"),)
     # Before 2026-12-08: a switch for the Jobs list, typed words looked for anywhere, places by My search's
     # names, job sites and companies by other names. `libs.alerts.reshaped` carried each into what is below.
-    RETIRED = ("search", "keywords", "places", "sources", "companies")
+    # "employment": job type, an alert's own filter for a day before it moved to My search (2026-12-10).
+    RETIRED = ("search", "keywords", "places", "sources", "companies", "employment")
 
     id: int | None = None
     user_id: uuid.UUID

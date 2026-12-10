@@ -27,8 +27,13 @@ Saved, Applied, alerts and the map, their query parameter and the alert's field.
 (CLAUDE.md §1). The map shows every incoming job without My search, as before, so it has no job type; Saved and
 Applied are jobs a person kept themselves.
 
+a5b6fe0 was pushed before this moved, so alerts saved on it keep an `employment` field the alert no longer
+has, and an alert with a field its class does not declare is refused as it is read: every alert of that person
+would have stopped. The field is retired (`Alert.RETIRED`), read past and taken away by the deploy's schema step.
+
 Test, failing on the commit before (the search refused the field): My search's switches decide which kinds
-reach /feed; and a search with none on is refused.
+reach /feed; and a search with none on is refused. An alert saved with a job type of its own still catches
+(TypeError without the retired field).
 
 ## 2026-12-09, late night — Full-time, part-time or a contract: every job read as one, and a "Job type" filter
 

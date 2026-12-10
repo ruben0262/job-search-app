@@ -487,6 +487,21 @@ def test_an_alert_from_before_the_filters_keeps_finding_what_it_found(db):
 
 
 @needs_db
+def test_an_alert_saved_with_a_job_type_of_its_own_still_catches(db):
+    """Job type was an alert's own filter in a5b6fe0, deployed before it moved to My search (2026-12-10): an
+    alert saved then still loads and catches, following My search, until the deploy takes the field away."""
+    from libs.db.models import Alert
+
+    user, word = _person(db)
+    db[Alert.COLLECTION].update_many({"user_id": user.id}, {"$set": {"employment": ["contract"]}})
+    job = _posting(db, word)
+
+    _catch(db)
+
+    assert list(_caught(db, user)) == [job.id]
+
+
+@needs_db
 def test_what_is_read_of_everybody_at_once_leaves_each_persons_profile_in_the_database(db):
     """**A relationship, not a stopwatch.** A person's match profile and their suggestions are most of their
     account, 19 KB of it on the dev copy, and neither the daily email's sweep, ten seconds apart, nor the
