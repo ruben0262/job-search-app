@@ -5272,6 +5272,58 @@ input[type="checkbox"]:disabled {
   cursor: not-allowed;
 }
 
+/* A section's tips (2026-12-10): one quiet line under its hint, opened by a tap, since a phone has no hover. */
+.tips {
+  margin: -0.25rem 0 0.5rem;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.tips > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  list-style: none;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.tips > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tips > summary::after {
+  content: "";
+  width: 0.7rem;
+  height: 0.45rem;
+  background: var(--arrow) center / contain no-repeat;
+  transition: transform 0.25s var(--out);
+}
+
+.tips[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.tips ul {
+  margin: 0 0 0.4rem;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.3rem;
+  max-width: 60ch;
+}
+
+/* What matches the country or language being typed, a tap from being taken (2026-12-10). */
+.choose-matches {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 /* Suggestions are offers, so they are said to be: a titled box apart from the words already chosen. */
 .suggested-box {
   margin: 0.25rem 0 0.9rem;

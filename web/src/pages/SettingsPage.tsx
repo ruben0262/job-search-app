@@ -29,6 +29,7 @@ export function SettingsPage({ onSignedOut }: { onSignedOut: () => void }) {
   return (
     <>
       <h1>{said.title}</h1>
+      <p className="lede">{said.lede}</p>
 
       <Card title={said.ai}>
         <AiAccounts />

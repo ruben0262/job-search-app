@@ -14,6 +14,38 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-10 — Every page says what it is for; My search explains each part with tips; one way of working and one job type always stay on
+
+The owner: "we need to make sure that writing on each page inside the app is meaningful", for "even the most
+difficult or dumb users", on every screen.
+
+- **A line under every title** saying what the page does: Jobs, Saved and Applied (before, only when empty), My
+  documents, Alerts, Settings. My search's says the page decides which jobs you see and saves by itself.
+- **My search, a part at a time.** "Jobs I want" / "Jobs I don't want" are now "Keywords I want" / "Keywords I
+  don't want", each with what it does under it and a **Tips** fold (`ui.Tips`, a `<details>`: a tap opens it, since
+  a phone has no hover). Said as the code does it: green words are looked for in a job's title and description
+  (`libs.corpus.words.terms_of`), red words hide a job by its **title or company** only
+  (`libs.tenant.filters.UserFilters.exclude`), not its description. Countries, languages, how you work and job
+  type each say what they hide.
+- **How you work and job type keep one on.** The last switch on is disabled, here and in setting up (the same
+  form), so "pick how you work" / "pick a job type" could no longer show and are gone. The server already refused
+  an empty list (`test_onboarding`).
+- **Countries and languages: the site's own matches, not the browser's `<datalist>`.** Desktop Chrome drew it as a
+  plain native popup ("looks weird") and an iPhone hardly at all. Up to 8 matches show under the box as tappable
+  chips, the ones starting with what is typed first; Enter or "+ Add" takes the exact name, else the best match.
+- **An empty Jobs page says why and what to do**: a small town may have few jobs, new ones come in all day, and
+  the filters and My search keywords are worth trying again. The button is now "Open My search".
+- **My documents**: titled "My documents" like its menu entry; "Made for you" is now "CVs and cover letters made
+  for your jobs" with what is kept there, and "Your details" is "What we write them from".
+- Onboarding's two screens say what the site does and that the search decides the jobs. Hungarian for all of it
+  (`hu_lint`: 0 errors; its 2 warnings are on lines not touched here).
+
+Tests: the browser walk finds the renamed titles; `_keeps_one_on` checks the last switch cannot be turned off (no
+switch was ever disabled before, so it fails on the commit before). Gates: affected 13 of 96 test files, 362 passed,
+0 skipped.
+
+---
+
 ## 2026-12-10 — A deploy no longer stops the services it has not restarted yet: a stored field the code does not know is read past and said, not refused
 
 The owner, the morning after the job type's deploy, of Admin's Text read (1,038 waiting, 857 over an hour, the

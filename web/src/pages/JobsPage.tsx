@@ -373,6 +373,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
         </h1>
         <button type="button" className="secondary small" onClick={() => go("/add")}>{t.jobs.addJob}</button>
       </div>
+      <p className="lede">{t.jobs.lede}</p>
 
       {/* The search and how far back, at hand; every other filter behind one button, and each one that is on
           said under them as a chip that takes it off (owner, 2026-11-16: "simplify it ... not clunky"). */}

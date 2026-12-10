@@ -16,7 +16,7 @@ import { peek, useKept } from "../kept";
 import { ago } from "../time";
 import { toast } from "../toast";
 import { go } from "../route";
-import { Error, Field, Sheet, Words, useAction } from "../ui";
+import { Error, Field, Sheet, Tips, Words, useAction } from "../ui";
 import { FILTERS, useJobList } from "./JobsPage";
 
 type Page = Schema<"AlertsPage">;
@@ -69,6 +69,7 @@ export function AlertsPage({ onChanged, query, jobFilters }: {
     <>
       <h1>{t.alerts.title}</h1>
       <p className="lede">{t.alerts.lede}</p>
+      <Tips tips={t.alerts.tips} />
       {!page.can ? <AlertsForMembers /> : (
         <>
           <button type="button" className="main" disabled={full} onClick={() => setEditing("new")}>

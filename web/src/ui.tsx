@@ -103,6 +103,16 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
+/** A section's tips, folded under one line until it is tapped: a hover is not there on a phone. */
+export function Tips({ tips }: { tips?: string[] }) {
+  return tips?.length ? (
+    <details className="tips">
+      <summary>{t.app.tips}</summary>
+      <ul>{tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>
+    </details>
+  ) : null;
+}
+
 /** A new password and the same again, for each form that sets one (owner, 2026-11-12): a slip in a field
  * nobody can read would lock its owner out. `check` is the password, or throws for `useAction` to show. */
 export function useNewPassword(label = t.auth.password) {
@@ -263,12 +273,13 @@ export function Suggested({ tone, term, reason, onTake, onDismiss }: {
 }
 
 /** Green words show jobs, red words hide them: the chips, the words worth adding, and a box. */
-export function Words({ tone, label, hint, values, onChange, suggested = [], suggestedTitle,
+export function Words({ tone, label, hint, tips, values, onChange, suggested = [], suggestedTitle,
                         placeholder = t.app.typeWord, chipClass = "", display = (value) => value,
                         warnLong = false }: {
   tone: Tone;
   label: string;
   hint: string;
+  tips?: string[];
   values: string[];
   onChange: (values: string[]) => void;
   suggested?: { term: string; reason: string }[];
@@ -297,6 +308,7 @@ export function Words({ tone, label, hint, values, onChange, suggested = [], sug
     <div className="field">
       <span className="label">{label}</span>
       <span className="hint">{hint}</span>
+      <Tips tips={tips} />
       <div className="chips">
         {values.map((value) => (
           <span key={value} className={`word ${tone} ${chipClass}`.trim()} title={value}>
@@ -355,12 +367,18 @@ export function Words({ tone, label, hint, values, onChange, suggested = [], sug
   );
 }
 
-/** Picking from a long list by typing (a country, a language, a place): each one picked a chip, and the list
- * offered as the box is typed in, the browser's own. The same on My search and in an alert (2026-12-04): a page of
- * buttons with "Show 54 more" under it was the other way, and the longer one. `most`: how many may be picked. */
-export function Choose({ label, hint, options, values, onChange, placeholder = t.app.typeToFind, most }: {
+/** How many matches are offered under a box at once: a few, so the right one is seen at a glance. */
+const CHOOSE_MATCHES = 8;
+
+/** Picking from a long list by typing (a country, a language): each one picked a chip, and the ones that match
+ * what is typed offered under the box, a tap from being taken. The site's own, not the browser's `<datalist>`,
+ * which a computer drew as a plain list of its own and an iPhone hardly at all (owner, 2026-12-10: "looks weird").
+ * A page of buttons with "Show 54 more" under it was the other way, and the longer one. `most`: how many may be
+ * picked. */
+export function Choose({ label, hint, tips, options, values, onChange, placeholder = t.app.typeToFind, most }: {
   label: string;
   hint?: string;
+  tips?: string[];
   options: { value: string; label: string }[];
   values: string[];
   onChange: (values: string[]) => void;
@@ -368,18 +386,25 @@ export function Choose({ label, hint, options, values, onChange, placeholder = t
   most?: number;
 }) {
   const [draft, setDraft] = useState("");
-  const list = useId();
   const named = (value: string) => options.find((option) => option.value === value)?.label ?? value;
   const full = most !== undefined && values.length >= most;
-  const add = (typed: string) => {
-    const found = options.find((option) => option.label.toLowerCase() === typed.trim().toLowerCase());
-    if (found && !full && !values.includes(found.value)) onChange([...values, found.value]);
+  const typed = draft.trim().toLowerCase();
+  // The ones not picked yet that have what is typed, those that start with it first.
+  const matches = typed ? options.filter((option) => !values.includes(option.value)
+                                         && option.label.toLowerCase().includes(typed))
+    .sort((a, b) => Number(!a.label.toLowerCase().startsWith(typed)) - Number(!b.label.toLowerCase().startsWith(typed)))
+    .slice(0, CHOOSE_MATCHES) : [];
+  // Enter or "+ Add": the one named exactly, else the best match.
+  const add = (value?: string) => {
+    const found = value ?? (options.find((option) => option.label.toLowerCase() === typed) ?? matches[0])?.value;
+    if (found && !full && !values.includes(found)) onChange([...values, found]);
     if (found) setDraft("");
   };
   return (
     <div className="field">
       <span className="label">{label}</span>
       {hint ? <span className="hint">{hint}</span> : null}
+      <Tips tips={tips} />
       <div className="chips">
         {values.map((value) => (
           <span key={value} className="word plain">
@@ -390,26 +415,30 @@ export function Choose({ label, hint, options, values, onChange, placeholder = t
         ))}
       </div>
       {full ? <p className="picker-hint">{t.app.mostPicked(most)}</p> : (
-        <div className="row add-word">
-          <input list={list} value={draft} aria-label={t.app.addTo(label)} placeholder={placeholder}
-                 onChange={(event) => {
-                   setDraft(event.target.value);
-                   // Picked from the browser's list: added at once, no Add to press.
-                   if (options.some((option) => option.label === event.target.value)) add(event.target.value);
-                 }}
-                 onKeyDown={(event) => {
-                   if (event.key === "Enter") {
-                     event.preventDefault();
-                     add(draft);
-                   }
-                 }} />
-          <button type="button" className="add plain" onClick={() => add(draft)}>{t.app.add}</button>
-          <datalist id={list}>
-            {options.filter((option) => !values.includes(option.value)).map((option) => (
-              <option key={option.value} value={option.label} />
-            ))}
-          </datalist>
-        </div>
+        <>
+          <div className="row add-word">
+            <input value={draft} aria-label={t.app.addTo(label)} placeholder={placeholder} autoComplete="off"
+                   onChange={(event) => setDraft(event.target.value)}
+                   onKeyDown={(event) => {
+                     if (event.key === "Enter") {
+                       event.preventDefault();
+                       add();
+                     }
+                   }} />
+            <button type="button" className="add plain" onClick={() => add()}>{t.app.add}</button>
+          </div>
+          {matches.length ? (
+            <ul className="choose-matches" aria-label={t.app.matching}>
+              {matches.map((option) => (
+                <li key={option.value}>
+                  <button type="button" className="word plain offer" onClick={() => add(option.value)}>
+                    {option.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
       )}
     </div>
   );

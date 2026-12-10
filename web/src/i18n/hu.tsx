@@ -303,17 +303,21 @@ export const hu: Messages = {
     fresh: (n: number) => `${n} új állás · Megjelenítés`,
     finding: "Állásaid keresése…",
     heading: (total: string, _one: boolean, filtered: boolean) =>
-      (filtered ? `${total} állás felel meg a keresésnek` : `${total} állás illik a szavaidhoz`),
+      (filtered ? `${total} állás felel meg a keresésnek` : `${total} állás illik a kulcsszavaidhoz`),
     addJob: "+ Állás hozzáadása",
+    lede: "Itt minden állásban benne van legalább egy kulcsszavad a Keresésemből. Jelentkezz az állás saját oldalán, "
+      + "mentsd el későbbre vagy hagyd ki és elrejtjük.",
     search: "Keresés az állásaid között",
     postedLabel: "Megjelenés",
     failed: "Az állásaid nem töltődtek be. Frissítsd az oldalt és próbáld újra.",
-    noneFiltered: "Ezekkel a szűrőkkel nincs találat.",
+    noneFiltered: "Ezekkel a szűrőkkel még nincs találat. Kisebb településen most lehet, hogy egy sincs, de egész nap "
+      + "jönnek újak. Vegyél le egy szűrőt vagy próbálj más kulcsszavakat a Keresésemben.",
     clearFilters: "Szűrők törlése",
-    noneIn: (hours: number) => `Az elmúlt ${span(hours)} alatt még nem jelent meg a szavaidhoz illő állás. Válassz `
-      + "hosszabb időt a „Megjelenés” alatt vagy adj hozzá több szót.",
-    addWords: "Szavak hozzáadása",
-    none: "Még egy állás sem illik a szavaidhoz. Egész nap jönnek újak, de több szót is hozzáadhatsz.",
+    noneIn: (hours: number) => `Az elmúlt ${span(hours)} alatt még nem jelent meg a keresésedhez illő állás. `
+      + "Válassz hosszabb időt a „Megjelenés” alatt vagy próbálj más kulcsszavakat a Keresésemben.",
+    addWords: "Keresésem megnyitása",
+    none: "Itt még nincs állás. Kisebb településen kevés lehet. Egész nap jönnek újak, ezért nézz vissza később. Addig "
+      + "is nézd át a kulcsszavaidat a Keresésemben: próbálj ki más szavakat és figyeld, melyik talál többet.",
     loadingMore: "További állások betöltése…",
     showMore: "További állások",
     onlyWith: "Csak ezeket tartalmazó állások",
@@ -477,11 +481,13 @@ export const hu: Messages = {
     steps: { documents: "Önéletrajz", review: "Keresés" },
     title: "Profilod beállítása",
     upload: "Töltsd fel az önéletrajzodat",
-    uploadLede: "Elolvassuk és kitöltjük vele a keresésedet. Utána jönnek az állásaid.",
+    uploadLede: "Sok állásoldal új állásait gyűjtjük egy listába neked. Az önéletrajzodból tudjuk meg, melyek "
+      + "kellenek: elolvassuk és beállítjuk belőle a keresésedet.",
     next: "Tovább",
     backToCv: "← Önéletrajz",
     right: "Nézd át a keresésedet",
-    rightLede: "Az önéletrajzodból olvastuk ki. Javítsd ki, ami nem stimmel. Utána jöhetnek az állásaid.",
+    rightLede: "Az önéletrajzodból töltöttük ki. Ez dönti el, milyen állásokat látsz. Javítsd ki, ami nem stimmel. "
+      + "Utána jöhetnek az állásaid. Bármikor átírhatod a Keresésem oldalon.",
   },
 
   legal: {
@@ -509,6 +515,8 @@ export const hu: Messages = {
     addTo: (label: string) => `Hozzáadás ide: ${label}`,
     add: "+ Hozzáadás",
     typeToFind: "Kezdj el gépelni",
+    tips: "Tippek",
+    matching: "Találatok: kattints egyre a hozzáadáshoz",
     mostPicked: (most: number) => `Ennél többet nem választhatsz: ${most}.`,
     readingFile: "A fájl beolvasása…",
     dropHint: "vagy húzd ide · PDF, Word vagy szövegfájl",
@@ -522,7 +530,7 @@ export const hu: Messages = {
     count: (n: number) => `${n} mentett állás`,
     match: (n: number) => `${n} mentett állás felel meg a keresésnek`,
     none: "Még nincs mentett állásod",
-    lede: "Kattints a „Mentés későbbre” gombra egy állásnál és itt megőrizzük.",
+    lede: "Kattints egy állásnál a „Mentés későbbre” gombra és itt marad, amíg el nem távolítod.",
     search: "Keresés a mentett állások között",
     noneMatch: "Egyik mentett állásod sem felel meg.",
     failed: "A mentett állásaid nem töltődtek be. Frissítsd az oldalt és próbáld újra.",
@@ -539,6 +547,8 @@ export const hu: Messages = {
     someOf: (shown: number, total: number) => `${total} jelentkezésedből ${shown}`,
     appliedTo: (n: number) => `${n} állásra jelentkeztél`,
     failed: "A jelentkezéseid nem töltődtek be. Frissítsd az oldalt és próbáld újra.",
+    lede: "Minden állás, amit a „Jelentkeztem” gombbal jelöltél. Ha válaszolnak, kattints a következő lépésre, így "
+      + "látod, hol tart minden jelentkezésed.",
     emptyLede: "Ha jelentkeztél egy állásra, kattints rajta a „Jelentkeztem” gombra és itt megőrizzük.",
     seeJobs: "Állásaid megtekintése",
     search: "Keresés a jelentkezések között",
@@ -569,15 +579,20 @@ export const hu: Messages = {
   },
 
   documents: {
-    title: "Önéletrajzod és a többi",
-    madeForYou: "Neked készült",
-    yourDetails: "Az adataid",
+    title: "Dokumentumaim",
+    lede: "Az önéletrajzod, az adatok, amikből írunk, és minden önéletrajz és motivációs levél, amit az állásaidhoz "
+      + "készítettünk.",
+    madeForYou: "Az állásaidhoz készült önéletrajzok és motivációs levelek",
+    yourDetails: "Amiből megírjuk őket",
+    detailsLede: "A saját önéletrajzod, a neved, a linkjeid és amit még magadról írsz. Minden önéletrajzot és "
+      + "motivációs levelet ezekből írunk, ezért tartsd őket naprakészen.",
     looks: "Önéletrajzaid és motivációs leveleid megjelenése",
     foundWords: (n: number) => `${n} új szót találtunk.`,
     seeInSearch: "Megtekintés a Keresésemben",
     ages: [["Bármikor készült", null], ["Több mint egy hete készült", 7], ["Több mint egy hónapja készült", 30],
            ["Több mint 3 hónapja készült", 90]],
-    keptHere: "Az elkészült dokumentumaidat itt megnyithatod, szerkesztheted és letöltheted. Minden álláshoz a "
+    keptHere: "Kattints egy állásnál az „Önéletrajz készítése” vagy a „Motivációs levél készítése” gombra és az új "
+      + "dokumentum ide kerül. Megnyithatod, átírhatod vagy letöltheted PDF-ben. Minden álláshoz mindkettőből a "
       + "legújabbat őrizzük meg.",
     storageUsed: "Felhasznált tárhely",
     used: (used: string, of: string, full: boolean) =>
@@ -605,7 +620,7 @@ export const hu: Messages = {
     otherFile: "Egyéb fájl",
     uploadedAgo: (age: string) => `Feltöltve ${age}`,
     charsRead: (n: string) => `${n} karakter beolvasva`,
-    everyFile: "Minden bekapcsolt fájlt felhasználunk. A kikapcsolt fájlok megmaradnak használat nélkül.",
+    everyFile: "Minden bekapcsolt fájlból írunk. Ha kikapcsolsz egyet, megmarad, csak nem használjuk.",
     uploaded: "Feltöltött fájlok",
     useFile: (name: string) => `Használat: ${name}`,
     inUse: "Használatban",
@@ -968,6 +983,7 @@ export const hu: Messages = {
   settings: {
     loading: "Beállításaid betöltése…",
     title: "Beállítások",
+    lede: "Az AI, ami az önéletrajzaidat és motivációs leveleidet írja, a csomagod, az oldal nyelve és a fiókod.",
     ai: "AI-fiókjaid",
     account: "Fiókod",
     signOut: "Kijelentkezés",
@@ -996,7 +1012,14 @@ export const hu: Messages = {
     failed: "Az állásfigyelőid nem töltődtek be. Frissítsd az oldalt.",
     loading: "Állásfigyelőid betöltése…",
     title: "Állásfigyelők",
-    lede: "Tudd meg elsőként, ha megjelenik egy állás egy céget, várost vagy szavaidat követve.",
+    lede: "Az állásfigyelő új állásokat keres és azonnal szól, ha megjelenik egy: itt a csengő alatt, a telefonodon, "
+      + "Telegramon vagy egy reggeli e-mailben. Készíts egyet a keresésedre, egy cégre vagy egy városra.",
+    tips: [
+      "Az Állások oldalad így is megtelik. Az állásfigyelő csak hamarabb szól.",
+      "Az új állásfigyelő a Keresésem kulcsszavaival és országaival indul. Ha benne átírod őket, a Keresésem nem "
+        + "változik.",
+      "A kapcsolójával kikapcsolhatod az állásfigyelőt anélkül, hogy törölnéd.",
+    ],
     newAlert: "Új állásfigyelő",
     full: (n: number) => `Már ${n} állásfigyelőd van, ennél több nem lehet. Új létrehozásához törölj egyet.`,
     checked: (age: string) => `Utoljára nézte meg az új állásokat: ${age}`,
@@ -1078,35 +1101,56 @@ export const hu: Messages = {
 
   search: {
     title: "Az állások, amiket keresel",
-    lede: "A zöld szavakra keresünk: egy állást csak akkor látsz, ha benne van valamelyik. A piros szavakat "
-      + "tartalmazó állásokat elrejtjük. Válaszd ki őket jól.",
-    moreWords: (n: number) => `adj meg még ${n} zöld szót`,
+    lede: "Ez az oldal dönti el, milyen állásokat látsz: a kulcsszavak, amikre keresünk, az országok, a nyelvek, "
+      + "hogyan dolgoznál és az állás típusa. Az Állások oldalon csak az ezekhez illő állásokat látod. Minden "
+      + "változás magától mentődik.",
+    moreWords: (n: number) => `adj meg még ${n} keresett kulcsszót`,
     pickCountry: "válassz országot",
-    pickWay: "válaszd ki, hogyan dolgoznál",
     pickLanguage: "válassz nyelvet",
-    pickKind: "válaszd ki az állás típusát",
     typeName: "írd be a neved",
     wait: "várj egy pillanatot",
     reading: "Beolvassuk, amit találtunk…",
-    wanted: "A keresett állások",
-    wantedHint: (n: number) => `Munkakörök vagy készségek, legalább ${n}. A szám mutatja, hány állásban szerepel a `
-      + "listádon.",
+    wanted: "Keresett kulcsszavak",
+    wantedHint: (n: number) => "Minden állás címében és leírásában ezeket keressük. Egy állás akkor jelenik meg, ha "
+      + `legalább egy benne van. Adj meg legalább ${n} kulcsszót.`,
+    wantedTips: [
+      "A szó melletti szám megmutatja, hány állásodban szerepel.",
+      "Egy-két szó működik a legjobban, például „ápoló” vagy „adatelemző”. A hosszabb kifejezések kevesebb állást "
+        + "találnak.",
+      "Munkaköröket és készségeket írj, például „könyvelő” vagy „Excel”.",
+      "Kevés az állás? Adj hozzá több kulcsszót. Sok a nem illő? Vedd le a túl általánosakat.",
+    ],
     wantedPlaceholder: "Munkakör vagy készség",
     suggestedForYou: "Javaslatok: kattints egyre a hozzáadáshoz",
     countries: "Országok",
-    countriesHint: (n: number) => `Hol dolgoznál, legfeljebb ${n}.`,
+    countriesHint: (n: number) => `Ezekben az országokban keresünk állást. Legfeljebb ${n} országot választhatsz.`,
+    countriesTips: [
+      "Azok az állások is megjelennek, amelyek nem írnak országot. Ezek gyakran távmunkák.",
+      "Az új állásfigyelő ezekkel az országokkal indul. Az állásfigyelőben átírhatod őket.",
+    ],
     typeCountry: "Írj be egy országot",
     languages: "Nyelvek",
-    languagesHint: "A nyelvek, amiken dolgozni tudsz.",
+    languagesHint: "Az ezeken a nyelveken írt állásokat látod. A más nyelvű állásokat elrejtjük.",
+    languagesTips: [
+      "Minden nyelvet válassz ki, amin dolgozni tudnál, ne csak az anyanyelvedet.",
+      "Egy álláshoz készült önéletrajz az állás nyelvén készül.",
+    ],
     typeLanguage: "Írj be egy nyelvet",
     how: "Hogyan dolgoznál",
+    howHint: "Kapcsold ki, ami nem kell, és az ilyen állásokat elrejtjük. Legalább egy bekapcsolva marad.",
+    allOn: "Bizonytalan vagy? Hagyd mindet bekapcsolva, így a legtöbb állást látod.",
     missing: (finishing: boolean, list: string) => `${finishing ? "A továbblépéshez" : "Még nincs mentve"}: ${list}.`,
     opening: "Állásaid megnyitása…",
     showMe: "Mutasd az állásaimat",
-    unwanted: "A nem kívánt állások",
-    unwantedHint: "Ha egy állásban ezek közül bármelyik szerepel, elrejtjük.",
+    unwanted: "Nem kívánt kulcsszavak",
+    unwantedHint: "Ha egy állás címében vagy a cég nevében ezek közül bármelyik szerepel, elrejtjük.",
+    unwantedTips: [
+      "Olyan állásokhoz használd, amik sosem kellenek, például „senior” vagy „gyakornok”.",
+      "Egy-két szó működik a legjobban. Mindegyik elrejti az összes állást, aminek a címében szerepel, ezért válassz "
+        + "körültekintően.",
+    ],
     hidePlaceholder: "Elrejtendő szó",
-    hiding: (said: string) => `Elrejtjük az ezeket tartalmazó állásokat: ${said}.`,
+    hiding: (said: string) => `Elrejtjük az állásokat, amelyek címében vagy cégnevében szerepel: ${said}.`,
     notHiding: "Egy állást sem rejt el.",
     andMore: (list: string, n: number) => `${list} és még ${n}`,
     workplaces: {
@@ -1115,6 +1159,7 @@ export const hu: Messages = {
       onsite: ["Helyszíni", "Minden nap a munkahelyen"],
     },
     kind: "Állás típusa",
+    kindHint: "Kapcsold ki, ami nem kell, és az ilyen állásokat elrejtjük. Legalább egy bekapcsolva marad.",
     kinds: {
       full_time: ["Teljes munkaidő", "Teljes óraszám, határozatlan időre"],
       part_time: ["Részmunkaidő", "Kevesebb óra, határozatlan időre"],

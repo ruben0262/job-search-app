@@ -36,7 +36,7 @@ expect = sync_api.expect
 # Two jobs their CV's title matches, and one it does not.
 TITLES = ("Backend Engineer", "Senior Backend Engineer", "Registered Nurse")
 # The green words' box, by its label: what a person adds to find jobs (My search, setting up's second screen).
-WANT = "Jobs I want"
+WANT = "Keywords I want"
 # A cover letter of theirs, uploaded as one.
 LETTER = """Dear hiring team,
 
@@ -129,7 +129,7 @@ def test_a_new_person_goes_from_sign_up_to_their_jobs(site, capsys):
         _onboard(page)
 
         # Their jobs: the two that match, each saying why, and not the one that does not.
-        expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
         # A member waits for nothing and has everything: no bar asking them to move up (owner, 2026-11-23).
         expect(page.get_by_role("complementary", name="Your plan")).to_have_count(0)
         cards = page.locator("article.job-card")
@@ -784,7 +784,7 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
         _member(page, email)
         page.goto(f"{base}/#/")
         _onboard(page)
-        expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
         for width in sizes:
             page.set_viewport_size({"width": width, "height": 900})
             assert page.evaluate(FAULTS) == NO_FAULTS, f"jobs at {width}px"
@@ -833,7 +833,7 @@ def test_setting_up_is_two_screens_and_the_second_reads_the_search_off_the_cv(si
 
         # Two words is one short of a search, and the page says so where the button is.
         expect(page.get_by_role("button", name="Show me my jobs")).to_be_disabled()
-        expect(page.get_by_text("add 1 more green word")).to_be_visible()
+        expect(page.locator("form .unsaved")).to_be_visible()
 
         # "+ Add" is never greyed out: empty, it puts the cursor in the box; with a word, it adds it.
         box = page.get_by_label(f"Add to: {WANT}")
@@ -1982,7 +1982,8 @@ def _documents_in_order(page) -> None:
     firsts = page.locator("main section.card").evaluate_all("""cards => cards.map((card) =>
         (card.querySelector(':scope > h2') ?? card.querySelector('label')).innerText.split('\\n')[0])""")
     firsts = [first.strip() for first in firsts]
-    assert firsts == ["Made for you", "Your details", "How your CVs and cover letters look"]
+    assert firsts == ["CVs and cover letters made for your jobs", "What we write them from",
+                      "How your CVs and cover letters look"]
 
 
 def test_my_documents_takes_any_file_by_one_button_and_keeps_the_name_and_links_by_themselves(site, capsys):
@@ -1999,7 +2000,8 @@ def test_my_documents_takes_any_file_by_one_button_and_keeps_the_name_and_links_
         _sign_up(page, base, email, capsys)
         _onboard(page)
         page.goto(f"{base}/documents")
-        details = page.locator("section.card").filter(has=page.get_by_role("heading", name="Your details"))
+        details = page.locator("section.card").filter(
+            has=page.get_by_role("heading", name="What we write them from"))
         rows = details.locator(".files li")
         expect(rows).to_have_count(1)
         details.locator("label.drop").locator("input").set_input_files(
@@ -2234,7 +2236,7 @@ def test_the_jobs_filters_narrow_the_list_stay_as_they_were_left_and_clear_back(
         page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
         _sign_up(page, base, email, capsys)
         _onboard(page)
-        expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
         posted = page.get_by_label("Posted")
         expect(posted).to_have_value("24")
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
@@ -2273,7 +2275,7 @@ def test_the_jobs_filters_narrow_the_list_stay_as_they_were_left_and_clear_back(
         on.get_by_role("button", name="Take off: Remote only").click()
         expect(chips).to_have_count(1)
         on.get_by_role("button", name="Clear all").click()
-        expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
         expect(on).to_have_count(0)
         expect(posted).to_have_value("72")
         browser.close()
@@ -2302,7 +2304,7 @@ def test_where_narrows_by_country_then_city_many_of_each_and_stays_after_a_reloa
         db[UserConfig.COLLECTION].update_one({"user_id": user["_id"]},
                                              {"$set": {"config.sections.0.locations": ["germany", "france"]}})
         page.reload()
-        expect(page.get_by_role("heading", name="4 jobs match your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="4 jobs match your keywords")).to_be_visible()
 
         page.get_by_role("button", name="Filters").click()
         filters = page.get_by_role("dialog", name="Filters")
@@ -2705,7 +2707,7 @@ def test_a_job_opens_whole_and_skipping_survives_a_lost_connection_and_new_jobs_
         else:
             pytest.fail("the Skip made offline never reached the server")
         page.reload()
-        expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
         expect(card(TITLES[1])).to_have_count(0)
 
         # One arrives as one leaves, past its shelf life: the button counts the one that came, and not the one
@@ -2717,7 +2719,7 @@ def test_a_job_opens_whole_and_skipping_survives_a_lost_connection_and_new_jobs_
         expect(cards).to_have_count(1)
         page.get_by_role("button", name="1 new job · Show it", exact=True).click()
         expect(card("Backend Engineer Late").get_by_text("New", exact=True)).to_be_visible()
-        expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
         browser.close()
 
 
@@ -2743,9 +2745,9 @@ def test_my_search_keeps_itself_and_applied_opens_the_whole_job(site, capsys):
             re.compile("backend engineer · 2"))
         expect(page.locator(".word.green", has_text="golang")).not_to_have_text(re.compile("·"))
         # The red words, one line until somebody changes them.
-        expect(page.get_by_label("Add to: Jobs I don't want")).to_have_count(0)
+        expect(page.get_by_label("Add to: Keywords I don't want")).to_have_count(0)
         page.locator(".hidden-words").get_by_role("button", name="Change").click()
-        expect(page.get_by_label("Add to: Jobs I don't want")).to_be_visible()
+        expect(page.get_by_label("Add to: Keywords I don't want")).to_be_visible()
 
         user = database().users.find_one({"email": email})
 
@@ -2784,7 +2786,23 @@ def test_my_search_keeps_itself_and_applied_opens_the_whole_job(site, capsys):
         _switched_off_and_on(page, user["_id"])
         expect(page.locator("label.drop.quiet", has_text="Upload a file")).to_be_visible()
         _made_documents(page, user["_id"], ids[TITLES[0]])
+        tabs.filter(has_text="My search").click()
+        _keeps_one_on(page)
         browser.close()
+
+
+def _keeps_one_on(page) -> None:
+    """How they work and the job type always keep one on (owner, 2026-12-10): the last one on cannot be
+    switched off, here or in setting up, which is the same form."""
+    groups = page.locator("fieldset.picker")
+    expect(groups).to_have_count(2)
+    for group in groups.all():
+        switches = group.get_by_role("switch")
+        switches.first.set_checked(True)
+        for each in switches.all()[1:]:
+            each.set_checked(False)
+        expect(switches.first).to_be_checked()
+        expect(switches.first).to_be_disabled()
 
 
 def _add_key(accounts, name: str, key: str) -> None:
@@ -3047,7 +3065,7 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
         _onboard(page)
 
         # The week-old job, and not the three found today.
-        expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
         _the_way_up(page, "7 days", "Become a member")
         expect(page.get_by_label("Posted").locator("option")).to_have_text(["Any time", "Last 2 weeks"])
         _applying(page, page.locator("article.job-card").first)
@@ -3065,7 +3083,7 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
         expect(switch).to_have_class(re.compile(r"\bfree\b"))
         # The way back at the top, to the page they came from (owner, 2026-11-12), not a link at the foot.
         page.get_by_role("button", name="← Back").click()
-        expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
 
         page.goto(f"{base}/#/documents")
         expect(page.get_by_text("CVs and cover letters for each job come with a membership.")).to_be_visible()
@@ -3303,7 +3321,7 @@ def _bookmarks(page) -> None:
     menu.get_by_role("link", name="Saved").click()
     expect(page.get_by_role("heading", name="No saved jobs yet")).to_be_visible()
     menu.get_by_role("link", name="Jobs").click()
-    expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+    expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
 
 
 def _marks(page) -> None:
@@ -3329,9 +3347,9 @@ def _marks(page) -> None:
     _mark_applied(page, card(TITLES[0]))
     expect(page.get_by_text(f"Moved to Applied: {TITLES[0]}")).to_be_visible()
     expect(page.locator(".menu .place-count")).to_have_text("1")
-    expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
+    expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
     card(TITLES[1]).get_by_role("button", name="Skip").click()
-    expect(page.get_by_role("heading", name="0 jobs match your words")).to_be_visible()
+    expect(page.get_by_role("heading", name="0 jobs match your keywords")).to_be_visible()
     page.locator("article.gone", has_text=f"Skipped: {TITLES[1]}").get_by_role("button", name="Undo").click()
     expect(card(TITLES[1])).to_be_visible()
     _mark_applied(page, card(TITLES[1]))
@@ -3448,7 +3466,7 @@ def _more(page, base: str) -> None:
     page.goto(f"{base}/#/")
     cards = page.locator("article.job-card")
     # The two they matched, less the one they applied to.
-    expect(page.get_by_role("heading", name="31 jobs match your words")).to_be_visible()
+    expect(page.get_by_role("heading", name="31 jobs match your keywords")).to_be_visible()
     expect(cards).to_have_count(25)
     page.get_by_role("button", name="Show more jobs").click()
     expect(cards).to_have_count(31)
@@ -3654,7 +3672,7 @@ def _opened_as_the_app(context, base: str) -> None:
     assert not _offers_the_app(app), "the app offers itself"
     browser_tab = context.new_page()
     browser_tab.goto(f"{base}/#/")
-    expect(browser_tab.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+    expect(browser_tab.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
     asks = browser_tab.get_by_role("dialog", name="Get the Mahoraga app")
     asks.get_by_role("button", name="Got it").click()
     assert _offers_the_app(browser_tab), "the phone's browser stopped asking"
@@ -3879,7 +3897,7 @@ def _someone(playwright, site, capsys, *, width: int = 1280, height: int = 900):
     page = context.new_page()
     _sign_up(page, base, email, capsys)
     _onboard(page)
-    expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+    expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
     return browser, context, page
 
 
@@ -4117,7 +4135,7 @@ def test_a_job_skipped_is_not_drawn_again_from_the_list_read_before_it_was(site,
         expect(_card(page, TITLES[0])).to_be_visible()
         assert held, "the premise: the list on the page is the one kept, the server has not answered"
         expect(_card(page, TITLES[1])).to_have_count(0)
-        expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
         browser.close()
 
 
@@ -4135,7 +4153,7 @@ def test_another_page_opens_at_its_top_and_back_returns_to_where_the_last_one_wa
         page.wait_for_function("scrollY === 0", timeout=5000)
 
         page.go_back()
-        expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
         page.wait_for_function("scrollY === 140", timeout=5000)
         browser.close()
 
@@ -4215,13 +4233,13 @@ def test_a_browser_that_will_not_store_anything_still_sends_a_skipped_job(site, 
         browser, context, page = _someone(playwright, site, capsys)
         context.add_init_script(REFUSES_TO_STORE)
         page.reload()
-        expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
 
         with page.expect_response(lambda response: "/hidden" in response.url, timeout=5000) as sent:
             _skip(page, TITLES[1])
         assert sent.value.ok
         page.reload()
-        expect(page.get_by_role("heading", name="1 job matches your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
         browser.close()
 
 
@@ -4365,7 +4383,7 @@ def test_admins_pages_are_sent_only_to_somebody_who_opens_admin(site, capsys):
         page.reload()
         for place in ("settings", "documents", "applied", ""):
             page.goto(f"{base}/#/{place}")
-        expect(page.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+        expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
         members = {path for path in scripts if path.endswith(".js")}
         assert members, "the premise: the site's script was asked for"
 
@@ -4593,7 +4611,7 @@ def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_f
         browser, _, member = _someone(playwright, site, capsys)
         asked = scripts(member)
         member.reload()
-        expect(member.get_by_role("heading", name="2 jobs match your words")).to_be_visible()
+        expect(member.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
         assert [path for path in asked if path.endswith(".js")], "the premise: the site's script was asked"
         assert not [path for path in asked if "/assets/Landing-" in path]
 

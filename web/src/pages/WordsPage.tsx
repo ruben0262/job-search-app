@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Config, type Schema } from "../api";
 import { nameOf, t } from "../i18n";
 import { useKept } from "../kept";
-import { Autosaved, Choose, Error, Field, Words, useAction, useAutosave } from "../ui";
+import { Autosaved, Choose, Error, Field, Tips, Words, useAction, useAutosave } from "../ui";
 
 type Review = Schema<"ReviewPage">;
 type Section = Config["sections"][number];
@@ -75,15 +75,14 @@ export function WordsForm({ withName = false, onFinish }: {
   const section = config?.sections[0];
   const choices = review?.choices;
   // What the server refuses to keep, said where Save was: the least a search takes; and setting up, a name for
-  // the CV, which the search is kept without.
+  // the CV, which the search is kept without. A way of working and a job type need no line: the last one on
+  // cannot be switched off (owner, 2026-12-10: "at least one ticked at all times").
   const short = (choices?.min_words ?? 0) - (section?.keywords.length ?? 0);
   const said = t.search;
   const lacking = !config || !section ? [said.wait] : [
     short > 0 ? said.moreWords(short) : null,
     section.locations?.length ? null : said.pickCountry,
-    section.workplaces?.length ? null : said.pickWay,
     config.languages?.length ? null : said.pickLanguage,
-    (config.employment ?? KINDS).length ? null : said.pickKind,
   ].filter(Boolean);
   const missing = withName && !name.trim() ? [...lacking, said.typeName] : lacking;
   const ready = missing.length === 0;
@@ -123,7 +122,7 @@ export function WordsForm({ withName = false, onFinish }: {
         </Field>
       ) : null}
 
-      <Words tone="green" label={said.wanted} warnLong hint={said.wantedHint(choices.min_words)}
+      <Words tone="green" label={said.wanted} warnLong hint={said.wantedHint(choices.min_words)} tips={said.wantedTips}
              placeholder={said.wantedPlaceholder} values={section.keywords} suggested={suggestions.green}
              suggestedTitle={said.suggestedForYou}
              display={(word) => (counts.has(norm(word)) ? `${word} · ${counts.get(norm(word))}` : word)}
@@ -131,18 +130,20 @@ export function WordsForm({ withName = false, onFinish }: {
       <Hidden values={section.exclude_keywords ?? []} suggested={suggestions.red}
               onChange={(exclude_keywords) => patch({ exclude_keywords })} />
 
-      <Choose label={said.countries} hint={said.countriesHint(choices.max_locations)}
+      <Choose label={said.countries} hint={said.countriesHint(choices.max_locations)} tips={said.countriesTips}
               placeholder={said.typeCountry} values={section.locations ?? []}
               options={choices.locations.map((each) => (
                 each.code ? { ...each, label: nameOf("country", each.code, each.label) } : each))}
               most={choices.max_locations} onChange={(locations) => patch({ locations: locations as Place[] })} />
-      <Choose label={said.languages} hint={said.languagesHint} placeholder={said.typeLanguage}
+      <Choose label={said.languages} hint={said.languagesHint} tips={said.languagesTips} placeholder={said.typeLanguage}
               options={choices.languages.map((each) => ({ ...each, label: nameOf("language", each.value, each.label) }))}
               values={config.languages ?? []}
               onChange={(languages) => edit({ ...config, languages: languages as Language[] })} />
 
       <fieldset className="picker">
         <legend>{said.how}</legend>
+        <p className="hint">{said.howHint}</p>
+        <Tips tips={[said.allOn]} />
         <div className="picker-grid">
           {choices.workplaces.map((way) => {
             const value = way.value as Way;
@@ -150,6 +151,7 @@ export function WordsForm({ withName = false, onFinish }: {
             return (
               <label key={way.value} className="pick">
                 <input type="checkbox" role="switch" checked={ways.includes(value)}
+                       disabled={ways.length === 1 && ways.includes(value)}
                        onChange={() => patch({ workplaces: ways.includes(value) ? ways.filter((each) => each !== value)
                          : [...ways, value] })} />
                 <span>
@@ -164,10 +166,13 @@ export function WordsForm({ withName = false, onFinish }: {
 
       <fieldset className="picker">
         <legend>{said.kind}</legend>
+        <p className="hint">{said.kindHint}</p>
+        <Tips tips={[said.allOn]} />
         <div className="picker-grid">
           {KINDS.map((kind) => (
             <label key={kind} className="pick">
               <input type="checkbox" role="switch" checked={kinds.includes(kind)}
+                     disabled={kinds.length === 1 && kinds.includes(kind)}
                      onChange={() => edit({ ...config, employment: kinds.includes(kind)
                        ? kinds.filter((each) => each !== kind) : [...kinds, kind] })} />
               <span>
@@ -203,7 +208,7 @@ function Hidden({ values, suggested, onChange }: {
   const [open, setOpen] = useState(false);
   if (open) {
     return (
-      <Words tone="red" label={t.search.unwanted} warnLong hint={t.search.unwantedHint}
+      <Words tone="red" label={t.search.unwanted} warnLong hint={t.search.unwantedHint} tips={t.search.unwantedTips}
              placeholder={t.search.hidePlaceholder} values={values} suggested={suggested}
              suggestedTitle={t.app.suggestedHide} onChange={onChange} />
     );
@@ -213,6 +218,7 @@ function Hidden({ values, suggested, onChange }: {
   return (
     <div className="field hidden-words">
       <span className="label">{t.search.unwanted}</span>
+      <span className="hint">{t.search.unwantedHint}</span>
       <p className="small">{said ? t.search.hiding(said) : t.search.notHiding}</p>
       <button type="button" className="secondary small" onClick={() => setOpen(true)}>{t.alerts.change}</button>
     </div>

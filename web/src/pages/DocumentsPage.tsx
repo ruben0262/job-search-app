@@ -73,6 +73,7 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
   return (
     <>
       <h1>{t.documents.title}</h1>
+      <p className="lede">{t.documents.lede}</p>
 
       <Card title={t.documents.madeForYou}>
         <Made makes={makes} starter={starter} />
@@ -80,6 +81,7 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
       {/* What every document is made from. A note over About you says what it is used for, and asks for more
           while it says too little (owner, 2026-11-22 and 2026-12-10). */}
       <Card title={t.documents.yourDetails}>
+        <p className="small muted">{t.documents.detailsLede}</p>
         <Files list={list} onChanged={saved} />
         <Identity />
         <AboutNudge about={about} areas={areas} />

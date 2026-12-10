@@ -127,19 +127,24 @@ export const en = {
     fresh: (n: number) => `${n} new ${n === 1 ? "job" : "jobs"} · Show ${n === 1 ? "it" : "them"}`,
     finding: "Finding your jobs…",
     heading: (total: string, one: boolean, filtered: boolean) =>
-      `${total} ${one ? "job matches" : "jobs match"} your ${filtered ? "search" : "words"}`,
+      `${total} ${one ? "job matches" : "jobs match"} your ${filtered ? "search" : "keywords"}`,
     addJob: "+ Add a job",
+    lede: "Every job here has at least one of your keywords from My search. Apply on the job's own site, save it for "
+      + "later or skip it to hide it.",
     search: "Search your jobs",
     postedLabel: "Posted",
     failed: "Your jobs did not load. Refresh the page to try again.",
-    noneFiltered: "Nothing matches these filters.",
+    noneFiltered: "No jobs match these filters yet. A small town may have none for now, and new jobs come in all "
+      + "day. Take a filter off, or try other keywords in My search.",
     clearFilters: "Clear filters",
     noneIn: (hours: number) => {
       const posted = (POSTED.find(([, each]) => each === hours)?.[0] ?? `Last ${span(hours)}`).toLowerCase();
-      return `Nothing from the ${posted} matches your words yet. Choose a longer time under “Posted”, or add more words.`;
+      return `Nothing from the ${posted} matches your search yet. Choose a longer time under “Posted”, or try other `
+        + "keywords in My search.";
     },
-    addWords: "Add words",
-    none: "No jobs match your words yet. New jobs come in all day, or add more words.",
+    addWords: "Open My search",
+    none: "No jobs here yet. A small town may have few, and new jobs come in all day, so check back soon. Meanwhile, "
+      + "check your keywords in My search: try other words and see which find more.",
     loadingMore: "Loading more…",
     showMore: "Show more jobs",
     onlyWith: "Only jobs with",
@@ -303,11 +308,13 @@ export const en = {
     steps: { documents: "Your CV", review: "Your search" },
     title: "Set up your profile",
     upload: "Upload your CV",
-    uploadLede: "We read it and fill in your search. Then you see your jobs.",
+    uploadLede: "We gather new jobs from many job sites into one list for you. Your CV tells us which ones: we "
+      + "read it and set up your search from it.",
     next: "Next",
     backToCv: "← Your CV",
     right: "Is this right?",
-    rightLede: "Read from your CV. Fix anything wrong, then see your jobs.",
+    rightLede: "We filled this in from your CV. It decides which jobs you see. Fix anything wrong, then see your "
+      + "jobs. You can change it any time in My search.",
   },
 
   // The four legal pages, which are in English alone until a legal translator has done them (owner's call).
@@ -337,6 +344,8 @@ export const en = {
     addTo: (label: string) => `Add to: ${label}`,
     add: "+ Add",
     typeToFind: "Type to find one",
+    tips: "Tips",
+    matching: "Matches: tap one to add it",
     mostPicked: (most: number) => `That is the most you can pick: ${most}.`,
     readingFile: "Reading your file…",
     dropHint: "or drop it here · PDF, Word or a text file",
@@ -350,7 +359,7 @@ export const en = {
     count: (n: number) => `${n} saved ${n === 1 ? "job" : "jobs"}`,
     match: (n: number) => `${n} saved ${n === 1 ? "job matches" : "jobs match"} your search`,
     none: "No saved jobs yet",
-    lede: "Tap “Save” on a job, and it is kept here for you.",
+    lede: "Tap “Save for later” on a job, and it is kept here until you remove it.",
     search: "Search saved jobs",
     noneMatch: "None of your saved jobs match.",
     failed: "Your saved jobs did not load. Refresh the page to try again.",
@@ -368,6 +377,8 @@ export const en = {
     someOf: (shown: number, total: number) => `${shown} of your ${total} ${total === 1 ? "application" : "applications"}`,
     appliedTo: (n: number) => `You applied to ${n} ${n === 1 ? "job" : "jobs"}`,
     failed: "Your applications did not load. Refresh the page to try again.",
+    lede: "Every job you marked “I applied”. Tap the next step on one when you hear back, so you can see where each "
+      + "application stands.",
     emptyLede: "When you have applied to a job, tap “I applied” on it, and it is kept here.",
     seeJobs: "See your jobs",
     search: "Search applications",
@@ -398,16 +409,20 @@ export const en = {
 
   // My documents: what was made, the files it is made from, About you, the name and links.
   documents: {
-    title: "Your CV and the rest",
-    madeForYou: "Made for you",
-    yourDetails: "Your details",
+    title: "My documents",
+    lede: "Your CV, the details we write from, and every CV and cover letter we have made for your jobs.",
+    madeForYou: "CVs and cover letters made for your jobs",
+    yourDetails: "What we write them from",
+    detailsLede: "Your own CV, your name and links, and more about you. Every CV and cover letter we make is "
+      + "written from these, so keep them up to date.",
     looks: "How your CVs and cover letters look",
     foundWords: (n: number) => `We found ${n} new word${n === 1 ? "" : "s"} for you.`,
     seeInSearch: "See them in My search",
     // How old a kept document may be and still be shown, in days.
     ages: [["Made any time", null], ["Made over a week ago", 7], ["Made over a month ago", 30],
            ["Made over 3 months ago", 90]] as [string, number | null][],
-    keptHere: "Each one you make is kept here to open, change and download, the newest for each job.",
+    keptHere: "Tap “Make my CV” or “Make my cover letter” on a job, and the new one is kept here. Open it to read "
+      + "or change it, or download it as a PDF. We keep the newest of each for every job.",
     storageUsed: "Storage used",
     used: (used: string, of: string, full: boolean) =>
       `${used} of ${of} used${full ? " — full: new ones are not kept until you delete some" : ""}`,
@@ -434,7 +449,7 @@ export const en = {
     otherFile: "Other file",
     uploadedAgo: (age: string) => `Uploaded ${age}`,
     charsRead: (n: string) => `${n} characters read`,
-    everyFile: "We use every file that is switched on. Switch one off to keep it without using it.",
+    everyFile: "We write from every file that is switched on. Switch one off to keep it without using it.",
     uploaded: "Uploaded",
     useFile: (name: string) => `Use ${name}`,
     inUse: "In use",
@@ -452,8 +467,8 @@ export const en = {
     removeBody: "It is deleted from your documents. Upload it again to use it again.",
     removeIt: "Remove it",
     aboutYou: "About you",
-    aboutHint: "What your CV leaves out, so your personal context such as projects, your extensive experience, "
-      + "competitions, day-to-day activities, achievements, research and so on.",
+    aboutHint: "What your CV leaves out: projects, the whole story of your experience, competitions, what you do day "
+      + "to day, achievements, research and so on.",
     words: (n: number) => `${n.toLocaleString()} ${n === 1 ? "word" : "words"}`,
     over: (count: string, most: string) => `${count}. The most is ${most}, so make it a little shorter to save it.`,
     enough: (count: string, most: string) => `${count}. That is enough to work with. You can write up to ${most}.`,
@@ -788,6 +803,7 @@ export const en = {
   settings: {
     loading: "Loading your settings…",
     title: "Settings",
+    lede: "The AI that writes your CVs and cover letters, your plan, the site's language and your account.",
     ai: "Your AI accounts",
     account: "Your account",
     signOut: "Sign out",
@@ -817,8 +833,14 @@ export const en = {
     failed: "Your alerts did not load. Refresh the page.",
     loading: "Loading your alerts…",
     title: "Alerts",
-    lede: "Hear about a job the moment it appears: from a company you follow, in a city you want, or anything that "
-      + "matches your words.",
+    lede: "An alert watches for new jobs and tells you the moment one appears: here under the bell, on your phone, in "
+      + "Telegram or by a morning email. Make one for your search, a company or a city.",
+    tips: [
+      "Your Jobs page fills up either way. An alert only tells you sooner.",
+      "A new alert starts with your keywords and countries from My search. Change them in the alert, and My search "
+        + "stays as it is.",
+      "Its switch turns an alert off without deleting it.",
+    ],
     newAlert: "New alert",
     full: (n: number) => `You have ${n} alerts, the most you can have. Delete one to make another.`,
     checked: (age: string) => `Checked for new jobs ${age}`,
@@ -898,39 +920,60 @@ export const en = {
   // My search: the words, the countries, the languages and how they work.
   search: {
     title: "The jobs you want",
-    lede: "Green words are what we search for: a job shows up only if it has one. Red words hide jobs. Choose them "
-      + "carefully.",
-    moreWords: (n: number) => `add ${n} more green word${n === 1 ? "" : "s"}`,
+    lede: "This page decides which jobs you see: the keywords we look for, the countries, the languages, how you "
+      + "want to work and the job type. Your Jobs page shows only the jobs that fit. Every change saves by itself.",
+    moreWords: (n: number) => `add ${n} more keyword${n === 1 ? "" : "s"} you want`,
     pickCountry: "pick a country",
-    pickWay: "pick how you work",
     pickLanguage: "pick a language",
-    pickKind: "pick a job type",
     typeName: "type your name",
     wait: "wait a moment",
     reading: "Reading what we found…",
-    wanted: "Jobs I want",
-    wantedHint: (n: number) => `Job titles or skills, at least ${n}. The number is how many jobs on your list have it.`,
+    wanted: "Keywords I want",
+    wantedHint: (n: number) => `We look for these in every job's title and description. A job shows up if it has `
+      + `at least one. Add at least ${n}.`,
+    wantedTips: [
+      "The number beside a word is how many of your jobs have it.",
+      "One or two words work best, like “nurse” or “data analyst”. Longer phrases find fewer jobs.",
+      "Use job titles and skills, like “accountant” or “Excel”.",
+      "Too few jobs? Add more keywords. Too many that don't fit? Take off the broad ones.",
+    ],
     wantedPlaceholder: "Add a job title or skill",
     suggestedForYou: "Suggested for you — tap one to add it",
     countries: "Countries",
-    countriesHint: (n: number) => `Where you want to work, up to ${n}.`,
+    countriesHint: (n: number) => `You see jobs in these countries. Pick up to ${n}.`,
+    countriesTips: [
+      "Jobs that name no country, often remote ones, show up too.",
+      "A new alert starts with these countries. You can change them in the alert.",
+    ],
     typeCountry: "Type a country",
     languages: "Languages",
-    languagesHint: "The languages you can work in.",
+    languagesHint: "You see jobs written in these languages. A job in any other language is hidden.",
+    languagesTips: [
+      "Pick every language you could work in, not only your first.",
+      "A CV made for a job is written in that job's language.",
+    ],
     typeLanguage: "Type a language",
     how: "How do you want to work?",
+    howHint: "Switch off a way you don't want, and those jobs are hidden. At least one stays on.",
+    // Said under how they work and the job type alike.
+    allOn: "Not sure? Leave them all on: you see the most jobs.",
     missing: (finishing: boolean, list: string) => `${finishing ? "To go on" : "Not saved yet"}: ${list}.`,
     opening: "Opening your jobs…",
     showMe: "Show me my jobs",
-    unwanted: "Jobs I don't want",
-    unwantedHint: "Jobs with any of these words are hidden.",
+    unwanted: "Keywords I don't want",
+    unwantedHint: "A job is hidden if its title or company has any of these.",
+    unwantedTips: [
+      "Use it for jobs you never want, like “senior” or “intern”.",
+      "One or two words work best. Each one hides every job with it in the title, so pick with care.",
+    ],
     hidePlaceholder: "Add a word to hide",
-    hiding: (said: string) => `Hiding jobs with ${said}.`,
+    hiding: (said: string) => `Hiding jobs with ${said} in the title or company.`,
     notHiding: "Not hiding any jobs.",
     andMore: (list: string, n: number) => `${list} and ${n} more`,
     // How a person works, by the server's value, where this language words it: English is the server's own.
     workplaces: {} as Record<string, [name: string, hint: string]>,
     kind: "Job type",
+    kindHint: "Switch off a type you don't want, and those jobs are hidden. At least one stays on.",
     kinds: {
       full_time: ["Full-time", "Full hours, no end date"],
       part_time: ["Part-time", "Fewer hours, no end date"],
