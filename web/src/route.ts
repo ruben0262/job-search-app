@@ -27,9 +27,47 @@ if ((window.history.state as { step?: number } | null)?.step) window.history.rep
 
 const drawn = new Set<() => void>();
 const here = () => window.location.pathname + window.location.search;
+/** The page drawn now, which Back is told apart from as it lands (`asking`). */
+let shown = here();
 
 function changed(): void {
+  shown = here();
   drawn.forEach((draw) => draw());
+}
+
+// ── The one page that asks before it is left ─────────────────────────────────────────────────────────────
+//
+// Every form keeps itself as it changes (`useAutosave`), so no page asks, but My search while what it holds cannot
+// be kept (fewer than three keywords: `libs.contracts.config.MIN_GREEN_WORDS`): left then, every change on it was
+// lost without a word (owner, 2026-12-10, after complaints). While it says so, a change of page is held and it is
+// asked, given the way on: a link or a button of the site's (`go`) and the browser's Back alike. Closing the tab
+// gets the browser's own question.
+
+let asking: ((onward: () => void) => void) | null = null;
+
+/** While `ask` is given, leaving this page is held, and `ask` is given what leaving does. */
+export function useLeaving(ask: ((onward: () => void) => void) | null): void {
+  useEffect(() => {
+    if (!ask) return;
+    asking = ask;
+    const closing = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", closing);
+    return () => {
+      if (asking === ask) asking = null;
+      window.removeEventListener("beforeunload", closing);
+    };
+  }, [ask]);
+}
+
+/** Leaving held: the page asks, and goes on itself if they say so. */
+function held(onward: () => void): boolean {
+  const ask = asking;
+  if (!ask) return false;
+  ask(() => {
+    asking = null;
+    onward();
+  });
+  return true;
 }
 
 // ── Back closes what is open first (owner, 2026-12-04: "build the android back gesture") ─────────────────
@@ -76,6 +114,7 @@ export function go(to: string, replace = false): void {
   }
   const next = to.startsWith("#/") ? modern(to) : to;
   const moved = next.split(/[?#]/)[0] !== window.location.pathname;
+  if (moved && held(() => go(to, replace))) return;
   // From inside something open (a row of More, a link in the bell's panel): the new page takes that open
   // thing's step, so one Back returns to the page it was opened on, not to the page with nothing open on it.
   const fromStep = pushed > 0;
@@ -115,8 +154,8 @@ export function useBack(close: () => boolean | void, open = true): void {
   }, [open]);
 }
 
-// The back and forward buttons. Back over something open closes it (above). No page asks before it is left: every
-// form keeps itself as it changes (`useAutosave`, 2026-12-04), and `leave.ts`, which asked, is gone.
+// The back and forward buttons. Back over something open closes it (above). Back off a page that asks first
+// (`useLeaving`) puts that page back where it was, and asks: left, it goes where Back was going.
 window.addEventListener("popstate", (event) => {
   pushed = (event.state as { step?: number } | null)?.step ?? 0;
   if (travelling) {
@@ -134,6 +173,12 @@ window.addEventListener("popstate", (event) => {
       steps.push(close);
       break;
     }
+  }
+  const going = here();
+  if (window.location.pathname !== shown.split("?")[0] && asking) {
+    window.history.pushState(null, "", shown);
+    held(() => go(going));
+    return;
   }
   settle();
   righted();

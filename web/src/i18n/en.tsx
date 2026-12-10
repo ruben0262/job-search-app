@@ -975,6 +975,12 @@ export const en = {
     // Said under how they work and the job type alike.
     allOn: "Not sure? Leave them all on: you see the most jobs.",
     missing: (finishing: boolean, list: string) => `${finishing ? "To go on" : "Not saved yet"}: ${list}.`,
+    // Asked on the way off My search while it cannot be kept (owner, 2026-12-10).
+    leaveTitle: "Leave without saving?",
+    leaveBody: (list: string) => `My search is not saved yet: ${list}. If you leave now, every change on this page, `
+      + "the keywords you don't want too, goes back to how it was last saved.",
+    stay: "No, stay",
+    leave: "Yes, leave",
     opening: "Opening your jobs…",
     showMe: "Show me my jobs",
     unwanted: "Keywords I don't want",

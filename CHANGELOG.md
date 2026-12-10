@@ -14,6 +14,26 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-10 — My search asks before it is left with what it cannot keep
+
+The owner, after complaints: people take keywords off below three and move to another page "thinking its saved",
+and their changes are gone, "same for the negative keywords too". Every word could already be taken off; what was
+missing was being told. A search is kept only with three keywords, a country and a language
+(`libs.contracts.config`), and the whole of it is kept together, so the red words waited with the green ones and
+were lost with them.
+
+- **Leaving My search while it cannot be kept asks first** ("Leave without saving?", "No, stay" or "Yes, leave"),
+  naming what is missing and saying that every change on the page goes back to how it was last kept. "Yes" goes
+  where they were going and the next visit draws the search as kept; nothing reached the server meanwhile.
+- **One place holds a change of page** (`route.useLeaving`): a link or button of the site (`go`) and the browser's
+  Back alike. Back puts My search back in the address and asks; closing the tab gets the browser's own question.
+  Setting up, the same form, does not ask: it has its own button and nowhere else to go.
+- `leave.ts`, which asked "Save your changes?" on every page until 2026-12-04, stays gone: only a page that cannot
+  keep itself asks.
+- Test: `test_my_search_keeps_itself_and_applied_opens_the_whole_job` takes every keyword off and adds a red word,
+  is asked on Back and stays, is asked on Jobs and leaves, and finds the search as it was kept. On 4fce2cb it fails
+  at the first question (Back left with none).
+
 ## 2026-12-10 — A photo on a CV, kept on the person's device and never on ours
 
 The owner: some countries "like hungary" expect a photo on a CV, and "we do not want to store personal data, and we

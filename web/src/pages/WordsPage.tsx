@@ -1,6 +1,8 @@
 /** My search: the words that find and hide your jobs, where you can work, in which languages and which kinds
- * of job. Kept by itself a moment after each change (2026-12-04): no Save to find, and no "Save your changes?"
- * on the way out.
+ * of job. Kept by itself a moment after each change (2026-12-04): no Save to find. Any word can be taken off, but
+ * the server keeps a search only with three keywords, a country and a language, so while one is missing nothing is
+ * kept, and leaving the page asks first whether to go back to the search as it was last kept (owner, 2026-12-10:
+ * people left it below three thinking it was saved, and lost their changes, the words they don't want too).
  *
  * The same form is onboarding's second screen ("Is this right?"), with the name for your CVs on top and the
  * button that opens your jobs at its foot.
@@ -10,7 +12,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type Config, type Schema } from "../api";
 import { nameOf, t } from "../i18n";
 import { useKept } from "../kept";
-import { Autosaved, Choose, Error, Field, Tips, Words, useAction, useAutosave } from "../ui";
+import { useLeaving } from "../route";
+import { Autosaved, Choose, Error, Field, Prompt, Tips, Words, useAction, useAutosave } from "../ui";
 
 type Review = Schema<"ReviewPage">;
 type Section = Config["sections"][number];
@@ -86,6 +89,11 @@ export function WordsForm({ withName = false, onFinish }: {
   ].filter(Boolean);
   const missing = withName && !name.trim() ? [...lacking, said.typeName] : lacking;
   const ready = missing.length === 0;
+  // Where they were going while what is here cannot be kept: asked first, on My search (setting up has its own
+  // button and nowhere else to go).
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const ask = useCallback((onward: () => void) => setLeaving(() => onward), []);
+  useLeaving(!onFinish && edited && lacking.length > 0 ? ask : null);
   const saving = useAutosave(config, edited && lacking.length === 0, async (next) => {
     await api.put("/onboarding/config", next);
     read();
@@ -186,6 +194,22 @@ export function WordsForm({ withName = false, onFinish }: {
 
       {!ready ? <p className="small unsaved">{said.missing(Boolean(onFinish), missing.join(", "))}</p>
         : onFinish ? null : <Autosaved state={saving.state} error={saving.error} />}
+      {leaving ? (
+        <Prompt title={said.leaveTitle} onClose={() => setLeaving(null)}>
+          <p className="small muted">{said.leaveBody(lacking.join(", "))}</p>
+          <div className="row">
+            <button type="button" onClick={() => setLeaving(null)}>{said.stay}</button>
+            <button type="button" className="secondary"
+                    onClick={() => {
+                      setLeaving(null);
+                      setEdited(false);
+                      leaving();
+                    }}>
+              {said.leave}
+            </button>
+          </div>
+        </Prompt>
+      ) : null}
       {onFinish ? (
         <>
           <Error>{finish.error}</Error>

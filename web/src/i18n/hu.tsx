@@ -1156,6 +1156,11 @@ export const hu: Messages = {
     howHint: "Kapcsold ki, ami nem kell, és az ilyen állásokat elrejtjük. Legalább egy bekapcsolva marad.",
     allOn: "Bizonytalan vagy? Hagyd mindet bekapcsolva, így a legtöbb állást látod.",
     missing: (finishing: boolean, list: string) => `${finishing ? "A továbblépéshez" : "Még nincs mentve"}: ${list}.`,
+    leaveTitle: "Kilépés mentés nélkül",
+    leaveBody: (list: string) => `A keresésed még nincs mentve: ${list}. Ha most kilépsz, az oldalon minden `
+      + "módosítás visszaáll az utoljára mentett állapotra, a nem kívánt kulcsszavak is.",
+    stay: "Nem, maradok",
+    leave: "Igen, kilépek",
     opening: "Állásaid megnyitása…",
     showMe: "Mutasd az állásaimat",
     unwanted: "Nem kívánt kulcsszavak",

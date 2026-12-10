@@ -2852,8 +2852,47 @@ def test_my_search_keeps_itself_and_applied_opens_the_whole_job(site, capsys):
         expect(page.locator("label.drop.quiet", has_text="Upload a file")).to_be_visible()
         _made_documents(page, user["_id"], ids[TITLES[0]])
         tabs.filter(has_text="My search").click()
+        _asks_before_leaving_what_it_cannot_keep(page, user["_id"])
         _keeps_one_on(page)
         browser.close()
+
+
+def _asks_before_leaving_what_it_cannot_keep(page, user_id) -> None:
+    """Any keyword can be taken off, but a search is kept only with three (owner, 2026-12-10: people left it
+    below three thinking it was saved): leaving then asks first, by the browser's Back or a link of the site,
+    and leaving goes back to the search as it was last kept, the keywords they don't want too."""
+    from libs.db import database
+
+    def kept() -> dict:
+        return database().user_config.find_one({"user_id": user_id})["config"]["sections"][0]
+
+    before = kept()
+    greens = page.locator(".word.green")
+    expect(greens).to_have_count(len(before["keywords"]))
+    for _ in range(len(before["keywords"])):
+        greens.first.get_by_role("button").click()
+    expect(greens).to_have_count(0)
+    page.locator(".hidden-words").get_by_role("button", name="Change").click()
+    page.get_by_label("Add to: Keywords I don't want").fill("recruiter")
+    page.get_by_label("Add to: Keywords I don't want").press("Enter")
+
+    question = page.get_by_role("dialog", name="Leave without saving?")
+    page.go_back()
+    expect(question).to_be_visible()
+    expect(page).to_have_url(re.compile(r"/words$"))
+    question.get_by_role("button", name="No, stay").click()
+    expect(question).to_have_count(0)
+    expect(greens).to_have_count(0)
+
+    page.locator(".menu .place").filter(has_text="Jobs").click()
+    expect(question).to_be_visible()
+    question.get_by_role("button", name="Yes, leave").click()
+    expect(page).to_have_url(re.compile(r"/jobs$"))
+    assert kept() == before, "nothing kept below three keywords"
+    page.locator(".menu .place").filter(has_text="My search").click()
+    expect(greens).to_have_count(len(before["keywords"]))
+    page.locator(".hidden-words").get_by_role("button", name="Change").click()
+    expect(page.locator(".word.red", has_text="recruiter")).to_have_count(0)
 
 
 def _keeps_one_on(page) -> None:
