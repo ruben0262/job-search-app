@@ -156,6 +156,10 @@ STORED = (
            purpose="That this browser is signed in, and since when, so the site opens on the right page at "
                    "once and your other tabs follow when you sign in or out.",
            kept="Until you sign out or clear it"),
+    Stored(name="cv-photo", kind="Browser storage", by="Mahoraga",
+           purpose="Only if you add one: the photo that goes on your CVs. It stays in this browser and is "
+                   "never sent to us.",
+           kept="Until you remove it, sign out or clear it"),
     Stored(name="install-later", kind="Browser storage (this tab)", by="Mahoraga",
            purpose="That you tapped Later on Get the app, so this visit does not ask again.",
            kept="Until you close the tab"),

@@ -75,7 +75,7 @@ class FakeJob:
 
 def _user(**fields):
     values = {"id": uuid.uuid4(), "full_name": "Alice Example", "links": [], "cv_template": None,
-              "cover_template": None, **fields}
+              "cover_template": None, "cv_photo": False, **fields}
     return type("U", (), values)()
 
 
@@ -326,6 +326,22 @@ def test_a_page_a_person_changed_keeps_its_header_and_only_the_markup_of_what_th
         '<div class="section"><ul><li>One red</li><li><br></li></ul></div>')
     answer = build.clean(sent)
     assert "<hr" not in answer and "cv-header" not in answer and "cv-name" not in answer
+
+
+def test_a_changed_page_keeps_the_box_for_their_photo_and_takes_no_picture_from_the_browser():
+    """A CV made with their photo on has a box for it beside the header (owner, 2026-12-10), which the site
+    fills in from their device as it downloads. A change made on the site keeps the box, or the next download
+    has no photo and a page that jumps; and what fills it comes from the look alone, so a page sent back
+    cannot put a picture in it, nor anywhere else, for the printer to fetch."""
+    sent = ('<div class="cv-top"><div class="cv-header"><div class="cv-name">Alex Morgan</div></div>'
+            '<div class="cv-photo" contenteditable="false" style="background:url(https://example.com/a.png)">'
+            '<img src="https://example.com/b.png"></div></div><hr class="header-rule">'
+            '<p class="profile">Project manager</p><img src="file:///etc/passwd">')
+
+    assert build.clean(sent, whole=True) == (
+        '<div class="cv-top"><div class="cv-header"><div class="cv-name">Alex Morgan</div></div>'
+        '<div class="cv-photo"></div></div><hr class="header-rule"><p class="profile">Project manager</p>')
+    assert "cv-photo" not in build.clean(sent), "a model's answer cannot write the box"
 
 
 def test_the_white_space_of_the_models_markup_is_not_text():

@@ -1,6 +1,7 @@
 /** How your CVs and cover letters look: the one of each you use, and a sheet to pick another (owner,
  * 2026-11-07). The most popular first, then each job sector with its looks; one look can be in several.
- * Under them, the one colour both are made in (owner, 2026-11-17): every picture is drawn in it.
+ * Under them, the one colour both are made in (owner, 2026-11-17): every picture is drawn in it; and whether
+ * CVs carry their photo, which stays on their device (owner, 2026-12-10; `photo.tsx`).
  *
  * Each picture is the look drawn in abstract shapes, not a document, at a quarter of its size: laid out by
  * the look's own stylesheet, with nothing written in it. Each look is named, and nothing more.
@@ -10,6 +11,7 @@ import { type CSSProperties, useCallback, useState } from "react";
 import { api, type Schema } from "./api";
 import { said as worded, t } from "./i18n";
 import { useKept } from "./kept";
+import { PhotoPick } from "./photo";
 import { Error, Sheet, useAction } from "./ui";
 
 type Templates = Schema<"Templates">;
@@ -49,6 +51,10 @@ export function TemplatePicks() {
         })}
       </div>
       <Colours data={data} onPicked={(next) => set(() => next)} />
+      <PhotoPick on={data.photo} onTurned={async (on) => {
+        const next = await api.put<Templates>("/templates/photo", { on });
+        set(() => next);
+      }} />
       {said ? <p className="small" role="status">{said}</p> : null}
       {open ? (
         <Picker kind={open} shelf={data[open]} onClose={() => setOpen(null)}

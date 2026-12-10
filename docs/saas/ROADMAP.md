@@ -4448,6 +4448,22 @@ work, or opening and closing sessions faster, would help):
       extractor so that results compare with November's; only made-up panel people are sent to it. Its newer
       extractor ("resume-v4") has not been tried.
 
+69. **A photo on a CV, which the platform never has** (owner, 2026-12-10: Hungary and others expect one; "we do not
+    want to store personal data, and we avoid it if possible at all times"). **Built** (CHANGELOG 2026-12-10): a
+    switch beside the looks (`User.cv_photo`, the only thing kept), a box beside the name of every CV made with it on,
+    and the photo kept in the person's browser and put into the PDF as it downloads (`web/src/photo.tsx`), with the
+    note that it stays on that phone or computer. **The owner's calls:**
+    - **`LEGAL_VERSION`** was not moved for the Privacy Policy's new "Your photo" line (added on the owner's yes)
+      or the Cookie Policy's `cv-photo` row. Whether either moves it, and so the 30 days' email, is the owner's.
+    - **Halcyon with a photo.** Over 110 CVs of the live wordings, the box took 10 of 880 onto a second page (8 of
+      them Halcyon, whose page holds the fewest words), each a second call that asks the model to cut. Telling the
+      CV prompt's `page_words` less when the photo is on would change what is written: the bench first (§3b).
+    - **A nudge on the postings that ask for one** ("fényképes önéletrajz", "Lebenslauf mit Foto"), found by code.
+      Not built; how many postings ask is unmeasured (a read-only count on server_db was refused by this machine's
+      permission check).
+    - **A real phone.** Picking from an iPhone's library (HEIC, which the browser hands over as JPEG) and a camera
+      photo's turn were not checked on a device.
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

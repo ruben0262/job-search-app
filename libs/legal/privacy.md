@@ -36,6 +36,8 @@ This policy covers Mahoraga at {site}, the app you can install from it, and the 
 
 **Your documents.** The CV and cover letter files you upload and their text; your name and the links you add (About you); and the CVs and cover letters we make for you. *Why:* to write your documents, work out match scores and suggest words for your search. *Legal basis:* contract.
 
+**Your photo.** If you put your photo on your CVs, it stays on your device. We never receive it. Only your choice to have a photo is stored with us.
+
 **Your match scores and suggestions.** Worked out by fixed rules from your documents and your search, not by AI. They only sort and filter your own list. No decision about you is ever made by them, and no one else sees them. *Legal basis:* contract.
 
 **Your linked accounts.** The sign-in or API key of the AI account you link, and the token of your own Telegram bot, each encrypted with a key that belongs to your account alone. They are never shown back, not even in part. If you link your Discord account, its ID and name, which Discord gives us once you agree on its page; we put the ID on your record at Stripe, where RoleLogic reads it to give you your plan's role in our Discord server. You can unlink it in Settings at any time. *Legal basis:* contract.

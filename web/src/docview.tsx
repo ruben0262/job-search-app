@@ -14,6 +14,9 @@
  * a page of its own and the site's cannot reach it. The fonts it is printed in come with this file (`docfonts/`,
  * `web/scripts/docfonts.py`): no phone has them, and in another font every line breaks somewhere else. They are
  * the site's under names of their own (`FACE`), which only a page drawn here asks for.
+ *
+ * A CV made with a box for their photo shows the photo kept on this device in it, and downloads with it
+ * (`photo.tsx`); with none on this device, it says so over the page, with the button that adds one.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -23,6 +26,7 @@ import { ApiError, api, type Schema } from "./api";
 import { said, t } from "./i18n";
 import { useKept } from "./kept";
 import { type Opened, pageOf } from "./opened";
+import { PhotoButton, photoStyle, usePhoto, withPhotoOnClick } from "./photo";
 import { toast } from "./toast";
 import { Banner, Prompt, Sheet, useAction } from "./ui";
 
@@ -99,6 +103,8 @@ export function DocumentView({ id, kind, title, edit = false, onClose }: Opened 
   const [small, setSmall] = useState(false);
   const [big, setBig] = useState(false);
   const name = title ? `${t.card.label[kind]} · ${title}` : t.card.label[kind];
+  const photo = usePhoto();
+  const boxed = html?.includes('class="cv-photo"') ?? false;
 
   /** The page at the size there is room for: all of its width in sight, never bigger than printed; or, read
    * bigger or changed on a small screen, laid out again at the screen's width. Its printed margins are the padding
@@ -160,6 +166,21 @@ export function DocumentView({ id, kind, title, edit = false, onClose }: Opened 
     }
     fit();
   }, [html, editing, fit]);
+
+  // The photo on this device in the page's box, from the page's head: its body is what a change sends back. The box
+  // itself is not typed in, so a key pressed beside it cannot take it out.
+  useLayoutEffect(() => {
+    const page = paper.current?.shadowRoot?.firstElementChild;
+    const box = page?.querySelector(".cv-photo");
+    if (!page || !box) return;
+    box.setAttribute("contenteditable", "false");
+    let style = page.querySelector("head style.photo");
+    if (!style) {
+      style = Object.assign(document.createElement("style"), { className: "photo" });
+      page.querySelector("head")?.append(style);
+    }
+    style.textContent = photo ? photoStyle(photo) : "";
+  }, [photo, html, editing]);
 
   // Fitted again as the room changes (a phone turned, a window dragged) and as the page does (its fonts arriving,
   // a line typed or taken out: the page and not its sheet, which stays as tall as its pages while the words on the
@@ -263,7 +284,7 @@ export function DocumentView({ id, kind, title, edit = false, onClose }: Opened 
       {html === null ? null : (
         <button type="button" className="secondary" onClick={() => setEditing(true)}>{t.docview.edit}</button>
       )}
-      <a className="button" href={data.download_url} download>{t.documents.download}</a>
+      <a className="button" href={data.download_url} download onClick={withPhotoOnClick}>{t.documents.download}</a>
     </>
   );
 
@@ -271,6 +292,12 @@ export function DocumentView({ id, kind, title, edit = false, onClose }: Opened 
     <>
       <Sheet wide title={name} onClose={() => leave("close")} foot={foot}>
         {save.error ? <Banner level="error">{save.error}</Banner> : null}
+        {boxed && !photo && !editing ? (
+          <Banner level="info">
+            <span>{t.photo.notHere}</span>
+            <PhotoButton label={t.photo.choose} />
+          </Banner>
+        ) : null}
         {!data ? (
           <p className="muted small">{failed ? t.docview.notOpened : t.common.loading}</p>
         ) : html === null ? (

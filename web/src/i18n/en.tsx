@@ -559,6 +559,23 @@ export const en = {
     tapOne: "Tap one to use it. Every one is easy to read, for people and for the software job sites use.",
   },
 
+  // A photo on CVs, which stays on the person's device (`photo.tsx`; owner, 2026-12-10: "notify the user that we do
+  // not store the image which means they need to have the image on the device they are using the app from").
+  photo: {
+    onCvs: "Put my photo on my CVs",
+    why: "Employers in some countries, like Hungary and Germany, expect a photo on a CV.",
+    choose: "Choose a photo",
+    change: "Change photo",
+    remove: "Remove photo",
+    yours: "Your photo",
+    onlyHere: "We never keep your photo. It stays on this phone or computer only, so add it on each one you use. "
+      + "Signing out removes it.",
+    fromNow: "CVs you make from now on have room for your photo.",
+    notHere: "Your photo is not on this phone or computer, so this CV downloads without it.",
+    notAPicture: "We could not open that picture. Try a JPG or PNG photo.",
+    notKept: "This browser could not keep your photo. If this is a private window, try a normal one.",
+  },
+
   build: {
     ready: (kind: Kind, title?: string | null) => `Your ${DOC[kind]} for ${title ?? "this job"} is ready.`,
     failed: (kind: Kind, title?: string | null) => `We could not make your ${DOC[kind]} for ${title ?? "this job"}.`,

@@ -14,6 +14,40 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-10 — A photo on a CV, kept on the person's device and never on ours
+
+The owner: some countries "like hungary" expect a photo on a CV, and "we do not want to store personal data, and we
+avoid it if possible at all times"; people are to be told the photo is not stored, so it must be on the device they
+use.
+
+- **Only a switch is kept** (`User.cv_photo`, `PUT /templates/photo`, beside the looks in My documents). With it on,
+  the worker prints a CV with a box beside the name (`build._header`, `templates.PHOTO_BOX`: one rule for every CV
+  look, as `EVERY_LOOK` is), filled by a white stand-in of 3 by 4 pixels from the look's stylesheet. A letter has
+  none.
+- **The photo stays in the browser** (`web/src/photo.tsx`, localStorage `cv-photo`, gone on sign-out). As it is
+  picked it is cut to the box's 3:4 and drawn again as a 450 x 600 JPEG, which leaves the camera's location behind.
+  As a made CV downloads (the viewer's Download, the list's icon), the browser adds the photo to the end of the PDF
+  under the stand-in's number: an incremental update, so the page and its text stay as printed. The CV opened in the
+  site shows it from the device; with none there, a note over the CV says it downloads without one.
+- **A page changed on the site keeps the box** (`cv-top`, `cv-photo` among the header's classes) and still takes no
+  picture from the browser: the box is a `div`, its picture comes from the stylesheet, and `img` is no tag of the
+  cleaner's. The photo is read as a `data:` address, which the site's own policy allows (`guard.POLICY`), not a
+  `blob:` one, which it does not and was not widened for.
+- **Measured before it was built**, over the 110 CVs the live wordings wrote (p6, gp6) in all eight looks, printed
+  and fitted as the worker does, no model called: at 24 x 32 mm, 13 of 880 took a second page they had not taken
+  without the box; at 21 x 28 mm, the size kept, 10 (8 of them Halcyon), and 62 against 27 needed the slight
+  shrink. No ATS check read any of them differently. In a test PDF the swap left pypdf's and pdfminer's text
+  identical in every look.
+- **Told**: the Cookie Policy's table names `cv-photo` (`libs.legal.disclosure`), and the Privacy Policy says the
+  photo stays on their device and is never received, only the choice to have one being stored (owner: "add the
+  privacy line"). `LEGAL_VERSION` is not moved, the owner's call (ROADMAP 69). Hungarian written to the site's rules (`hu_lint`:
+  0 errors, 0 warnings).
+- Tests: every CV look prints one stand-in beside the name, on one page, read as the same words in the same order,
+  and a letter none (`test_templates`); the switch reaches the next CV and no letter (`test_document_builds`); a
+  changed page keeps the box and takes no picture (`test_docgen`); in a browser, the photo picked goes into the
+  opened CV and the downloaded PDF, no request carries it, and signing out removes it (`test_e2e_site`, 6.5 s).
+  Each failed on the commit before.
+
 ## 2026-12-10 — Every page says what it is for; My search explains each part with tips; one way of working and one job type always stay on
 
 The owner: "we need to make sure that writing on each page inside the app is meaningful", for "even the most

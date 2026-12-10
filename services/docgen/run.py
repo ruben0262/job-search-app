@@ -78,7 +78,7 @@ def run_ai(db, user_id: _uuid.UUID, job_id: int, *, client, model: str, effort: 
 
     request = build.prepare(kind, user=user, job=job, documents=documents_of(db, user_id),
                             look=templates.chosen(user, kind), languages=_languages(db, user_id),
-                            provider=provider,
+                            provider=provider, photo=user.cv_photo,
                             company=_company(db, job, client=client, model=model) if kind == "cover" else "")
     # Where the time goes and what each call used, said with the document (`_done`).
     seconds: dict[str, float] = {"write": 0.0, "render": 0.0}

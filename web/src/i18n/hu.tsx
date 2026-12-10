@@ -735,6 +735,22 @@ export const hu: Messages = {
     tapOne: "Kattints egyre és azt használjuk. Mindegyiket könnyen olvassa ember és gép is.",
   },
 
+  photo: {
+    onCvs: "Fénykép az önéletrajzaidon",
+    why: "Magyarországon és Németországban sok munkaadó fényképes önéletrajzot vár.",
+    choose: "Fénykép kiválasztása",
+    change: "Fénykép cseréje",
+    remove: "Fénykép törlése",
+    yours: "A fényképed",
+    onlyHere: "Soha nem tároljuk a fényképedet. Csak ezen a telefonon vagy gépen marad, ezért minden eszközödön külön "
+      + "add hozzá. Kijelentkezéskor törlődik.",
+    fromNow: "Mostantól az új önéletrajzaidon lesz hely a fényképednek.",
+    notHere: "A fényképed nincs ezen a telefonon vagy gépen, ezért ez az önéletrajz nélküle töltődik le.",
+    notAPicture: "Ezt a képet nem tudtuk megnyitni. Próbáld meg egy JPG vagy PNG fotóval.",
+    notKept: "Ez a böngésző nem tudta megőrizni a fényképedet. Ha privát ablakot használsz, nyisd meg egy normál "
+      + "ablakban.",
+  },
+
   build: {
     ready: (kind: Kind, title?: string | null) => `Elkészült ${kind === "cv" ? "az önéletrajzod" : "a motivációs "
       + "leveled"} ehhez az álláshoz${title ? `: ${title}` : ""}.`,

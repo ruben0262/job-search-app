@@ -12,6 +12,7 @@ import { count, locale, said, t } from "../i18n";
 import { useKept } from "../kept";
 import { MemberLock } from "../membership";
 import { openDocument } from "../opened";
+import { withPhotoOnClick } from "../photo";
 import { TemplatePicks } from "../templates";
 import { ago, useNow } from "../time";
 import { toast } from "../toast";
@@ -186,7 +187,7 @@ function Made({ makes, starter }: { makes: boolean; starter: boolean }) {
                               title={t.docview.edit} onClick={() => open(true)}>
                         <EditIcon />
                       </button>
-                      <a className="icon-btn file-act" href={each.download_url} download
+                      <a className="icon-btn file-act" href={each.download_url} download onClick={withPhotoOnClick}
                          aria-label={t.documents.downloadFile(name)} title={t.documents.download}>
                         <DownloadIcon />
                       </a>

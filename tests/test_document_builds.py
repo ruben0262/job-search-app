@@ -198,6 +198,26 @@ def test_the_colour_picked_in_my_documents_is_the_colour_the_next_document_is_ma
         assert wine in api.rendered[-1], f"the {kind} was not made in the colour picked"
         assert templates.find(kind, "meridian").accents[0] not in api.rendered[-1]
 
+def test_the_photo_switched_on_in_my_documents_has_a_box_in_the_next_cv_and_in_no_letter(ready):
+    """The photo switch's producer and its consumer, end to end (owner, 2026-12-10): saved by the API with
+    nothing but itself, read by the docgen worker. On, the next CV has the box the site puts their photo in as
+    it downloads, and a letter has none; off again, the next CV has none either."""
+    api = ready
+    assert api.http.get("/templates").json()["photo"] is False
+    turned = api.http.put("/templates/photo", json={"on": True})
+    assert turned.status_code == 200 and turned.json()["photo"] is True
+
+    for kind, boxed in (("cv", True), ("cover", False)):
+        assert _ask(api, kind).status_code == 202
+        assert _work(api)
+        assert ('class="cv-photo"' in api.rendered[-1]) is boxed, f"the {kind} with the photo on"
+
+    assert api.http.put("/templates/photo", json={"on": False}).json()["photo"] is False
+    assert _ask(api, "cv").status_code == 202
+    assert _work(api)
+    assert 'class="cv-photo"' not in api.rendered[-1]
+
+
 def test_making_a_document_is_not_applying(ready):
     """Only "I applied" on the jobs page records an application."""
     from libs.db import find_one

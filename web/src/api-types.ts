@@ -2425,6 +2425,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/templates/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Photo
+         * @description Every CV made from now on has a box for their photo beside its name, or none. Only the switch is
+         *     kept: the photo stays on their device, and goes into the box there as the CV downloads (owner,
+         *     2026-12-10).
+         */
+        put: operations["choose_photo_templates_photo_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/templates/{kind}": {
         parameters: {
             query?: never;
@@ -4152,6 +4174,11 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** PhotoChoice */
+        PhotoChoice: {
+            /** On */
+            on: boolean;
+        };
         /**
          * Ping
          * @description A job as the map shows it arriving: where on the map, when, and what; no company and no address. Where
@@ -5178,6 +5205,8 @@ export interface components {
             colours: components["schemas"]["TemplateColour"][];
             cover: components["schemas"]["TemplateShelf"];
             cv: components["schemas"]["TemplateShelf"];
+            /** Photo */
+            photo: boolean;
         };
         /**
          * TypedJob
@@ -8972,6 +9001,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ColourChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Templates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_photo_templates_photo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoChoice"];
             };
         };
         responses: {

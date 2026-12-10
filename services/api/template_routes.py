@@ -1,5 +1,6 @@
 """How a person's CVs and cover letters look: the templates, grouped as the picker shows them, the one
-of each kind they picked, the colour both are made in, and a picture of each in it (`libs.templates`)."""
+of each kind they picked, the colour both are made in, a picture of each in it (`libs.templates`), and whether
+their CVs carry their photo, which only their device has."""
 from __future__ import annotations
 
 import logging
@@ -57,6 +58,9 @@ class Templates(BaseModel):
     # The colour every CV and cover letter is made in, from `colours`; None, each look's own.
     colour: str | None
     colours: list[TemplateColour]
+    # Whether their CVs are made with a box for their photo (`User.cv_photo`), which the site fills in from
+    # their device as each one downloads. The photo is never sent here.
+    photo: bool
 
 
 class TemplateChoice(BaseModel):
@@ -66,6 +70,10 @@ class TemplateChoice(BaseModel):
 class ColourChoice(BaseModel):
     # None: each look's own colours.
     id: str | None
+
+
+class PhotoChoice(BaseModel):
+    on: bool
 
 
 def _templates(user: User) -> Templates:
@@ -80,7 +88,8 @@ def _templates(user: User) -> Templates:
 
     return Templates(cv=shelf("cv"), cover=shelf("cover"), colour=templates.colour_of(user),
                      colours=[TemplateColour(id=key, name=name, hex=value)
-                              for key, (name, value) in templates.COLOURS.items()])
+                              for key, (name, value) in templates.COLOURS.items()],
+                     photo=user.cv_photo)
 
 
 @router.get("")
@@ -90,7 +99,7 @@ def list_templates(db: Database = Depends(get_db),
     return _templates(get(db, User, user_id))
 
 
-# Before `/{kind}`, which would take "colour" for a kind and refuse it.
+# These two before `/{kind}`, which would take "colour" or "photo" for a kind and refuse it.
 @router.put("/colour")
 def choose_colour(body: ColourChoice, db: Database = Depends(get_db),
                   user_id: _uuid.UUID = Depends(current_user)) -> Templates:
@@ -99,6 +108,17 @@ def choose_colour(body: ColourChoice, db: Database = Depends(get_db),
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=f"there is no colour called {body.id!r}")
     db[User.COLLECTION].update_one({"_id": user_id}, {"$set": {"look_colour": body.id}})
     audit(logger, "templates.colour", user=user_id, colour=body.id)
+    return _templates(get(db, User, user_id))
+
+
+@router.put("/photo")
+def choose_photo(body: PhotoChoice, db: Database = Depends(get_db),
+                 user_id: _uuid.UUID = Depends(current_user)) -> Templates:
+    """Every CV made from now on has a box for their photo beside its name, or none. Only the switch is
+    kept: the photo stays on their device, and goes into the box there as the CV downloads (owner,
+    2026-12-10)."""
+    db[User.COLLECTION].update_one({"_id": user_id}, {"$set": {"cv_photo": body.on}})
+    audit(logger, "templates.photo", user=user_id, on=body.on)
     return _templates(get(db, User, user_id))
 
 

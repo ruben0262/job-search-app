@@ -5142,6 +5142,19 @@
         "title": "PasswordChange",
         "type": "object"
       },
+      "PhotoChoice": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "PhotoChoice",
+        "type": "object"
+      },
       "Ping": {
         "description": "A job as the map shows it arriving: where on the map, when, and what; no company and no address. Where\nis its town, or where its country's name is written for a job that names no town.",
         "properties": {
@@ -8153,13 +8166,18 @@
           },
           "cv": {
             "$ref": "#/components/schemas/TemplateShelf"
+          },
+          "photo": {
+            "title": "Photo",
+            "type": "boolean"
           }
         },
         "required": [
           "cv",
           "cover",
           "colour",
-          "colours"
+          "colours",
+          "photo"
         ],
         "title": "Templates",
         "type": "object"
@@ -14284,6 +14302,48 @@
           }
         },
         "summary": "Choose Colour",
+        "tags": [
+          "templates"
+        ]
+      }
+    },
+    "/templates/photo": {
+      "put": {
+        "description": "Every CV made from now on has a box for their photo beside its name, or none. Only the switch is\nkept: the photo stays on their device, and goes into the box there as the CV downloads (owner,\n2026-12-10).",
+        "operationId": "choose_photo_templates_photo_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Templates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Photo",
         "tags": [
           "templates"
         ]

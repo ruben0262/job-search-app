@@ -62,7 +62,8 @@ def test_someone_who_never_picked_gets_the_look_everyone_had():
 
     nobody = type("U", (), {"id": uuid.uuid4(), "cv_template": None, "cover_template": None})()
     scaffold = split_style(load(SCAFFOLD_CV))[1].rpartition("</style>")[0]
-    assert templates.chosen(nobody, "cv").style == f"{scaffold}{templates.EVERY_LOOK}</style>"
+    shared = f"{templates.PHOTO_BOX}{templates.EVERY_LOOK}"
+    assert templates.chosen(nobody, "cv").style == f"{scaffold}{shared}</style>"
     assert templates.chosen(nobody, "cover").id == templates.DEFAULT
 
 
@@ -410,6 +411,59 @@ def test_the_parts_of_the_contact_line_have_a_character_between_them(template):
     for left, right in itertools.pairwise(parts):
         between = re.search(re.escape(left) + "(.*?)" + re.escape(right), text)
         assert between and between.group(1), f"{template.id} runs {left!r} into {right!r}"
+
+
+@pytest.mark.skipif(not os.path.exists(CHROME), reason="needs CHROME_BIN: a real Chrome renders the PDF")
+@pytest.mark.parametrize("template", [*templates.of_kind("cv"), templates.find("cover", templates.DEFAULT)],
+                         ids=lambda each: f"{each.kind}-{each.id}")
+def test_their_photo_has_one_stand_in_beside_the_name_and_an_ats_reads_the_cv_as_without_it(template):
+    """A photo on a CV, which the platform never has (owner, 2026-12-10). With their photo on, a CV the worker
+    makes has a box beside the name, drawn in the one stand-in the site puts their photo in as it downloads
+    (`web/src/photo.tsx` finds it by its 3 by 4 pixels, and only that one), in every look; on the one page it
+    had without it, and read by an ATS as the same words in the same order. A letter never has it."""
+    from types import SimpleNamespace
+
+    from pdfminer.high_level import extract_pages
+    from pdfminer.layout import LTImage, LTTextLine
+    from pypdf import PdfReader
+
+    from services.docgen import build, pdf
+
+    person = SimpleNamespace(full_name="Alex Morgan", links=[])
+    job = SimpleNamespace(title="Project Manager", company="Lumen Energy", location="Lisbon", language="en",
+                          description="We are looking for a project manager to plan and deliver our sites.")
+    cv = "Alex Morgan\nalex.morgan@example.com | +351 912 345 678 | Lisbon, Portugal\n"
+    written = _render(template).split('<hr class="header-rule">', 1)[1].split("\n</body>", 1)[0]
+    printed = {}
+    for photo in (False, True):
+        request = build.prepare(template.kind, user=person, job=job, documents={"cv": [cv]}, look=template,
+                                photo=photo)
+        printed[photo] = pdf.render(build.assemble(request, written))
+
+    def stand_ins(document: bytes) -> int:
+        return sum(1 for page in PdfReader(io.BytesIO(document)).pages for image in page.images
+                   if image.image.size == (3, 4))
+
+    if template.kind == "cover":
+        assert stand_ins(printed[True]) == 0, "a letter has no photo"
+        return
+    assert stand_ins(printed[True]) == 1 and stand_ins(printed[False]) == 0
+    pages = {photo: len(PdfReader(io.BytesIO(document)).pages) for photo, document in printed.items()}
+    assert pages == {False: 1, True: 1}
+    for reader, text in _read(printed[True]).items():
+        assert text.split() == _read(printed[False])[reader].split(), f"{reader} reads it otherwise"
+
+    first = next(extract_pages(io.BytesIO(printed[True])))
+
+    def within(item):
+        yield item
+        for inner in getattr(item, "_objs", ()):
+            yield from within(inner)
+
+    name = next(item for item in within(first) if isinstance(item, LTTextLine)
+                and "alex morgan" in item.get_text().casefold())
+    box = next(item for item in within(first) if isinstance(item, LTImage))
+    assert box.x0 > name.x1 and box.y0 < name.y1 and box.y1 > name.y0, "beside the name, at its height"
 
 
 @pytest.mark.skipif(not os.path.exists(CHROME), reason="needs CHROME_BIN: a real Chrome renders the PDF")

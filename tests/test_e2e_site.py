@@ -1780,10 +1780,10 @@ MADE_BODY = ('<p class="profile">Backend engineer with eight years building paym
              "</div></div>")
 
 
-def _a_made_cv(db, user_id, job_id: int, *, jobs: int = 1) -> int:
+def _a_made_cv(db, user_id, job_id: int, *, jobs: int = 1, photo: bool = False) -> int:
     """A CV as the worker keeps one, with no AI to write it: its body assembled into a look's page, printed by
     the worker's own Chrome and kept with the page it was printed from. With so many `jobs` in it: twenty
-    take a second page."""
+    take a second page. With `photo`, its header is the worker's for a person whose photo is on."""
     import types
 
     from libs import templates
@@ -1792,7 +1792,12 @@ def _a_made_cv(db, user_id, job_id: int, *, jobs: int = 1) -> int:
     from services.docgen import build, pdf
 
     look = templates.of_kind("cv")[0]
-    request = types.SimpleNamespace(name="Jordan Ellery", kind="cv", look=look, header=MADE_HEADER)
+    header = MADE_HEADER if not photo else build.prepare(
+        "cv", user=types.SimpleNamespace(full_name="Jordan Ellery", links=[]), look=look, photo=True,
+        job=types.SimpleNamespace(title="Backend Engineer", company="Northwind", location="Leeds",
+                                  description=""),
+        documents={"cv": ["Jordan Ellery\n07700 900123 | jordan@example.com | Leeds, UK\n"]}).header
+    request = types.SimpleNamespace(name="Jordan Ellery", kind="cv", look=look, header=header)
     job = MADE_BODY[MADE_BODY.index('<div class="entry">'):MADE_BODY.rindex("</div>")]
     body = MADE_BODY.replace(job, job * jobs)
     page = build.assemble(request, body)
@@ -1910,6 +1915,66 @@ def _left_with_a_change_nobody_kept(page, kept) -> None:
     asked.get_by_role("button", name="Don't save").click()
     expect(opened).to_have_count(0)
     assert kept()["html"] == saved["html"], "given up, nothing was changed"
+
+
+def test_their_photo_stays_on_their_device_and_goes_into_the_cv_they_download(site, capsys):
+    """Owner, 2026-12-10: a photo on a CV for the countries that expect one, and "we do not want to store
+    personal data, and we avoid it if possible at all times". Switched on and picked in My documents, the
+    photo is in the box of a CV made with one, as it is opened and in the PDF that downloads, whose words are
+    the ones printed; no request ever carries it to the server, and signing out takes it off the device."""
+    import io
+
+    from PIL import Image, ImageDraw
+    from pypdf import PdfReader
+
+    from libs.db import database
+
+    base, email, ids = site
+    # Shapes, not a face: a blue ground, a light oval where a head would be.
+    shapes = Image.new("RGB", (900, 1200), (40, 90, 200))
+    ImageDraw.Draw(shapes).ellipse((250, 200, 650, 700), fill=(240, 200, 170))
+    picked = io.BytesIO()
+    shapes.save(picked, "JPEG", quality=90)
+    with sync_api.sync_playwright() as playwright:
+        browser, _, page = _someone(playwright, site, capsys)
+        sent: list[bytes] = []
+        page.on("request", lambda request: sent.append(request.post_data_buffer or b""))
+        page.goto(f"{base}/#/documents")
+        switch = page.locator(".photo-pick").get_by_role("switch")
+        switch.click()
+        expect(switch).to_be_checked()
+        page.locator(".photo-pick input[type=file]").set_input_files(
+            files=[{"name": "me.jpg", "mimeType": "image/jpeg", "buffer": picked.getvalue()}])
+        expect(page.locator(".photo-frame img")).to_be_visible()
+
+        db = database()
+        user = db.users.find_one({"email": email})
+        assert user["cv_photo"] is True, "the switch is kept"
+        made = _a_made_cv(db, user["_id"], ids[TITLES[0]], photo=True)
+        page.goto(f"{base}/#/jobs")
+        page.goto(f"{base}/#/documents")
+        page.locator(".made-list .made-open").click()
+        opened = page.locator("dialog.sheet.wide")
+        expect(opened.locator(".doc-paper .cv-photo")).to_have_css("background-image",
+                                                                   re.compile("data:image/jpeg"))
+        with page.expect_download() as download:
+            opened.get_by_role("link", name="Download").click()
+        document = pathlib.Path(download.value.path()).read_bytes()
+
+        images = [image.image for each in PdfReader(io.BytesIO(document)).pages for image in each.images]
+        assert [image.size for image in images] == [(450, 600)], "their photo, in the stand-in's place"
+        photo = images[0].convert("RGB")
+        middle, corner = photo.getpixel((225, 260)), photo.getpixel((5, 5))
+        assert middle[0] > 200 and corner[2] > 150, f"the photo they picked: {middle}, {corner}"
+        assert _words(document) == _words(db.built_documents.find_one({"_id": made})["content"])
+        carried = [body for body in sent if b"\xff\xd8\xff" in body or b"/9j/" in body]
+        assert not carried, "the photo went to the server"
+
+        page.goto(f"{base}/#/settings")
+        page.get_by_role("button", name="Sign out").click()
+        expect(page.locator(".landing")).to_be_visible()
+        assert page.evaluate("localStorage.getItem('cv-photo')") is None, "signed out, it is off the device"
+        browser.close()
 
 
 def test_a_person_picks_how_their_cvs_and_letters_look_and_it_stays_picked(site, capsys):

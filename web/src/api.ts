@@ -81,6 +81,18 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
   return payload as T;
 }
 
+/** A file the server hands over, as its bytes and the name it gives it, asked for signed in as `request` asks. */
+export async function file(path: string, retry = false): Promise<{ bytes: Uint8Array<ArrayBuffer>; name: string | null }> {
+  const response = await fetch(path, { credentials: "same-origin" });
+  if (response.status === 401 && !retry && await refresh()) return file(path, true);
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => null))?.detail;
+    throw new ApiError(response.status, typeof detail === "string" ? said(detail) : unsaid(response));
+  }
+  const name =/filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? null;
+  return { bytes: new Uint8Array(await response.arrayBuffer()), name };
+}
+
 /** What a refusal says when it says nothing itself, such as an answer that is not the server's own. It said
  * the status's words, which over HTTP/2 and 3, as browsers reach the site through Cloudflare, are none: a form
  * showed nothing and its button stopped (2026-11-22). Cloudflare marks a check it wants the browser to pass

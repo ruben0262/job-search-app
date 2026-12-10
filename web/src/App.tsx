@@ -11,6 +11,7 @@ import { InstallSheet, useAsked } from "./install";
 import { forgetMarks } from "./marks";
 import { MEMBERSHIP, PlanBar, backFromStripe } from "./membership";
 import { forgetKept, readAhead } from "./kept";
+import { forgetPhoto } from "./photo";
 import { ADDED, AddJobPage } from "./pages/AddJobPage";
 import { ALERTS, AlertsPage } from "./pages/AlertsPage";
 import { BOOKMARKED, BookmarksPage } from "./pages/BookmarksPage";
@@ -71,6 +72,7 @@ function forget(): void {
   forgetKept();
   forgetMarks();
   forgetBuilds();
+  forgetPhoto();
 }
 
 type Session =

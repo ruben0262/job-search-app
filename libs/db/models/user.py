@@ -100,6 +100,10 @@ class User(Document):
     # The colour both are made in: an id in `libs.templates.COLOURS`, picked beside the looks (owner,
     # 2026-11-17). None until they pick one: each look's own.
     look_colour: str | None = None
+    # Whether their CVs carry their photo, switched on beside the looks (owner, 2026-12-10). Only the switch:
+    # the photo itself never leaves their device. A CV made with it on has a box for it
+    # (`libs.templates.PHOTO_BOX`), which the site fills in as it downloads.
+    cv_photo: bool = False
     # Their Discord account, linked from the site (`services/api/discord_routes.py`; owner, 2026-11-19): its
     # id, which Stripe carries for RoleLogic to give the plan's role in the owner's server, and its name, to
     # show them which. None until linked, and again once unlinked.

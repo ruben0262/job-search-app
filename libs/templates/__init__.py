@@ -98,6 +98,23 @@ EVERY_LOOK = ("\n/* Every look (libs/templates EVERY_LOOK): what an ATS needs to
               + ' { content: " "; display: inline-block; width: 0; white-space: pre; font-size: 1pt; }\n'
               ".profile, .entry-title, .entry-desc, li, .letter p { white-space: break-spaces; }\n")
 
+# A photo on a CV, for the countries whose employers expect one (owner, 2026-12-10), and the platform never
+# has it ("we do not want to store personal data, and we avoid it if possible at all times"). A CV made with
+# the photo on (`User.cv_photo`) has this box beside its header (`build._header`), drawn in a white stand-in
+# of 3 by 4 pixels, and the site puts the photo kept on the person's own device in the stand-in's place as the
+# PDF downloads (`web/src/photo.tsx`, which finds it by that size and makes the photo in the same 3:4). Here
+# once for every CV look, as `EVERY_LOOK` is, so that Meridian has it too. 21 by 28 mm, a passport photo's
+# shape: over the 110 CVs written by the live wordings in all eight looks (2026-12-10), 10 of 880 took a
+# second page they had not taken without it, 8 of them in Halcyon, whose page holds the fewest words; 13 at
+# 24 by 32 mm. No ATS check read any differently.
+PHOTO_STAND_IN = ("iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAGElEQVR42mP8//8/AwMDAwMDEwMMYGMBAHJW"
+                  "AwWQ1tZxAAAAAElFTkSuQmCC")
+PHOTO_BOX = ("\n/* A photo (libs/templates PHOTO_BOX): beside the header, filled in on the device. */\n"
+             ".cv-top { display: flex; align-items: center; gap: 6mm; }\n"
+             ".cv-top > .cv-header { flex: 1; min-width: 0; }\n"
+             ".cv-photo { flex: none; width: 21mm; height: 28mm; background: "
+             f"url(data:image/png;base64,{PHOTO_STAND_IN}) center / 100% 100% no-repeat; }}\n")
+
 KINDS = ("cv", "cover")
 # Where each kind's pick is kept on the account.
 FIELD = {"cv": "cv_template", "cover": "cover_template"}
@@ -143,14 +160,14 @@ class Template:
 
     @property
     def style(self) -> str:
-        """Its `<style>` block, in its colour, ending in what every look keeps for an ATS (`EVERY_LOOK`):
-        what an AI CV is given back after the model wrote its text. One block, as every step after expects
-        one."""
+        """Its `<style>` block, in its colour, with a CV's box for a photo (`PHOTO_BOX`) and ending in what
+        every look keeps for an ATS (`EVERY_LOOK`), last so that nothing before it undoes it: what an AI CV is
+        given back after the model wrote its text. One block, as every step after expects one."""
         block = split_style(load(self.path))[1]
         if self.colour:
             block = recolour(block, self.accents, self.colour)
         css, end, _ = block.rpartition("</style>")
-        return f"{css}{EVERY_LOOK}{end}" if end else block
+        return f"{css}{PHOTO_BOX if self.kind == 'cv' else ''}{EVERY_LOOK}{end}" if end else block
 
     @property
     def page_words(self) -> int | None:

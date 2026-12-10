@@ -6999,6 +6999,66 @@ button.toggle[aria-pressed="true"]::before {
   color: var(--accent-text);
 }
 
+/* A photo on their CVs (`photo.tsx`), under the colours: a switch, and with it on, the photo in the shape of its box
+   on the page beside the buttons that pick and remove it, then where it is kept. */
+.photo-pick {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 1.1rem;
+}
+
+.photo-pick p {
+  margin: 0;
+}
+
+.photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0.4rem 0;
+}
+
+.photo-frame {
+  width: 4.5rem;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 1px dashed var(--hairline);
+  border-radius: calc(var(--radius) / 2);
+  background: var(--bg-raised);
+}
+
+.photo-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* A button that picks a file: the file box is the button's own, out of sight, as `.drop`'s is. */
+.photo-file {
+  position: relative;
+  overflow: hidden;
+}
+
+.photo-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.photo-file:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .look-group {
   margin-top: 1.1rem;
 }

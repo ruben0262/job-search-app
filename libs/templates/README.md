@@ -18,11 +18,18 @@ carries, and code writes the rest (`services/docgen/build.py`):
 - **CV:** `cv-header`, `cv-name`, `cv-contact` (one `span` a part), `header-rule`, `profile`, `section`,
   `section-title`, `competencies`, `entry`, `entry-head`, `entry-title`, `entry-date`, `entry-desc`,
   `plain-list`. These are the scaffold's fourteen class names, measured on every account's `base_cv.html`
-  in 2026-08.
+  in 2026-08. A CV whose owner put their photo on (`User.cv_photo`) has two more around the header, `cv-top`
+  and `cv-photo`: the box beside the name, which every CV look draws from one rule (`PHOTO_BOX`).
 - **Letter:** the CV's header, then `letter`, from its greeting to its signature. Nothing stands between
   them (owner, 2026-11-26): no block for the company and its place, which code used to write from the job,
   and no subject line, which the model used to write. The job is named in the letter's own words, its title
   in `strong`.
+
+**A photo, which the platform never has** (owner, 2026-12-10). With the switch on beside the looks, a CV is printed
+with the box beside the name filled by a white stand-in of 3 by 4 pixels. The photo is kept in the person's browser
+only, and the site puts it in the stand-in's place as the PDF downloads (`web/src/photo.tsx`): an addition at the
+PDF's end, so the page and what an ATS reads stay as printed. A letter has no box. Over the 110 CVs of the live
+wordings in all eight looks, the box took 10 of 880 onto a second page they had not taken without it, 8 in Halcyon.
 
 **What every document carries, whoever writes it** (owner, 2026-11-08):
 

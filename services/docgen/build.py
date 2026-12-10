@@ -157,14 +157,18 @@ def prompt_for(kind: str, provider: str | None = None) -> str:
 
 def prepare(kind: str, *, user, job, documents: dict[str, list[str]], look: Template,
             languages: tuple[str, ...] = (), template: str | None = None,
-            today: datetime | None = None, company: str = "", provider: str | None = None) -> Request:
+            today: datetime | None = None, company: str = "", provider: str | None = None,
+            photo: bool = False) -> Request:
     """The request for `kind` ("cv" or "cover"): `documents` are their switched-on texts by kind
     (`libs.suggestions.documents_of`), `languages` the job languages their search accepts, and `template`
     a prompt to try in place of the live one (the CV bench's variants). `company` is what the employer says
-    of itself beyond this posting (`libs.corpus.companies.about`), for a letter's reason for wanting it, and
-    `provider` the kind of account that will write it, which decides the wording (`prompt_for`)."""
+    of itself beyond this posting (`libs.corpus.companies.about`), for a letter's reason for wanting it,
+    `provider` the kind of account that will write it, which decides the wording (`prompt_for`), and
+    `photo` whether they put their photo on their CVs (`User.cv_photo`): a CV's header then has its box. A
+    letter never has one."""
     facts = read(documents)
-    name, header = _header(facts, {"full_name": user.full_name, "links": user.links or []})
+    name, header = _header(facts, {"full_name": user.full_name, "links": user.links or []},
+                           photo=photo and kind == "cv")
     spoken = [f"From their CV: {', '.join(_names(facts.languages))}."] if facts.languages else []
     if languages:
         spoken.append(f"The jobs they are looking for are in: {', '.join(_names(languages))}.")
@@ -421,8 +425,10 @@ def _each(found: list[str], label: str, *, alone: bool = True) -> str:
                        for index, text in enumerate(found, start=1))
 
 
-def _header(facts, identity: dict) -> tuple[str, str]:
-    """Their name and contact line: what they typed in "Your name and links", else what their CV says."""
+def _header(facts, identity: dict, *, photo: bool = False) -> tuple[str, str]:
+    """Their name and contact line: what they typed in "Your name and links", else what their CV says.
+    With `photo`, beside them the box their photo goes in (`templates.PHOTO_BOX`), which only ever holds its
+    stand-in here: the photo is put in on their device as the PDF downloads."""
     name = (identity.get("full_name") or facts.name or "").strip()
     links = [link.get("url") if isinstance(link, dict) else str(link)
              for link in identity.get("links") or []] or list(facts.links)
@@ -437,8 +443,11 @@ def _header(facts, identity: dict) -> tuple[str, str]:
     contact += [f'<a href="{escape(url if "://" in url else f"https://{url}")}">'
                 f'{escape(re.sub(r"^(?:https?://)?(?:www[.])?|/$", "", url))}</a>' for url in links if url]
     spans = "".join(f"<span>{each}</span>" for each in contact)
-    return name, (f'<div class="cv-header">\n<div class="cv-name">{escape(name)}</div>\n'
-                  f'<div class="cv-contact">{spans}</div>\n</div>\n<hr class="header-rule">')
+    header = (f'<div class="cv-header">\n<div class="cv-name">{escape(name)}</div>\n'
+              f'<div class="cv-contact">{spans}</div>\n</div>')
+    if photo:
+        header = f'<div class="cv-top">\n{header}\n<div class="cv-photo"></div>\n</div>'
+    return name, f'{header}\n<hr class="header-rule">'
 
 
 # ── what is kept of the answer ────────────────────────────────────────────────────────────────
@@ -451,7 +460,10 @@ _CLASSES = frozenset({"profile", "section", "competencies", "section-title", "en
 # What code writes above the model's part (`_header`): in a whole page's body, which a person edits and sends
 # back (`clean(whole=True)`), and never in a model's answer.
 _HEADER_TAGS = frozenset({"hr"})
-_HEADER_CLASSES = frozenset({"cv-header", "cv-name", "cv-contact", "header-rule"})
+# The photo's box (`_header`) is kept through a change made on the site, and is only a box: what fills it
+# comes from the look's stylesheet, never from a page sent back, which can bring in no picture (`img` is not a
+# tag of these).
+_HEADER_CLASSES = frozenset({"cv-header", "cv-name", "cv-contact", "header-rule", "cv-top", "cv-photo"})
 # Tags with nothing inside them and no end.
 _VOID = frozenset({"br", "hr"})
 _LETTER_OPENS = '<div class="letter">'
