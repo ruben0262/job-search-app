@@ -34,14 +34,6 @@ def test_every_collection_declared_is_registered():
     assert declared == set(MODELS), f"not in MODELS: {sorted(c.__name__ for c in declared - set(MODELS))}"
 
 
-def test_a_document_with_a_field_nobody_declared_is_refused_on_read():
-    """Loud rather than dropped: a misspelt field must not vanish between a write and the next read."""
-    from libs.db.models import User
-
-    with pytest.raises(TypeError):
-        User.from_doc({"_id": uuid.uuid4(), "email": "a@example.com", "password_hash": "x", "emial": "typo"})
-
-
 @needs_db
 def test_the_schema_is_applied_twice_without_complaint_and_enforces_its_rules(db):
     from pymongo.errors import DuplicateKeyError, WriteError

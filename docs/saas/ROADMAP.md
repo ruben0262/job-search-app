@@ -4392,11 +4392,14 @@ work, or opening and closing sessions faster, would help):
 
 67. **Text read keeping up** (owner, 2026-12-09: "too many jobs not being read are piling up ... they should be
     read and queued up without me manually clicking the button ... or do we need to increase our proxies??").
-    **Built, not deployed** (CHANGELOG 2026-12-09, night): Workday's texts are asked for in the session its lists
-    were read in, a refusal stops one company's site and not every company of its ATS, and Workday's own
-    "permission denied" closes a job taken down. Owed after the deploy, from server_db: Workday's texts read a
-    day back near what is found (371 of 390 on 12-06; 44 of 692 on 12-08), and its waiting back near none
-    within two runs.
+    **Deployed 2026-12-09, about 22:30 UTC** (CHANGELOG 2026-12-09, night): Workday's texts are asked for in the
+    session its lists were read in, a refusal stops one company's site and not every company of its ATS, and
+    Workday's own "permission denied" closes a job taken down. Seen live: 817 Workday texts read in the first
+    15 minutes, 4 waiting the next morning; no United States or Canada job stored since 23:00 UTC.
+    **That deploy stopped LinkedIn's texts and alerts for nine hours** (22:38 to 07:38 UTC). The code before
+    refused the job type's new fields, and the services that stay up ran it until they were recreated. Fixed
+    2026-12-10, not deployed (CHANGELOG 2026-12-10): a field the code does not know is read past and said.
+    The night's LinkedIn jobs are read last, newest first: 358 over an hour at 09:57 UTC, going down.
     For the owner:
     - **More proxy addresses is what raises LinkedIn's rate**: about 39 pages a minute an address, 231 on six,
       which the sweep and the describer share; a busy hour's new jobs (up to 9,571) meet what is left (9,000 to
@@ -4411,10 +4414,11 @@ work, or opening and closing sessions faster, would help):
       stored in either, and the text queue back near none at the busiest hour (10:00 to 13:00 UTC).
     - **People who picked the United States or Canada** still can, and see no new job there meanwhile. Whether
       My search should stop offering them is the owner's; nothing tells those people now.
-    - **2,252 Workday jobs were given up with no text** and are still in their shelf life (698 found since
-      12-06, 543 on 11-30 and 12-01, 995 from 11-23 to 11-27). Setting `describe_failures` back to 0 for them
-      lets the reader ask each once more: read, closed if taken down, or given up again. A write to the
-      production database, and only after the deploy, or the reader that gave them up does it again.
+    - **Done 2026-12-10, 09:58 UTC** (owner: "ye reset it"): 2,399 Workday jobs given up with no text before
+      the fix set back to `describe_failures: 0`, so each is asked once more. Ids and old counts are in
+      `~/.cache/textread/workday-reset-20261210T0958.json` on the laptop.
+    - **75 dead notify jobs from that night** stay in Admin's health alert until cleared (the × on it). Every
+      alert they carried was sent at 07:39 to 07:45.
     - **A Workday job added by its link** is asked for with no session (`postings.read_link`), so most
       companies refuse it. Asking the company's list first, as the run does, would be a request made to be let
       in: not built without the owner's word.

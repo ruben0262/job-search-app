@@ -14,6 +14,57 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-10 — A deploy no longer stops the services it has not restarted yet: a stored field the code does not know is read past and said, not refused
+
+The owner, the morning after the job type's deploy, of Admin's Text read (1,038 waiting, 857 over an hour, the
+oldest 11 h) and a health alert ("75 job(s) dead-lettered in the notify lane"): "why is this happening at the
+moment and do i have to wait for them to resolve?"
+
+**What happened**, from server_db. a5b6fe0 was pushed at 22:26 UTC and deployed. The harvester is a one-shot,
+so its timer runs the image the deploy has just built; the deploy's schema step then wrote `employment` on every
+stored job (`read_employment`, 2,267,434 of them). The services that stay up ran the code before until they were
+recreated, at about 07:38 UTC, and that code refused a stored row with a field it does not declare (a
+`TypeError` in `Document.from_doc`):
+
+- **LinkedIn's describer read no text from 22:38:03 to 07:38:58.** Each round failed and rested, then failed
+  again. Since then it reads about 6,100 an hour against 1,900 to 4,200 found, newest first, so the night's jobs
+  are read last: 358 over an hour at 09:57 UTC, the oldest found at 22:43. Nothing to do but let it finish.
+- **The notifier failed 75 runs for four accounts**, each dead after five tries, from 22:44 to 07:36:
+  `CorpusJob.__init__() got an unexpected keyword argument 'employment'` (72) and `'employment_stated'` (3).
+  **Nothing was lost.** What is owed stays owed until it is sent (`libs.notify.owed`), and all 870 jobs their
+  alerts caught overnight went out from 07:39 to 07:45. None is owed now. The 75 rows stay until somebody clears
+  them, as the health alert counts every dead row kept: the × on the alert in Admin.
+- The Jobs page, Saved, Applied and alerts lists, and the CV builder read stored jobs the same way
+  (`libs.matching._match`, `link_routes`, `docgen.run`), so they very likely failed for the same hours. Six
+  sessions were renewed in them, and no document was asked for. The server's api log would say.
+
+Why nine hours and not the minutes of a deploy cannot be read from the database. Either the first full re-read
+of 2.27M jobs ran that long inside the schema step, before "Recreating" (60,877 took 28 s on the dev copy), or
+that deploy stopped before "Recreating" and the next one, of 6f367a1 pushed at 06:22 UTC, restarted them. Both
+are the same defect. Every deploy that adds a field to a stored row has a time when the code before reads it:
+the timer's harvester and the schema step write it before the services restart, and compose recreates them one
+at a time.
+
+**The fix: one reader for every model, whatever the order.** `Document.from_doc` reads past a field its class
+does not declare, and says so once a process for each, at WARNING (`_read_past`): "CorpusJob: read past
+'employment', a field this code does not declare (a newer deploy's, or misspelt)". A retired field is read past
+without a word, as before, and the prune still removes it. Ordering the deploy instead would only shorten the
+time, and every later data pass would have to know which side of the restart it belongs on.
+
+**Removed**: `tests/test_schema.py::test_a_document_with_a_field_nobody_declared_is_refused_on_read`, which
+pinned the refusal. Its reason, that a misspelt field must not vanish between a write and the next read, is now
+the WARNING naming the field, which no longer stops every reader of the collection.
+
+Cost: 7.6 µs a row before, 8.7 after, on a production job of 33 fields; 2.3 ms more over 2,000 rows.
+
+**The Workday reset** (owner, 2026-12-09: "ye reset it"), run after the fix was seen live: 2,399 Workday jobs
+given up with no text, all before the fix and none tried since, set back to `describe_failures: 0` at 09:58 UTC.
+Their ids and old counts are in `~/.cache/textread/workday-reset-20261210T0958.json` on the laptop.
+
+Test, failing on the commit before with the production error (`TypeError: CorpusJob.__init__() got an
+unexpected keyword argument 'written_by_a_newer_deploy'`): a LinkedIn job a newer deploy wrote is still read,
+and its new field is named in the log.
+
 ## 2026-12-10 — The CV's new introduction is live, at medium effort so Claude takes no longer than before: p6 for Claude, gp6 for GPT, and a person's letters now reach their CV
 
 The owner, to the offer in the entry below: "i would look to reduce the claude time that's about it, and then

@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from typing import Any, ClassVar, Self
 
 from pymongo import IndexModel, MongoClient, ReturnDocument
@@ -112,13 +113,18 @@ class Document:
 
     @classmethod
     def from_doc(cls, doc: dict | None) -> Self | None:
-        """The document as this class, or None. A field the class does not declare is an error."""
+        """The document as this class, or None. A field the class does not declare is read past and said
+        (`_read_past`), not refused: while a deploy runs, the code it replaces reads what the new code
+        writes. The job type's two fields, refused, stopped LinkedIn's texts and every alert for nine hours
+        (2026-12-09)."""
         if doc is None:
             return None
-        data = {name: value for name, value in doc.items() if name not in cls.RETIRED}
-        key = data.pop("_id", None)
-        if "id" in cls.__dataclass_fields__:
-            data["id"] = key
+        declared = _declared(cls)
+        data = {name: value for name, value in doc.items() if name in declared}
+        if "id" in declared:
+            data["id"] = doc.get("_id")
+        for name in doc.keys() - declared - {"_id", *cls.RETIRED}:
+            _read_past(cls.__name__, name)
         return cls(**data)
 
     def to_doc(self) -> dict:
@@ -153,6 +159,19 @@ def find_one[D: Document](db: Database, model: type[D], where: dict, **options: 
 
 def find[D: Document](db: Database, model: type[D], where: dict, **options: Any) -> list[D]:
     return [model.from_doc(doc) for doc in db[model.COLLECTION].find(where, **options)]
+
+
+@cache
+def _declared(model: type[Document]) -> frozenset[str]:
+    return frozenset(field.name for field in fields(model))
+
+
+@cache
+def _read_past(model: str, name: str) -> None:
+    """Said once a process for each: a stored field this code does not declare. A newer deploy's, it is read
+    past until this process is replaced; misspelt, every read loses it."""
+    logger.warning("%s: read past %r, a field this code does not declare (a newer deploy's, or misspelt)",
+                   model, name)
 
 
 # Collections no code reads any more, dropped by the deploy's prune. The operator's search terms fed the

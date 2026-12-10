@@ -114,6 +114,20 @@ def test_a_fetched_description_replaces_the_teaser(repo):
     assert "A real description." in _text(session, job_id)
 
 
+def test_a_job_a_newer_deploy_wrote_is_still_read_and_its_new_field_is_said(repo, caplog):
+    """While a deploy runs, the code it replaces reads what the new code writes. Refused, the job type's two
+    fields stopped LinkedIn's texts and every alert for nine hours (2026-12-09)."""
+    corpus, session = repo
+    job_id = _linkedin(corpus)
+    session[CorpusJob.COLLECTION].update_one({"_id": job_id}, {"$set": {"written_by_a_newer_deploy": "x"}})
+
+    report = describe_pending(corpus, FakeClient(), linkedin=True)
+
+    assert report.described == 1
+    assert "A real description." in _text(session, job_id)
+    assert "written_by_a_newer_deploy" in caplog.text
+
+
 def test_a_fetch_that_returns_nothing_leaves_the_row_for_the_next_pass(repo):
     corpus, session = repo
     job_id = _board(corpus)
