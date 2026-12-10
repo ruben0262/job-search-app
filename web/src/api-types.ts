@@ -1784,10 +1784,11 @@ export interface paths {
         };
         /**
          * Map Jobs
-         * @description The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan
-         *     shows them: a member's are every one the map shows, a waiting account's the newest it can see
-         *     (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to, which leaves their Jobs
-         *     page for good (`libs.matching.their_jobs`) and so this list too, now that it has the same buttons.
+         * @description The newest jobs of a country, a town in one (`towns`) or a continent, narrowed as the map is
+         *     (`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's
+         *     the newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,
+         *     which leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has
+         *     the same buttons.
          */
         get: operations["map_jobs_map_jobs_get"];
         put?: never;
@@ -1810,6 +1811,30 @@ export interface paths {
          * @description The jobs read since the last look, the newest `PINGS` of them, oldest first.
          */
         get: operations["pings_map_pings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/map/towns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Towns
+         * @description The towns a name being typed can be (owner, 2026-12-10: "people want to search for their home town or
+         *     city on the map ... make sure it comes up"), however it is written (`geo.towns_named`): the most jobs
+         *     first (as last counted, `towns_in`), then the whole name before a part of one, the town's own name before
+         *     another way of writing it, and Europe, whose people the site is for, before the rest. A town with no job
+         *     now is offered all the same: it is where they want to work.
+         */
+        get: operations["towns_map_towns_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3047,10 +3072,16 @@ export interface components {
             languages: components["schemas"]["ConfigChoice"][];
             /** Locations */
             locations: components["schemas"]["ConfigChoice"][];
+            /** Longest Word */
+            longest_word: number;
             /** Max Locations */
             max_locations: number;
+            /** Max Words */
+            max_words: number;
             /** Min Words */
             min_words: number;
+            /** Shortest Word */
+            shortest_word: number;
             /** Workplaces */
             workplaces: components["schemas"]["ConfigChoice"][];
         };
@@ -3963,6 +3994,22 @@ export interface components {
             waiting: number;
             /** Words */
             words: string[];
+        };
+        /**
+         * MapTown
+         * @description A town offered by name, where it is on the map, and how many jobs the map shows in it.
+         */
+        MapTown: {
+            /** Country */
+            country: string;
+            /** Jobs */
+            jobs: number;
+            /** Town */
+            town: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /**
          * MapView
@@ -8053,6 +8100,7 @@ export interface operations {
             query?: {
                 continent?: ("EU" | "AS" | "AF" | "NA" | "SA" | "OC" | "AN") | null;
                 country?: string | null;
+                town?: string | null;
                 q?: string | null;
                 remote?: boolean;
                 mine?: boolean;
@@ -8112,6 +8160,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Pings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    towns_map_towns_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapTown"][];
                 };
             };
             /** @description Validation Error */

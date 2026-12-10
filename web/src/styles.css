@@ -823,6 +823,19 @@ a:hover {
   border-color: var(--faint);
 }
 
+/* A card's title a clear step over what is read in it and the labels of what is filled in: at a part's size (18px)
+   it was hardly bigger than the 16px under it, and on a phone a page read as one size (owner, 2026-12-10). */
+.card > h2 {
+  font-size: var(--text-xl);
+}
+
+/* What is typed in or picked, inside a card, is a well of the page's own ground: the card's own colour left only a
+   faint line to tell a box from the card round it (owner, 2026-12-10: "hard to distinguish what the fields we
+   interact with are"). */
+:is(.card, .parts > *) :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  background-color: var(--bg);
+}
+
 .field {
   display: block;
   margin-bottom: 1.15rem;
@@ -2096,14 +2109,85 @@ td.num {
   margin: 0.2rem 0 0.5rem;
 }
 
-/* A page's heading with the one thing beside it to do (Jobs' "+ Add a job"): on the heading's line, and under it
-   where the screen is too narrow for both. */
+/* A form of parts (My search, setting up's second screen): each part a card titled as a card is, so one part is
+   told from the next and what is filled in from what is said about it (owner, 2026-12-10: "really difficult to
+   digest ... the same sized text ... sections ... with titles, that are also small"). */
+.parts > :is(.field, .picker, .about-you) {
+  background: var(--bg-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--lift);
+  padding: var(--card-pad);
+  margin: 0 0 var(--gap);
+}
+
+.parts > .field > .label,
+.parts > .about-you > .field > .label,
+.parts > .picker > legend {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.35rem;
+}
+
+/* A fieldset's title inside its card, as every other part's is, not on its edge. */
+.parts > .picker > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.parts > .picker > legend + * {
+  clear: both;
+}
+
+/* While what is here cannot be kept, it is said in sight, over the menu at the foot, wherever the page is: at the
+   foot of the form it was under five parts, and people left thinking it was kept (owner, 2026-12-10). */
+.parts > .unsaved {
+  position: sticky;
+  bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 0.75rem);
+  z-index: 5;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 50%);
+}
+
+@media (min-width: 600px), (max-height: 499px) {
+  .parts > .unsaved {
+    bottom: 1rem;
+  }
+}
+
+/* A page's heading with the one thing beside it to do (Jobs' "+ Add a job"), and what the page is for under them. On
+   a phone the button goes under those words, lined up with everything after it: wrapped under the heading, it split
+   the title from its words (owner, 2026-12-10: "not aligned properly on phones"). */
 .page-head {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
+  column-gap: 1rem;
+}
+
+.page-head > .lede {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+  .page-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-head > button {
+    grid-row: 3;
+    justify-self: start;
+  }
+
+  .page-head > .lede {
+    margin-bottom: 1rem;
+  }
 }
 
 /* ── the five places: jobs, words, documents, settings, help ─────────────────────────────────
@@ -2142,6 +2226,13 @@ button.main {
   color: var(--muted);
   max-width: 40rem;
   margin: 0 0 1.5rem;
+}
+
+/* On a phone what a page is for is said a step smaller than what is read on it, under a title a step bigger. */
+@media (max-width: 720px) {
+  .lede {
+    font-size: var(--text-control);
+  }
 }
 
 /* A job, as a card: what, where, how fresh, why it is here, and what to do with it. */
@@ -5285,8 +5376,8 @@ input[type="checkbox"]:disabled {
   gap: 0.4rem;
   min-height: 2.25rem;
   list-style: none;
-  font-weight: 600;
-  color: var(--accent);
+  font-weight: 500;
+  color: var(--accent-text);
   cursor: pointer;
 }
 
@@ -5963,24 +6054,54 @@ input[type="checkbox"]:disabled {
   margin: 1.25rem 0 0.75rem;
 }
 
-/* "Posted" said inside the control, before the time picked: what the time is for is read, not guessed. */
+/* "Posted" said inside the control, before the time picked: what the time is for is read, not guessed. Each takes
+   the room of its own words: "Posted" over a select set in by a fixed 4.35rem ran into the time in Hungarian, whose
+   "Megjelenés" is twice as long (2026-12-10). Drawn as a select is; the select itself lies over all of it, unseen,
+   so a tap anywhere opens the browser's own list and the keyboard and a screen reader have the real control. */
 .finder-posted {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  gap: 0.5rem;
+  /* A --control tall, as the box beside it is: its 24px of line and 18px of room. */
+  padding: 0.5625rem 2.6rem 0.5625rem 1rem;
+  line-height: 1.5;
+  border: 1px solid var(--faint);
+  border-radius: var(--radius);
+  background: var(--bg-raised) var(--arrow) no-repeat right 1rem center / 0.7rem auto;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.finder-posted span {
-  position: absolute;
-  left: 1rem;
+.finder-posted-name {
   color: var(--dim);
   font-size: var(--text-sm);
-  pointer-events: none;
+  font-weight: 400;
+}
+
+.finder-posted-value {
+  display: grid;
+}
+
+.finder-posted-value > * {
+  grid-area: 1 / 1;
+}
+
+.finder-posted-value > .unseen {
+  visibility: hidden;
 }
 
 .finder-posted select {
-  padding-left: 4.35rem;
-  font-weight: 500;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.finder-posted:has(select:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.2);
 }
 
 .finder-open svg {
@@ -6036,12 +6157,8 @@ input[type="checkbox"]:disabled {
 /* On a small phone the time picked says what it is by itself ("Last 24 hours"), and "Posted" would cut it
    short: the word stays for a screen reader, which reads the control's own label. */
 @media (max-width: 400px) {
-  .finder-posted span {
+  .finder-posted-name {
     display: none;
-  }
-
-  .finder-posted select {
-    padding-left: 0.95rem;
   }
 }
 

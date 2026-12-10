@@ -14,6 +14,39 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-10 — Pages a phone reads at a glance, keywords the server keeps, and towns on the map
+
+The owner: My search "is really difficult to digest ... the same sized text on mobile and on desktop ... hard to
+distinguish what the fields we interact with are, or that there are separate sections ... with titles, that are also
+small", the same for any page with that issue; "adding an extra job button on the jobs page is not aligned properly on
+phones"; a tip that "the keywords cannot be added to or taken away from"; the Hungarian time filter's label and value
+"right next to each other"; and "people want to search for their home town or city on the map in europe".
+
+- **My search is a column of cards**, one a part, each titled a step over what it says (`.parts`, `--text-xl`), and
+  so is My documents' name, links and About you, which were one card under one title. **A card's title** is that size
+  on every page (`.card > h2`, 18px before, hardly over the 16px under it). **A box to type in or pick from** inside
+  a card is a well of the page's ground, not the card's own colour. **What a page is for** is a step smaller on a
+  phone (15px). **The tips** are a quieter line. **"Not saved yet"** stays in sight over the menu while My search
+  cannot be kept, where it was under the last of six parts.
+- **Jobs' "+ Add a job"** goes under the page's words on a phone, lined up with everything after it; wrapped under
+  the title, it split the title from its words.
+- **"Posted" and the time picked** are drawn side by side, each as wide as its words, the select itself over the
+  whole of it and unseen. The word was laid over the select, whose text was set in by a fixed 4.35rem, which
+  Hungarian's "Megjelenés" runs past. The box is as wide as its longest time, so it does not move as another is picked.
+- **A keyword the server would not keep is refused at the box**, said why: shorter than 2 characters, longer than
+  40, or the 26th. The page had kept "C" as a chip while the server refused the whole search, and so every change
+  after it, removals too: the tip's "cannot be added to or taken away from". The bounds are one pair in
+  `libs.contracts.config` (`SHORTEST_KEYWORD`, `LONGEST_KEYWORD`, written as `2 <= len <= 40` in three places
+  before: the search, suggestions, the help chat's tool), sent with My search's other limits.
+- **The map finds a town by its name**, however it is written ("Bécs" is Vienna), from the place names the server
+  already reads postings with (`geo.towns_named`, 5 ms for two letters, nothing kept): offered under its search with
+  its country and jobs, the most jobs first, then the whole name, the town's own name and Europe. Picked, the map is
+  fitted round it (300 km), the list is its jobs (`/map/jobs?town=`) and the crumbs end in it. A town with no job is
+  offered too. The search box says "Job title or town".
+- **Counties are not built**: their cost, measured, is the owner's call (ROADMAP 70).
+- Tests: the My search browser test refuses "C" and then keeps "kotlin"; the map test finds Paris by "pari" and
+  lists its job alone. Neither test looks at sizes or words on a page (§2).
+
 ## 2026-12-10 — My search asks before it is left with what it cannot keep
 
 The owner, after complaints: people take keywords off below three and move to another page "thinking its saved",

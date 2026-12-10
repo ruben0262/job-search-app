@@ -563,6 +563,60 @@
   color: var(--ink);
 }
 
+/* The towns what is typed can be, under the search (2026-12-10): a row each, its name over its country, and how many
+   jobs it has now. */
+.map-towns {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.map-towns li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.app main .map-town {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: left;
+}
+
+.app main .map-town:hover {
+  background: rgba(var(--accent-rgb), 0.1);
+  filter: none;
+}
+
+.map-town strong {
+  font-size: var(--text-control);
+  font-weight: 600;
+}
+
+.map-town span {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.map-town small {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  color: var(--dim);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+
 /* ── the list: the place's newest jobs, as the plan shows them ───────────────────────────────────── */
 
 .map-list {

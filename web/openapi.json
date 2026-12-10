@@ -1825,12 +1825,24 @@
             "title": "Locations",
             "type": "array"
           },
+          "longest_word": {
+            "title": "Longest Word",
+            "type": "integer"
+          },
           "max_locations": {
             "title": "Max Locations",
             "type": "integer"
           },
+          "max_words": {
+            "title": "Max Words",
+            "type": "integer"
+          },
           "min_words": {
             "title": "Min Words",
+            "type": "integer"
+          },
+          "shortest_word": {
+            "title": "Shortest Word",
             "type": "integer"
           },
           "workplaces": {
@@ -1845,6 +1857,9 @@
           "locations",
           "max_locations",
           "min_words",
+          "max_words",
+          "shortest_word",
+          "longest_word",
           "languages",
           "workplaces"
         ],
@@ -4510,6 +4525,40 @@
           "sources"
         ],
         "title": "MapJobs",
+        "type": "object"
+      },
+      "MapTown": {
+        "description": "A town offered by name, where it is on the map, and how many jobs the map shows in it.",
+        "properties": {
+          "country": {
+            "title": "Country",
+            "type": "string"
+          },
+          "jobs": {
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "town": {
+            "title": "Town",
+            "type": "string"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "country",
+          "town",
+          "x",
+          "y",
+          "jobs"
+        ],
+        "title": "MapTown",
         "type": "object"
       },
       "MapView": {
@@ -12874,7 +12923,7 @@
     },
     "/map/jobs": {
       "get": {
-        "description": "The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan\nshows them: a member's are every one the map shows, a waiting account's the newest it can see\n(`jobs_as_of`), with how many wait for it. Less one they skipped or applied to, which leaves their Jobs\npage for good (`libs.matching.their_jobs`) and so this list too, now that it has the same buttons.",
+        "description": "The newest jobs of a country, a town in one (`towns`) or a continent, narrowed as the map is\n(`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's\nthe newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,\nwhich leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has\nthe same buttons.",
         "operationId": "map_jobs_map_jobs_get",
         "parameters": [
           {
@@ -12917,6 +12966,23 @@
                 }
               ],
               "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "town",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Town"
             }
           },
           {
@@ -13185,6 +13251,55 @@
           }
         },
         "summary": "Pings",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/map/towns": {
+      "get": {
+        "description": "The towns a name being typed can be (owner, 2026-12-10: \"people want to search for their home town or\ncity on the map ... make sure it comes up\"), however it is written (`geo.towns_named`): the most jobs\nfirst (as last counted, `towns_in`), then the whole name before a part of one, the town's own name before\nanother way of writing it, and Europe, whose people the site is for, before the rest. A town with no job\nnow is offered all the same: it is where they want to work.",
+        "operationId": "towns_map_towns_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 60,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MapTown"
+                  },
+                  "title": "Response Towns Map Towns Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Towns",
         "tags": [
           "map"
         ]

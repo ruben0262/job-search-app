@@ -275,7 +275,7 @@ export function Suggested({ tone, term, reason, onTake, onDismiss }: {
 /** Green words show jobs, red words hide them: the chips, the words worth adding, and a box. */
 export function Words({ tone, label, hint, tips, values, onChange, suggested = [], suggestedTitle,
                         placeholder = t.app.typeWord, chipClass = "", display = (value) => value,
-                        warnLong = false }: {
+                        warnLong = false, limits }: {
   tone: Tone;
   label: string;
   hint: string;
@@ -291,13 +291,23 @@ export function Words({ tone, label, hint, tips, values, onChange, suggested = [
   display?: (value: string) => string;
   /** Say so when a word is a long phrase: a board searches it as one thing and finds little. */
   warnLong?: boolean;
+  /** What the server keeps (`libs.contracts.config`): a word outside them is refused here, said why, and never
+   * shown as a chip that the server then refuses with every change after it. */
+  limits?: { most: number; shortest: number; longest: number };
 }) {
   const [draft, setDraft] = useState("");
+  const [refused, setRefused] = useState<string | null>(null);
   const box = useRef<HTMLInputElement>(null);
   // Case-insensitive: "Nurse" and "nurse" are the same word to the matcher.
   const has = (word: string) => values.some((each) => each.toLowerCase() === word.toLowerCase());
   const add = (word: string) => {
     const clean = word.trim().replace(/,$/, "").trim();
+    const length = clean.replace(/\s+/g, " ").length;
+    const refusal = !clean || has(clean) || !limits ? null : length < limits.shortest ? t.app.tooShort(limits.shortest)
+      : length > limits.longest ? t.app.tooLong(limits.longest) : values.length >= limits.most ? t.app.tooMany(limits.most)
+        : null;
+    setRefused(refusal);
+    if (refusal) return;
     if (clean && !has(clean)) onChange([...values, clean]);
     setDraft("");
   };
@@ -348,7 +358,10 @@ export function Words({ tone, label, hint, tips, values, onChange, suggested = [
           value={draft}
           aria-label={t.app.addTo(label)}
           placeholder={placeholder}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setRefused(null);
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === ",") {
               event.preventDefault();
@@ -363,6 +376,7 @@ export function Words({ tone, label, hint, tips, values, onChange, suggested = [
           {t.app.add}
         </button>
       </div>
+      {refused ? <p className="small error" role="alert">{refused}</p> : null}
     </div>
   );
 }

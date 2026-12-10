@@ -422,6 +422,30 @@ def _places(name: str) -> tuple[tuple[str, str], ...]:
     return tuple(found)
 
 
+def towns_named(start: str) -> dict[tuple[str, str], tuple[bool, bool]]:
+    """Every town whose name, or any way it is written, starts with `start`, by (country, town), with whether
+    one of those is the whole of `start` and whether the town's own name starts with it: what a search for a
+    town offers as it is typed (the map's, owner, 2026-12-10: "search for their home town"). "Bécs" is Vienna.
+    The lines of a start are side by side in the file: two letters are some 5,000 of them, read in 5 ms."""
+    wanted = _fold(start).encode()
+    if not wanted:
+        return {}
+    text, starts = _file()
+
+    def named(line: int) -> bytes:
+        return text[starts[line]:text.index(b"\t", starts[line])]
+
+    found: dict[tuple[str, str], tuple[bool, bool]] = {}
+    line = bisect_left(range(len(starts)), wanted, key=named)
+    while line < len(starts) and (name := named(line)).startswith(wanted):
+        _, code, town = text[starts[line]:text.index(b"\n", starts[line])].decode().split("\t")
+        if town:
+            whole, own = found.get((code, town), (False, False))
+            found[code, town] = (whole or name == wanted, own or _fold(town).encode().startswith(wanted))
+        line += 1
+    return found
+
+
 @cache
 def _countries() -> dict[str, tuple[str, str]]:
     """Every country's continent and name, by its code."""

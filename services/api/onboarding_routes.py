@@ -10,8 +10,11 @@ from pymongo.database import Database
 
 from libs import limits, suggestions
 from libs.contracts.config import (
+    LONGEST_KEYWORD,
+    MAX_KEYWORDS_PER_USER,
     MAX_LOCATIONS_PER_USER,
     MIN_GREEN_WORDS,
+    SHORTEST_KEYWORD,
     WORKPLACE_NAMES,
     Language,
     Location,
@@ -84,6 +87,10 @@ class ConfigChoices(BaseModel):
     # cannot hold a copy.
     max_locations: int
     min_words: int
+    # How many keywords of each colour, and how long one may be: refused as one is typed, not after.
+    max_words: int
+    shortest_word: int
+    longest_word: int
     languages: list[ConfigChoice]
     workplaces: list[ConfigChoice]
 
@@ -289,6 +296,9 @@ def _choices() -> dict:
                        "code": region_code(place.value)} for place in Location],
         "max_locations": MAX_LOCATIONS_PER_USER,
         "min_words": MIN_GREEN_WORDS,
+        "max_words": MAX_KEYWORDS_PER_USER,
+        "shortest_word": SHORTEST_KEYWORD,
+        "longest_word": LONGEST_KEYWORD,
         "languages": [{"value": code.value, "label": LANGUAGE_NAMES[code.value][0]}
                       for code in Language],
         "workplaces": [{"value": way.value, "label": WORKPLACE_NAMES[way.value][0],

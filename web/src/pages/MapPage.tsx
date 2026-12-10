@@ -34,8 +34,13 @@ export { readWorld } from "../map/world";
 
 type MapJobs = Schema<"MapJobs">;
 type MapJob = Schema<"MapJob">;
-/** Where the map is: a continent or a country, apart (Asia and American Samoa are both "AS"), or the world. */
-type Place = { kind: "continent" | "country"; code: string } | null;
+type Town = Schema<"MapTown">;
+/** Where the map is: a continent or a country, apart (Asia and American Samoa are both "AS"), a town found by its
+ * name in its country, or the world. */
+type Place = { kind: "continent" | "country"; code: string } | { kind: "town"; code: string; town: Town } | null;
+/** How far round a town the map is fitted to, in the map's units (a thousand across the world): some 300 km
+ * across, so the town is seen among its neighbours and its country's edge; at 75 km it was a field of one colour. */
+const ROUND_A_TOWN = 6;
 
 /** What the map is narrowed to beside a search (`map_routes.narrowed`), none by default: the filters a Jobs page
  * has that mean something for every job, and any one of their own words (`mine`). */
@@ -96,7 +101,13 @@ function useInset(page: RefObject<HTMLElement | null>): Inset {
 
 /** The place's name and box, and the place it is in. */
 function where(world: World, place: Place): { name: string; box: Box; up: Place; country?: Country } {
-  const country = place?.kind === "country" ? world.countries.find((each) => each.id === place.code) : undefined;
+  const country = place && place.kind !== "continent" ? world.countries.find((each) => each.id === place.code)
+    : undefined;
+  if (place?.kind === "town" && country) {
+    const { x, y } = place.town;
+    return { name: place.town.town, country, up: { kind: "country", code: country.id },
+             box: [x - ROUND_A_TOWN, y - ROUND_A_TOWN, x + ROUND_A_TOWN, y + ROUND_A_TOWN] };
+  }
   const continent = world.continents.find((each) => each.id === (country?.continent ?? place?.code));
   if (country) return { name: country.name, box: country.box, country,
                         up: continent ? { kind: "continent", code: continent.id } : null };
@@ -190,6 +201,9 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
   const [narrow, setNarrow] = useState<Narrow>(WIDE);
   const [filtering, setFiltering] = useState(false);
   const [place, setPlace] = useState<Place>(null);
+  // The towns what is typed can be (owner, 2026-12-10: "search for their home town or city on the map"), offered
+  // under the search: one picked, the map goes to it and lists its jobs.
+  const [towns, setTowns] = useState<Town[]>([]);
   const [jobs, setJobs] = useState<MapJobs | null>(null);
   const [open, setOpen] = useState<MapJob | null>(null);
   // Skipped or applied to here: gone from the list, as from a Jobs page, and its Undo while it is open.
@@ -221,8 +235,26 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
 
   useEffect(() => {
     let live = true;
+    setTowns([]);
+    if (q.length >= 2) {
+      api.get<Town[]>(`/map/towns?q=${encodeURIComponent(q)}`).then((found) => live && setTowns(found), () => undefined);
+    }
+    return () => {
+      live = false;
+    };
+  }, [q]);
+  const goTo = (town: Town) => {
+    setTyped("");
+    setQ("");
+    setPlace({ kind: "town", code: town.country, town });
+    map.current?.plot({ x: town.x, y: town.y }, town.town.toUpperCase());
+  };
+
+  useEffect(() => {
+    let live = true;
     const here = new URLSearchParams(asked);
-    if (place) here.set(place.kind, place.code);
+    if (place) here.set(place.kind === "town" ? "country" : place.kind, place.code);
+    if (place?.kind === "town") here.set("town", place.town.town);
     api.get<MapJobs>(`/map/jobs?${here}`).then((read) => live && setJobs(read), () => live && setJobs(null));
     return () => {
       live = false;
@@ -231,7 +263,10 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
 
   const here = world ? where(world, place) : null;
   const counts = view?.countries ?? {};
-  const jobsHere = !view || !world ? null : here?.country ? counts[here.country.id] ?? 0
+  // A town's, from its light on the map, which is counted as the map is narrowed.
+  const jobsHere = !view || !world ? null : place?.kind === "town"
+    ? view.spots.find(([x, y]) => x === place.town.x && y === place.town.y)?.[2] ?? 0
+    : here?.country ? counts[here.country.id] ?? 0
     : place ? world.countries.filter((each) => each.continent === place.code)
       .reduce((sum, each) => sum + (counts[each.id] ?? 0), 0)
       : view.total;
@@ -241,7 +276,7 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
     else if (country) setPlace({ kind: "country", code: country.id });
     else setPlace(here?.up ?? null);
   };
-  const continent = place?.kind === "country" ? here?.up : place;
+  const continent: Place = here?.country ? { kind: "continent", code: here.country.continent } : place;
   const set = (change: Partial<Narrow>) => setNarrow((now) => ({ ...now, ...change }));
   // What the filters offer, from the list's last answer: their words, a match score where their plan and their
   // documents make one, and every job site with how many of the map's jobs came from it.
@@ -290,8 +325,21 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
         <button type="button" className="map-grip" ref={grip} aria-expanded={up}
                 aria-label={up ? t.map.showMap : t.map.showJobs} onClick={toggle} />
         <section className="map-find" data-panel aria-label={t.map.find}>
-          <Finder query={typed} onQuery={setTyped} label={t.map.searchTitles} on={on.length}
+          <Finder query={typed} onQuery={setTyped} label={t.map.search} on={on.length}
                   onOpen={() => setFiltering(true)} />
+          {towns.length && typed.trim() ? (
+            <ul className="map-towns" aria-label={t.map.towns}>
+              {towns.map((town) => (
+                <li key={`${town.country}/${town.town}`}>
+                  <button type="button" className="map-town" onClick={() => goTo(town)}>
+                    <strong>{town.town}</strong>
+                    <span>{world?.countries.find((each) => each.id === town.country)?.name ?? town.country}</span>
+                    <small>{t.map.townJobs(town.jobs, count(town.jobs))}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <FiltersOn on={on} set={set} clear={() => setNarrow(WIDE)} />
           <nav className="map-crumbs" aria-label={t.map.whereOnMap}>
             <button type="button" aria-current={!place ? "location" : undefined} onClick={() => setPlace(null)}>
@@ -303,7 +351,13 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
                 {world.continents.find((each) => each.id === continent.code)?.name}
               </button>
             ) : null}
-            {here?.country ? <button type="button" aria-current="location">{here.country.name}</button> : null}
+            {here?.country ? (
+              <button type="button" aria-current={place?.kind === "country" ? "location" : undefined}
+                      onClick={() => setPlace({ kind: "country", code: here.country!.id })}>
+                {here.country.name}
+              </button>
+            ) : null}
+            {place?.kind === "town" ? <button type="button" aria-current="location">{place.town.town}</button> : null}
           </nav>
         </section>
 

@@ -79,18 +79,21 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
       <Card title={t.documents.madeForYou}>
         <Made makes={makes} starter={starter} />
       </Card>
-      {/* What every document is made from. A note over About you says what it is used for, and asks for more
-          while it says too little (owner, 2026-11-22 and 2026-12-10). */}
+      {/* What every document is made from: their CV, then their name, links and About you, each a card titled as one
+          (owner, 2026-12-10: under one card they read as one size). A note over About you says what it is used for,
+          and asks for more while it says too little (owner, 2026-11-22 and 2026-12-10). */}
       <Card title={t.documents.yourDetails}>
         <p className="small muted">{t.documents.detailsLede}</p>
         <Files list={list} onChanged={saved} />
+      </Card>
+      <div className="parts">
         <Identity />
         <AboutNudge about={about} areas={areas} />
         <AboutYou focus={focus} onSaved={() => {
           void saved();
           onChanged();
         }} />
-      </Card>
+      </div>
       <Card title={t.documents.looks}>
         <TemplatePicks />
       </Card>

@@ -15,6 +15,11 @@ CONFIG_SCHEMA_VERSION = 3
 
 # The per-user search-term cap (`TENANT_SAFETY.md` §3, `HARVESTER_PLAN.md` §3).
 MAX_KEYWORDS_PER_USER = 25
+# How long a keyword may be, in characters, after its spaces are tidied: here, in what is suggested and what
+# the help chat adds, and told to My search, which refuses one outside them as it is typed (2026-12-10: a word
+# of one letter, "C", was kept on the page while the server refused the whole search, every change after it
+# too).
+SHORTEST_KEYWORD, LONGEST_KEYWORD = 2, 40
 
 # Countries one search may pick.
 MAX_LOCATIONS_PER_USER = 12
@@ -122,14 +127,15 @@ class Currency(StrEnum):
 
 
 def _bounded_terms(terms: list[str]) -> list[str]:
-    """2–40 characters each, whitespace-collapsed, case-insensitively deduplicated."""
+    """`SHORTEST_KEYWORD` to `LONGEST_KEYWORD` characters each, whitespace-collapsed, case-insensitively
+    deduplicated."""
     cleaned: list[str] = []
     seen: set[str] = set()
     for raw in terms:
         term = " ".join((raw or "").split())
-        if not 2 <= len(term) <= 40:
-            raise ValueError(
-                f"keyword {raw!r} must be 2-40 characters after trimming (got {len(term)})")
+        if not SHORTEST_KEYWORD <= len(term) <= LONGEST_KEYWORD:
+            raise ValueError(f"keyword {raw!r} must be {SHORTEST_KEYWORD}-{LONGEST_KEYWORD} characters after "
+                             f"trimming (got {len(term)})")
         if term.lower() in seen:
             continue
         seen.add(term.lower())

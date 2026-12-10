@@ -17,7 +17,7 @@ from collections import Counter
 
 from pymongo.database import Database
 
-from libs.contracts.config import migrate_config
+from libs.contracts.config import LONGEST_KEYWORD, SHORTEST_KEYWORD, migrate_config
 from libs.corpus.geo import read_country
 from libs.corpus.repository import TYPED
 from libs.db import get
@@ -73,7 +73,7 @@ def compute(facts: Facts, *, config: dict | None, titles: list[str], matched: li
         out: list[dict] = []
         for term, reason in candidates:
             term = norm(term)  # noqa: PLW2901 - compared in the form green words are matched in
-            if ((limit is None or len(out) < limit) and 2 <= len(term) <= 40
+            if ((limit is None or len(out) < limit) and SHORTEST_KEYWORD <= len(term) <= LONGEST_KEYWORD
                     and len(term.split()) <= MAX_WORDS and term not in taken):
                 taken.add(term)
                 out.append({"term": term, "reason": reason})

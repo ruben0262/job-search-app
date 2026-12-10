@@ -116,11 +116,12 @@ export function WordsForm({ withName = false, onFinish }: {
     setEdited(true);
   };
   const patch = (changes: Partial<Section>) => edit({ ...config, sections: [{ ...section, ...changes }] });
+  const limits = { most: choices.max_words, shortest: choices.shortest_word, longest: choices.longest_word };
   const ways = section.workplaces ?? [];
   const kinds = config.employment ?? KINDS;
 
   return (
-    <form onSubmit={(event) => {
+    <form className="parts" onSubmit={(event) => {
       event.preventDefault();
       if (ready && onFinish) void finish.run();
     }}>
@@ -130,12 +131,13 @@ export function WordsForm({ withName = false, onFinish }: {
         </Field>
       ) : null}
 
-      <Words tone="green" label={said.wanted} warnLong hint={said.wantedHint(choices.min_words)} tips={said.wantedTips}
+      <Words tone="green" label={said.wanted} warnLong limits={limits} hint={said.wantedHint(choices.min_words)}
+             tips={said.wantedTips}
              placeholder={said.wantedPlaceholder} values={section.keywords} suggested={suggestions.green}
              suggestedTitle={said.suggestedForYou}
              display={(word) => (counts.has(norm(word)) ? `${word} · ${counts.get(norm(word))}` : word)}
              onChange={(keywords) => patch({ keywords })} />
-      <Hidden values={section.exclude_keywords ?? []} suggested={suggestions.red}
+      <Hidden values={section.exclude_keywords ?? []} suggested={suggestions.red} limits={limits}
               onChange={(exclude_keywords) => patch({ exclude_keywords })} />
 
       <Choose label={said.countries} hint={said.countriesHint(choices.max_locations)} tips={said.countriesTips}
@@ -224,15 +226,17 @@ export function WordsForm({ withName = false, onFinish }: {
 
 /** The red words, folded into one line until somebody wants to change them: most people keep the ones suggested
  * from their CV, and a second list of chips under the first was the longest part of the page. */
-function Hidden({ values, suggested, onChange }: {
+function Hidden({ values, suggested, limits, onChange }: {
   values: string[];
   suggested: Review["suggestions"]["red"];
+  limits: { most: number; shortest: number; longest: number };
   onChange: (values: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   if (open) {
     return (
-      <Words tone="red" label={t.search.unwanted} warnLong hint={t.search.unwantedHint} tips={t.search.unwantedTips}
+      <Words tone="red" label={t.search.unwanted} warnLong limits={limits} hint={t.search.unwantedHint}
+             tips={t.search.unwantedTips}
              placeholder={t.search.hidePlaceholder} values={values} suggested={suggested}
              suggestedTitle={t.app.suggestedHide} onChange={onChange} />
     );

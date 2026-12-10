@@ -1578,7 +1578,7 @@ def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, cap
         expect(page.get_by_role("dialog")).to_have_count(0)
         _drag(page, page.get_by_role("button", name="Show the map"), height)
         expect(jobs.first).not_to_be_in_viewport()
-        page.get_by_label("Search job titles").tap()
+        page.get_by_label("Job title or town").tap()
         expect(jobs.first).to_be_in_viewport()
         browser.close()
 
@@ -2081,9 +2081,9 @@ def test_my_documents_takes_any_file_by_one_button_and_keeps_the_name_and_links_
         expect(rows).to_have_count(1)
         expect(details.get_by_role("button", name=re.compile("^Save"))).to_have_count(0)
 
-        details.get_by_label("Your name").fill("Jordan A. Ellery")
-        details.get_by_label("Add to: Your links").fill("github.com/jordan")
-        details.get_by_label("Add to: Your links").press("Enter")
+        page.get_by_label("Your name").fill("Jordan A. Ellery")
+        page.get_by_label("Add to: Your links").fill("github.com/jordan")
+        page.get_by_label("Add to: Your links").press("Enter")
         # Left at once: what was typed a moment ago is kept as the page goes.
         with page.expect_response(lambda answer: answer.url.endswith("/onboarding/identity")
                                   and answer.request.method == "PUT"):
@@ -2852,9 +2852,30 @@ def test_my_search_keeps_itself_and_applied_opens_the_whole_job(site, capsys):
         expect(page.locator("label.drop.quiet", has_text="Upload a file")).to_be_visible()
         _made_documents(page, user["_id"], ids[TITLES[0]])
         tabs.filter(has_text="My search").click()
+        _refuses_a_keyword_it_could_not_keep(page, user["_id"])
         _asks_before_leaving_what_it_cannot_keep(page, user["_id"])
         _keeps_one_on(page)
         browser.close()
+
+
+def _refuses_a_keyword_it_could_not_keep(page, user_id) -> None:
+    """A keyword the server would not keep, one letter here (2026-12-10, "keywords cannot be added to or taken
+    away"), is refused at the box with the reason, and is not left on the page to have every change after it
+    refused too: the next keyword is kept."""
+    from libs.db import database
+
+    box = page.get_by_label(f"Add to: {WANT}")
+    box.fill("C")
+    box.press("Enter")
+    expect(page.locator(".word.green", has_text=re.compile(r"^C\b"))).to_have_count(0)
+    expect(page.locator(".field").filter(has=box).get_by_role("alert")).to_be_visible()
+    with page.expect_response(lambda answer: answer.url.endswith("/onboarding/config")
+                              and answer.request.method == "PUT") as answer:
+        box.fill("kotlin")
+        page.get_by_role("button", name="+ Add").first.click()
+    assert answer.value.ok
+    config = database().user_config.find_one({"user_id": user_id})["config"]
+    assert "kotlin" in config["sections"][0]["keywords"]
 
 
 def _asks_before_leaving_what_it_cannot_keep(page, user_id) -> None:
@@ -4630,7 +4651,7 @@ def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and
         listed = germany.locator(".map-job strong")
         expect(listed).to_have_count(len(TITLES))
 
-        page.get_by_label("Search job titles").fill("nurse")
+        page.get_by_label("Job title or town").fill("nurse")
         expect(listed).to_have_text(["Registered Nurse"])
         germany.get_by_role("button", name=re.compile("^Registered Nurse")).click()
         apply = page.get_by_role("link", name=re.compile("^Apply on"))
@@ -4647,7 +4668,7 @@ def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and
         expect(opened.get_by_role("button", name="Undo")).to_be_visible()
         page.keyboard.press("Escape")
         expect(listed).to_have_count(0)
-        page.get_by_label("Search job titles").fill("")
+        page.get_by_label("Job title or town").fill("")
 
         # Their own words, under "More filters" as on the Jobs page: the two backend jobs their CV's title
         # found, and every job again once taken off.
@@ -4663,7 +4684,19 @@ def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and
 
         page.get_by_role("button", name="World").click()
         expect(world.locator(".map-job")).to_have_count(len(TITLES) + 1)
+        _finds_a_town(page)
         browser.close()
+
+
+def _finds_a_town(page) -> None:
+    """A town found by its name (owner, 2026-12-10: "search for their home town or city on the map ... make
+    sure it comes up"), offered as a part of it is typed: picked, the map lists its jobs alone."""
+    search = page.get_by_label("Job title or town")
+    search.fill("pari")
+    towns = page.get_by_role("list", name="Towns")
+    towns.get_by_role("button", name=re.compile(r"^Paris\b.*France")).click()
+    expect(page.get_by_role("region", name="Paris").locator(".map-job strong")).to_have_text(["Welder"])
+    expect(search).to_have_value("")
 
 
 def test_the_token_in_an_emailed_link_is_never_part_of_a_request(site, capsys):

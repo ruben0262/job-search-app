@@ -168,7 +168,10 @@ export const en = {
     // The phone's drawer of jobs over the map, its handle: up to the jobs, down to the whole map.
     showJobs: "Show the jobs",
     showMap: "Show the map",
-    searchTitles: "Search job titles",
+    search: "Job title or town",
+    // The towns what is typed can be, under the search: each with its country and how many jobs it has now.
+    towns: "Towns",
+    townJobs: (n: number, shown: string) => (n === 1 ? "1 job" : `${shown} jobs`),
     whereOnMap: "Where on the map",
     world: "World",
     theWorld: "The world",
@@ -342,6 +345,9 @@ export const en = {
     suggestedHide: "Suggested — tap one to hide those jobs",
     suggestedAdd: "Suggested — tap one to add it",
     addTo: (label: string) => `Add to: ${label}`,
+    tooShort: (n: number) => `A keyword needs at least ${n} letters.`,
+    tooLong: (n: number) => `A keyword can have ${n} letters at most. Try a shorter one.`,
+    tooMany: (n: number) => `You have ${n} keywords here, the most you can have. Take one off to add another.`,
     add: "+ Add",
     typeToFind: "Type to find one",
     tips: "Tips",

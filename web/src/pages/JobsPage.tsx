@@ -341,6 +341,8 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   const longest = feed?.shelf_longest_hours ?? Infinity;
   const delay = feed?.delay_hours ?? 0;
   const within = since && since > delay && since < longest ? since : null;
+  // Only the times shorter than jobs stay and longer than their plan waits: "Any time" is all of them.
+  const times = t.jobs.posted.filter(([, hours]) => hours === null || (hours > delay && hours < longest));
   // The jobs that reached their list since it was read. Not the ones that left meanwhile (owner, 2026-12-05: the
   // button "should not show how many jobs have disappeared").
   const fresh = news;
@@ -372,21 +374,26 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
                                                             filtered)}
         </h1>
         <button type="button" className="secondary small" onClick={() => go("/add")}>{t.jobs.addJob}</button>
+        <p className="lede">{t.jobs.lede}</p>
       </div>
-      <p className="lede">{t.jobs.lede}</p>
 
       {/* The search and how far back, at hand; every other filter behind one button, and each one that is on
           said under them as a chip that takes it off (owner, 2026-11-16: "simplify it ... not clunky"). */}
       <Finder query={query} onQuery={(q) => set({ q })} label={t.jobs.search} on={on.length}
               onOpen={() => setChoosing(true)}>
+        {/* "Posted" and the time picked side by side, each as wide as its words ("Megjelenés" is twice "Posted"),
+            the browser's own list over the whole of it; every time is laid in the same place and only the one picked
+            is seen, so the box is as wide as the longest and does not move as another is picked. */}
         <label className="finder-posted">
-          <span>{t.jobs.postedLabel}</span>
-          {/* Only the times shorter than jobs stay and longer than their plan waits: "Any time" is all of them. */}
+          <span className="finder-posted-name">{t.jobs.postedLabel}</span>
+          <span className="finder-posted-value" aria-hidden="true">
+            {times.map(([label, hours]) => (
+              <span key={label} className={(hours ?? null) === within ? undefined : "unseen"}>{label}</span>
+            ))}
+          </span>
           <select aria-label={t.jobs.postedLabel} value={within ?? ""}
                   onChange={(event) => set({ since_hours: event.target.value ? Number(event.target.value) : null })}>
-            {t.jobs.posted.filter(([, hours]) => hours === null || (hours > delay && hours < longest)).map(([label, hours]) => (
-              <option key={label} value={hours ?? ""}>{label}</option>
-            ))}
+            {times.map(([label, hours]) => <option key={label} value={hours ?? ""}>{label}</option>)}
           </select>
         </label>
       </Finder>

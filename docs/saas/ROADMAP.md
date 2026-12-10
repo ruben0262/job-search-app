@@ -4314,6 +4314,11 @@ work, or opening and closing sessions faster, would help):
       highlighted line under it, "Tipp: egy AI, amit már használsz (például a ChatGPT vagy a Claude), össze tudja
       foglalni a munkádat, a projektjeidet és az eredményeidet. Másold be ide." ("Tipp:" for the English
       "Suggestion:").
+    - **Keywords refused and towns on the map, in Hungarian** (2026-12-10), for the native reader: under a keyword
+      box, "A kulcsszó legalább 2 betűs legyen.", "A kulcsszó legfeljebb 40 betűs lehet. Próbálj rövidebbet." and
+      "Elérted a maximumot: 25 kulcsszavad van. Új hozzáadásához vegyél ki egyet."; the map's search box "Állás vagy
+      város" (made shorter to fit a phone, as the English "Job title or town" was), its list "Városok" and a
+      town's "12 állás".
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
@@ -4463,6 +4468,22 @@ work, or opening and closing sessions faster, would help):
       permission check).
     - **A real phone.** Picking from an iPhone's library (HEIC, which the browser hands over as JPEG) and a camera
       photo's turn were not checked on a device.
+70. **Counties on the map** (owner, 2026-12-10: "as for counties in each country, if we could add that that would be
+    nice, but i don't know if rendering that will cost us more"). A town is found by name since that day (CHANGELOG
+    2026-12-10). Measured that day, Natural Earth's 1:10m regions for Europe drawn as the countries are
+    (`scripts/build_map.py`'s projection and `TOLERANCE`): **1,633 regions in 50 countries, 34,037 points, 282 KB
+    (82 KB gzipped)**, against the whole world's countries today at 24,210 points and 221 KB (74 KB gzipped), and
+    Europe's countries at 6,593 points. And a "county" is not one thing there: the UK's are 207 councils,
+    Slovenia's 119 towns, Italy's 110 provinces, France's 100 departments, Hungary's 43 (its counties and towns
+    with county rights), Germany's 16 states. **The owner's call, three ways:**
+    - **All of Europe's outlines with the map:** the map's data more than doubled for everybody, and five times
+      Europe's points drawn at every frame of a European view, on phones where the countries' fine outlines
+      already took 80 ms (2026-12-07). Not advised.
+    - **A country's regions only once it is picked:** a few KB a country, read then, and only that country's
+      lines drawn. The cheap way to outlines; Natural Earth's uneven levels above stay.
+    - **No outlines, a county as a step in the list:** World, Europe, Hungary, Hajdú-Bihar, Debrecen, from the
+      region GeoNames gives each town (the server's towns file, never sent to a browser), the map fitted to the
+      county's towns. Nothing more drawn or sent to the page.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

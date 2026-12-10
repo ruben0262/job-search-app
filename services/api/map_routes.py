@@ -21,7 +21,7 @@ from libs import fit
 from libs.corpus import worldmap
 from libs.corpus.boards import apply_on, board_name
 from libs.corpus.freshness import platform_windows
-from libs.corpus.geo import CONTINENTS, countries_in
+from libs.corpus.geo import CONTINENTS, continent_of, countries_in, towns_named
 from libs.corpus.words import norm
 from libs.db import find_one, get, now
 from libs.db.models import CorpusJob, CountedMap, User
@@ -43,6 +43,8 @@ router = APIRouter(tags=["map"])
 PINGS, LISTED = 12, 40
 # The words of a search looked for in a title, at most: each is a scan of every open job's title.
 SEARCH_WORDS = 4
+# The towns offered under the map's search as a name is typed: a few, so the one wanted is seen at a glance.
+TOWNS_OFFERED = 6
 _SHOWN = {"title": 1, "country": 1, "city": 1, "described_at": 1}
 
 
@@ -73,6 +75,15 @@ class MapView(BaseModel):
 class Pings(BaseModel):
     as_of: datetime
     pings: list[Ping]
+
+
+class MapTown(BaseModel):
+    """A town offered by name, where it is on the map, and how many jobs the map shows in it."""
+    country: str
+    town: str
+    x: float
+    y: float
+    jobs: int
 
 
 class MapJob(BaseModel):
@@ -228,21 +239,50 @@ def pings(since: datetime, narrow: list[dict] = Depends(narrowed), db: Database 
     return Pings(as_of=as_of, pings=_newest(db, _open(db, narrow), since))
 
 
+@router.get("/map/towns", response_model=list[MapTown])
+def towns(q: str = Query(min_length=2, max_length=60), db: Database = Depends(get_db),
+          _: _uuid.UUID = Depends(current_user)) -> list[MapTown]:
+    """The towns a name being typed can be (owner, 2026-12-10: "people want to search for their home town or
+    city on the map ... make sure it comes up"), however it is written (`geo.towns_named`): the most jobs
+    first (as last counted, `towns_in`), then the whole name before a part of one, the town's own name before
+    another way of writing it, and Europe, whose people the site is for, before the rest. A town with no job
+    now is offered all the same: it is where they want to work."""
+    found = towns_named(q)
+    counts = towns_in(db, sorted({country for country, _ in found}))
+    jobs = {(country, town): n for country, named in counts.items() for town, n in named}
+    offered = []
+    def order(place: tuple[str, str]) -> tuple:
+        whole, own = found[place]
+        return -jobs.get(place, 0), not whole, not own, continent_of(place[0]) != "EU", place[1]
+
+    for place in sorted(found, key=order):
+        if (point := worldmap.where(*place)) is not None:
+            offered.append(MapTown(country=place[0], town=place[1], x=point[0], y=point[1],
+                                   jobs=jobs.get(place, 0)))
+        if len(offered) == TOWNS_OFFERED:
+            break
+    return offered
+
+
 @router.get("/map/jobs", response_model=MapJobs)
-def map_jobs(narrow: list[dict] = Depends(narrowed),
+def map_jobs(narrow: list[dict] = Depends(narrowed), *,
              continent: Literal[tuple(CONTINENTS)] | None = None,
              country: str | None = Query(None, pattern=r"^[A-Z]{2}$"),
+             town: str | None = Query(None, max_length=100),
              db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(current_user)) -> MapJobs:
-    """The newest jobs of a country or a continent, narrowed as the map is (`narrowed`), as the person's plan
-    shows them: a member's are every one the map shows, a waiting account's the newest it can see
-    (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to, which leaves their Jobs
-    page for good (`libs.matching.their_jobs`) and so this list too, now that it has the same buttons."""
+    """The newest jobs of a country, a town in one (`towns`) or a continent, narrowed as the map is
+    (`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's
+    the newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,
+    which leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has
+    the same buttons."""
     shown = _open(db, narrow)
     skipped, applied = marks(db, user_id)
     if skipped or applied:
         shown.append({"_id": {"$nin": [*skipped, *applied]}})
     if country or continent:
         shown.append({"country": country or {"$in": countries_in([continent])}})
+    if country and town:
+        shown.append({"city": town})
     waiting = 0
     if (behind := jobs_as_of(db, get(db, User, user_id))) is not None:
         waiting = db[CorpusJob.COLLECTION].count_documents(

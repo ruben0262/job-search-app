@@ -34,7 +34,7 @@ from pymongo.database import Database
 from pymongo.errors import PyMongoError
 
 from libs import limits, settings, suggestions
-from libs.contracts.config import location_search_name, migrate_config
+from libs.contracts.config import LONGEST_KEYWORD, SHORTEST_KEYWORD, location_search_name, migrate_config
 from libs.db import database, get, now
 from libs.db.models import WORKPLACES, SetupMessage, User
 from libs.documents.read import LANGUAGE_NAMES
@@ -172,8 +172,8 @@ def _suggested(db: Database, user: User, _args: dict) -> str:
 
 def _can_add(db: Database, user: User, args: dict) -> str | None:
     word, kind, config = norm(str(args.get("word") or "")), args.get("kind"), _config(db, user)
-    if kind not in ("green", "red") or not 2 <= len(word) <= 40:
-        return "a word is 2 to 40 letters, and green or red"
+    if kind not in ("green", "red") or not SHORTEST_KEYWORD <= len(word) <= LONGEST_KEYWORD:
+        return f"a word is {SHORTEST_KEYWORD} to {LONGEST_KEYWORD} letters, and green or red"
     if word in (green_words(config) if kind == "green" else _red(config)):
         return f"“{word}” is already one of their {kind} words"
     return None
