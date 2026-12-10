@@ -70,6 +70,11 @@ if ! (exec 3<>/dev/tcp/127.0.0.1/27017) 2>/dev/null; then
   "$MONGOD" --dbpath "$DATA/mongo" --port 27017 --bind_ip 127.0.0.1 --fork \
             --logpath "$DATA/mongod.log" >/dev/null
 fi
+# The database as a deploy leaves it (`deploy/deploy.sh`, without its `--prune`): this code's rules and indexes,
+# and every stored posting read again by this code's readers, once each. Never run here before 2026-12-10, the
+# copy kept what older code had stored: 11,495 of 60,877 postings with a town as an old slug ("budapest"), on no
+# point of the map and in no town's filter.
+.venv/bin/python -m libs.db
 
 # The providers' own tools, which sign a person in to their AI account and write with it (`libs.signin`,
 # `libs.llm.cli`): the versions the server's images install, kept in a folder of their own and installed
