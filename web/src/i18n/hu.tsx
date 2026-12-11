@@ -374,15 +374,7 @@ export const hu: Messages = {
   membership: {
     moveUp: "Váltás Tagságra",
     become: "Legyél tag",
-    yourPlan: "A csomagod",
-    late: (wait: string) => `Az új állásokat ${wait} késéssel látod.`,
-    membersSee: (starter: boolean) => (starter
-      ? "A tagok azonnal látják őket és minden álláshoz önéletrajzot és motivációs levelet kapnak."
-      : "A tagok azonnal látják őket. Állásfigyelőt és minden álláshoz önéletrajzot is kapnak."),
-    comeWith: (starter: boolean) => (starter
-      ? "Önéletrajz és motivációs levél minden álláshoz a tagsággal jár."
-      : "Állásfigyelő és önéletrajz minden álláshoz a tagsággal jár."),
-    waiting: (n: string) => <><b>{n}</b><span className="upgrade-bar-jobs"> új állás</span> vár</>,
+    waiting: (n: string) => <><b>{n}</b> új állás vár</>,
     givenByTeam: "A csapattól kapott tagság.",
     givenOnHold: "A csapattól kapott tagság. A saját előfizetésed addig szünetel és nem fizetsz érte.",
     trial: (starter: boolean) => (starter ? "Alap, ingyenes kipróbálás" : "Ingyenes kipróbálás"),
@@ -422,10 +414,25 @@ export const hu: Messages = {
     choose: "Válassz csomagot",
     chooseLede: "Kezdd ingyen vagy lásd elsőként az összes állást. Bármikor válthatsz.",
     plansFailed: "A csomagok nem töltődtek be. Töltsd újra az oldalt.",
-    onStarter: "Az Alap csomagot használod. Válts csomagot a Stripe-on és mindez azonnal a tiéd.",
     changePlan: "Csomag módosítása",
+    switchTo: { member: "Váltás Tagságra", starter: "Váltás az Alap csomagra" },
+    cancel: "Tagság lemondása",
     youreMember: "Tag vagy",
-    continue: "Tovább",
+    youreOnStarter: "Az Alap csomag a tiéd",
+    gains: {
+      now: "Azonnali állások",
+      alerts: "Állásfigyelők",
+      match_score: "Illeszkedési pontszám",
+      match_filter: "Szűrés pontszám szerint",
+      cvs: "Önéletrajz állásonként",
+      covers: "Motivációs levél",
+      add_job: "Állás hozzáadása linkkel",
+      ats_checks: "ATS-ellenőrzés",
+      team_access: "Csevegés a csapattal",
+    },
+    gainWait: (wait: string) => `Állások ${wait} késéssel`,
+    joined: (n: string) => `${n} új állás került a listádra`,
+    seeJobs: "Mutasd az állásaimat",
     paymentFailed: "Az utolsó fizetésed nem sikerült",
     pausedTitle: "Tagságod szünetel",
     settleAt: (owed: boolean) => (owed ? "Fizesd ki a Stripe-on és minden újra elérhető lesz."

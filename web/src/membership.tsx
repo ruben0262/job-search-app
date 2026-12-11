@@ -7,7 +7,7 @@ import type { Stripe, StripeEmbeddedCheckout } from "@stripe/stripe-js";
 import { ApiError, api, type Membership, type Plan, type Schema } from "./api";
 import { count, locale, t } from "./i18n";
 import { useKept } from "./kept";
-import { day, span } from "./time";
+import { day } from "./time";
 import { Card, Error, useAction } from "./ui";
 
 /** What Settings and the membership page read, as `kept.ts` keeps it. */
@@ -17,8 +17,6 @@ export const WAITING = "/feed/waiting";
 
 /** A bolt: each job the moment it is found. */
 const BOLT = "M13.3 2.5L5 13.6h6.2l-1.4 7.9 8.3-11.2h-6.2z";
-/** A clock: how late a new job comes. */
-const CLOCK = "M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM12 7.6V12l2.9 1.9";
 /** A lock: what comes with the membership. */
 const LOCK = "M7.5 10.5V8a4.5 4.5 0 019 0v2.5M5.5 10.5h13v9.5h-13z";
 
@@ -46,35 +44,14 @@ export function MemberLock({ starter = false, children }: { starter?: boolean; c
   );
 }
 
-/** For a plan that is not the membership, across the top of every page (owner, 2026-11-23: "short, snappy,
- * and informs clearly and encourages users to upgrade"): where they are, how late a new job reaches them, and
- * where they could be, what a member has and how many of their jobs a member sees now, with the way up. The
- * count is asked for once the page has its own answer (`ahead`): it costs a read of their list. */
-export function PlanBar({ plan, wait, ahead }: { plan: "free" | "starter"; wait: number; ahead: boolean }) {
-  const starter = plan === "starter";
-  return (
-    <aside className="upgrade-bar" aria-label={t.membership.yourPlan}>
-      <svg className="upgrade-bar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={wait ? CLOCK : LOCK} /></svg>
-      <p>
-        {wait ? (
-          <><strong>{t.membership.late(span(wait))}</strong> <span>{t.membership.membersSee(starter)}</span></>
-        ) : <strong>{t.membership.comeWith(starter)}</strong>}
-      </p>
-      {ahead && wait ? <Waiting /> : null}
-      <MemberButton starter={starter} />
-    </aside>
-  );
-}
-
-/** How many of their jobs a member sees now: nothing until it is known, or when there are none. */
-function Waiting() {
+/** How many of their jobs a member sees now: nothing until it is known, or when there are none. On the upgrade
+ * page, and at the head of Jobs as the way there (`href`): the one reminder of a plan that waits, where the jobs
+ * are, and only while some wait (owner, 2026-12-11: an upgrade on every page "can become annoying"). */
+export function Waiting({ href }: { href?: string }) {
   const { data } = useKept<Schema<"Waiting">>(WAITING);
   if (!data?.jobs) return null;
-  return (
-    <span className="upgrade-bar-count">
-      <span>{t.membership.waiting(count(data.jobs))}</span>
-    </span>
-  );
+  const words = t.membership.waiting(count(data.jobs));
+  return href ? <a className="waiting" href={href}>{words}</a> : <span className="waiting">{words}</span>;
 }
 
 /** Whether this page was opened by Stripe sending them back (`billing_routes.BACK`). Taken off the address,
@@ -145,9 +122,10 @@ export function standing(m: Membership): string {
   }
 }
 
-/** To Stripe's portal, in this tab: pay what is owed, change the card, cancel. Stripe sends them back. */
-export async function openPortal(): Promise<void> {
-  const { url } = await api.post<{ url: string }>("/billing/portal");
+/** To Stripe's portal, in this tab: pay what is owed, change the card, cancel. Stripe sends them back. With a
+ * `flow`, straight to Stripe's confirm screen for that one change: the plan switched, or cancelled. */
+export async function openPortal(flow?: "member" | "starter" | "cancel"): Promise<void> {
+  const { url } = await api.post<{ url: string }>(`/billing/portal${flow ? `?flow=${flow}` : ""}`);
   window.location.assign(url);
 }
 
@@ -235,11 +213,14 @@ export function StripeCheckout({ publishableKey, onPaid, plan = "member" }: {
 }
 
 /** Settings' card: where the membership stands, the last payment, and what to do next: Stripe's portal for a
- * membership, the membership page for the free plan. */
+ * membership, the membership page for the free plan, and a plan that pays changed or cancelled in plain sight
+ * (owner, 2026-12-11: "make sure they have a way to cancel the membership"). */
 export function MembershipCard() {
   const { data } = useKept<Membership>(MEMBERSHIP);
   const manage = useAction(openPortal);
   if (!data) return null;
+  // A plan they pay for, running and not already set to end.
+  const paying = !data.can_start && !data.free_access && data.tier !== "free" && !data.cancels_at;
   return (
     <Card title={t.membership.cardTitle}>
       <p>{standing(data)}</p>
@@ -251,9 +232,17 @@ export function MembershipCard() {
       <div className="row">
         {!data.member && data.can_start ? <MemberButton /> : null}
         {data.tier === "starter" ? <MemberButton starter /> : null}
+        {paying && data.tier === "member" ? (
+          <a className="button secondary" href="/upgrade">{t.membership.changePlan}</a>
+        ) : null}
         {data.can_manage ? (
           <button type="button" className="secondary" disabled={manage.busy} onClick={() => void manage.run()}>
             {manage.busy ? t.membership.openingStripe : data.can_start ? t.membership.invoices : t.membership.manage}
+          </button>
+        ) : null}
+        {paying ? (
+          <button type="button" className="danger" disabled={manage.busy} onClick={() => void manage.run("cancel")}>
+            {t.membership.cancel}
           </button>
         ) : null}
       </div>

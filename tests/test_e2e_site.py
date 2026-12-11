@@ -131,8 +131,6 @@ def test_a_new_person_goes_from_sign_up_to_their_jobs(site, capsys):
 
         # Their jobs: the two that match, each saying why, and not the one that does not.
         expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
-        # A member waits for nothing and has everything: no bar asking them to move up (owner, 2026-11-23).
-        expect(page.get_by_role("complementary", name="Your plan")).to_have_count(0)
         cards = page.locator("article.job-card")
         expect(cards).to_have_count(2)
         for title in TITLES[:2]:
@@ -2697,13 +2695,14 @@ def test_the_match_score_filter_is_a_row_of_numbers_that_keeps_the_jobs_scored_t
         browser.close()
 
 
-def test_a_free_account_buys_starter_or_member_from_the_upgrade_page(site, capsys, monkeypatch):
-    """Owner, 2026-11-16: "we are also selling starter". Once Starter has a price, the Upgrade page offers it
-    beside the membership, each with its price and what it adds to Free. Stripe is not set up here, so the
-    server is given the prices Stripe would answer, and works the pricing out from them as it does live: the
-    membership's card is then "Everything in Starter plan", and the page still lists what the membership adds
-    to Free, never Starter's wait beside its own (owner, 2026-11-22: "i get jobs 3 days after they are posted
-    which is not true but it appears")."""
+def test_each_plan_sees_the_two_it_is_not_on_and_moves_to_either(site, capsys, monkeypatch):
+    """Owner, 2026-12-11: one page for every plan, "they're always going to have two options to upgrade
+    or downgrade". Each shows the two plans it is not on, with their prices and what each adds to Free,
+    ticked or locked. From Free, Stripe's form for the plan picked; from a plan that pays, Stripe's confirm
+    screen for that switch or for the cancel. Stripe is not set up here, so the server is given the prices
+    Stripe would answer, and the test stands in for the address of Stripe's screen. The page lists what the
+    membership adds to Free, never Starter's wait beside its own (owner, 2026-11-22: "i get jobs 3 days after
+    they are posted which is not true but it appears")."""
     from libs.db import database
     from services.api import billing_routes
     from services.api.billing_routes import Plan
@@ -2722,45 +2721,101 @@ def test_a_free_account_buys_starter_or_member_from_the_upgrade_page(site, capsy
         _onboard(page)
         page.goto(f"{base}/#/upgrade")
         plans = page.get_by_role("group", name="Plan")
-        adds = page.locator(".adds li")
-        expect(plans.get_by_role("button")).to_have_text(["Starter", "Member"])
+        member, starter = (plans.get_by_role("button", name=re.compile(f"^{name}"))
+                           for name in ("Member", "Starter"))
+        gains, lit, locked = (page.locator(f".gains li{which}") for which in ("", ".on", ":not(.on)"))
+        # They came for the membership (owner, 2026-12-11: "the user already clicked upgrade to member"):
+        # picked for them, its price with its free days, Starter's with none, everything it adds to Free
+        # ticked, and Stripe's form under it, nothing to tap first.
         expect(page.get_by_role("heading", name="Become a member")).to_be_visible()
-        expect(page.locator(".plan-price")).to_have_text("£4.99 a month, after 7 days free")
-        expect(adds).to_have_count(8)
-        expect(adds.first).to_contain_text("See new jobs right away")
-        expect(adds.filter(has_text="See new jobs after")).to_have_count(0)
-        expect(adds.last).to_contain_text("Official ATS checks")
+        expect(plans.get_by_role("button")).to_have_count(2)
+        expect(member).to_have_attribute("aria-pressed", "true")
+        expect(member).to_contain_text("£4.99")
+        expect(member).to_contain_text("7 days free")
+        expect(starter).to_contain_text("£2.99")
+        expect(starter).not_to_contain_text("days free")
+        expect(gains).to_have_count(8)
+        expect(locked).to_have_count(0)
+        expect(gains.first).to_contain_text("Jobs right away")
+        expect(gains.filter(has_text="Jobs after")).to_have_count(0)
+        expect(page.locator(".upgrade-pay")).to_be_visible()
 
-        plans.get_by_role("button", name="Starter").click()
-        expect(page.get_by_role("heading", name="Start with Starter")).to_be_visible()
-        expect(page.locator(".plan-price")).to_have_text("£2.99 a month")
-        expect(page.get_by_text("Paid securely through Stripe. Cancel any time.")).to_be_visible()
-        expect(adds).to_contain_text(["See new jobs after 3 days", "Job alerts sent to you",
-                                      "Match score on every job", "Filter by match score"])
-        expect(adds).to_have_count(4)
+        # Starter picked: its own wait where the membership's "right away" was, what it adds ticked, and what
+        # only the membership has locked in its place.
+        starter.click()
+        expect(starter).to_have_attribute("aria-pressed", "true")
+        expect(gains.first).to_contain_text("Jobs after 3 days")
+        expect(lit).to_contain_text(["Jobs after 3 days", "Job alerts", "Match score", "Match filter"])
+        expect(lit).to_have_count(4)
+        expect(locked).to_contain_text(["A CV for each job", "Cover letters", "Add any job", "ATS checks"])
+        expect(locked).to_have_count(4)
 
-        # On Starter: the way up says everything the membership adds to it, not the few its card crosses out.
         database().users.update_one({"email": email}, {"$set": {
             "subscription_status": "active", "subscription_plan": "starter"}})
-        page.reload()
-        expect(page.get_by_role("heading", name="Move up to Member")).to_be_visible()
-        expect(page.locator(".adds li")).to_have_count(5)
-        expect(page.locator(".adds li")).to_contain_text([
-            "See new jobs right away", "A CV made for each job", "A cover letter for each job",
-            "Add jobs from any site", "Official ATS checks"])
+        _moving_from_starter(page, base)
         page.goto(f"{base}/jobs")
-        _the_way_up(page, "3 days", "Move up to Member")
+        _the_way_up(page, base)
+
+        database().users.update_one({"email": email}, {"$set": {"subscription_plan": "member"}})
+        _moving_from_member(page, base)
         browser.close()
 
 
-def _the_way_up(page, late: str, button: str) -> None:
-    """Across the top of every page for a plan that is not the membership (owner, 2026-11-23: "they are seeing
-    x old posts but if they upgrade they get to see it instantly"): how late, how many of theirs a member sees
-    now (the two jobs the site found today), and the plan's own way up."""
-    bar = page.get_by_role("complementary", name="Your plan")
-    expect(bar).to_contain_text(f"You see new jobs {late} late.")
-    expect(bar.locator(".upgrade-bar-count")).to_have_text("2 new jobs waiting")
-    expect(bar.get_by_role("link", name=button)).to_have_attribute("href", "/upgrade")
+def _stripes_screen(page, base: str, flow: str) -> None:
+    """Stripe's confirm screen for `flow`, stood in for by an address of the site's own: the page asks for it
+    and goes there."""
+    page.route(re.compile(rf"/billing/portal\?flow={flow}$"),
+               lambda route: route.fulfill(json={"url": f"{base}/settings?{flow}"}))
+
+
+def _moving_from_starter(page, base: str) -> None:
+    """On Starter: Free and the membership, the membership picked, everything it adds ticked and its
+    button Stripe's screen for the switch; Free picked locks it all, and its button is Stripe's screen for
+    the cancel."""
+    page.reload()
+    plans = page.get_by_role("group", name="Plan")
+    gains = page.locator(".gains li")
+    expect(page.get_by_role("heading", name="Move up to Member")).to_be_visible()
+    expect(plans.get_by_role("button")).to_have_text([re.compile("^Free"), re.compile("^Member")])
+    expect(plans.get_by_role("button", name=re.compile("^Member"))).to_have_attribute("aria-pressed", "true")
+    expect(gains.and_(page.locator(".on"))).to_have_count(8)
+    expect(page.get_by_role("button", name="Switch to Member")).to_be_enabled()
+    plans.get_by_role("button", name=re.compile("^Free")).click()
+    expect(gains.and_(page.locator(".on"))).to_have_count(0)
+    _stripes_screen(page, base, "cancel")
+    page.get_by_role("button", name="Cancel membership").click()
+    expect(page).to_have_url(f"{base}/settings?cancel")
+    # Cancelling is in plain sight in Settings too (owner, 2026-12-11).
+    expect(page.get_by_role("button", name="Cancel membership")).to_be_visible()
+
+
+def _moving_from_member(page, base: str) -> None:
+    """A member: Free and Starter, neither picked, and everything ticked; Starter picked, its button is
+    Stripe's screen for the switch down."""
+    page.goto(f"{base}/#/upgrade")
+    plans = page.get_by_role("group", name="Plan")
+    expect(page.get_by_role("heading", name="You're a member")).to_be_visible()
+    expect(plans.get_by_role("button")).to_have_text([re.compile("^Free"), re.compile("^Starter")])
+    expect(plans.locator("[aria-pressed=true]")).to_have_count(0)
+    expect(page.locator(".gains li.on")).to_have_count(8)
+    # Nothing to do until a plan is picked.
+    expect(page.locator(".upgrade-pick button:not(.plan-switch button)")).to_have_count(0)
+    plans.get_by_role("button", name=re.compile("^Starter")).click()
+    _stripes_screen(page, base, "starter")
+    page.get_by_role("button", name="Switch to Starter").click()
+    expect(page).to_have_url(f"{base}/settings?starter")
+
+
+def _the_way_up(page, base: str) -> None:
+    """For a plan that waits, one reminder, at the head of their jobs and only there (owner, 2026-12-11: on
+    every page it "can become annoying"): how many of theirs a member sees now (the two jobs the site found
+    today), the way to the plans. Their other pages ask nothing."""
+    waiting = page.locator(".page-head").get_by_role("link", name="2 new jobs waiting")
+    expect(waiting).to_have_attribute("href", "/upgrade")
+    page.goto(f"{base}/#/bookmarks")
+    expect(page.locator("main h1")).to_be_visible()
+    expect(page.locator('main a[href="/upgrade"]')).to_have_count(0)
+    page.goto(f"{base}/jobs")
 
 
 def test_the_buttons_of_jobs_side_by_side_sit_along_one_line(site, capsys):
@@ -3257,7 +3312,7 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
 
         # The week-old job, and not the three found today.
         expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
-        _the_way_up(page, "7 days", "Become a member")
+        _the_way_up(page, base)
         expect(page.get_by_label("Posted").locator("option")).to_have_text(["Any time", "Last 2 weeks"])
         _applying(page, page.locator("article.job-card").first)
         page.get_by_role("button", name="Make my CV").click()
@@ -3266,12 +3321,10 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
         notice.get_by_role("link", name="Become a member").click()
         expect(page.get_by_role("heading", name="Become a member")).to_be_visible()
         expect(page.get_by_text("Payments aren't set up yet.")).to_be_visible()
-        # Less motion asked for, as here: Member, ticked, from the start. A tap on a side of the switch shows
-        # that side (owner, 2026-11-13).
-        switch = page.locator(".upgrade-switch")
-        expect(switch).to_have_class(re.compile(r"\bmember\b"))
-        switch.get_by_text("Free").click()
-        expect(switch).to_have_class(re.compile(r"\bfree\b"))
+        # How many of their jobs a member sees now, and the way to pay in sight on a phone without a scroll
+        # (owner, 2026-12-11: "the option to upgrade should be instantly there").
+        expect(page.locator(".upgrade-lede .waiting")).to_have_text("2 new jobs waiting")
+        expect(page.locator(".upgrade-pay")).to_be_in_viewport()
         # The way back at the top, to the page they came from (owner, 2026-11-12), not a link at the foot.
         page.get_by_role("button", name="← Back").click()
         expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()

@@ -1157,7 +1157,8 @@ export interface paths {
         /**
          * Portal
          * @description Stripe's page for their membership: pay what is owed, change the card, read invoices, cancel. It
-         *     comes back to Settings, which reads Stripe again.
+         *     comes back to Settings, which reads Stripe again. With a `flow` it opens on Stripe's own confirm screen
+         *     for one change, their plan switched (back to the upgrade page) or cancelled (owner, 2026-12-11).
          */
         post: operations["portal_billing_portal_post"];
         delete?: never;
@@ -7157,7 +7158,9 @@ export interface operations {
     };
     portal_billing_portal_post: {
         parameters: {
-            query?: never;
+            query?: {
+                flow?: ("member" | "starter" | "cancel") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7171,6 +7174,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Link"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -81,50 +81,77 @@ and WebKit only by mouse), so iOS Safari's handing of the first move to the page
 
 ---
 
-## 2026-12-11 — The upgrade page is the checkout: one switch, what it lights, Stripe's form beside it
+## 2026-12-11 — One plans page for every plan, Stripe's own screens behind it, and no bar on every page
 
 The owner: "The upgrade your membership page seems weak, its not very well structured ... the option to upgrade
-should be instantly there ... rewarding and exciting". Of a first redraw the same morning (plans as cards, a list,
-a button leading to the checkout): "the user already clicked upgrade to member, and now we're on a page where they
-should be able to upgrade, we don't want to give them any friction ... we don't need extra words, we have to show
-not say here".
+should be instantly there ... rewarding and exciting". Of a first redraw (cards, a list, a button on to the
+checkout): "we don't want to give them any friction ... we have to show not say". Of a second (a Free | Starter |
+Member switch that slid to Member by itself, a picture for each thing a plan brings, Stripe's form beside it): "i
+like phone dark 5 on starter ... simplify the benefits so they don't all have different icons ... instead of the
+button, we have the stripe payment integration for which ever upgrade we click on ... there doesn't need to be any
+automatic animations ... We can make that layout for anyone being on Free membership or starter or on member,
+because they're always going to have two options to upgrade or downgrade ... make sure they have a way to cancel
+the membership ... if they see upgrade to member on all pages all the time, we need to find a better way". Asked,
+the owner picked Stripe's own confirm screen for a change of plan, and the reminder on the Jobs page only, while
+jobs wait.
 
-What was wrong, seen on a phone (390 px) and a laptop (1280 px) with Stripe's sandbox: two pill switches of the
-same look one above the other (Starter/Member, and Free/Member, which only played an animation and read as a second
-choice); Stripe's form under a long list, its pay button about 1,900 px down a phone's page; and on Starter's page
-the list's words centred away from their ticks.
+What was wrong before, seen on a phone (390 px) and a laptop (1280 px): two pill switches of the same look one above
+the other, one of them only an animation; Stripe's form about 1,900 px down a phone's page under a long list; on
+Starter, a button to Stripe's portal front page; on Member, nothing to change; and a bar over every page of a Free or
+Starter account.
 
-Now (`web/src/pages/UpgradePage.tsx`):
+**The plans page** (`web/src/pages/UpgradePage.tsx`), one column at every width, the same for every plan:
 
-- **One switch** from the plan they are on to the ones above it, Free | Starter | Member (Starter | Member on
-  Starter), each with its price and the membership's free days as a tag. It starts on their own plan and slides to
-  the membership by itself after 0.6 s (`ARRIVE_MS`; at once with less motion asked for): they came for it.
-- **What it brings, shown**: the membership's lines (`adds`, the server's) as a picture and a few words each, two to
-  a row (one under 360 px, where "Állásfigyelők" ran out of its box), lit in turn as the plan picked has them and
-  locked where it does not. Starter's wait takes the place of "Jobs right away"; on Free, "Jobs after 7 days" and
-  everything locked. New short words, English and Hungarian (`membership.gains`, `gainWait`); `hu_lint.py` 0 errors,
-  0 warnings. Over the switch, the count of their jobs a member sees now (the bar's `Waiting`), and nothing else.
-- **Stripe's form at once**, beside the switch on a laptop (sticky on the left), under it on a phone, made as the
-  page opens, with nothing to tap before it: Link, Apple Pay or Google Pay and the card are Stripe's own. Quiet and
-  out of reach while Free is picked, and kept as it was, so going back up does not make it again. Picking Starter
-  makes Starter's. Starter's way up is "Change my plan" (Stripe's portal), live only with Member picked.
-- **Done**: after Stripe says it is paid, the bolt, "You're a member" (or "You're on Starter", where before the page
-  went straight on to "Move up to Member"), where it stands, "2 new jobs just joined your list" (the count read
-  before paying, the membership's only: Starter still waits), everything lit, "See my jobs".
+- The title (Become a member, Move up to Member, You're a member); under it the count of their jobs a member sees
+  now, or where a membership stands for a member and for a plan set to end.
+- **A switch of the two plans they are not on**, each with its price, the membership's free days as a tag: Starter |
+  Member from Free, Free | Member from Starter (the membership picked for both), Free | Starter for a member (none
+  picked). A tap slides the thumb to it; nothing moves by itself.
+- **What the plan picked brings**: the membership's lines (`adds`, the server's), a few words each, two to a row
+  (one under 360 px), every one with the same mark: a tick where the plan has it, a lock and quieter words where it
+  does not. A tap on another plan changes them where they stand.
+- **Under it, what picking it does.** From Free, Stripe's form for the plan picked, made as the page opens; a tap
+  on the other plan makes that one's. From a plan that pays, one button to Stripe's own confirm screen for that one
+  change: *Switch to Member*, *Switch to Starter*, or *Cancel membership* for Free (`POST /billing/portal?flow=`,
+  Stripe's `subscription_update_confirm` and `subscription_cancel` flows, coming back to the plans page or
+  Settings). A plan already set to end gets *Manage membership*, the portal itself, where it is kept. Let in by the
+  team, or an admin: the page as it stands, nothing to switch. A payment owed: Pay now, as before.
+- After paying in the form: "You're a member" or "You're on Starter", the jobs that just joined their list, what it
+  brings, "See my jobs".
 
-Removed: the auto-playing Free/Member switch (`useSwitching`; owner, 2026-11-13, "switch back to free to show
-differences constantly"), whose job the real switch does now; the price-and-lede header over the checkout, which
-Stripe's form says itself; the `.adds`, `.upgrade-switch` and `.toggles.plan-pick` styles; `membership.continue`.
-The bar's rule hiding "new jobs" on a phone now reaches only the bar's own count. `Waiting`, `BOLT`, `CLOCK`,
-`Gift` and `nothing` are exported for the page.
+**The bar is gone from every page** (`PlanBar`, its styles and its four lines in both languages). On the Jobs page
+only, beside "Add a job", "● 2 new jobs waiting ›" links to the plans, and only while some wait (`Waiting`, read
+once the list has its answer, as the bar's was). The locks where a member's feature is missed (Make my CV, Alerts,
+Add a job, My documents) stay.
 
-Checked in Stripe's sandbox from a scratch walk: a free account on a phone pays with the test card in the form as
-the page opened and lands on "You're a member" with the jobs that joined. Tests: the upgrade page's test asserts the
-membership picked with its price and free days, eight lines lit, Starter's four lit and four locked, Free's none
-lit with the form out of reach, and on Starter the portal button live only with Member picked; the week-late test
-asserts the count and the form in a phone's screen. Both failed on 107c27c. Gates were run in a worktree of 107c27c
-with these files alone (another session's unfinished menu work stopped the shared tree's build): affected 13 of 96
-test files, 369 passed, 3 failed under a load of 30 (onboarding timeouts, outside this page), all 3 passed run again.
+**Settings** (`MembershipCard`): *Cancel membership* in sight for a plan that pays and is not already ending, beside
+*Manage membership*; a member also gets *Change my plan*, to the plans page.
+
+**Fixed, found walking the page in Stripe's sandbox**: switching plans quickly opens payment forms close together,
+and Stripe's list can still say a form is open that the one before has just ended. Ending it again was refused,
+which failed the whole request: Starter's form never came. `checkout` now goes on past a form already ended, with
+a warning in the log.
+
+Removed besides: the second design's auto-slide (`ARRIVE_MS`), the pictures for each line, the bolt on the last
+step and its animation; `membership.yourPlan`, `late`, `membersSee`, `comeWith`, `onStarter`, `continue`; the
+`.adds`, `.upgrade-switch`, `.upgrade-bar` styles; the map's rule for the bar. `Gift` and `nothing` are exported
+from the price cards for the page. `deploy/SERVER.md` step 4 says what each button needs of the portal's settings.
+
+Checked in Stripe's sandbox from a scratch walk: Starter bought with the test card after a quick switch from
+Member; *Cancel membership* opens Stripe's "Review your changes / Cancel plan"; *Switch to Member* is refused there,
+because the sandbox's portal has plan switching off ("the subscription update feature in the portal configuration
+is disabled"). Hungarian at 320 and 360 px on Free, Starter and Member: nothing runs out of its box; `hu_lint.py` 0
+errors, 0 warnings.
+
+Tests: the plans test walks Free (two plans, the membership picked, eight ticked, Starter's four ticked and four
+locked, Stripe's place under them), Starter (Free and Member, the switch button, Free locking all and *Cancel
+membership* going where the server says, and Settings' own *Cancel membership*) and Member (Free and Starter, none
+picked, no button, Starter's switch going where the server says); the way up is the Jobs page's link and no link to
+the plans on Saved. The billing tests ask the server for each confirm screen (its subscription's item at the other
+plan's price, back to the plans page; the cancel, back to Settings; 409 with nothing running; 404 for Starter
+without a price) and for a form ended a moment ago. Each failed on 107c27c. Gates on 8301762 with these changes:
+affected 54 of 96 test files, 1,216 passed, 5 skipped (the live Stripe sandbox tests, which need its keys),
+contract written again for the new `flow`.
 
 ---
 

@@ -11197,8 +11197,31 @@
     },
     "/billing/portal": {
       "post": {
-        "description": "Stripe's page for their membership: pay what is owed, change the card, read invoices, cancel. It\ncomes back to Settings, which reads Stripe again.",
+        "description": "Stripe's page for their membership: pay what is owed, change the card, read invoices, cancel. It\ncomes back to Settings, which reads Stripe again. With a `flow` it opens on Stripe's own confirm screen\nfor one change, their plan switched (back to the upgrade page) or cancelled (owner, 2026-12-11).",
         "operationId": "portal_billing_portal_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "flow",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "member",
+                    "starter",
+                    "cancel"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Flow"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -11209,6 +11232,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Portal",

@@ -427,7 +427,13 @@ def checkout(request: Request, which: Literal["member", "starter"] = Query("memb
         client = _stripe()
         for older in client.v1.checkout.sessions.list(params={
                 "customer": user.stripe_customer_id, "status": "open", "limit": 10}).data:
-            client.v1.checkout.sessions.expire(older.id)
+            try:
+                client.v1.checkout.sessions.expire(older.id)
+            except stripe.InvalidRequestError as exc:
+                # Ended a moment ago by the form opened before this one, which Stripe's list still says is
+                # open: a plan switched quickly on the upgrade page (2026-12-11). Nothing left to end.
+                logger.warning("billing: form %s for %s was no longer open to end (%s); opening the new one",
+                               older.id, user.id, exc.user_message)
         days = trial_for(db, user, which)
         session = client.v1.checkout.sessions.create(params={
             # Stripe's own checkout, inside the site's page: official, its price large, its look Stripe's
@@ -465,22 +471,43 @@ class Link(BaseModel):
 
 
 @router.post("/portal")
-def portal(request: Request, db: Database = Depends(get_db),
-           user_id: _uuid.UUID = Depends(current_user)) -> Link:
+def portal(request: Request, flow: Literal["member", "starter", "cancel"] | None = Query(None),
+           db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(current_user)) -> Link:
     """Stripe's page for their membership: pay what is owed, change the card, read invoices, cancel. It
-    comes back to Settings, which reads Stripe again."""
+    comes back to Settings, which reads Stripe again. With a `flow` it opens on Stripe's own confirm screen
+    for one change, their plan switched (back to the upgrade page) or cancelled (owner, 2026-12-11)."""
     rate_limit(request, f"portal:{user_id}", limit=30, per_seconds=3600)
+    if flow == STARTER and not price_id(STARTER):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="That plan is not on offer.")
     with _stripe_answers("open the membership portal"):
         # Read first, so a customer Stripe no longer has is a plain answer rather than Stripe's error.
         user = sync(db, get(db, User, user_id))
         if not user.stripe_customer_id:
             raise HTTPException(status.HTTP_409_CONFLICT, detail="There's no membership to manage yet.")
+        back = site_url(f"/upgrade?{BACK}" if flow in PRICE_ENV else f"/settings?{BACK}")
         # The account's own portal, as saved at Stripe (Settings → Billing → Customer portal), opened already
         # signed in: what its login link opens, without the code by email.
         session = _stripe().v1.billing_portal.sessions.create(params={
-            "customer": user.stripe_customer_id, "return_url": site_url(f"/settings?{BACK}")})
-    audit(logger, "billing.portal", user=user.id)
+            "customer": user.stripe_customer_id, "return_url": back,
+            **({"flow_data": _flow(user, flow, back)} if flow else {})})
+    audit(logger, "billing.portal", user=user.id, flow=flow)
     return Link(url=session.url)
+
+
+def _flow(user: User, flow: str, back: str) -> dict:
+    """Stripe's confirm screen for one change to their running subscription, coming back to `back` once it is
+    made. Each needs that change allowed in the portal's settings at Stripe, Starter and the membership both
+    listed for a switch (deploy/SERVER.md); Stripe refuses it otherwise."""
+    if user.subscription_status not in ONGOING:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="There's no plan to change.")
+    done = {"type": "redirect", "redirect": {"return_url": back}}
+    if flow == "cancel":
+        return {"type": "subscription_cancel", "after_completion": done,
+                "subscription_cancel": {"subscription": user.subscription_id}}
+    # The item the price is on: one per subscription here (`checkout`).
+    item = _stripe().v1.subscriptions.retrieve(user.subscription_id).items.data[0].id
+    return {"type": "subscription_update_confirm", "after_completion": done, "subscription_update_confirm": {
+        "subscription": user.subscription_id, "items": [{"id": item, "price": _env(PRICE_ENV[flow])}]}}
 
 
 @router.post("/refresh")

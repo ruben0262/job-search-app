@@ -168,8 +168,8 @@ function PriceCard({ kind, said, wait, href, preview, onChoose, busy, lit = fals
   );
 }
 
-/** A present: what a free trial is. */
-function Gift() {
+/** A present: what a free trial is, here and on the upgrade page's plans. */
+export function Gift() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20M12 7.5C10.6 4.2 7 4.3 7 6.2c0 1.3 2.4 1.3 5 1.3zm0 0c1.4-3.3 5-3.2 5-1.3 0 1.3-2.4 1.3-5 1.3z" />
@@ -177,8 +177,8 @@ function Gift() {
   );
 }
 
-/** "£0", in the membership's currency, written the reader's way. */
-function nothing(currency: string): string {
+/** "£0", in the membership's currency, written the reader's way: Free's price here and on the upgrade page. */
+export function nothing(currency: string): string {
   return new Intl.NumberFormat(locale, { style: "currency", currency: currency.toUpperCase(),
                                             maximumFractionDigits: 0 }).format(0);
 }

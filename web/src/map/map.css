@@ -22,7 +22,7 @@
   overflow: hidden;
 }
 
-.map-main > :is(.upgrade-bar, .making-now) {
+.map-main > .making-now {
   margin: 0.75rem;
 }
 

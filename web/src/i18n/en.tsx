@@ -209,13 +209,7 @@ export const en = {
   membership: {
     moveUp: "Move up to Member",
     become: "Become a member",
-    yourPlan: "Your plan",
-    late: (wait: string) => `You see new jobs ${wait} late.`,
-    membersSee: (starter: boolean) =>
-      `Members see them right away, with ${starter ? "a CV and cover letter for each job" : "alerts and a CV for each job"}.`,
-    comeWith: (starter: boolean) =>
-      `${starter ? "A CV and cover letter for each job" : "Alerts and a CV for each job"} come with a membership.`,
-    waiting: (n: string) => <><b>{n}</b><span className="upgrade-bar-jobs"> new {n === "1" ? "job" : "jobs"}</span> waiting</>,
+    waiting: (n: string) => <><b>{n}</b> new {n === "1" ? "job" : "jobs"} waiting</>,
     givenByTeam: "A membership, given by the team.",
     givenOnHold: "A membership, given by the team. Your own is on hold meanwhile, and nothing is charged for it.",
     trial: (starter: boolean): string => (starter ? "Starter, free trial" : "Free trial"),
@@ -251,10 +245,29 @@ export const en = {
     choose: "Choose your plan",
     chooseLede: "Start free, or get every job first. You can change it any time.",
     plansFailed: "The plans didn't load. Reload the page.",
-    onStarter: "You're on Starter. Change your plan at Stripe, and all of this opens at once.",
     changePlan: "Change my plan",
+    // At Stripe's confirm screen for that one change (`openPortal`).
+    switchTo: { member: "Switch to Member", starter: "Switch to Starter" },
+    cancel: "Cancel membership",
     youreMember: "You're a member",
-    continue: "Continue",
+    youreOnStarter: "You're on Starter",
+    // What a plan brings, a few words each on the upgrade page (owner, 2026-12-11: "show not say"): the
+    // membership's lines (`t.offer.lines`) said short.
+    gains: {
+      now: "Jobs right away",
+      alerts: "Job alerts",
+      match_score: "Match score",
+      match_filter: "Match filter",
+      cvs: "A CV for each job",
+      covers: "Cover letters",
+      add_job: "Add any job",
+      ats_checks: "ATS checks",
+      team_access: "Team chat",
+    } satisfies Partial<Record<LineKey, string>>,
+    gainWait: (wait: string) => `Jobs after ${wait}`,
+    // Where the plan just bought has brought the jobs a free account was still waiting for.
+    joined: (n: string) => `${n} new ${n === "1" ? "job" : "jobs"} just joined your list`,
+    seeJobs: "See my jobs",
     paymentFailed: "Your last payment didn't go through",
     pausedTitle: "Your membership is paused",
     settleAt: (owed: boolean) => `${owed ? "Pay it at Stripe" : "Resume it at Stripe"}, and everything opens again.`,

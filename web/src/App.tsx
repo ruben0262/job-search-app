@@ -9,7 +9,7 @@ import { HelpPage } from "./help";
 import { t } from "./i18n";
 import { InstallSheet, useAsked } from "./install";
 import { forgetMarks } from "./marks";
-import { MEMBERSHIP, PlanBar, backFromStripe } from "./membership";
+import { MEMBERSHIP, backFromStripe } from "./membership";
 import { forgetKept, readAhead } from "./kept";
 import { forgetPhoto } from "./photo";
 import { ADDED, AddJobPage } from "./pages/AddJobPage";
@@ -244,8 +244,6 @@ export function App() {
         {/* No fade between places: it began each one invisible, and switching tabs showed nothing for
             a moment (owner, 2026-11-03). Each page draws at once from what it read last (`kept.ts`). */}
         <main className={section === "admin" ? "admin" : section === "map" ? "map-main" : undefined}>
-          {dashboard.plan === "member" ? null
-            : <PlanBar plan={dashboard.plan} wait={dashboard.wait_hours} ahead={ahead} />}
           <Making />
           {path.startsWith("/add") ? (
             // A page of Jobs, not a place of its own: its button is at the head of the list.

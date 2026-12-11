@@ -14,6 +14,7 @@ import { textsAhead } from "../jobtext";
 import { JobView } from "../jobview";
 import { keep, peek, useKept } from "../kept";
 import { type Mark, bookmark, bookmarked, mark as record, send, unsent } from "../marks";
+import { Waiting } from "../membership";
 import { POLL_MS } from "../notifications";
 import { PLACES } from "../places";
 import { openDocument } from "../opened";
@@ -373,7 +374,12 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
           {feed === null ? t.jobs.finding : t.jobs.heading(`${total}${feed.cut ? "+" : ""}`, total === 1 && !feed.cut,
                                                             filtered)}
         </h1>
-        <button type="button" className="secondary small" onClick={() => go("/add")}>{t.jobs.addJob}</button>
+        <div className="row">
+          {/* On a plan that waits, how many of their jobs a member sees now, the way to the plans: asked once the
+              list has its answer, as it costs a read of their list. */}
+          {dashboard.plan !== "member" && dashboard.wait_hours && feed !== null ? <Waiting href="/upgrade" /> : null}
+          <button type="button" className="secondary small" onClick={() => go("/add")}>{t.jobs.addJob}</button>
+        </div>
         <p className="lede">{t.jobs.lede}</p>
       </div>
 

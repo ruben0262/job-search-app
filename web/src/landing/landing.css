@@ -3128,7 +3128,9 @@
   stroke-width: 1.8;
 }
 
-.landing .unseen {
+/* Read out, never seen: on the landing page's cards and the upgrade page's plans and lines. */
+.landing .unseen,
+.upgrade .unseen {
   position: absolute;
   width: 1px;
   height: 1px;

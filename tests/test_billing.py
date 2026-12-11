@@ -51,6 +51,8 @@ class FakeStripe(stripe.HTTPClient):
         self.sessions: dict[str, dict] = {}
         # Customers these keys never made: test mode's, asked with live keys.
         self.gone: set[str] = set()
+        # Payment forms Stripe's list still says are open a moment after they ended.
+        self.lagging: set[str] = set()
         self.down = False
 
     def subscribe(self, customer: str, status: str, *, period_end: int | None = None,
@@ -110,6 +112,9 @@ class FakeStripe(stripe.HTTPClient):
         if (method, path) == ("GET", "/v1/subscriptions"):
             return _list("/v1/subscriptions", [each for each in self.subscriptions
                                                if each["customer"] == params.get("customer")])
+        if method == "GET" and (found := re.fullmatch(r"/v1/subscriptions/(\w+)", path)):
+            [subscription] = [each for each in self.subscriptions if each["id"] == found[1]]
+            return _answer(200, subscription)
         if method == "POST" and (found := re.fullmatch(r"/v1/subscriptions/(\w+)", path)):
             [subscription] = [each for each in self.subscriptions if each["id"] == found[1]]
             # Stripe's own encoding: a nested value as `[behavior]`, and "" to unset it.
@@ -130,8 +135,13 @@ class FakeStripe(stripe.HTTPClient):
         if (method, path) == ("GET", "/v1/checkout/sessions"):
             return _list("/v1/checkout/sessions", [
                 each for each in self.sessions.values()
-                if each["customer"] == params.get("customer") and each["status"] == params.get("status")])
+                if each["customer"] == params.get("customer")
+                and (each["status"] == params.get("status") or each["id"] in self.lagging)])
         if method == "POST" and (found := re.fullmatch(r"/v1/checkout/sessions/(\w+)/expire", path)):
+            if self.sessions[found[1]]["status"] != "open":
+                return _answer(400, {"error": {"type": "invalid_request_error", "message": (
+                    'Only Checkout Sessions with a status in ["open"] can be expired. This Checkout Session '
+                    f"has a status of `{self.sessions[found[1]]['status']}`.")}})
             self.sessions[found[1]]["status"] = "expired"
             return _answer(200, self.sessions[found[1]])
         if (method, path) == ("POST", "/v1/checkout/sessions"):
@@ -695,6 +705,18 @@ def test_opening_the_form_again_ends_the_one_opened_before(db, http, fake):
     assert fake.sessions["cs_2"]["status"] == "open"
 
 
+def test_a_form_ended_a_moment_ago_does_not_stop_the_next_one(db, http, fake):
+    """A plan switched quickly on the upgrade page opens forms close together, and Stripe's list can still
+    say a form is open that the one before has just ended. Ending it again is refused at Stripe; the new form
+    opens all the same (2026-12-11, in the sandbox: Starter's form never came)."""
+    sign_in(http, person(db))
+    http.post("/billing/checkout")
+    http.post("/billing/checkout?plan=member")
+    fake.lagging.add("cs_1")
+    assert http.post("/billing/checkout").status_code == 200
+    assert fake.sessions["cs_3"]["status"] == "open"
+
+
 def test_somebody_with_a_running_membership_is_not_sold_a_second(db, http, fake):
     owing = person(db, stripe_customer_id="cus_9")
     fake.subscribe("cus_9", "past_due", period_end=int(time.time()) + 20 * DAY)
@@ -866,6 +888,35 @@ def test_the_portal_is_their_own_and_comes_back_to_settings(db, http, fake):
 
     sign_in(http, person(db))
     assert http.post("/billing/portal").status_code == 409
+
+
+def test_a_plan_is_switched_or_cancelled_on_stripes_own_confirm_screen(db, http, fake, monkeypatch):
+    """Owner, 2026-12-11: somebody paying picks the other plan, or Free, on the upgrade page and lands on
+    Stripe's confirm screen for that one change, already filled in, never on the portal's front page."""
+    monkeypatch.setenv("STRIPE_STARTER_PRICE_ID", STARTER_PRICE)
+    starter = person(db, stripe_customer_id="cus_7")
+    running = fake.subscribe("cus_7", "active", price=STARTER_PRICE)
+    sign_in(http, starter)
+
+    assert http.post("/billing/portal?flow=member").status_code == 200
+    switch = fake.calls("POST", "/v1/billing_portal/sessions")[-1]
+    assert switch["flow_data[type]"] == "subscription_update_confirm"
+    assert switch["flow_data[subscription_update_confirm][subscription]"] == running["id"]
+    assert switch["flow_data[subscription_update_confirm][items][0][id]"] == "si_1", "its own item"
+    assert switch["flow_data[subscription_update_confirm][items][0][price]"] == "price_test"
+    assert switch["flow_data[after_completion][redirect][return_url]"] == "https://jobs.example/upgrade?stripe=back"
+
+    assert http.post("/billing/portal?flow=cancel").status_code == 200
+    cancel = fake.calls("POST", "/v1/billing_portal/sessions")[-1]
+    assert cancel["flow_data[type]"] == "subscription_cancel"
+    assert cancel["flow_data[subscription_cancel][subscription]"] == running["id"]
+    assert cancel["flow_data[after_completion][redirect][return_url]"] == "https://jobs.example/settings?stripe=back"
+
+    running["status"] = "canceled"
+    assert http.post("/billing/portal?flow=starter").status_code == 409, "nothing running to switch"
+    assert http.post("/billing/portal").status_code == 200, "the portal itself still opens, for invoices"
+    monkeypatch.delenv("STRIPE_STARTER_PRICE_ID")
+    assert http.post("/billing/portal?flow=starter").status_code == 404
 
 
 

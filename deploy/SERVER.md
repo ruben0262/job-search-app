@@ -281,8 +281,11 @@ other products; and the webhook also hears about your other customers, which the
 4. **The portal**, where people pay what is owed, change their card or cancel: Settings → Billing → Customer
    portal → *Activate*, with payment methods and invoice history on, cancelling **at the end of the billing
    period**, and switching plans **between the membership's and Starter's prices only** (off, if there is no
-   Starter plan, or in an account that sells other things): it is how somebody on Starter moves up to
-   Member, the site's "Change my plan" button opens it; its redirect link the site's own address. The site opens
+   Starter plan, or in an account that sells other things): it is how somebody moves between Starter and
+   Member. The upgrade page's *Switch to Member* and *Switch to Starter* open Stripe's confirm screen for it, and
+   *Cancel membership* (there and in Settings) the one for cancelling; with switching off Stripe refuses the
+   first two, and the API's log says "the subscription update feature in the portal configuration is
+   disabled". Its redirect link the site's own address. The site opens
    this portal for each person already signed in to it (Settings → *Manage membership*, and *Pay now*); the
    login link Stripe shows on that page opens the same portal for somebody arriving from Stripe's emails,
    after a code by email, and the site does not need it.
