@@ -3572,7 +3572,7 @@ button.toast-close:hover:not([disabled]) {
   text-decoration: none;
 }
 
-:is(.more-row, .more-theme) + .more-row {
+.more-row + .more-row {
   border-top: 1px solid var(--hairline);
 }
 

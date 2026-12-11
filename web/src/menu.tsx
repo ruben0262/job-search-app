@@ -103,6 +103,19 @@ export function Menu({ section, admin, applied, asking, asked, name, plan, onAdm
       {/* Out of the bar, under the page's body: the bar's own rules are not the sheet's. */}
       {open === "more" ? createPortal(
         <Sheet title={t.menu.more} onClose={close} whole>
+          {/* First while this phone is asked to install the app (`install.tsx`): until the app is on it, that is
+              More's first job (owner, 2026-11-17, and again 2026-12-11). */}
+          {asked ? (
+            <div className="more-group">
+              <button type="button" className="more-row" onClick={() => {
+                close();
+                openInstall();
+              }}>
+                <Row icon={<path d={DOWN} />} name={t.menu.getApp} what={WHAT.app} />
+                {CHEVRON}
+              </button>
+            </div>
+          ) : null}
           {[finding, account].map((group) => (
             <div key={group[0]![0]} className="more-group">
               {group.map(([key, label, icon]) => (
@@ -129,15 +142,6 @@ export function Menu({ section, admin, applied, asking, asked, name, plan, onAdm
           </div>
           <div className="more-group">
             <div className="more-theme"><ThemeSwitch /></div>
-            {asked ? (
-              <button type="button" className="more-row" onClick={() => {
-                close();
-                openInstall();
-              }}>
-                <Row icon={<path d={DOWN} />} name={t.menu.getApp} what={WHAT.app} />
-                {CHEVRON}
-              </button>
-            ) : null}
           </div>
           {/* Last, apart, and asked about before it is done: never tapped by accident (owner, 2026-12-11). */}
           <div className="more-group leave">

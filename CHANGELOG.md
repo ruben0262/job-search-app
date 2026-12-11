@@ -33,12 +33,13 @@ moon".
   owner's order. A click anywhere else, Escape or Back shuts it; shut, it is hidden rather than taken out, so its
   links still say which page is open (two walks read the menu's current link for Settings). The account is marked
   as the place open on Help and Settings. Help, Discord and Settings are no longer rows of their own at the foot.
-- **A phone's More**, in groups: My search and Alerts; Settings (and an admin's Admin); Help and support and
-  Discord; the theme and "Get the app" (which was More's first row while the phone is asked to install); and Sign out
-  alone at the end, further apart. Alerts says what it does under its name, as the other rows did. More opens whole
-  on a phone (`Sheet`'s `whole`), where a sheet taller than 70% of the screen opens part way: measured, it is now
-  708 px on a 390x844 phone against the 639 px at which that starts (617 before, so it opened whole; on 360x800 and
-  375x667 it was 638 and 617, already part way), and its last row would have opened out of sight.
+- **A phone's More**, in groups: "Get the app" first while the phone is asked to install, as it was (owner: "make
+  sure get the app remains the first in mores row, for people that have not installed the app on phone"); My search
+  and Alerts; Settings (and an admin's Admin); Help and support and Discord; the theme; and Sign out alone at the end,
+  further apart. Alerts says what it does under its name, as the other rows did. More opens whole on a phone
+  (`Sheet`'s `whole`), where a sheet taller than 70% of the screen opens part way: measured, it is 729 px on a Pixel
+  7's 839 against the 635 px at which that starts (617 before on a 390x844 phone, so it opened whole; on 360x800
+  and 375x667 it was 638 and 617, already part way), and its last row would have opened out of sight.
 - **Sign out is asked first** ("Sign out?", Sign out / Stay signed in), from the menu and from Settings: one
   component (`SignOut`), one way. Settings' own sign-out call is gone with it. A stray tap now changes nothing; back
   in takes their password.
@@ -76,8 +77,24 @@ line.
 
 Gates, on this change alone in a scratch worktree (another session was changing the upgrade page in the same
 tree): lint-imports, ruff, schema, the contract written again (`ReadyDashboard.name`), the build, and `affected: 50
-of 96 test files`, 1189 passed, 0 skipped. Not seen: a real phone's touch (Chrome's touch emulation drags here,
-and WebKit only by mouse), so iOS Safari's handing of the first move to the page is unchecked on a device.
+of 96 test files`, 1189 passed, 0 skipped.
+
+Then on the phones' engines (owner: "check the drag on android and iphone as well"), in a scratch walk with the
+motion phones have, not the suite's reduced one; no phone or emulator is on this machine:
+- **Android**: Chromium with a Pixel 7's screen and agent, a finger through the browser's own touch input. The offer
+  to install, More (from a row: it shuts and the row's link is not followed) and a job each shut drawn down by what
+  is in them; a tall sheet scrolls up under a finger, drawn down while scrolled scrolls back without moving, a
+  finger from a box typed in or leftwards moves nothing, and at its top it shuts. Rightwards, Chrome takes it as
+  its own Back (one `popstate`, the drag never started), and Back shuts a sheet, as designed.
+- **iPhone**: WebKit 27.2 with an iPhone 15's screen and agent. Its taps and a mouse are real input there, a finger's
+  moves are not (WebKit here can tap, never move a touch), so they were sent as the events iOS sends a page, each
+  pointer event before its touch event. Every move held (so iOS does not scroll) where the sheet is to follow, at
+  its top; none held drawn up, sideways, while scrolled or from a box typed in, so iOS scrolls as before. The offer,
+  More (by a row, and by its top with a mouse) and a tall sheet shut as on Android. Seen there: Safari's toolbars
+  leave 659 px, More is held to 619 of it and is 667 px of rows in 557, so Sign out is one short scroll down, as it
+  was before this change; and the sheet's Close showed its focus ring as it opened, which Chromium's did not
+  (unchecked on a device: this WebKit's tap may not count as a touch for it).
+Not seen: a real phone's finger, which only a device can give.
 
 ---
 

@@ -3912,14 +3912,15 @@ def _asked_again_only_by_hand(page, sheet) -> None:
 
 
 def _offers_the_app(page) -> bool:
-    """Whether a phone's More has "Get the app", as it does while the phone is asked to install."""
+    """Whether a phone's More starts with "Get the app", as it does while the phone is asked to install
+    (owner, 2026-11-17, and again 2026-12-11: "make sure get the app remains the first in mores row")."""
     page.get_by_role("button", name="More", exact=True).click()
     rows = page.get_by_role("dialog", name="More").locator(".more-row .place-name")
     expect(rows.first).to_be_visible()
-    names = rows.all_inner_texts()
+    first = rows.first.inner_text()
     page.keyboard.press("Escape")
     expect(rows).to_have_count(0)
-    return "Get the app" in names
+    return first == "Get the app"
 
 
 def _opened_as_the_app(context, base: str) -> None:
