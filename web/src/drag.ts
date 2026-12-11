@@ -49,41 +49,68 @@ function put(panel: HTMLElement, held: Held, shown: number, glide: boolean, also
   also?.(held.height - shown);
 }
 
+/** Whether anything from `target` up to `content` is scrolled down from its top: a finger drawn down there scrolls
+ * it back, and does not drag. A box typed in is never dragged: a finger there moves the caret or picks words. */
+function scrolled(target: Element, content: Element): boolean {
+  if (target.closest("input, textarea, select, [contenteditable]")) return true;
+  for (let at: Element | null = target; at && at !== content.parentElement; at = at.parentElement) {
+    if (at.scrollTop > 0) return true;
+  }
+  return false;
+}
+
 /** `grip` dragged up and down: `start` once a finger has moved past a tap, `move` with how far down it is from
  * where it went down (px), `end` with that and its speed as it lets go. Pressed on the grip, the pointer is
  * followed wherever it goes: a finger's moves stay with what it touched, a mouse's or a trackpad's do not, and a
  * sheet dragged up by one left its grip at the first move, never moved, and was shut by the click above it
  * (2026-12-08). A tap stays a tap, and a drag is not one: the click that ends it is passed to nothing, wherever it
- * lands. Asked only while `on()`. */
+ * lands. Asked only while `on()`.
+ *
+ * `content`, what scrolls under the grip, drags too, as a phone's own sheets do (owner, 2026-12-11: "if you're on
+ * top of the page and you drag down ... make it disappear"): by a finger, drawn down more than across, from where
+ * nothing is scrolled. Drawn up, or across, it scrolls as it did; a mouse there picks text. */
 function useGrip(grip: RefObject<HTMLElement | null>, hand: {
   on: () => boolean;
   start: () => void;
   move: (dy: number) => void;
   end: (dy: number, speed: number) => void;
-}): void {
+}, content?: RefObject<HTMLElement | null>): void {
   const latest = useRef(hand);
   useEffect(() => {
     latest.current = hand;
   });
   useEffect(() => {
     const element = grip.current;
+    const body = content?.current;
     if (!element) return;
     let from: number | null = null;
+    let across = 0;
+    // Pressed on `body`, not the grip: it drags only down, and only once it is plainly down.
+    let inside: HTMLElement | null = null;
     let dragging = false;
     let dragged = false;
     let id = 0;
     let track: [number, number][] = [];
     const down = (event: PointerEvent) => {
       if (!event.isPrimary || event.button !== 0 || !latest.current.on()) return;
-      [from, dragging, id, track] = [event.clientY, false, event.pointerId, [[event.timeStamp, event.clientY]]];
+      inside = event.currentTarget === body ? body : null;
+      if (inside && (event.pointerType !== "touch" || scrolled(event.target as Element, inside))) return;
+      [from, across, dragging, id, track] = [event.clientY, event.clientX, false, event.pointerId,
+        [[event.timeStamp, event.clientY]]];
     };
     const moved = (event: PointerEvent) => {
       if (from === null || event.pointerId !== id) return;
       const dy = event.clientY - from;
       if (!dragging) {
-        if (Math.abs(dy) < SLOP) return;
+        const dx = inside ? Math.abs(event.clientX - across) : 0;
+        if (Math.max(Math.abs(dy), dx) < SLOP) return;
+        // Up or across what scrolls: its own scroll, and nothing of this.
+        if (inside && dy < dx) {
+          from = null;
+          return;
+        }
         dragging = dragged = true;
-        element.setPointerCapture(id);
+        (inside ?? element).setPointerCapture(id);
         latest.current.start();
       }
       track.push([event.timeStamp, event.clientY]);
@@ -114,8 +141,17 @@ function useGrip(grip: RefObject<HTMLElement | null>, hand: {
     const still = (event: TouchEvent) => {
       if (event.cancelable) event.preventDefault();
     };
+    // On what scrolls, only a finger dragging it, or on its way down to: the browser's scroll waits on this answer,
+    // so the first move decides, before the browser has taken the finger for a scroll of its own.
+    const held = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (from === null || !touch || !event.cancelable) return;
+      if (dragging || touch.clientY - from > Math.abs(touch.clientX - across)) event.preventDefault();
+    };
     element.addEventListener("pointerdown", down);
     element.addEventListener("touchmove", still, { passive: false });
+    body?.addEventListener("pointerdown", down);
+    body?.addEventListener("touchmove", held, { passive: false });
     window.addEventListener("pointermove", moved);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
@@ -124,20 +160,23 @@ function useGrip(grip: RefObject<HTMLElement | null>, hand: {
     return () => {
       element.removeEventListener("pointerdown", down);
       element.removeEventListener("touchmove", still);
+      body?.removeEventListener("pointerdown", down);
+      body?.removeEventListener("touchmove", held);
       window.removeEventListener("pointermove", moved);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       window.removeEventListener("click", click, true);
       window.removeEventListener("pointerdown", pressed, true);
     };
-  }, [grip]);
+  }, [grip, content]);
 }
 
-/** A bottom sheet dragged by its head: down to shut it, up to all of it. One taller than `OPEN` of the screen
- * opens at that; its foot (the buttons that finish it) stays at the foot of the screen however much shows, and
- * the end of what scrolls in it can be scrolled above the foot (`--hidden`). */
+/** A bottom sheet dragged by its head: down to shut it, up to all of it; and by what is in it (`body`), down,
+ * while that is at its top. One taller than `OPEN` of the screen opens at that; its foot (the buttons that finish
+ * it) stays at the foot of the screen however much shows, and the end of what scrolls in it can be scrolled above
+ * the foot (`--hidden`). `whole`: a menu opens all of it, its last rows as much its point as its first. */
 export function useSheetDrag(sheet: RefObject<HTMLElement | null>, head: RefObject<HTMLElement | null>,
-                             close: () => void): void {
+                             body: RefObject<HTMLElement | null>, close: () => void, whole = false): void {
   const held = useRef<Held>({ height: 0, stops: [0], shown: 0, from: 0 });
   const place = (shown: number, glide: boolean) => {
     const element = sheet.current!;
@@ -156,7 +195,7 @@ export function useSheetDrag(sheet: RefObject<HTMLElement | null>, head: RefObje
     if (!element || !draggable(element)) return;
     const height = element.offsetHeight;
     const open = Math.round(window.innerHeight * OPEN);
-    const tall = height > open + 48;
+    const tall = !whole && height > open + 48;
     held.current = { height, stops: tall ? [0, open, height] : [0, height], shown: height, from: height };
     if (!tall) return;
     element.style.height = `${height}px`;
@@ -176,7 +215,7 @@ export function useSheetDrag(sheet: RefObject<HTMLElement | null>, head: RefObje
       element.classList.add("shutting");
       window.setTimeout(close, parseFloat(getComputedStyle(element).transitionDuration) * 1000);
     },
-  });
+  }, body);
 }
 
 /** The map's list on a phone, over the whole-screen map (owner, 2026-12-08: "drag up to see the jobs and search

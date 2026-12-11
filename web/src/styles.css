@@ -391,7 +391,6 @@ body {
 .menu-foot,
 .menu .place-name,
 .place-count,
-.menu .knob,
 .menu .place.in-more {
   display: none;
 }
@@ -707,19 +706,176 @@ body {
     left: -0.875rem;
   }
 
-  .menu .knob {
-    display: block;
-  }
-
   .app > main {
     grid-area: 1 / 2 / 3 / 3;
     padding: 2.25rem 3rem 4rem;
   }
 }
 
+/* Their account at the foot of a tablet's rail and a laptop's sidebar (`menu.tsx`, owner 2026-12-11): their photo
+   or initials in a circle, and on a laptop their name and plan in a box of its own. Its small menu opens to the
+   rail's right, or over it in the sidebar; out of the rail by the screen's edge, since the rail scrolls and would
+   cut off what stands outside it. */
+.account {
+  position: relative;
+}
+
+/* The width of the rail or the sidebar: a button is only as wide as what is in it. */
+.account-button {
+  width: 100%;
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(var(--accent-rgb), 0.2);
+  color: var(--accent-text);
+  font: 600 var(--text-2xs)/1 var(--font-body);
+  letter-spacing: 0.02em;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+}
+
+.avatar svg {
+  width: 70%;
+  height: 70%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.account-text,
+.account-more {
+  display: none;
+}
+
+.account-menu {
+  position: fixed;
+  z-index: 40;
+  left: calc(var(--rail) + env(safe-area-inset-left) + 0.5rem);
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  width: calc(var(--side) - 1.75rem);
+  padding: 0.375rem;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  box-shadow: 0 16px 48px -16px rgb(0 0 0 / 60%);
+  animation: pop 0.16s var(--out);
+}
+
+.account-menu[hidden] {
+  display: none;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: var(--control);
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: 500 var(--text-control)/1.2 var(--font-body);
+  text-align: left;
+  text-decoration: none;
+}
+
+.account-row:hover:not([disabled]),
+.account-row[aria-current="page"] {
+  background: rgba(var(--ink-rgb), 0.06);
+}
+
+.account-row .place-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--muted);
+}
+
+/* Sign out, under a line of its own. */
+.account-menu hr {
+  width: 100%;
+  margin: 0.25rem 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+@media (min-width: 1024px) and (min-height: 500px) {
+  .account-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 0.375rem);
+    width: auto;
+  }
+
+  .account-button {
+    min-height: 3.25rem;
+    margin-top: 0.5rem;
+    padding: 0 0.5rem 0 0.625rem;
+    border: 1px solid var(--hairline);
+  }
+
+  .avatar {
+    width: 2rem;
+    font-size: var(--text-xs);
+  }
+
+  .account-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.0625rem;
+    min-width: 0;
+  }
+
+  .account-text .place-name {
+    flex: none;
+    overflow: hidden;
+    color: var(--ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .account-plan {
+    color: var(--dim);
+    font-size: var(--text-xs);
+    font-weight: 500;
+  }
+
+  .account-more {
+    display: block;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: var(--dim);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
 /* A circle on every page: square sides, and nothing (a flex row, the button defaults) allowed to
-   stretch one of them. It was a tall pill on the sign-in and onboarding pages. It turns a little as
-   the pointer reaches it, and the new theme grows out of it (`theme.tsx`). */
+   stretch one of them. It was a tall pill on the sign-in and onboarding pages. The new theme grows out
+   of it (`theme.tsx`); under the pointer it only brightens, where it turned and sprang past (owner, 2026-12-11). */
 .theme-toggle {
   margin-left: auto;
   background: rgba(var(--ink-rgb), 0.04);
@@ -740,13 +896,12 @@ body {
   box-shadow: none;
   cursor: pointer;
   line-height: 1;
-  transition: transform 0.6s var(--spring), color var(--fade) var(--ease), border-color var(--fade) var(--ease);
+  transition: color var(--fade) var(--ease), border-color var(--fade) var(--ease);
 }
 
 .theme-toggle:hover:not([disabled]) {
   color: var(--ink);
   border-color: rgba(var(--accent-rgb), 0.6);
-  transform: scale(1.08) rotate(20deg);
   box-shadow: none;
 }
 
@@ -974,7 +1129,7 @@ button.danger {
    hover says it is under the pointer. */
 :is(.secondary, .danger, .danger-btn, .title, .back, .chip, .tab, .toggle, .dismiss, .close, .add,
     .bell, .bell-act, .bell-x, .bell-item, .alert-dismiss, .theme-toggle, .icon-btn, .word, .word button,
-    .look-card, .toast-close, .bookmark, .bar-action, .again, .swatch, .place, .more-row,
+    .look-card, .toast-close, .bookmark, .bar-action, .again, .swatch, .place, .more-row, .account-row, .theme-switch button,
     .sort-option, .calendar-day, .calendar-step, .filter-more-open):hover:not([disabled]) {
   filter: none;
 }
@@ -3383,13 +3538,18 @@ button.toast-close:hover:not([disabled]) {
 }
 
 /* More's sheet, on a phone: rows in groups, as a phone's own settings are, each its picture, its name, a line of
-   what it is for, and an arrow; the theme's row ends in a switch. */
+   what it is for, and an arrow; the theme's Light and Dark among them. */
 .more-group {
   margin-top: 0.75rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   background: var(--bg);
   overflow: hidden;
+}
+
+/* Sign out, last and further apart than the rest: not reached for by a thumb going to the row above. */
+.more-group.leave {
+  margin-top: 1.5rem;
 }
 
 .more-row {
@@ -3409,7 +3569,7 @@ button.toast-close:hover:not([disabled]) {
   text-decoration: none;
 }
 
-.more-row + .more-row {
+:is(.more-row, .more-theme) + .more-row {
   border-top: 1px solid var(--hairline);
 }
 
@@ -3462,51 +3622,89 @@ button.toast-close:hover:not([disabled]) {
   stroke-linejoin: round;
 }
 
-/* The theme's switch: in More's row, and at the foot of a laptop's sidebar. On for dark. */
-.knob {
-  position: relative;
-  flex: none;
-  width: var(--switch);
-  height: 1.5rem;
+/* The theme (`menu.tsx`): Light and Dark side by side in one track, each by its picture, the one in use on a step
+   of the ink as the open place is. By their words too in More and at a laptop's sidebar's foot; on a tablet's rail,
+   by the pictures alone. */
+.theme-switch {
+  display: flex;
+  flex: 1;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--hairline);
   border-radius: 999px;
-  background: var(--faint);
-  transition: background-color 0.2s var(--out);
+  background: rgba(var(--ink-rgb), 0.03);
 }
 
-.knob::after {
-  content: "";
-  position: absolute;
-  top: 0.1875rem;
-  left: 0.1875rem;
+.theme-switch button {
+  flex: 1;
+  gap: 0.4375rem;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--dim);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.theme-switch button:hover:not([disabled]) {
+  color: var(--ink);
+}
+
+.theme-switch [aria-pressed="true"] {
+  background: rgba(var(--ink-rgb), 0.1);
+  color: var(--ink);
+}
+
+.theme-icon {
+  flex: none;
   width: 1.125rem;
   height: 1.125rem;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.2s var(--out);
 }
 
-[aria-checked="true"] > .knob {
-  background: var(--accent);
+.menu-foot .theme-switch {
+  flex: none;
+  align-self: center;
+  margin-bottom: 0.25rem;
 }
 
-[aria-checked="true"] > .knob::after {
-  transform: translateX(1.1rem);
+.menu-foot .theme-switch button {
+  flex: none;
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
 }
 
-/* In the sidebar, a size down to sit in a row of names. */
-.place .knob {
-  height: 1.25rem;
-  width: 2.25rem;
+.menu-foot .theme-word {
+  display: none;
 }
 
-.place .knob::after {
-  top: 0.1875rem;
-  width: 0.875rem;
-  height: 0.875rem;
+@media (min-width: 1024px) and (min-height: 500px) {
+  .menu-foot .theme-switch {
+    align-self: stretch;
+  }
+
+  .menu-foot .theme-switch button {
+    flex: 1;
+    width: auto;
+    padding: 0 0.625rem;
+  }
+
+  .menu-foot .theme-word {
+    display: inline;
+  }
 }
 
-.place[aria-checked="true"] > .knob::after {
-  transform: translateX(1rem);
+.more-theme {
+  display: flex;
+  padding: 0.625rem 0.875rem;
+}
+
+/* In More, framed by its group: a second edge inside the first read as a box in a box. */
+.more-theme .theme-switch {
+  border-color: transparent;
 }
 
 /* ── model version history ───────────────────────────────────────────────────────────────────── */

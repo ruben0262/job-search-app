@@ -239,7 +239,8 @@ export function App() {
           <NotificationBell about={dashboard.about} areas={dashboard.areas} />
         </header>
         <Menu section={section} admin={dashboard.is_admin} applied={dashboard.applied} asking={asking}
-              asked={asked} onAdmin={() => void admin().then((pages) => readAhead(pages.ADMIN_READS))} />
+              asked={asked} name={dashboard.name} plan={dashboard.plan} onSignedOut={reload}
+              onAdmin={() => void admin().then((pages) => readAhead(pages.ADMIN_READS))} />
         {/* No fade between places: it began each one invisible, and switching tabs showed nothing for
             a moment (owner, 2026-11-03). Each page draws at once from what it read last (`kept.ts`). */}
         <main className={section === "admin" ? "admin" : section === "map" ? "map-main" : undefined}>

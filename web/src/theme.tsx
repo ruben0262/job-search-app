@@ -7,12 +7,12 @@ import { t } from "./i18n";
 const KEY = "theme";
 type Choice = "light" | "dark";
 
-// Who draws the theme: told when it changes, so the circle and More's row never disagree. Each kept its own
+// Who draws the theme: told when it changes, so the circle and the menu's switch never disagree. Each kept its own
 // copy at first, and the circle switched to the theme the row had just switched to.
 const drawers = new Set<() => void>();
 
-/** The theme in use, and a switch to the other that grows it from what was tapped: the circle button, or More's
- * row on a phone (`more.tsx`). Read from the page itself, where `index.html` set it before the first paint. */
+/** The theme in use, and a switch to the other that grows it from what was tapped: the circle button, or Light or
+ * Dark in the menu (`menu.tsx`). Read from the page itself, where `index.html` set it before the first paint. */
 export function useTheme() {
   const choice = useSyncExternalStore<Choice>((drawn) => {
     drawers.add(drawn);
@@ -78,30 +78,35 @@ export function ThemeToggle() {
   );
 }
 
-/* Inline SVG rather than an emoji: an emoji renders as a colour image on most platforms. */
+/* The sun and the moon, solid, in the colour of what is round them (owner, 2026-12-11: "the sun is better quality
+   and so is the moon, but still simple, so users can recognise" them): a disc with eight short rays, and a
+   crescent. Outlined at a stroke and a half, both read thin and the sun as a cog at 16px. Inline rather than an
+   emoji, which most platforms draw as a colour picture. Here and in the menu's switch (`menu.tsx`). */
 
-function Moon() {
+export function Sun() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg className="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="4.25" fill="currentColor" />
       <path
-        d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"
+        d="M12 4.6V2.4M17.23 6.77l1.56-1.56M19.4 12h2.2M17.23 17.23l1.56 1.56M12 19.4v2.2M6.77 17.23l-1.56 1.56M4.6 12H2.4M6.77 6.77L5.21 5.21"
+        fill="none"
         stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
+        strokeWidth="2"
+        strokeLinecap="round"
       />
     </svg>
   );
 }
 
-function Sun() {
+export function Moon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="4.2" stroke="currentColor" strokeWidth="1.8" />
+    <svg className="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
       <path
-        d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"
+        d="M19.46 13.55A8.25 8.25 0 1 1 10.77 4.51A6.6 6.6 0 0 0 19.46 13.55Z"
+        fill="currentColor"
         stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
+        strokeWidth="1"
+        strokeLinejoin="round"
       />
     </svg>
   );

@@ -8,6 +8,7 @@ import { t } from "../i18n";
 import { LanguagePicker } from "../i18n/offer";
 import { useKept } from "../kept";
 import { MembershipCard } from "../membership";
+import { SignOut } from "../menu";
 import { Card, Error, Field, Prompt, useAction, useNewPassword } from "../ui";
 
 type Account = Schema<"AccountOut">;
@@ -17,11 +18,7 @@ export const ACCOUNT = "/account";
 
 export function SettingsPage({ onSignedOut }: { onSignedOut: () => void }) {
   const { data: account } = useKept<Account>(ACCOUNT);
-
-  const signOut = useAction(async () => {
-    await api.post("/auth/logout");
-    onSignedOut();
-  });
+  const [leaving, setLeaving] = useState(false);
 
   const said = t.settings;
   if (!account) return <p className="muted">{said.loading}</p>;
@@ -45,12 +42,10 @@ export function SettingsPage({ onSignedOut }: { onSignedOut: () => void }) {
         <p>{account.email}</p>
         <Password onChanged={onSignedOut} />
         <div className="row">
-          <button type="button" className="secondary" disabled={signOut.busy} onClick={() => void signOut.run()}>
-            {said.signOut}
-          </button>
+          <button type="button" className="secondary" onClick={() => setLeaving(true)}>{said.signOut}</button>
           <DeleteAccount onDeleted={onSignedOut} />
         </div>
-        <Error>{signOut.error}</Error>
+        {leaving ? <SignOut onClose={() => setLeaving(false)} onSignedOut={onSignedOut} /> : null}
       </Card>
     </>
   );

@@ -14,6 +14,120 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-11 — The account at the menu's foot, Sign out asked first, sheets drawn down, a solid sun and moon
+
+The owner: "add a quick sign out button at the bottom menu right at the bottom, then above it add settings, then
+discord then support and on the top should go the dark mode. If it looks better we can make it a single container
+with the users name and a pfp ... and if the user clicks it there a mini model where they can select thing";
+"Mobile menu can largely stay the same and I would still like to add the sign out button"; "My search and alerts
+should be first, and the rest should be grouped accordingly ... make sure users don't click the sign out button by
+accident"; of the bottom sheets, "if you're on top of the page and you drag down ... make it disappear and move
+it out the way, just like if you were dragging the top"; and of the theme's button, "right now it looks ai ish, lets
+make sure the sun is better quality and so is the moon, but still simple, so users can recognise the sun and the
+moon".
+
+- **A laptop's sidebar and a tablet's rail** (`web/src/menu.tsx`): the foot is the theme, then their account in a
+  box of its own: their photo where this device keeps one for their CVs (`usePhoto`, never sent), else their
+  initials, with their name and plan on a laptop. Tapped, a small menu over it (beside the rail, by the screen's
+  edge, since the rail scrolls and would cut it off): Help and support, Discord, Settings, a line, Sign out, the
+  owner's order. A click anywhere else, Escape or Back shuts it; shut, it is hidden rather than taken out, so its
+  links still say which page is open (two walks read the menu's current link for Settings). The account is marked
+  as the place open on Help and Settings. Help, Discord and Settings are no longer rows of their own at the foot.
+- **A phone's More**, in groups: My search and Alerts; Settings (and an admin's Admin); Help and support and
+  Discord; the theme and "Get the app" (which was More's first row while the phone is asked to install); and Sign out
+  alone at the end, further apart. Alerts says what it does under its name, as the other rows did. More opens whole
+  on a phone (`Sheet`'s `whole`), where a sheet taller than 70% of the screen opens part way: measured, it is now
+  708 px on a 390x844 phone against the 639 px at which that starts (617 before, so it opened whole; on 360x800 and
+  375x667 it was 638 and 617, already part way), and its last row would have opened out of sight.
+- **Sign out is asked first** ("Sign out?", Sign out / Stay signed in), from the menu and from Settings: one
+  component (`SignOut`), one way. Settings' own sign-out call is gone with it. A stray tap now changes nothing; back
+  in takes their password.
+- **The name comes with the dashboard** (`ReadyDashboard.name`, `user.full_name`, read with the account already
+  loaded): no read of its own at start, beside the Jobs list. A name changed in My documents reloads the dashboard
+  as it is kept (`Identity`'s `onSaved`), so the menu shows the new name at once.
+- **A bottom sheet on a phone follows a finger drawn down what is in it** while that is scrolled to its top, as by
+  its title bar (`drag.ts`, `useGrip`'s `content`). Only a finger, only down more than across, and never from a box
+  typed in or from anything scrolled down: there the finger scrolls as before. The browser's own scroll waits on the
+  first move's answer (a non-passive `touchmove`), so the drag is decided before a scroll starts. The map's drawer
+  is unchanged.
+- **The theme by its sun and its moon** (`web/src/theme.tsx`, once, for the circle on the signed-out pages and the
+  menu alike). Both are solid now: a disc with eight short rounded rays, and a crescent. Outlined at a stroke and a
+  half, as they were, both read thin, and the sun as a cog at 16 px; the candidates were drawn side by side at 16 to
+  48 px on both grounds before one was picked. The menu's "Dark mode" row with its sliding knob is now Light and Dark
+  side by side in one track, each by its picture, the one in use on a step of the ink as the open place is: by
+  their words too in More and at a laptop's foot, by the pictures alone on a tablet's rail. A press on the one in
+  use leaves it. The circle no longer turns and springs past as the pointer reaches it; it brightens, as every
+  quiet button does. The knob's styles went with the row.
+
+New words, English and Hungarian (`hu_lint.py`: 0 errors, 0 warnings): `menu.theme` ("Téma"), `menu.light`
+("Világos"), with `menu.dark` ("Sötét") kept and `menu.darkMode` gone with its row; `menu.account` ("Fiók"),
+`menu.signOutAsk` ("Kijelentkezés": a dialog's title is a noun, as „Fiókod törlése”), `menu.stay` ("Bejelentkezve
+maradok"), `menu.what.alerts` ("Szólunk, amint megjelenik egy új állás").
+
+Tests (`tests/test_e2e_site.py`): the laptop's foot by the person's name and its menu in order, shut by a click
+outside; the rail's menu reached whole at 820x1180 and 844x390; a phone's More in its groups, Sign out asked, "Stay
+signed in" keeping them in and Sign out signing them out; a name changed in My documents on the menu with no
+reload; a sheet scrolled down drawn down by its content scrolls back and stays, and at its top shuts; More's Sign
+out in sight as it opens; the theme's Light and Dark in More and at a laptop's foot, the one in use pressed, the
+other switching the page and the phone's bars, a press on the one in use leaving it, and the theme on the rail.
+Against 107c27c six walks fail where they should, and the theme's two fail on its Light and Dark; taken out one at a
+time, `whole`, the name's reload, the scrolled-down guard and the guard on the theme in use each fail their own
+line.
+
+Gates, on this change alone in a scratch worktree (another session was changing the upgrade page in the same
+tree): lint-imports, ruff, schema, the contract written again (`ReadyDashboard.name`), the build, and `affected: 50
+of 96 test files`, 1189 passed, 0 skipped. Not seen: a real phone's touch (Chrome's touch emulation drags here,
+and WebKit only by mouse), so iOS Safari's handing of the first move to the page is unchecked on a device.
+
+---
+
+## 2026-12-11 — The upgrade page is the checkout: one switch, what it lights, Stripe's form beside it
+
+The owner: "The upgrade your membership page seems weak, its not very well structured ... the option to upgrade
+should be instantly there ... rewarding and exciting". Of a first redraw the same morning (plans as cards, a list,
+a button leading to the checkout): "the user already clicked upgrade to member, and now we're on a page where they
+should be able to upgrade, we don't want to give them any friction ... we don't need extra words, we have to show
+not say here".
+
+What was wrong, seen on a phone (390 px) and a laptop (1280 px) with Stripe's sandbox: two pill switches of the
+same look one above the other (Starter/Member, and Free/Member, which only played an animation and read as a second
+choice); Stripe's form under a long list, its pay button about 1,900 px down a phone's page; and on Starter's page
+the list's words centred away from their ticks.
+
+Now (`web/src/pages/UpgradePage.tsx`):
+
+- **One switch** from the plan they are on to the ones above it, Free | Starter | Member (Starter | Member on
+  Starter), each with its price and the membership's free days as a tag. It starts on their own plan and slides to
+  the membership by itself after 0.6 s (`ARRIVE_MS`; at once with less motion asked for): they came for it.
+- **What it brings, shown**: the membership's lines (`adds`, the server's) as a picture and a few words each, two to
+  a row (one under 360 px, where "Állásfigyelők" ran out of its box), lit in turn as the plan picked has them and
+  locked where it does not. Starter's wait takes the place of "Jobs right away"; on Free, "Jobs after 7 days" and
+  everything locked. New short words, English and Hungarian (`membership.gains`, `gainWait`); `hu_lint.py` 0 errors,
+  0 warnings. Over the switch, the count of their jobs a member sees now (the bar's `Waiting`), and nothing else.
+- **Stripe's form at once**, beside the switch on a laptop (sticky on the left), under it on a phone, made as the
+  page opens, with nothing to tap before it: Link, Apple Pay or Google Pay and the card are Stripe's own. Quiet and
+  out of reach while Free is picked, and kept as it was, so going back up does not make it again. Picking Starter
+  makes Starter's. Starter's way up is "Change my plan" (Stripe's portal), live only with Member picked.
+- **Done**: after Stripe says it is paid, the bolt, "You're a member" (or "You're on Starter", where before the page
+  went straight on to "Move up to Member"), where it stands, "2 new jobs just joined your list" (the count read
+  before paying, the membership's only: Starter still waits), everything lit, "See my jobs".
+
+Removed: the auto-playing Free/Member switch (`useSwitching`; owner, 2026-11-13, "switch back to free to show
+differences constantly"), whose job the real switch does now; the price-and-lede header over the checkout, which
+Stripe's form says itself; the `.adds`, `.upgrade-switch` and `.toggles.plan-pick` styles; `membership.continue`.
+The bar's rule hiding "new jobs" on a phone now reaches only the bar's own count. `Waiting`, `BOLT`, `CLOCK`,
+`Gift` and `nothing` are exported for the page.
+
+Checked in Stripe's sandbox from a scratch walk: a free account on a phone pays with the test card in the form as
+the page opened and lands on "You're a member" with the jobs that joined. Tests: the upgrade page's test asserts the
+membership picked with its price and free days, eight lines lit, Starter's four lit and four locked, Free's none
+lit with the form out of reach, and on Starter the portal button live only with Member picked; the week-late test
+asserts the count and the form in a phone's screen. Both failed on 107c27c. Gates were run in a worktree of 107c27c
+with these files alone (another session's unfinished menu work stopped the shared tree's build): affected 13 of 96
+test files, 369 passed, 3 failed under a load of 30 (onboarding timeouts, outside this page), all 3 passed run again.
+
+---
+
 ## 2026-12-10 — The photo over the looks and on onboarding's CV screen
 
 The owner, of the photo built that day: "lets add the photo above the cv and cover letter and make it appear, and

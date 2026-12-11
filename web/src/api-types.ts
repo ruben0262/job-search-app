@@ -4619,6 +4619,8 @@ export interface components {
             job_filters: components["schemas"]["JobFilters"];
             /** Member */
             member: boolean;
+            /** Name */
+            name: string | null;
             /**
              * Plan
              * @enum {string}

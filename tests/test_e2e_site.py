@@ -211,25 +211,30 @@ def test_the_theme_button_is_on_every_page_and_switches_the_theme(site, capsys):
         check(page)
         page.goto(f"{base}/#/")
         _onboard(page)
-        # Signed in on a phone, the theme is a switch in More, on for dark (owner, 2026-11-17), and the
-        # phone's own bars take the page's colour with it.
+        # Signed in on a phone, the theme is Light and Dark in More, the one in use pressed (owner,
+        # 2026-12-11), and the phone's own bars take the page's colour with it. A press on the one in use
+        # leaves it.
         page.get_by_role("button", name="More", exact=True).click()
-        switch = page.get_by_role("dialog", name="More").get_by_role("switch", name="Dark mode")
-        expect(switch).to_have_attribute("aria-checked", "true")
+        theme = page.get_by_role("dialog", name="More").get_by_role("group", name="Theme")
+        light, dark = (theme.get_by_role("button", name=name) for name in ("Light", "Dark"))
+        expect(dark).to_have_attribute("aria-pressed", "true")
         expect(page.locator('meta[name="theme-color"]')).to_have_attribute("content", "#0f1013")
-        switch.click()
+        light.click()
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
-        expect(switch).to_have_attribute("aria-checked", "false")
+        expect(light).to_have_attribute("aria-pressed", "true")
+        expect(dark).to_have_attribute("aria-pressed", "false")
         expect(page.locator('meta[name="theme-color"]')).to_have_attribute("content", "#f5f6f8")
+        light.click()
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
         page.keyboard.press("Escape")
-        # On a laptop, the same switch at the foot of the sidebar (owner, 2026-12-03).
+        # On a laptop, the same at the foot of the sidebar (owner, 2026-12-03).
         page.set_viewport_size({"width": 1280, "height": 800})
-        switch = page.locator(".menu").get_by_role("switch", name="Dark mode")
-        expect(switch).to_be_visible()
-        expect(switch).to_have_attribute("aria-checked", "false")
-        switch.click()
+        dark = page.locator(".menu").get_by_role("group", name="Theme").get_by_role("button", name="Dark")
+        expect(dark).to_be_visible()
+        expect(dark).to_have_attribute("aria-pressed", "false")
+        dark.click()
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-        expect(switch).to_have_attribute("aria-checked", "true")
+        expect(dark).to_have_attribute("aria-pressed", "true")
         browser.close()
 
 
@@ -283,7 +288,7 @@ def test_what_moves_on_a_phone_is_drawn_by_the_compositor_and_only_while_it_is_s
             requestAnimationFrame(() => done(document.getAnimations()
               .filter((a) => a instanceof CSSTransition).map((a) => a.transitionProperty)));
           }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]})); }""")
-        page.get_by_role("dialog", name="More").get_by_role("switch", name="Dark mode").click()
+        page.get_by_role("dialog", name="More").get_by_role("button", name="Light").click()
         assert page.evaluate("window.fading") == [], "the colours faded under the growing circle"
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         expect(page.locator("html")).not_to_have_class(re.compile("theming"))
@@ -453,17 +458,29 @@ def test_the_landing_page_shows_every_source_and_a_phones_bar_is_four_places_and
 
 def _a_phones_bar(page) -> None:
     """An app's (owner, 2026-11-17): five places and More (the map one since 2026-12-05), the rest in More's
-    sheet, and More lit on one of them."""
+    sheet, My search and Alerts first (owner, 2026-12-11), and More lit on one of them. Sign out is its last
+    row, asked about before it signs out, so a stray tap changes nothing."""
     bar = page.locator(".menu .place:visible")
     expect(bar).to_have_text(["Jobs", "Saved", "Applied", "Map", "Docs", "More"], use_inner_text=True)
     page.get_by_role("button", name="More", exact=True).click()
     more = page.get_by_role("dialog", name="More")
     expect(more.locator(".more-row .place-name")).to_have_text(
-        ["My search", "Alerts", "Settings", "Help and support", "Discord", "Dark mode"])
+        ["My search", "Alerts", "Settings", "Help and support", "Discord", "Sign out"])
     more.get_by_role("link", name="My search").click()
     expect(page.get_by_role("heading", name="The jobs you want", level=1)).to_be_visible()
     expect(more).to_have_count(0)
     expect(page.get_by_role("button", name="More", exact=True)).to_have_class(re.compile(r"\bon\b"))
+
+    asked = page.get_by_role("dialog", name="Sign out?")
+    page.get_by_role("button", name="More", exact=True).click()
+    more.get_by_role("button", name="Sign out").click()
+    asked.get_by_role("button", name="Stay signed in").click()
+    expect(asked).to_have_count(0)
+    expect(page.get_by_role("heading", name="The jobs you want", level=1)).to_be_visible()
+    page.get_by_role("button", name="More", exact=True).click()
+    more.get_by_role("button", name="Sign out").click()
+    asked.get_by_role("button", name="Sign out").click()
+    expect(page.locator(".landing")).to_be_visible()
 
 
 def test_a_visitor_asks_a_person_a_question_from_the_foot_of_the_landing_page(site, capsys):
@@ -1373,7 +1390,8 @@ def test_the_notifications_open_over_the_page(site, capsys):
 
 def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys):
     """One menu at every size (owner, 2026-12-03): on a laptop a sidebar, every place by its name, Applied
-    with its count, and Help and support, Discord, Settings and the theme at its foot; Help a page of its own
+    with its count, and at its foot the theme over their account, by their name (owner, 2026-12-11), whose
+    small menu has Help and support, Discord, Settings and Sign out, in that order; Help a page of its own
     there, not a circle up top; Admin for an admin only, showing what was sent from Help. On a tablet and a
     phone on its side, a rail with every place and no More; on the smallest phone, five places and More."""
     from libs.db import database
@@ -1389,8 +1407,7 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         # My documents before Alerts: the owner's order (2026-11-22). Saved, its own place (2026-12-04).
         expect(places).to_have_text(
             ["Jobs", "Saved", "Applied", "Map", "My search", "My documents", "Alerts"])
-        expect(menu.locator(".menu-foot .place-name")).to_have_text(
-            ["Help and support", "Discord", "Settings", "Dark mode"])
+        _the_account_at_the_foot(page, database().users.find_one({"email": email})["full_name"])
 
         card = page.locator("article.job-card").filter(
             has=page.get_by_role("button", name=TITLES[0], exact=True))
@@ -1403,6 +1420,7 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         expect(page.get_by_role("button", name=TITLES[0], exact=True)).to_be_visible()
 
         # Help and support, a page at the foot of the menu, over no other page and not in Settings.
+        menu.get_by_role("button", name="Account").click()
         menu.get_by_role("link", name="Settings").click()
         expect(page.get_by_role("heading", name="Help and support")).to_have_count(0)
         _help_with_the_members_chat(page)
@@ -1477,8 +1495,10 @@ def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
             on(here)
             expect(cards).to_have_count(2)
 
-        # One opening as another closes: Discord from More, one Back away.
+        # One opening as another closes: Discord from More, one Back away. More opens whole: its last row,
+        # Sign out, in sight with "Get the app" above it (owner, 2026-12-11: "easy for users to see and use").
         page.get_by_role("button", name="More", exact=True).click()
+        expect(more.get_by_role("button", name="Sign out")).to_be_in_viewport(ratio=1)
         more.get_by_role("button", name="Discord").click()
         discord = page.get_by_role("dialog", name="Join us on Discord")
         expect(discord).to_be_visible()
@@ -1537,8 +1557,10 @@ def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, cap
     jobs and search and filter and drag down to see the whole screen again". On a phone, a sheet dragged down
     by its top shuts; a tall one opens part way and is dragged up to all of it, by a mouse or a trackpad too
     (an iPad's, a narrow window's), whose pointer leaves the grip at its first move: the sheet never moved and
-    the click above it shut it (2026-12-08). The map's jobs are off the screen until their drawer is dragged
-    up, open from there, and go again dragged down; the search taken brings them up."""
+    the click above it shut it (2026-12-08). Drawn down by what is in it, a sheet scrolled down scrolls back,
+    and one at its top shuts (owner, 2026-12-11: "if you're on top of the page and you drag down"). The map's
+    jobs are off the screen until their drawer is dragged up, open from there, and go again dragged down; the
+    search taken brings them up."""
     base, email, _ = site
     height = 844
     with sync_api.sync_playwright() as playwright:
@@ -1558,11 +1580,19 @@ def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, cap
         expect(alert).to_be_visible()
         below = alert.evaluate("(sheet) => sheet.getBoundingClientRect().bottom - innerHeight")
         assert below > 50, "the premise: a sheet taller than it opens at, some of it below the screen"
+        body = alert.locator(".sheet-body")
+        top = alert.evaluate("(sheet) => sheet.getBoundingClientRect().top")
+        body.evaluate("(body) => { body.scrollTop = 40; }")
+        assert body.evaluate("(body) => body.scrollTop") == 40, "the premise: what is in it scrolls"
+        _drag(page, body, height)
+        expect(alert).not_to_have_class(re.compile(r"\bshutting\b"))
+        page.wait_for_function("(body) => body.scrollTop === 0", arg=body.element_handle())
+        assert alert.evaluate("(sheet) => sheet.getBoundingClientRect().top") == top, "scrolled, it moved"
         _drag(page, alert, 0, mouse=True)
         expect(alert).to_be_visible()
         page.wait_for_function("(sheet) => sheet.getBoundingClientRect().bottom <= innerHeight + 1",
                                arg=alert.element_handle())
-        _drag(page, alert, height)
+        _drag(page, body, height)
         expect(alert).to_have_count(0)
 
         page.locator(".menu").get_by_role("link", name="Map").click()
@@ -1584,24 +1614,41 @@ def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, cap
         browser.close()
 
 
+def _the_account_at_the_foot(page, name: str) -> None:
+    """A laptop's foot: the theme, then their account by their name; its small menu in the owner's order
+    (2026-12-11: "sign out button ... right at the bottom, then above it add settings, then discord then
+    support"), shut by a click anywhere else."""
+    menu = page.locator(".menu")
+    expect(menu.locator(".menu-foot .place-name")).to_have_text([name])
+    menu.get_by_role("button", name="Account").click()
+    expect(menu.locator(".account-menu")).to_be_visible()
+    expect(menu.locator(".account-menu").locator("a, button")).to_have_text(
+        ["Help and support", "Discord", "Settings", "Sign out"])
+    page.locator("main h1").click()
+    expect(menu.locator(".account-menu")).to_be_hidden()
+
+
 def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
     """A tablet, and a phone on its side: every place on the rail, a tap away, with no More, and nothing on it
     over anything else. The smallest phone: the five places and More fit, each a whole word, Saved among them
     and Alerts in More (2026-12-04), an admin's Admin in More (owner, 2026-11-17), and the bar up top is at
     the very top of the screen (owner, 2026-11-07: a phone's page began 16px down)."""
     menu = page.locator(".menu")
-    shown = menu.locator(".place:visible")
-    everything = ["Jobs", "Saved", "Applied", "Map", "Search", "Docs", "Alerts", "Admin", "Help", "Discord",
-                  "Settings", "Dark"]
+    shown = menu.locator(".place:visible .place-short")
+    everything = ["Jobs", "Saved", "Applied", "Map", "Search", "Docs", "Alerts", "Admin", "Account"]
     for width, height in ((820, 1180), (844, 390)):
         page.set_viewport_size({"width": width, "height": height})
         page.goto(f"{base}/jobs")
         expect(shown).to_have_text(everything, use_inner_text=True)
+        expect(menu.get_by_role("group", name="Theme")).to_be_visible()
         expect(page.get_by_role("button", name="More", exact=True)).to_be_hidden()
         assert page.evaluate(FAULTS) == NO_FAULTS, f"the rail at {width}x{height}"
-    menu.get_by_role("link", name="Help").click()
+    # The account's menu beside the rail, whole, though the rail scrolls and cuts off what stands outside it.
+    account = menu.get_by_role("button", name="Account")
+    account.click()
+    menu.get_by_role("link", name="Help and support").click()
     expect(page.get_by_role("heading", name="Help and support", level=1)).to_be_visible()
-    expect(menu.locator("a[aria-current=page]")).to_have_attribute("href", "/help")
+    expect(account).to_have_class(re.compile(r"\bon\b"))
 
     page.set_viewport_size({"width": 320, "height": 640})
     page.goto(f"{base}/#/")
@@ -1614,7 +1661,7 @@ def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
         })"""), "a word cut short, or a tab past the screen's edge"
     page.get_by_role("button", name="More", exact=True).click()
     expect(page.get_by_role("dialog", name="More").locator(".more-row .place-name")).to_have_text(
-        ["My search", "Alerts", "Admin", "Settings", "Help and support", "Discord", "Dark mode"])
+        ["My search", "Alerts", "Settings", "Admin", "Help and support", "Discord", "Sign out"])
     page.keyboard.press("Escape")
     page.evaluate("scrollTo(0, 0)")
     assert page.locator(".topbar").bounding_box()["y"] == 0, "space above the bar"
@@ -1986,7 +2033,7 @@ def test_their_photo_stays_on_their_device_and_goes_into_the_cv_they_download(si
         assert not carried, "the photo went to the server"
 
         page.goto(f"{base}/#/settings")
-        page.get_by_role("button", name="Sign out").click()
+        _sign_out(page)
         expect(page.locator(".landing")).to_be_visible()
         assert page.evaluate("localStorage.getItem('cv-photo')") is None, "signed out, it is off the device"
         browser.close()
@@ -2106,6 +2153,9 @@ def test_my_documents_takes_any_file_by_one_button_and_keeps_the_name_and_links_
         user = database()[User.COLLECTION].find_one({"email": email})
         assert user["full_name"] == "Jordan A. Ellery"
         assert any("github.com/jordan" in link["url"] for link in user["links"]), user["links"]
+        # The name is the menu's too, on the account at a laptop's foot (owner, 2026-12-11), with no reload.
+        page.set_viewport_size({"width": 1280, "height": 860})
+        expect(page.locator(".account .place-name")).to_have_text("Jordan A. Ellery")
         browser.close()
 
 
@@ -2262,6 +2312,7 @@ def _help_with_the_members_chat(page) -> None:
 
     chat = "https://chat.example.com/mahoraga-members"
     settings.put(database(), "members_channel_url", chat)
+    page.locator(".menu").get_by_role("button", name="Account").click()
     page.locator(".menu").get_by_role("link", name="Help and support").click()
     expect(page.get_by_role("heading", name="Help and support", level=1)).to_be_visible()
     expect(page.get_by_role("link", name="Open the members' chat")).to_have_attribute("href", chat)
@@ -3808,14 +3859,14 @@ def _asked_again_only_by_hand(page, sheet) -> None:
 
 
 def _offers_the_app(page) -> bool:
-    """Whether a phone's More starts with "Get the app", as it does while the phone is asked to install."""
+    """Whether a phone's More has "Get the app", as it does while the phone is asked to install."""
     page.get_by_role("button", name="More", exact=True).click()
     rows = page.get_by_role("dialog", name="More").locator(".more-row .place-name")
     expect(rows.first).to_be_visible()
-    first = rows.first.inner_text()
+    names = rows.all_inner_texts()
     page.keyboard.press("Escape")
     expect(rows).to_have_count(0)
-    return first == "Get the app"
+    return "Get the app" in names
 
 
 def _opened_as_the_app(context, base: str) -> None:
@@ -4217,6 +4268,12 @@ def test_a_session_that_cannot_be_renewed_just_now_is_not_read_as_signed_out(sit
         browser.close()
 
 
+def _sign_out(page) -> None:
+    """Settings' Sign out, and yes to the question it asks first."""
+    page.get_by_role("button", name="Sign out").click()
+    page.get_by_role("dialog", name="Sign out?").get_by_role("button", name="Sign out").click()
+
+
 def test_a_tab_follows_whoever_is_signed_in_from_another_tab(site, capsys):
     """One browser, two tabs. Signing out in one left the other drawing the account's pages, and signing in as
     somebody else left it drawing the first account's, from what it had kept, until it was next looked at and
@@ -4231,7 +4288,7 @@ def test_a_tab_follows_whoever_is_signed_in_from_another_tab(site, capsys):
 
         second = context.new_page()
         second.goto(f"{base}/#/settings")
-        second.get_by_role("button", name="Sign out").click()
+        _sign_out(second)
         expect(second.locator(".landing")).to_be_visible()
 
         expect(first.locator(".landing")).to_be_visible()
@@ -4306,7 +4363,8 @@ def test_another_page_opens_at_its_top_and_back_returns_to_where_the_last_one_wa
         page.evaluate("window.scrollTo(0, 140)")
         assert page.evaluate("scrollY") == 140, "the premise: Jobs is long enough to be scrolled"
 
-        page.locator(".menu .place", has_text="Settings").click()
+        page.locator(".menu").get_by_role("button", name="Account").click()
+        page.locator(".menu").get_by_role("link", name="Settings").click()
         expect(page.get_by_role("button", name="Sign out")).to_be_attached()
         page.wait_for_function("scrollY === 0", timeout=5000)
 
@@ -4610,11 +4668,14 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
               "My documents": "/documents", "Settings": "/settings", "Jobs": "/jobs"}
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)
-        here = page.locator(".menu .place[aria-current=page]")
+        menu = page.locator(".menu")
+        here = menu.locator("a[aria-current=page]")
         asks = "fetch(location.pathname).then((answer) => answer.headers.get('content-type'))"
 
         for name, address in places.items():
-            page.locator(".menu .place", has_text=name).click()
+            if address == "/settings":  # in the account's menu, at the foot (owner, 2026-12-11)
+                menu.get_by_role("button", name="Account").click()
+            menu.locator(".place, .account-row", has_text=name).click()
             expect(here).to_have_attribute("href", address)
             assert urlparse(page.url).path == address and "#" not in page.url, page.url
             page.reload()

@@ -87,7 +87,7 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
         <Files list={list} onChanged={saved} />
       </Card>
       <div className="parts">
-        <Identity />
+        <Identity onSaved={onChanged} />
         <AboutNudge about={about} areas={areas} />
         <AboutYou focus={focus} onSaved={() => {
           void saved();
@@ -430,8 +430,9 @@ function WordMeter({ words, enough, most }: { words: number; enough: number; mos
   );
 }
 
-/** Your name and links, as they go on top of every CV we make: kept by themselves as they change. */
-function Identity() {
+/** Your name and links, as they go on top of every CV we make: kept by themselves as they change. `onSaved`: the
+ * name is the menu's too, on the account at its foot (`/dashboard`). */
+function Identity({ onSaved }: { onSaved: () => void }) {
   const { data } = useKept<Schema<"NameAndLinks">>(IDENTITY);
   // What they typed: a fresh read never writes over it.
   const [typed, setTyped] = useState<{ name: string; links: string[] } | null>(null);
@@ -439,6 +440,7 @@ function Identity() {
   const links = typed?.links ?? data?.links.map((link) => link.url) ?? [];
   const saving = useAutosave(typed, typed !== null && typed.name.trim().length >= 2, async (next) => {
     await api.put(IDENTITY, { full_name: next!.name, links: next!.links.map((url) => ({ url })) });
+    onSaved();
   });
 
   if (!data) return null;

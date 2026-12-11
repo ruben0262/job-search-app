@@ -123,6 +123,9 @@ class ReadyDashboard(BaseModel):
     load — /dashboard went from 150 ms to 13 ms (median, 2,000 rows) without it."""
     stage: Literal["ready"]
     is_admin: bool
+    # Their name as they last saved it (`/onboarding/identity`): whose account the menu's foot is (owner,
+    # 2026-12-11). Set before a dashboard is ready (`libs.onboarding.state`, "review"): None only by a fault.
+    name: str | None
     # On a paid plan, or given one (`libs.membership`); without one the site is theirs, each job a week late.
     member: bool
     # What their plan gives (`libs.membership.PLANS`): what a page shows or offers by.
@@ -295,8 +298,8 @@ def dashboard(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curr
                                    areas=areas, onboarding=OnboardingSteps(**state.as_dict()))
 
     applied = db[UserJobState.COLLECTION].count_documents({"user_id": user_id, "applied_at": {"$ne": None}})
-    return ReadyDashboard(stage="ready", is_admin=is_admin(user), member=member, areas=areas,
-                          applied=applied, banners=_banners(user, plan),
+    return ReadyDashboard(stage="ready", is_admin=is_admin(user), name=user.full_name, member=member,
+                          areas=areas, applied=applied, banners=_banners(user, plan),
                           job_filters=_job_filters(user), about=about_length(about.written(db, user_id)),
                           plan=plan, wait_hours=wait_hours(db, plan))
 

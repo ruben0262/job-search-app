@@ -157,7 +157,7 @@ export function Banner({ level, children }: { level: "error" | "warning" | "info
  * the second click of a double click on the button that opened it, which lands outside it and shut it again). Its
  * answers are its last `.row`, the one that does it first: on a phone, one under another at the foot of the
  * screen; wider, in a small box in the middle, the one that does it at the right. Only for what cannot be taken
- * back (Skip, a delete): anything else is asked in its place on the page. */
+ * back (a delete), or only with a password (signing out): anything else is asked in its place on the page. */
 export function Prompt({ title, onClose, dismissable = true, children }: {
   title: string;
   onClose: () => void;
@@ -191,26 +191,30 @@ export function Prompt({ title, onClose, dismissable = true, children }: {
 
 /** A page's worth over the page: its title and Close in a bar that stays while the rest scrolls, and the
  * buttons that finish it (`foot`) in one that stays at its foot. Closed by Close, Escape, Back or a tap outside.
- * On a phone it rises from the foot of the screen, and its title bar drags it down shut or up to all of it
- * (`drag.ts`); wider, it is a panel down the right (`styles.css`). The whole job opens in one, and so do Filters
- * and an alert. `wide` is for a document (`docview.tsx`): a page's width where there is room, and all of a phone's
- * screen, not dragged. `onClose` answering false keeps it open: what is in it has changes nobody has kept. */
-export function Sheet({ title, onClose, foot, wide = false, children }: {
+ * On a phone it rises from the foot of the screen, and its title bar drags it down shut or up to all of it, as
+ * does a finger drawn down what is in it while that is at its top (`drag.ts`); wider, it is a panel down the right
+ * (`styles.css`). The whole job opens in one, and so do Filters and an alert. `wide` is for a document
+ * (`docview.tsx`): a page's width where there is room, and all of a phone's screen, not dragged. `whole` is for a
+ * menu (More): on a phone it opens all of it, where a tall sheet opens part way. `onClose` answering false keeps it
+ * open: what is in it has changes nobody has kept. */
+export function Sheet({ title, onClose, foot, wide = false, whole = false, children }: {
   title: string;
   onClose: () => boolean | void;
   foot?: ReactNode;
   wide?: boolean;
+  whole?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const head = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   // Open before it is first drawn, so it is measured open (`useSheetDrag`).
   useLayoutEffect(() => {
     dialog.current?.showModal();
     // Gone, it takes any notice drawn inside it along: drawn again outside (`toast.tsx`).
     return redrawToasts;
   }, []);
-  useSheetDrag(dialog, head, onClose);
+  useSheetDrag(dialog, head, body, onClose, whole);
   // Back closes it and stays on the page (`route.ts`).
   useBack(onClose);
   return (
@@ -240,7 +244,7 @@ export function Sheet({ title, onClose, foot, wide = false, children }: {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg>
         </button>
       </div>
-      <div className="sheet-body">{children}</div>
+      <div className="sheet-body" ref={body}>{children}</div>
       {foot ? <div className="sheet-foot">{foot}</div> : null}
     </dialog>
   );
