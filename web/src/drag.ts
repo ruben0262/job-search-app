@@ -18,6 +18,20 @@ const OPEN = 0.7;
 /** The map's list halfway: this much of its height. */
 const HALF = 0.55;
 
+/** How fast a sheet or a question goes down out of sight as it shuts, in px a ms: a flick's. */
+const SINKING = 2.4;
+
+/** `panel`, `below` px down from where it is laid out, sent on down out of sight at one speed, its backdrop going
+ * with it; settled once it has gone. Whether it goes, and how, is the stylesheet's (`.shutting`): on a laptop, or
+ * with motion turned down, there is nothing to run and it is settled at once. A sheet let go to shut goes here
+ * (below), and any other sheet or question shutting on a phone as a copy (`ui.tsx`'s `useSink`). */
+export function sink(panel: HTMLElement, below: number): Promise<unknown> {
+  panel.classList.add("shutting");
+  // Its own, which nothing in it inherits: a custom property here had all of it styled again first (2026-12-11).
+  panel.style.animationDuration = `${Math.round(Math.max(120, (panel.offsetHeight - below) / SINKING))}ms`;
+  return Promise.allSettled(panel.getAnimations().map((each) => each.finished));
+}
+
 /** Whether the stylesheet lays `panel` out to be dragged. */
 export function draggable(panel: Element): boolean {
   return getComputedStyle(panel).getPropertyValue("--drag").trim() === "1";
@@ -176,7 +190,7 @@ function useGrip(grip: RefObject<HTMLElement | null>, hand: {
  * it) stays at the foot of the screen however much shows, and the end of what scrolls in it can be scrolled above
  * the foot (`--hidden`). `whole`: a menu opens all of it, its last rows as much its point as its first. */
 export function useSheetDrag(sheet: RefObject<HTMLElement | null>, head: RefObject<HTMLElement | null>,
-                             body: RefObject<HTMLElement | null>, close: () => void, whole = false): void {
+                             body: RefObject<HTMLElement | null>, close: () => boolean | void, whole = false): void {
   const held = useRef<Held>({ height: 0, stops: [0], shown: 0, from: 0 });
   const place = (shown: number, glide: boolean) => {
     const element = sheet.current!;
@@ -207,13 +221,19 @@ export function useSheetDrag(sheet: RefObject<HTMLElement | null>, head: RefObje
       held.current.from = held.current.shown;
     },
     move: (dy) => place(follow(held.current, dy), false),
+    // Let go to shut, it goes on down from where it was let go, and is shut once out of sight: shut first, a copy
+    // went in its place (`ui.tsx`'s `useSink`), and drawing the copy held it still for a frame as the finger let
+    // go. Its room at the end (`--hidden`) is left as it was: grown as it glided, it grew too, and was taken away
+    // with its top still in sight (2026-12-11). One that stays (changes nobody has kept) comes back up.
     end: (dy, speed) => {
       const shown = landing(held.current, follow(held.current, dy), speed);
-      place(shown, true);
-      if (shown) return;
+      if (shown) return place(shown, true);
       const element = sheet.current!;
-      element.classList.add("shutting");
-      window.setTimeout(close, parseFloat(getComputedStyle(element).transitionDuration) * 1000);
+      void sink(element, held.current.height - held.current.shown).then(() => {
+        if (!element.isConnected || close() !== false) return;
+        element.classList.remove("shutting");
+        place(held.current.stops[1]!, true);
+      });
     },
   }, body);
 }

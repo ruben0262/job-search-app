@@ -1,9 +1,9 @@
 /** The handful of pieces every page needs. */
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { ApiError } from "./api";
-import { useSheetDrag } from "./drag";
+import { sink, useSheetDrag } from "./drag";
 import { said, t } from "./i18n";
 import { useBack } from "./route";
 import { redrawToasts } from "./toast";
@@ -151,6 +151,49 @@ export function Banner({ level, children }: { level: "error" | "warning" | "info
   return <div className={`banner ${level}`}>{children}</div>;
 }
 
+/** On a phone a sheet or a question goes back down as it rose, however it shuts: its ×, Escape, a tap outside,
+ * Back, an answer, a row of More (owner, 2026-12-11: "it lags when it closes ... It should always be smooth"); it
+ * was taken away with nothing moving. Taken away at once it still is, so the page under it and Back's history move
+ * on as they did, and a copy that nothing can touch goes down out of sight from where it was, drawn by the
+ * compositor while the page is drawn under it (`sink`). One let go to shut has gone already (`drag.ts`). */
+function useSink(dialog: RefObject<HTMLDialogElement | null>): void {
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    // How far what is in it is scrolled, kept as it scrolls: read as it was taken away, the page was laid out
+    // again in the middle of being changed, and once more to be drawn (2026-12-11).
+    const scrolled = new Map<Element, number>();
+    const kept = (event: Event) => scrolled.set(event.target as Element, (event.target as Element).scrollTop);
+    element.addEventListener("scroll", kept, { capture: true, passive: true });
+    return () => {
+      element.removeEventListener("scroll", kept, { capture: true });
+      if (!element.open || element.classList.contains("shutting") || !("showPopover" in element)) return;
+      queueMicrotask(() => {
+        if (element.isConnected) return; // development's StrictMode, which takes it away and puts it back
+        // As it was, where a finger left it (its `translate`) and all, but nothing in it found, sent or pressed.
+        const copy = element.cloneNode(true) as HTMLDialogElement;
+        copy.removeAttribute("open");
+        copy.querySelectorAll("[id], [name]").forEach((each) => {
+          each.removeAttribute("id");
+          each.removeAttribute("name");
+        });
+        copy.inert = true;
+        copy.popover = "manual";
+        copy.classList.add("shutting");
+        document.body.append(copy);
+        copy.showPopover();
+        const inside = [...element.querySelectorAll("*")];
+        const copied = copy.querySelectorAll("*");
+        scrolled.forEach((top, each) => {
+          const twin = copied[inside.indexOf(each)];
+          if (twin) twin.scrollTop = top;
+        });
+        void sink(copy, parseFloat(element.style.translate.split(" ")[1] ?? "") || 0).then(() => copy.remove());
+      });
+    };
+  }, [dialog]);
+}
+
 /** A question over the page that needs an answer before anything else: the browser's own dialog, which
  * sits above everything. A box positioned by hand inside the page sat under the bar at the top, held
  * there by the page's fade-in. Escape or a tap outside it is `onClose`, the answer that changes nothing (but not
@@ -171,6 +214,7 @@ export function Prompt({ title, onClose, dismissable = true, children }: {
     // Gone, it takes any notice drawn inside it along: drawn again outside (`toast.tsx`).
     return redrawToasts;
   }, []);
+  useSink(dialog);
   // Back is the answer that changes nothing, as Escape is; one that must be answered stays (`route.ts`).
   useBack(() => (dismissable ? onClose() : false));
   return (
@@ -215,6 +259,7 @@ export function Sheet({ title, onClose, foot, wide = false, whole = false, child
     return redrawToasts;
   }, []);
   useSheetDrag(dialog, head, body, onClose, whole);
+  useSink(dialog);
   // Back closes it and stays on the page (`route.ts`).
   useBack(onClose);
   return (

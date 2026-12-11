@@ -247,7 +247,10 @@ def test_what_moves_on_a_phone_is_drawn_by_the_compositor_and_only_while_it_is_s
     busy on loops nobody could see: the step dots far below were half its work, their colour and glow painted
     on every frame, and a bookmark's colour with them. Each endless loop now animates only what the compositor
     draws, and a part's loops wait until it is on the screen. Switching the theme, the colours' fades
-    repainted the whole page under the growing circle: during it nothing fades."""
+    repainted the whole page under the growing circle: during it nothing fades. Shut, More goes down out of
+    sight, by the compositor and as tall as it was, however it is shut (owner, 2026-12-11: "it lags when it
+    closes ... It should always be smooth"): shut by its ×, it was taken away with nothing moving, and dragged
+    down it grew as it went and was taken away with its top in sight."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -290,7 +293,53 @@ def test_what_moves_on_a_phone_is_drawn_by_the_compositor_and_only_while_it_is_s
         assert page.evaluate("window.fading") == [], "the colours faded under the growing circle"
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         expect(page.locator("html")).not_to_have_class(re.compile("theming"))
+
+        bar = page.get_by_role("button", name="More", exact=True).bounding_box()
+        for shut in ("its Close", "a drag"):
+            page.evaluate(GOING, [bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2])
+            more = page.get_by_role("dialog", name="More")
+            if shut == "its Close":
+                height = more.bounding_box()["height"]
+                more.get_by_role("button", name="Close").tap()
+                # The page under it is the page's at once: going down, the sheet is in nobody's way.
+                page.wait_for_function("() => window.went", timeout=5000)
+                assert page.evaluate("window.went.under"), "going down, More was in the way of the page"
+            else:
+                page.get_by_role("button", name="More", exact=True).tap()
+                # Up, where a finger can take it: not while it is still rising from below the screen.
+                page.wait_for_function("(sheet) => !sheet.getAnimations().length", arg=more.element_handle())
+                height = more.bounding_box()["height"]
+                _drag(page, more, 844)
+            page.wait_for_function("() => window.went", timeout=5000)
+            went = page.evaluate("window.went")
+            tops = [top for top, _ in went["frames"]]
+            assert went["moved"], f"shut by {shut}, More was taken away with nothing moving"
+            painted = {name: sorted(set(keys) - COMPOSITED) for name, keys in went["moved"]
+                       if set(keys) - COMPOSITED}
+            assert painted == {}, f"shut by {shut}, painted on every frame: {painted}"
+            assert tops == sorted(tops) and tops[-1] > tops[0], f"shut by {shut}, it did not go down: {tops}"
+            assert {tall for _, tall in went["frames"]} == {round(height)}, f"shut by {shut}, it grew: {went}"
         browser.close()
+
+
+# What goes down as something shuts, from when it starts until it has gone: what moves it, its top and its
+# height on each frame, and whether a tap at (x, y) reaches the page under it. In `window.went`.
+GOING = """([x, y]) => { window.went = null; new MutationObserver((_, watch) => {
+  const going = document.querySelector("dialog.shutting");
+  if (!going) return;
+  watch.disconnect();
+  const moved = document.getAnimations().filter((a) => a.effect.target === going)
+    .map((a) => [a.animationName, [...new Set(a.effect.getKeyframes().flatMap(Object.keys))]]);
+  const under = !document.elementFromPoint(x, y)?.closest("dialog");
+  const frames = [];
+  const frame = () => {
+    if (!going.isConnected) return void (window.went = {moved, under, frames});
+    const box = going.getBoundingClientRect();
+    frames.push([Math.round(box.top), Math.round(box.height)]);
+    requestAnimationFrame(frame);
+  };
+  frame();
+}).observe(document.body, {childList: true, subtree: true, attributeFilter: ["class"]}); }"""
 
 
 def test_the_discord_is_under_the_landing_pages_question_and_at_its_foot_and_in_help_and_more(site, capsys):

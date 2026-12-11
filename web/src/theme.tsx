@@ -46,9 +46,11 @@ export function useTheme() {
     const root = document.documentElement;
     root.classList.add("theming");
     const growing = document.startViewTransition(apply);
+    // At one speed: eased in and out, it took a third of its time to start and its last corner another third,
+    // the rest of the screen switched and waiting (owner, 2026-12-11: "sometimes lags at the end").
     void growing.ready.then(() => root.animate(
       { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
-      { duration: 650, easing: "cubic-bezier(.65, 0, .35, 1)", pseudoElement: "::view-transition-new(root)" }));
+      { duration: 450, easing: "linear", pseudoElement: "::view-transition-new(root)" }));
     const grown = () => root.classList.remove("theming");
     void growing.finished.then(grown, grown);
   };

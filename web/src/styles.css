@@ -4149,7 +4149,7 @@ button.ai-provider {
 /* A box over the page holds still and scrolls what is inside it (owner, 2026-11-18: "the scroll goes beyond the
    page"): the part that scrolls stops short of a rounded corner, where the side is straight, so its scrollbar
    is never cut off by the curve. A sheet's title bar and foot are that margin. */
-:is(.prompt, .sheet)[open],
+:is(.prompt, .sheet):is([open], .shutting),
 .bell-panel,
 .lines-panel {
   display: flex;
@@ -4188,6 +4188,18 @@ button.ai-provider {
 @keyframes rise {
   from {
     translate: 0 100%;
+  }
+}
+
+@keyframes sink {
+  to {
+    translate: 0 100%;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }
 
@@ -4291,10 +4303,19 @@ button.ai-provider {
     height: var(--hidden, 0px);
   }
 
-  /* Let go low enough to shut: the page behind comes back as it goes. */
-  .sheet.shutting::backdrop {
-    opacity: 0;
-    transition: opacity 0.32s var(--out);
+  /* Shut, it goes back down as it rose, a copy nothing can touch (`ui.tsx`'s `useSink`), at one speed out of
+     sight, and the page behind comes back as it goes. Eased out, as it rises, it crawled with its top in sight for
+     two thirds of the way (2026-12-11). */
+  :is(.sheet, .prompt).shutting {
+    pointer-events: none;
+    animation: sink 0.3s linear forwards;
+  }
+
+  /* As long as it takes to go, which `sink` sets on it by how far it has to go. */
+  :is(.sheet, .prompt).shutting::backdrop {
+    pointer-events: none;
+    animation: fade-out 0.3s linear forwards;
+    animation-duration: inherit;
   }
 
   /* A question's answers one under another, each the width of the thumb's reach, the one that does it first. */

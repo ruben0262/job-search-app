@@ -14,6 +14,51 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-11 — Sheets go down as they shut, however they are shut, and the theme's circle at one speed
+
+The owner: "I would like to optimize the bottom modal movement especially in the menu because its not smooth, it
+lags when it closes ... It should always be smooth. switching to light and dark mode sometimes lags at the end ...
+all of this is on mobile". Measured on a phone's screen (390x844 at 3x, touch) with the CPU slowed 4x, the old
+build and the new run alternately, two rounds each.
+
+- **Shut by its ×, Escape, a tap outside, Back, an answer or a row of More, a sheet or a question was taken away
+  with nothing moving**: More went from 729 px in sight to none in one frame. Now it goes back down as it rose
+  (`useSink`, `web/src/ui.tsx`). It is still taken away at once, so the page under it and Back's history move on as
+  they did, and a copy of it that nothing can touch (inert, `pointer-events: none`, ids and names taken off, its
+  scroll kept from its own scroll events) goes down from where it was in the browser's top layer. Every way of
+  shutting is one mechanism, buttons inside a sheet that shut it too, with no change to any of the dozen places
+  that open one. Measured: it goes at an even 120 px every 50 ms until out of sight, with no late frame while it
+  moves, drawn by the compositor (Chrome's trace: `sink` and `fade-out` running, nothing failing to composite). Its
+  cost is drawing the copy once before it moves, as opening a sheet does: shut by its ×, one 66-69 ms frame against
+  none over 50 ms (the main thread's next 1.2 s: 307-320 ms against 227-230); a row of More, whose new page is drawn
+  in the same task, its worst frame 167 ms against 133.
+- **Dragged down to shut, a sheet grew as it went and was taken away with its top still in sight**: its room at
+  the end (`--hidden`) was set to its whole height as it glided, so More, as tall as what is in it, grew from 729
+  to 804 px and was taken away with 75 px showing, ~980 ms after the finger let go. Let go now, it goes on down
+  itself from where the finger left it and is shut once out of sight (`sink`, `web/src/drag.ts`): the same height
+  all the way, gone with nothing in sight at ~800 ms, no late frame. It does not use the copy: drawing it held the
+  sheet still for a frame just as the finger let go (one late frame against none). The timer that shut it after its
+  glide is gone with it; one that stays (changes nobody has kept) comes back up.
+- **At one speed, not eased out.** Eased as it rises (`--out`), More spent 208 ms of its 320 with less than 80 px of
+  it in sight, crawling along the foot of the screen. Linear now, at 2.4 px a ms (a flick's speed), and its
+  backdrop fades as long as it takes (`animation-duration: inherit`), at least 120 ms.
+- **The theme's circle grows at one speed in 450 ms** (`web/src/theme.tsx`), from eased in and out over 650 ms: from
+  More's switch, the old curve covered a tenth of the screen only at 216 ms and left the last twentieth, the far
+  corner, for the last 198 ms, the rest of the screen switched and waiting; now a tenth at 68 ms and the last
+  twentieth in 50. The switch is done ~200 ms sooner (`.theming` off at 642-747 ms against 871-947). The circle runs
+  on the compositor either way: the main thread drew no frame for most of it.
+- **Tried and left out**: finishing the colours' fades by hand in place of `.theming`. It had the main thread
+  restyle and repaint on every frame of the circle (722 ms of work against 367). The two whole-page restyles at the
+  switch's start and end (40-45 ms each at 4x) are the view transition's own: they are there with the class and
+  without it.
+- **Not measured**: a real phone. Headless WebKit (an iPhone's engine) here stops its frames for 1.6-6.5 s around
+  any theme switch, old build and new alike, so the circle was not timed there; drawing More's first frame costs
+  110-145 ms there, opening it and its copy alike.
+- **Test**: `test_what_moves_on_a_phone_is_drawn_by_the_compositor_and_only_while_it_is_seen` shuts More by its
+  Close and by a drag, with motion on, and asks that it goes down, only by what the compositor draws, as tall as it
+  was before it shut, and (shut by Close) out of the way of a tap on the page. On the last commit it fails both
+  ways: shut by Close, nothing goes down; dragged, it grew from 729 to 804 px.
+
 ## 2026-12-11 — The account at the menu's foot, Sign out asked first, sheets drawn down, a solid sun and moon
 
 The owner: "add a quick sign out button at the bottom menu right at the bottom, then above it add settings, then
