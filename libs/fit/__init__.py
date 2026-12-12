@@ -354,8 +354,9 @@ _keeping_lock = Lock()
 
 def fill(db: Database, user_id: _uuid.UUID) -> None:
     """A score kept for every job of their list that has none for their profile as it is: the whole list after
-    their documents change, the new jobs after that, all in the database. Each kept until its job is archived.
-    Run after a page that found nothing kept, or had to work a score out (`unkept`)."""
+    their documents change, the new jobs after that, all in the database. Each kept while its job is on their
+    list, and at most until it is archived. Run after a page that found nothing kept, or had to work a score
+    out (`unkept`)."""
     from libs.matching import _read, marks  # noqa: PLC0415 - matching imports this module
     from libs.settings import corpus_retention_days, list_most  # noqa: PLC0415
 
@@ -372,11 +373,19 @@ def fill(db: Database, user_id: _uuid.UUID) -> None:
         if read is None:
             return
         stages, how = read
-        have = sorted(kept(db, user_id, made))
+        # Their list's, and no other: newer jobs push older ones off it, and a page reads every score kept
+        # into its question. Kept until archived, they grew with three weeks of a broad list: 50,055 for a
+        # list of 5,000, a page filtered by score in 1.19 s against 0.84 s with the list's alone (2026-12-12).
+        listed = [row["_id"] for row in db[CorpusJob.COLLECTION].aggregate(
+            [*stages, {"$project": {"_id": 1}}], **how)]
+        gone = db[FitScore.COLLECTION].delete_many(
+            {"user_id": user_id, "job_id": {"$nin": listed}}).deleted_count
+        have = kept(db, user_id, made)
         kept_for = corpus_retention_days(db) * 86_400_000  # in milliseconds, as dates are added
         db[CorpusJob.COLLECTION].aggregate([
             # A posting whose features are older than `VERSION` is kept once `catch_up` has read it again.
-            *stages, {"$match": {"fit_version": VERSION, "_id": {"$nin": have}}}, *JOINED,
+            {"$match": {"_id": {"$in": [job for job in listed if job not in have]}, "fit_version": VERSION}},
+            *JOINED,
             {"$project": {"_id": 0, "user_id": {"$literal": user_id}, "job_id": "$_id",
                           "fit": expression(made), "key": {"$literal": key(made)},
                           # Archived when it was found that long ago (`libs.corpus.archive._due`).
@@ -384,9 +393,9 @@ def fill(db: Database, user_id: _uuid.UUID) -> None:
             {"$match": {"fit": {"$ne": None}}},
             {"$merge": {"into": FitScore.COLLECTION, "on": ["user_id", "job_id"], "whenNotMatched": "insert",
                         "whenMatched": [{"$set": {"fit": "$$new.fit", "key": "$$new.key",
-                                                  "expires_at": "$$new.expires_at"}}]}}], **how)
-        logger.info("fit: the list of %s kept in %d ms (%d had a score)", user_id,
-                    (monotonic() - clock) * 1000, len(have))
+                                                  "expires_at": "$$new.expires_at"}}]}}])
+        logger.info("fit: the list of %s kept in %d ms (%d of %d had a score; %d off it let go)", user_id,
+                    (monotonic() - clock) * 1000, len(have), len(listed), gone)
     except Exception:
         logger.exception("fit: keeping the scores of %s failed; its pages work them out meanwhile", user_id)
     finally:

@@ -4562,11 +4562,16 @@ work, or opening and closing sessions faster, would help):
       fine lets keep it in admin to change, but ideally its enough for us to store all the jobs every day").
       Raising it costs about 84 µs a job, 190 µs with a score picked. In production every active account's last
       24 hours is whole under it: 0 to 2,543 jobs (2026-12-12).
-    - **A list of many words in many countries reads every match**: past 200 ranges of the words index (words ×
-      countries, 248 for one account) the database no longer merges them in order. 7.5 s in production. Next.
-    - **A list with a score picked is still 1.17 s.** Every score kept for the person is read and sent back in the
-      question twice (50,648 here, 300 ms, about 100,000 after a month of a broad list), and the score's features are
-      brought to every job of the list, kept or not. Next to measure and build.
+    - **Done: a list of many words in many countries** is asked in groups of under 200 ranges of the words index
+      (words × countries, 248 for one account), which the database still reads newest first and stops; past 200 it
+      read every match, 7.5 s in production. 9.6 s to 0.8 s on the copy (CHANGELOG 2026-12-12, late night). The
+      200 is the database's own setting (`internalQueryMaxScansToExplode`), left as it is on the shared server.
+    - **Done in part: a list with a score picked.** What is kept is the list's scores alone (`fit.fill` lets go of
+      a job's once it leaves the list): 1.19 s to 0.84 s with 50,055 kept. Left: the score's features are still
+      brought to every job of the list, 345 ms of it. Every lookup costs about 70 µs a job in the engine a list
+      read runs in, whatever it finds; the ways tried and refuted are in the CHANGELOG.
+    - **For the owner to know: the map's score filter shows the jobs of their list as it is now.** Before, it also
+      showed jobs that had left the list in the three weeks before, while their scores were kept.
     - **A broad word on the map** ("manager", 139,866 jobs) is 2.9 s: every job with it is counted by place. Counts
       kept by word would answer at once, as a second way of counting: not built.
     - **A word inside a compound** is not found by the map's search ("entwickler" in "Softwareentwickler").

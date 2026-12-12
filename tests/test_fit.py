@@ -506,6 +506,25 @@ def test_a_kept_score_goes_on_the_day_its_job_is_archived(site):
 
 
 @needs_db
+def test_a_score_is_kept_while_its_job_is_on_their_list(site):
+    """Newer jobs push older ones off a list (`list_most`), and a score kept for a job that left it is never
+    read again, though every page filtered by score read it: kept until archived, a broad list's grew to
+    50,055 for a list of 5,000 (2026-12-12). The next keeping lets it go."""
+    from libs.db.models import FitScore
+    from libs.settings import put
+
+    http, db, user, jobs = site
+    _cv(db, user, BACKEND_CV)
+    _shown(http)
+    kept = lambda: {row["job_id"] for row in db[FitScore.COLLECTION].find({"user_id": user.id})}  # noqa: E731
+    assert kept() == set(jobs.values()), "the first page keeps their list's scores"
+    put(db, "list_most", 1)
+    fit.fill(db, user.id)
+    listed = {job["id"] for job in http.get("/feed").json()["jobs"]}
+    assert len(listed) == 1 and kept() == listed
+
+
+@needs_db
 def test_a_keeping_that_fails_leaves_nothing_that_stops_the_next(site, monkeypatch):
     """A run that fails is logged and let go: the next page keeps their scores, with no time to wait out."""
     from libs.db.models import FitScore

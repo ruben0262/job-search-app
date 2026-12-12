@@ -268,9 +268,35 @@ def test_a_list_longer_than_its_budget_is_read_newest_first_and_no_further(accou
     assert read <= 5, f"read {read} postings for a budget of 5: every match was read"
 
 
+@needs_db
+def test_many_words_in_many_countries_are_read_newest_first_and_no_further(account):
+    """Past 200 ranges of the words index, a word in a country each, the database no longer reads them newest
+    first and merged: it read every match and sorted them, 632,335 for one account's 8 words in 31 countries
+    in production, 7.5 s (2026-12-12). Ten words across Europe are past it here."""
+    from libs.db import now
+    from libs.db.models import CorpusJob
+    from libs.matching import matching_jobs
+
+    db, user = account
+    words = [f"skill{n}" for n in range(10)]
+    _search(db, user, {"sections": [{"platform": "all", "keywords": words, "locations": ["europe"],
+                                     "workplaces": []}]})
+    recent = now() - timedelta(hours=1)
+    db[CorpusJob.COLLECTION].insert_many([
+        {"_id": 900_000 + n, "url": f"https://example.com/{n}", "source": "test", "title": "Engineer",
+         "country": "DE", "first_seen_at": recent - timedelta(minutes=n), "posted_at": recent,
+         "described_at": recent, "closed_at": None, "describe_failures": 0, "terms": [words[n % 10]],
+         "title_terms": [], "terms_at": recent} for n in range(60)])
+    db.vocabulary.insert_many([{"_id": word, "indexed_at": recent} for word in words])
+
+    found, read = _read_for(db, lambda watched: matching_jobs(watched, user, scan=5))
+    assert sorted(match.job.id for match in found) == [900_000 + n for n in range(5)], "the newest five"
+    assert read <= 15, f"read {read} postings for a budget of 5: every match was read"
+
+
 def _read_for(db, ask) -> tuple:
     """What `ask` answers of the database it is given, and how many postings the database read for it, by its
-    own account of each question (`explain`), asked as it was asked."""
+    own account of each question (`explain`), asked as it was asked: each aggregate and find of them."""
     import os
 
     from pymongo import MongoClient, monitoring
@@ -282,7 +308,8 @@ def _read_for(db, ask) -> tuple:
     class Aggregates(monitoring.CommandListener):
         def started(self, event):
             # The postings' questions: who is a member (`libs.membership`) is asked of the accounts.
-            if event.command_name == "aggregate" and event.command["aggregate"] == CorpusJob.COLLECTION:
+            if event.command.get(event.command_name) == CorpusJob.COLLECTION and event.command_name in (
+                    "aggregate", "find"):
                 asked.append(event.command)
 
         def succeeded(self, event):
@@ -297,8 +324,9 @@ def _read_for(db, ask) -> tuple:
         found = ask(watched)
         read = 0
         for command in asked:
-            plan = watched.command("explain", {key: command[key] for key in ("aggregate", "pipeline", "hint")
-                                               if key in command} | {"cursor": {}},
+            kept = ("aggregate", "pipeline", "find", "filter", "projection", "sort", "limit", "hint")
+            plan = watched.command("explain", {key: command[key] for key in kept if key in command}
+                                   | ({"cursor": {}} if "aggregate" in command else {}),
                                    verbosity="executionStats")
             read += plan.get("stages", [plan])[0].get("$cursor", plan)["executionStats"]["totalDocsExamined"]
     finally:

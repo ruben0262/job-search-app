@@ -95,6 +95,10 @@ class Matches(list):
     cut = False
 
 
+# How many ranges of the words index, a word in a country each (`open_terms_newest`), the database still reads
+# newest first and merged, and stops at a list's end: MongoDB's `internalQueryMaxScansToExplode`. Past it, it
+# reads every match and sorts them.
+_IN_ORDER = 200
 # A posting whose words have not been looked for yet (`libs.corpus.terms`): its text is read instead.
 _UNSEARCHED = {"$eq": [{"$ifNull": ["$terms_at", None]}, None]}
 # The orders a list comes in, as the database sorts it: the most of their words first, then those in the
@@ -124,6 +128,25 @@ def with_words(db: Database, words: list[str]) -> dict:
     titled = {"$regex": _UNICODE + pattern(pending).pattern, "$options": "i"} if pending else None
     either = [*([{"terms": {"$in": stored}}] if stored else []), *([{"title": titled}] if titled else [])]
     return {"$or": either} if either else {"_id": {"$in": []}}
+
+
+def _in_order(db: Database, where: list[dict], searched: list[str], scan: int) -> dict | None:
+    """The newest `scan` postings with these words, under `where`, as a condition on which they are, where the
+    words in the countries asked are more ranges of the words index than the database reads in order
+    (`_IN_ORDER`): read a few words at a time, each newest first and stopped. None where one question reads
+    in order. One account's 8 words in 31 countries, 248 ranges, read every match in production, 632,335 of
+    them in 7.5 s; 10 in 29 on the copy, 6.5 s, and 0.8 s asked this way (2026-12-12)."""
+    places = next((len(each["country"]["$in"]) for each in where if "country" in each), None)
+    if places is None or len(searched) * places <= _IN_ORDER:
+        return None
+    per = max(1, _IN_ORDER // places)
+    found: dict[int, datetime] = {}
+    for start in range(0, len(searched), per):
+        some = {"$and": [*where, {"terms": {"$in": searched[start:start + per]}}]}
+        rows = db[CorpusJob.COLLECTION].find(some, {"first_seen_at": 1}).hint(WORDS_INDEX)
+        found |= {row["_id"]: row["first_seen_at"] for row in rows.sort([("first_seen_at", -1), ("_id", -1)])
+                  .limit(scan)}
+    return {"_id": {"$in": sorted(found, key=lambda job: (found[job], job), reverse=True)[:scan]}}
 
 
 def _has(word: str, stored: str, fields: tuple[str, ...], by_text: bool) -> dict:
@@ -235,9 +258,12 @@ def _read(db: Database, user: User, *, described_since: datetime | None = None,
         # postings 177,000 for a list of 60,000 in 31 s (2026-12-12). Let go after, where a posting still
         # carries its text: 25 ms of the dev copy's 425 (2026-12-12). With a word still pending, the text is
         # read for it, and leaves after.
-        searches.insert(0, [{"$match": {"$and": [*where, {"terms": {"$in": searched}}]}}, *newest,
-                            {"$unset": left}, *(JOINED if pending else []), *found_there])
+        question = {"$and": [*where, {"terms": {"$in": searched}}]}
         how = {} if only is not None or described_since is not None else {"hint": WORDS_INDEX}
+        if how and (them := _in_order(db, where, searched, scan)) is not None:
+            question, how = them, {}
+        searches.insert(0, [{"$match": question}, *newest, {"$unset": left}, *(JOINED if pending else []),
+                            *found_there])
     if pending:
         # A word not searched for yet, read in the newest candidates' text meanwhile. Only that word: when
         # every word was read this way, adding one cut a list from ~1,500 jobs to 458 (2026-11-04).

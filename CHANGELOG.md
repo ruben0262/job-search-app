@@ -14,6 +14,73 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12, late night — A list of many words in many countries, and the scores kept for a list
+
+The two the entry below left for next (ROADMAP 72), on the same copy of 2.1 million jobs. The owner: "fix the kept
+scores next, and the db run too".
+
+**Many words in many countries** (`libs.matching._in_order`). Each word in each country (a country left blank
+counts as one) is a range of the words index. Past 200 of them the database no longer reads them merged newest
+first (its own `internalQueryMaxScansToExplode`), so it read every match and sorted them: in production, one
+account's 8 words in 31 countries are 248 ranges, and "Any time" read 632,335 jobs in 7.5 s. Past 200, the words
+are now asked in groups under it, each read newest first to the list's length, and the list is the newest of what
+they found, asked for by number. The same jobs. The database's setting is left as it is: the server is shared.
+Raising it to 2,000 on the copy alone gave 0.31 s, and was set back. A question with a branch a word is not
+merged in order either.
+
+| The first account with 10 words in 29 countries (290 ranges) | 13a6b0e | now |
+|---|---|---|
+| Last 24 hours (4,652 jobs) | 717 ms | 806 ms |
+| Any time | 6.5 s | 798 ms |
+| Any time, score 6 or more | 7.1 s | 1.17 s |
+| The count every open page asks for each minute | 5.6 s | 740 ms |
+
+The last day is 90 ms slower here: its 4,652 matches are few enough to sort, and the groups read up to 5,000 each.
+A broad account's day is not: 632,335 matches in 21 days are about 60,000 in the two a day's read reaches back
+(estimated, not measured). Under 200 ranges nothing
+changes: the same account with 5 words (145) reads in 436-452 ms, as before.
+
+**The scores kept for a list** (`libs.fit.fill`). A score was kept until its job was archived, 21 days in
+production, so a broad list's were three weeks of the jobs that had passed through it: 50,055 here, about as many
+as the largest account's in production. A page with a score picked read every one into the API and named them in
+its question twice, though only those of the jobs on the list ever count. Now each keeping lets go of the scores
+of jobs that have left the list, newer jobs having taken their place or the words having changed, so what is kept
+is at most the list's length.
+
+| The first account, a list of 5,000, score 6 or more | 50,055 kept | the list's 4,055 |
+|---|---|---|
+| Any time | 1.18 s | 0.84 s |
+| Last 24 hours | 1.19 s | 0.84 s |
+
+Keeping a list again with nothing new takes 0.47 s, in the background; the first keeping after the deploy lets go
+of the rest, 46,000 in 1.75 s here. **For the owner: the map's score
+filter now shows the jobs of the person's list as it is.** Before, it also showed jobs that had left the list in
+the three weeks before, while their scores were still kept.
+
+What did not move: the score's features are still brought to every job of the list when a score is picked, 345 ms
+of the 0.84 s. A list is read by the database's older engine, because it always has a second question in it, for
+the postings not searched yet. There each job brought in costs about 70 µs, whatever it finds.
+
+### Tried the same night and not taken
+
+Each a cost over reading a list of 5,000 alone (322-346 ms), where keeping the list's scores costs 0.4 s:
+
+| | added | why not |
+|---|---|---|
+| each job's kept score looked up in the database | 900 ms | 180 µs a job: the page in 1.88 s, against 1.19 s (1.94 s when tried on 2026-11-16) |
+| looked up by a number made of the person and the job | 340 ms | 68 µs a job, what a lookup of features costs, and the features still to bring |
+| then features only for a job with no score kept, by a lookup that finds nothing for the rest | 440 ms more | a lookup that finds nothing costs what one that finds does |
+| features only for a job with no score kept, the kept named in the question | 3.4 s | a list named in a calculation is read through for each job |
+
+### Checked
+
+- `test_many_words_in_many_countries_are_read_newest_first_and_no_further`: ten words across Europe, 60 postings,
+  a list of 5. On 13a6b0e it read all 60 postings.
+- `test_a_score_is_kept_while_its_job_is_on_their_list`: a list cut to one job by `list_most` keeps that job's
+  score alone. On 13a6b0e both were still kept.
+- `scripts/gates.sh`: every gate passed; affected 73 of 96 test files, 1,577 passed, 0 skipped, in 245 s. No test
+  reaches `docs/saas/ROADMAP.md`.
+
 ## 2026-12-12, night — The Jobs page and the map at 2.1 million jobs
 
 The owner: "one thing that's gotten slow is the loading of the jobs page, on mobile", then "im getting reports that
