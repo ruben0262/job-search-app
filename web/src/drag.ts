@@ -4,7 +4,7 @@
  * tall as it can be shown and moved down out of sight, never made shorter, so a finger is followed by the
  * compositor alone; let go, it glides to the stop nearest where the flick would carry it. Whether a panel is
  * dragged is its stylesheet's to say (`--drag: 1`), where the phone's layout is: one place, not a width written
- * here as well. */
+ * here as well. And a phone's pages swiped sideways from tab to tab (`useSwipe`), said the same way (`--swipe: 1`). */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 /** How far a finger moves before it is a drag and not a tap, in px. */
@@ -317,4 +317,121 @@ export function useDrawer(drawer: RefObject<HTMLElement | null>, grip: RefObject
     place(held.current.shown > low! ? low! : half!, "glide");
   };
   return { up, toggle };
+}
+
+/** Of the screen's width, how far a page is swiped across for it to turn to the next tab as it is let go. */
+const TURN = 0.3;
+/** A flick across turns it sooner: this fast, in px a ms. */
+const FLICK = 0.4;
+/** The screen's sides, in px, where a finger is the phone's own Back and never a swipe. */
+const EDGE = 24;
+
+/** Whether a finger on `target`, inside `page`, is taken by what it is on: a box typed in, a row that scrolls
+ * across, or what says by `touch-action` that it takes a finger's moves across itself (the map's board). */
+function taken(target: Element, page: Element): boolean {
+  if (typed(target)) return true;
+  for (let at: Element | null = target; at && at !== page; at = at.parentElement) {
+    const { overflowX, touchAction } = getComputedStyle(at);
+    if ((at.scrollWidth > at.clientWidth && /auto|scroll/.test(overflowX))
+        || !/auto|pan-x|manipulation/.test(touchAction)) return true;
+  }
+  return false;
+}
+
+/** A page swiped sideways to the tab beside it, as a phone's own apps do (owner, 2026-12-12: "switching from tab to
+ * tab a swipe to the side just like instagram or tiktok"): drawn left, the next tab; right, the one before. The page
+ * follows the finger, and let go past `TURN` of the screen, or flicked, goes on out that way and the next tab's page
+ * comes in from the other side; else it glides back. `next(way)` opens the tab that way at once, or is null at
+ * either end, where the page only gives a little. Left to the page: a finger going more down than across (a
+ * scroll), at the screen's sides (the phone's own Back), or on what takes it (`taken`). With less motion asked for,
+ * the page does not move: let go far enough, the next tab is simply there. `element` is the page's frame, given as
+ * it is drawn: the app draws it only once somebody is signed in. */
+export function useSwipe(element: HTMLElement | null, next: (way: 1 | -1) => (() => void) | null): void {
+  const latest = useRef(next);
+  useEffect(() => {
+    latest.current = next;
+  });
+  useEffect(() => {
+    if (!element) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    let from: [x: number, y: number] | null = null;
+    let across = false;
+    let shown = 0;
+    let track: [number, number][] = [];
+    const put = (dx: number) => {
+      shown = still.matches ? 0 : Math.round(dx);
+      element.style.translate = shown ? `${shown}px 0` : "";
+    };
+    const start = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      from = null;
+      if (event.touches.length !== 1 || !touch || getComputedStyle(element).getPropertyValue("--swipe").trim() !== "1"
+          || touch.clientX < EDGE || touch.clientX > innerWidth - EDGE || taken(event.target as Element, element)) {
+        return;
+      }
+      [from, across, track] = [[touch.clientX, touch.clientY], false, [[event.timeStamp, touch.clientX]]];
+    };
+    // Decided on the first move past a tap, before the browser takes the finger for a scroll of its own.
+    const move = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (!from || !touch) return;
+      const [dx, dy] = [touch.clientX - from[0], touch.clientY - from[1]];
+      if (!across) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < SLOP) return;
+        if (Math.abs(dx) <= Math.abs(dy) || !event.cancelable) {
+          from = null;
+          return;
+        }
+        across = true;
+      }
+      event.preventDefault();
+      track.push([event.timeStamp, touch.clientX]);
+      while (track.length > 2 && event.timeStamp - track[0]![0] > 100) track.shift();
+      put(latest.current(dx < 0 ? 1 : -1) ? dx : dx * GIVE);
+    };
+    const end = (event: TouchEvent) => {
+      const touch = event.changedTouches[0];
+      const began = from;
+      from = null;
+      if (!began || !across || !touch) return;
+      const dx = touch.clientX - began[0];
+      const [then, at] = track[0]!;
+      const speed = event.timeStamp > then ? (touch.clientX - at) / (event.timeStamp - then) : 0;
+      const way = dx < 0 ? 1 : -1;
+      const open = event.type === "touchend" ? latest.current(way) : null;
+      const left = shown;
+      put(0);
+      if (!open || !(Math.abs(dx) > innerWidth * TURN || speed * -way > FLICK)) {
+        if (left) {
+          element.animate([{ translate: `${left}px 0` }, { translate: "0 0" }], { duration: 200, easing: "ease-out" });
+        }
+        return;
+      }
+      if (still.matches) {
+        open();
+        return;
+      }
+      // Out the way it went, at the speed it was going, then the next page in from the other side.
+      const width = element.offsetWidth;
+      const out = element.animate([{ translate: `${left}px 0` }, { translate: `${-way * width}px 0`, opacity: 0 }],
+        { duration: Math.min(180, (width - Math.abs(left)) / Math.max(Math.abs(speed), 1.5)), easing: "ease-in",
+          fill: "forwards" });
+      void out.finished.then(() => {
+        open();
+        out.cancel();
+        element.animate([{ translate: `${way * width * 0.3}px 0`, opacity: 0 }, { translate: "0 0", opacity: 1 }],
+          { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+      }, () => undefined);
+    };
+    element.addEventListener("touchstart", start, { passive: true });
+    element.addEventListener("touchmove", move, { passive: false });
+    element.addEventListener("touchend", end);
+    element.addEventListener("touchcancel", end);
+    return () => {
+      element.removeEventListener("touchstart", start);
+      element.removeEventListener("touchmove", move);
+      element.removeEventListener("touchend", end);
+      element.removeEventListener("touchcancel", end);
+    };
+  }, [element]);
 }

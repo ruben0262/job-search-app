@@ -235,7 +235,6 @@ export const hu: Messages = {
 
   menu: {
     places: "Oldalak",
-    more: "Több",
     getApp: "Alkalmazás telepítése",
     theme: "Téma",
     light: "Világos",
@@ -246,6 +245,7 @@ export const hu: Messages = {
     signOutAsk: "Kijelentkezés",
     stay: "Bejelentkezve maradok",
     what: {
+      documents: "Önéletrajzaid, leveleid és a Rólad rész",
       words: "Szavak az állásaid kereséséhez",
       alerts: "Szólunk, amint megjelenik egy új állás",
       admin: "Az oldal, a források és a fiókok",

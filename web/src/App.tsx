@@ -1,5 +1,6 @@
 /** Routing, and the one decision the whole app hangs off: where a signed-in user belongs. */
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { needsMore } from "./about";
 import { ApiError, api, type Dashboard } from "./api";
@@ -29,14 +30,15 @@ import { Verify } from "./pages/Verify";
 import { REVIEW, WordsPage } from "./pages/WordsPage";
 import { NotificationBell } from "./notifications";
 import { Menu } from "./menu";
-import { HELP, PLACES } from "./places";
-import { useRoute } from "./route";
+import { HELP, PLACES, TABS } from "./places";
+import { go, useRoute } from "./route";
 import { markSignedIn, markSignedOut, onSessionChanged, wasSignedIn } from "./session";
 import { readLimitsAhead } from "./aiaccounts";
 import { TEMPLATES } from "./templates";
 import { OpenDocument } from "./opened";
 import { Toasts } from "./toast";
 import { Brand } from "./wheel";
+import { useSwipe } from "./drag";
 
 // The landing page is a file of its own, for a visitor: somebody signed in was sent it on every visit, to a
 // site whose pages they already had (owner, 2026-11-21). A browser nobody was signed in on asks for it at
@@ -178,6 +180,14 @@ export function App() {
     // A CV still being made when the page was loaded again is said again, wherever they are.
     if (ready) resumeBuilds();
   }, [ready]);
+  // On a phone, a tab's page swiped sideways opens the tab beside it (`useSwipe`); drawn at once, so the page that
+  // comes in is the new one. Not a page opened from a tab (Add a job).
+  const [frame, setFrame] = useState<HTMLElement | null>(null);
+  useSwipe(frame, (way) => {
+    const at = TABS.indexOf(section);
+    const to = TABS[at + way];
+    return at < 0 || !to || path.startsWith("/add") ? null : () => flushSync(() => go(`/${to}`));
+  });
   // Public, and reachable signed out: signup and the landing page's foot link them before anybody has an account.
   const legal = LEGAL_PAGES.find(([name]) => path === `/${name}`);
   if (legal) return <LegalPage name={legal[0]} />;
@@ -223,16 +233,17 @@ export function App() {
   // notification red circle next to the tab that needs attention").
   const asking = needsMore(dashboard.about);
 
-  // The page's name, in the bar up top on a phone and a tablet. Add a job is a page of Jobs, opened from its head.
+  // The page's name, in the bar up top on a tablet and a phone on its side. Add a job is a page of Jobs, opened from
+  // its head.
   const title = path.startsWith("/add") ? t.menu.addJob
     : [...PLACES, HELP].find(([key]) => key === section)?.[1] ?? t.places.jobs[0];
 
   return (
     <>
       <div className="app">
-        {/* Up top: the wheel, the page's name and the bell on a phone and a tablet, and on a laptop the name and
-            the bell over the sidebar (owner, 2026-12-03). Nothing else: help, Discord, the theme and "Get the app"
-            are in the menu. */}
+        {/* Up top: the wheel, the page's name and the bell on a tablet, and on a laptop the name and the bell over
+            the sidebar (owner, 2026-12-03); on a phone held upright, the bell alone, beside the page's own title
+            (owner, 2026-12-12). Nothing else: help, Discord, the theme and "Get the app" are in the menu. */}
         <header className="topbar">
           <Brand href="/jobs" />
           <span className="topbar-title">{title}</span>
@@ -243,7 +254,7 @@ export function App() {
               onAdmin={() => void admin().then((pages) => readAhead(pages.ADMIN_READS))} />
         {/* No fade between places: it began each one invisible, and switching tabs showed nothing for
             a moment (owner, 2026-11-03). Each page draws at once from what it read last (`kept.ts`). */}
-        <main className={section === "admin" ? "admin" : section === "map" ? "map-main" : undefined}>
+        <main ref={setFrame} className={section === "admin" ? "admin" : section === "map" ? "map-main" : undefined}>
           <Making />
           {path.startsWith("/add") ? (
             // A page of Jobs, not a place of its own: its button is at the head of the list.

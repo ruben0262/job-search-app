@@ -63,7 +63,6 @@ export const en = {
 
   menu: {
     places: "Places",
-    more: "More",
     getApp: "Get the app",
     theme: "Theme",
     light: "Light",
@@ -74,6 +73,7 @@ export const en = {
     signOutAsk: "Sign out?",
     stay: "Stay signed in",
     what: {
+      documents: "Your CVs, letters and About you",
       words: "The words that find your jobs",
       alerts: "New jobs sent to your phone or email",
       admin: "The site, its sources and its accounts",

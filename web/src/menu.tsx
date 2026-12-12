@@ -1,9 +1,10 @@
 /** The menu, one at every size (owner, 2026-12-03: "a lot professional and higher quality menu ... from desktop
- * to mobile"), which `styles.css` lays out three ways: a phone's bar along the bottom, those in `TABS` and More
- * for the rest (owner, 2026-11-17); a rail of every place down the side of a tablet or a phone on its side; and a
- * laptop's sidebar, every place by its whole name. At its foot the theme, and under it their account (owner,
- * 2026-12-11: "a single container with the users name and a pfp"), whose small menu holds Help and support,
- * Discord, Settings and Sign out; on a phone all of them are in More. */
+ * to mobile"), which `styles.css` lays out three ways: a phone's bar along the bottom, those in `TABS` and then
+ * their account, their photo or initials, whose sheet has the rest (owner, 2026-12-12: "just like social media has
+ * on tiktok or instagram"); a rail of every place down the side of a tablet or a phone on its side; and a laptop's
+ * sidebar, every place by its whole name. At its foot the theme, and under it their account (owner, 2026-12-11: "a
+ * single container with the users name and a pfp"), whose small menu holds Help and support, Discord, Settings and
+ * Sign out; on a phone all of them are in the account's sheet. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -12,14 +13,15 @@ import { DiscordSheet } from "./discord";
 import { t } from "./i18n";
 import { DOWN, openInstall } from "./install";
 import { usePhoto } from "./photo";
-import { HELP, MORE_ICON, PLACES, TABS } from "./places";
+import { HELP, PERSON, PLACES, TABS } from "./places";
 import { useBack } from "./route";
 import { NETWORKS, useSocials } from "./socials";
 import { Moon, Sun, useTheme } from "./theme";
 import { Error, Prompt, Sheet, useAction } from "./ui";
 
 type Place = [key: string, label: string, icon: ReactNode, short: string];
-/** What is open over the page: More, Discord's steps, the account's menu, or the question before signing out. */
+/** What is open over the page: a phone's account sheet, Discord's steps, the account's menu beside a rail or a
+ * sidebar, or the question before signing out. */
 type Open = "more" | "discord" | "account" | "leave" | null;
 
 /** Discord, by its own mark (owner, 2026-12-12: "discord can get its own logo in the app"), in the menu's one
@@ -27,13 +29,11 @@ type Open = "more" | "discord" | "account" | "leave" | null;
 const DISCORD = <path className="filled" transform="translate(3 3) scale(0.75)" d={NETWORKS.discord?.mark} />;
 /** Sign out: an arrow out of a door. */
 const LEAVE = "M10 4.5H5.5v15H10M14.5 8l4 4-4 4M18.5 12H9";
-/** Somebody with no name saved: a head and shoulders. */
-const PERSON = "M12 12a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM5.5 19.5a6.5 6.5 0 0113 0";
 /** The account's menu opens over it: a chevron up over one down. */
 const UP_DOWN = "M8.5 9.5L12 6l3.5 3.5M8.5 14.5L12 18l3.5-3.5";
 export const CHEVRON = <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6" /></svg>;
 
-/** What each row of More is for, in a line under its name: a page says what it does. */
+/** What each row of the account's sheet is for, in a line under its name: a page says what it does. */
 const WHAT = t.menu.what;
 
 export function Menu({ section, admin, applied, asking, asked, name, plan, onAdmin, onSignedOut }: {
@@ -42,9 +42,10 @@ export function Menu({ section, admin, applied, asking, asked, name, plan, onAdm
   admin: boolean;
   /** How many jobs they marked as applied, beside Applied in a laptop's sidebar. */
   applied: number;
-  /** About you says too little: a red dot on My documents (owner, 2026-11-22). */
+  /** About you says too little: a red dot on My documents (owner, 2026-11-22), and on a phone on their account,
+   * whose sheet has it. */
   asking: boolean;
-  /** This phone is asked to install the app (`install.tsx`): More has it. */
+  /** This phone is asked to install the app (`install.tsx`): the account's sheet has it. */
   asked: boolean;
   /** Their name and plan, on the account at the foot. */
   name: string | null;
@@ -57,9 +58,11 @@ export function Menu({ section, admin, applied, asking, asked, name, plan, onAdm
   const places = PLACES.filter(([key]) => key !== "settings" && (key !== "admin" || admin));
   const settings = PLACES.find(([key]) => key === "settings") as Place;
   const discord = useSocials().some((social) => social.network === "discord");
-  // More's own on a phone, in groups (owner, 2026-12-11: "My search and alerts should be first, and the rest should
-  // be grouped accordingly"): the places off its bar, then the account's own, an admin's Admin with it.
-  const finding = places.filter(([key]) => !TABS.includes(key) && key !== "admin");
+  // The account's sheet on a phone, in groups: the places off its bar, My documents first since it left the bar
+  // (owner, 2026-12-12), then My search and Alerts (owner, 2026-12-11: "My search and alerts should be first, and
+  // the rest should be grouped accordingly"); then the account's own, an admin's Admin with it.
+  const off = places.filter(([key]) => !TABS.includes(key) && key !== "admin");
+  const finding = [...off.filter(([key]) => key === "documents"), ...off.filter(([key]) => key !== "documents")];
   const account = [settings, ...places.filter(([key]) => key === "admin")];
   const close = () => setOpen(null);
   return (
@@ -95,17 +98,19 @@ export function Menu({ section, admin, applied, asking, asked, name, plan, onAdm
           </button>
         </Account>
       </div>
+      {/* Named by its word alone: the dot's meaning is said on the row it is about, in the sheet. */}
       <button type="button" className={[...finding, ...account, HELP].some(([key]) => key === section)
-        ? "place more-tab on" : "place more-tab"} aria-haspopup="dialog" aria-expanded={open === "more"}
-              onClick={() => setOpen("more")}>
-        <svg className="place-icon" viewBox="0 0 24 24" aria-hidden="true">{MORE_ICON}</svg>
-        <span className="place-short">{t.menu.more}</span>
+        ? "place account-tab on" : "place account-tab"} aria-label={t.menu.account} aria-haspopup="dialog"
+              aria-expanded={open === "more"} onClick={() => setOpen("more")}>
+        <Avatar name={name} />
+        <span className="place-short">{t.menu.account}</span>
+        {asking ? <i className="place-dot" /> : null}
       </button>
       {/* Out of the bar, under the page's body: the bar's own rules are not the sheet's. */}
       {open === "more" ? createPortal(
-        <Sheet title={t.menu.more} onClose={close} whole>
+        <Sheet title={t.menu.account} onClose={close} whole>
           {/* First while this phone is asked to install the app (`install.tsx`): until the app is on it, that is
-              More's first job (owner, 2026-11-17, and again 2026-12-11). */}
+              the sheet's first job (owner, 2026-11-17, and again 2026-12-11). */}
           {asked ? (
             <div className="more-group">
               <button type="button" className="more-row" onClick={() => {
@@ -123,6 +128,8 @@ export function Menu({ section, admin, applied, asking, asked, name, plan, onAdm
                 <a key={key} href={`/${key}`} className="more-row" aria-current={key === section ? "page" : undefined}
                    onClick={close}>
                   <Row icon={icon} name={label} what={WHAT[key]} />
+                  {key === "documents" && asking
+                    ? <i className="place-dot" role="img" aria-label={t.menu.aboutNeedsMore} /> : null}
                   {CHEVRON}
                 </a>
               ))}
@@ -170,7 +177,6 @@ function Account({ name, plan, here, open, setOpen, children }: {
   setOpen: (open: Open) => void;
   children: ReactNode;
 }) {
-  const photo = usePhoto();
   const wrap = useRef<HTMLDivElement>(null);
   useBack(() => setOpen(null), open);
   useEffect(() => {
@@ -188,18 +194,13 @@ function Account({ name, plan, here, open, setOpen, children }: {
       document.removeEventListener("keydown", escape);
     };
   }, [open, setOpen]);
-  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  const initials = [words[0], words.length > 1 ? words[words.length - 1] : undefined]
-    .map((word) => (word ? Array.from(word)[0] : "")).join("").toLocaleUpperCase();
   return (
     <div className="account" ref={wrap}>
       <div className="account-menu" id="account-menu" hidden={!open}>{children}</div>
       <button type="button" className={here ? "place account-button on" : "place account-button"}
               aria-label={t.menu.account} aria-expanded={open} aria-controls="account-menu"
               onClick={() => setOpen(open ? null : "account")}>
-        <span className="avatar" aria-hidden="true">
-          {photo ? <img src={photo} alt="" /> : initials || <svg viewBox="0 0 24 24"><path d={PERSON} /></svg>}
-        </span>
+        <Avatar name={name} />
         <span className="account-text">
           <span className="place-name">{name ?? t.menu.account}</span>
           <span className="account-plan">{t.plans[plan]}</span>
@@ -208,6 +209,20 @@ function Account({ name, plan, here, open, setOpen, children }: {
         <svg className="account-more" viewBox="0 0 24 24" aria-hidden="true"><path d={UP_DOWN} /></svg>
       </button>
     </div>
+  );
+}
+
+/** Them: their photo on this device (`photo.tsx`), or the first letters of their first and last names, or with no
+ * name a head and shoulders. */
+function Avatar({ name }: { name: string | null }) {
+  const photo = usePhoto();
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  const initials = [words[0], words.length > 1 ? words[words.length - 1] : undefined]
+    .map((word) => (word ? Array.from(word)[0] : "")).join("").toLocaleUpperCase();
+  return (
+    <span className="avatar" aria-hidden="true">
+      {photo ? <img src={photo} alt="" /> : initials || <svg viewBox="0 0 24 24">{PERSON}</svg>}
+    </span>
   );
 }
 
@@ -230,12 +245,13 @@ export function SignOut({ onClose, onSignedOut }: { onClose: () => void; onSigne
 }
 
 /** A place in the menu: its picture, its name, and the short name a phone's bar and a tablet's rail have room
- * for. Which of them shows is the stylesheet's, by the width of the screen. */
+ * for. Which of them shows is the stylesheet's, by the width of the screen. The place open, tapped again, goes back
+ * to its top, as a phone's own apps do. */
 function PlaceLink({ place: [key, label, icon, short], section, inMore = false, count = 0, dot = false,
                      onPointerEnter }: {
   place: Place;
   section: string;
-  /** Off a phone's bar: in More there. */
+  /** Off a phone's bar: in the account's sheet there. */
   inMore?: boolean;
   count?: number;
   dot?: boolean;
@@ -244,7 +260,8 @@ function PlaceLink({ place: [key, label, icon, short], section, inMore = false, 
   const on = section === key;
   return (
     <a href={`/${key}`} className={`place${inMore ? " in-more" : ""}${on ? " on" : ""}`}
-       aria-current={on ? "page" : undefined} onPointerEnter={onPointerEnter}>
+       aria-current={on ? "page" : undefined} onPointerEnter={onPointerEnter}
+       onClick={on ? () => window.scrollTo({ top: 0, behavior: "smooth" }) : undefined}>
       <svg className="place-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>
       <span className="place-name">{label}</span>
       <span className="place-short">{short}</span>
@@ -254,7 +271,7 @@ function PlaceLink({ place: [key, label, icon, short], section, inMore = false, 
   );
 }
 
-/** A row of More: its picture, its name, and what it is for. */
+/** A row of the account's sheet: its picture, its name, and what it is for. */
 function Row({ icon, name, what }: { icon: ReactNode; name: string; what?: string }) {
   return (
     <>
@@ -268,7 +285,7 @@ function Row({ icon, name, what }: { icon: ReactNode; name: string; what?: strin
 }
 
 /** The theme: Light and Dark side by side, each by its picture, the one in use pressed (owner, 2026-12-11), at the
- * foot of the menu and in More. The other grows from where it was pressed (`theme.tsx`). */
+ * foot of the menu and in the account's sheet. The other grows from where it was pressed (`theme.tsx`). */
 function ThemeSwitch() {
   const { choice, toggle } = useTheme();
   return (

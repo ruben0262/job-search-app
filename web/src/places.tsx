@@ -4,7 +4,7 @@ import { t } from "./i18n";
 
 /** The places, in order, Settings last. `#/feed` is Jobs too: every alert links there. Admin is only listed
  * for an admin; the API refuses `/admin/*` to anybody else on its own. One menu draws them at every size (owner,
- * 2026-12-03, `App.tsx`): a phone's bar along the bottom, those in `TABS` and More for the rest; a rail of
+ * 2026-12-03, `App.tsx`): a phone's bar along the bottom, those in `TABS` and their account for the rest; a rail of
  * them all down the side of a tablet; and a laptop's sidebar, each by its whole name. The landing page's
  * picture of the app draws the phone's bar. Each picture is the thing its page holds (a briefcase of jobs, a
  * tick for applied…); the Jobs page's Applied mark and the landing page's dock use them too. Saved is the jobs
@@ -23,15 +23,18 @@ export const PLACES: [key: string, label: string, icon: ReactNode, short: string
   ["settings", t.places.settings[0], <path key="i" d="M10.16 5.35L10.56 2.91L13.44 2.91L13.84 5.35L15.40 5.99L17.41 4.56L19.44 6.59L18.01 8.60L18.65 10.16L21.09 10.56L21.09 13.44L18.65 13.84L18.01 15.40L19.44 17.41L17.41 19.44L15.40 18.01L13.84 18.65L13.44 21.09L10.56 21.09L10.16 18.65L8.60 18.01L6.59 19.44L4.56 17.41L5.99 15.40L5.35 13.84L2.91 13.44L2.91 10.56L5.35 10.16L5.99 8.60L4.56 6.59L6.59 4.56L8.60 5.99ZM15 12a3 3 0 11-6 0 3 3 0 016 0z" />, t.places.settings[1]],
 ];
 
-/** A phone's tab bar, in order, before More: the places used every day. Saved took Alerts' place (2026-12-04): an
- * alert is set up once and then comes to the phone by itself, where saved jobs are opened every day. The map a tab
- * of its own (owner, 2026-12-05: "move the map into its own tab"). The rest are in More's sheet (`menu.tsx`). */
-export const TABS = ["jobs", "bookmarks", "applied", "map", "documents"];
+/** A phone's tab bar, in order, before their account: the places used every day, which a finger also swipes between
+ * (owner, 2026-12-12: "switching from tab to tab a swipe to the side just like instagram or tiktok"). Saved took
+ * Alerts' place (2026-12-04): an alert is set up once and then comes to the phone by itself, where saved jobs are
+ * opened every day. The map a tab of its own (owner, 2026-12-05: "move the map into its own tab"). The rest are in
+ * the account's sheet (`menu.tsx`), My documents first (owner, 2026-12-12: "3 buttons or something and then
+ * everything else is elsewhere"). */
+export const TABS = ["jobs", "bookmarks", "applied", "map"];
 
 /** Help and support: a page of its own (owner, 2026-12-03: "take help and support away from the top as a circle
- * button"), at the foot of the menu with Settings, and in More on a phone. */
+ * button"), at the foot of the menu with Settings, and in the account's sheet on a phone. */
 export const HELP: [key: string, label: string, icon: ReactNode, short: string] =
   ["help", t.places.help[0], <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM9.6 9.4a2.5 2.5 0 114 2c-.9.5-1.6 1.1-1.6 2.1v.4M12 16.8h.01" />, t.places.help[1]];
 
-/** More's picture: three lines, the last one short. */
-export const MORE_ICON = <path d="M4 6.5h16M4 12h16M4 17.5h10" />;
+/** Somebody with no name saved, or no photo: a head and shoulders. */
+export const PERSON = <path d="M12 12a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM5.5 19.5a6.5 6.5 0 0113 0" />;

@@ -14,6 +14,47 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12, evening — On a phone: no bar up top, four tabs and their account, and a swipe from tab to tab
+
+The owner: "build something that people are already similar with in the app top bar or don't build the top bar,
+remove it ... we can even make switching from tab to tab a swipe to the side just like instagram or tiktok ... a
+better menu at the bottom just like social media has ... logos or 3 buttons or something and then everything else is
+elsewhere ... navigate the app smoothly and seemlesly with one hand". This replaces their "no swipes" of 2026-12-08.
+A phone held upright only (`max-width: 599px` and `min-height: 500px`): a tablet's rail and a laptop's sidebar are as
+they were.
+
+- **No bar up top.** The strip of the wheel, the page's name (folding in as the title went under it, built this
+  afternoon) and the bell is gone on a phone. The page's own title is at the top, and the bell at its right, centred
+  on the title's first line (both at 29.8 px) and going up with the page (`styles.css`, the upright phone's block). The
+  map runs to the top of the screen, its count moved clear of the bell, which is light on the board in either theme;
+  new jobs' pill sits at the top. The app asks for no translucent status bar, so nothing is drawn under the clock.
+- **Four tabs and their account** (`places.tsx` `TABS`, `menu.tsx`): Jobs, Saved, Applied, Map, and their photo or
+  initials over "Account", ringed in the purple while a place in its sheet is open. My documents left the bar for
+  the top of that sheet (titled "Account"; "Get the app" still above it while the phone is asked), and its red About
+  you dot is on the avatar and on its row. More's three lines (`MORE_ICON`) and the word "More" are gone, and the
+  landing page's phone draws the account. The avatar is one component (`Avatar`) for the tab and the account box of a
+  rail or a sidebar.
+- **Swiped from tab to tab** (`drag.ts` `useSwipe`, in `App.tsx`): left, the next tab; right, the one before. The
+  page follows the finger; let go past 30% of the screen, or flicked, it goes on out and the next comes in from the
+  other side; short of that, it glides back. Left alone: a finger going more down than across (decided on its first
+  move, before the browser scrolls), the screen's 24 px sides (the phone's own Back), boxes typed in, rows that
+  scroll across, and anything whose `touch-action` takes a finger across (the map's board). With less motion asked
+  for, the next tab is simply there. On a phone a page is at least the screen's height, so an empty list swipes too:
+  Saved, empty, did not.
+- **The tab open, tapped again, goes back to its top**, as a phone's own apps do.
+- Walked on a 393x852 iPhone screen with motion on: Jobs to Saved to Applied and back by swipes; a short swipe, a
+  drag down, Jobs swiped right and the map's board swiped all stayed where they were.
+- Tests: `test_on_a_phone_a_finger_drags_sheets_and_the_maps_jobs_and_swipes_between_tabs` (renamed, with
+  `_turned_by_a_swipe`), shown failing on `fac1dc1` at the first swipe, and with the swipes left out at the tap to
+  the top; its map check shown failing with the `touch-action` test taken out of `useSwipe`. The bar, sheet and rail
+  tests follow the account ("Account" for "More", My documents first); a phone's "bar at the very top" is now "the
+  title at the top, and the bell beside its words, not over them".
+- Hungarian: `menu.what.documents` „Önéletrajzaid, leveleid és a Rólad rész” (hu_lint 0 errors, 0 warnings); the
+  tab is the existing „Fiók”.
+
+Gates on the change alone, in a clean worktree: contracts 2 kept, ruff clean, the build, affected 13 of 96 test
+files, 372 passed, 0 skipped.
+
 ## 2026-12-12, evening — Reed read from what its key opens; karriere.at, Jobbird, eJobs, Helplavoro and eFinancialCareers read from their sitemaps, on their consent
 
 The owner, with the server's log: `source reed stopped after 0 listed, 0 new ... HTTPStatusError: Client error '403

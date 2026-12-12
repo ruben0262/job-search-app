@@ -774,9 +774,21 @@
 /* ── a phone: the board the whole screen, the search and the list a drawer over it ─────────────────── */
 
 @media (max-width: 599px) and (min-height: 500px) {
-  /* Down to the menu along the bottom, so the drawer's foot is above it. */
+  /* Down to the menu along the bottom, so the drawer's foot is above it, and from the top of the screen: there is no
+     bar over it (owner, 2026-12-12). */
   .app > main.map-main {
-    height: calc(100dvh - var(--bar) - env(safe-area-inset-top) - var(--tabbar) - env(safe-area-inset-bottom));
+    height: calc(100dvh - var(--tabbar) - env(safe-area-inset-bottom));
+  }
+
+  /* Under the phone's clock, and clear of the bell at the top right, which is light on the board whatever the
+     theme. */
+  .map-hud {
+    top: calc(env(safe-area-inset-top) + 0.75rem);
+    right: calc(var(--control) + 0.5rem);
+  }
+
+  .app:has(> .map-main) .bell {
+    color: rgba(245, 246, 248, 0.66);
   }
 
   /* As tall as all of it shows, moved down so only `--peek` of it does (`useDrawer`, which sets the inline

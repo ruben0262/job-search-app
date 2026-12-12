@@ -209,11 +209,11 @@ def test_the_theme_button_is_on_every_page_and_switches_the_theme(site, capsys):
         check(page)
         page.goto(f"{base}/#/")
         _onboard(page)
-        # Signed in on a phone, the theme is Light and Dark in More, the one in use pressed (owner,
-        # 2026-12-11), and the phone's own bars take the page's colour with it. A press on the one in use
-        # leaves it.
-        page.get_by_role("button", name="More", exact=True).click()
-        theme = page.get_by_role("dialog", name="More").get_by_role("group", name="Theme")
+        # Signed in on a phone, the theme is Light and Dark in the account's sheet, the one in use pressed
+        # (owner, 2026-12-11), and the phone's own bars take the page's colour with it. A press on the one in
+        # use leaves it.
+        page.get_by_role("button", name="Account", exact=True).click()
+        theme = page.get_by_role("dialog", name="Account").get_by_role("group", name="Theme")
         light, dark = (theme.get_by_role("button", name=name) for name in ("Light", "Dark"))
         expect(dark).to_have_attribute("aria-pressed", "true")
         expect(page.locator('meta[name="theme-color"]')).to_have_attribute("content", "#0f1013")
@@ -247,10 +247,10 @@ def test_what_moves_on_a_phone_is_drawn_by_the_compositor_and_only_while_it_is_s
     busy on loops nobody could see: the step dots far below were half its work, their colour and glow painted
     on every frame, and a bookmark's colour with them. Each endless loop now animates only what the compositor
     draws, and a part's loops wait until it is on the screen. Switching the theme, the colours' fades
-    repainted the whole page under the growing circle: during it nothing fades. Shut, More goes down out of
-    sight, by the compositor and as tall as it was, however it is shut (owner, 2026-12-11: "it lags when it
-    closes ... It should always be smooth"): shut by its ×, it was taken away with nothing moving, and dragged
-    down it grew as it went and was taken away with its top in sight."""
+    repainted the whole page under the growing circle: during it nothing fades. Shut, the account's sheet goes
+    down out of sight, by the compositor and as tall as it was, however it is shut (owner, 2026-12-11: "it
+    lags when it closes ... It should always be smooth"): shut by its ×, it was taken away with nothing
+    moving, and dragged down it grew as it went and was taken away with its top in sight."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -283,29 +283,29 @@ def test_what_moves_on_a_phone_is_drawn_by_the_compositor_and_only_while_it_is_s
         _sign_up(page, base, email, capsys)
         _onboard(page)
         page.get_by_role("dialog", name="Get the Mahoraga app").get_by_role("button", name="Got it").click()
-        page.get_by_role("button", name="More", exact=True).click()
+        page.get_by_role("button", name="Account", exact=True).click()
         page.evaluate("""() => { window.fading = new Promise((done) => new MutationObserver((_, watch) => {
             watch.disconnect();
             requestAnimationFrame(() => done(document.getAnimations()
               .filter((a) => a instanceof CSSTransition).map((a) => a.transitionProperty)));
           }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]})); }""")
-        page.get_by_role("dialog", name="More").get_by_role("button", name="Light").click()
+        page.get_by_role("dialog", name="Account").get_by_role("button", name="Light").click()
         assert page.evaluate("window.fading") == [], "the colours faded under the growing circle"
         expect(page.locator("html")).to_have_attribute("data-theme", "light")
         expect(page.locator("html")).not_to_have_class(re.compile("theming"))
 
-        bar = page.get_by_role("button", name="More", exact=True).bounding_box()
+        bar = page.get_by_role("button", name="Account", exact=True).bounding_box()
         for shut in ("its Close", "a drag"):
             page.evaluate(GOING, [bar["x"] + bar["width"] / 2, bar["y"] + bar["height"] / 2])
-            more = page.get_by_role("dialog", name="More")
+            more = page.get_by_role("dialog", name="Account")
             if shut == "its Close":
                 height = more.bounding_box()["height"]
                 more.get_by_role("button", name="Close").tap()
                 # The page under it is the page's at once: going down, the sheet is in nobody's way.
                 page.wait_for_function("() => window.went", timeout=5000)
-                assert page.evaluate("window.went.under"), "going down, More was in the way of the page"
+                assert page.evaluate("window.went.under"), "going down, the sheet was in the way of the page"
             else:
-                page.get_by_role("button", name="More", exact=True).tap()
+                page.get_by_role("button", name="Account", exact=True).tap()
                 # Up, where a finger can take it: not while it is still rising from below the screen.
                 page.wait_for_function("(sheet) => !sheet.getAnimations().length", arg=more.element_handle())
                 height = more.bounding_box()["height"]
@@ -313,7 +313,7 @@ def test_what_moves_on_a_phone_is_drawn_by_the_compositor_and_only_while_it_is_s
             page.wait_for_function("() => window.went", timeout=5000)
             went = page.evaluate("window.went")
             tops = [top for top, _ in went["frames"]]
-            assert went["moved"], f"shut by {shut}, More was taken away with nothing moving"
+            assert went["moved"], f"shut by {shut}, the sheet was taken away with nothing moving"
             painted = {name: sorted(set(keys) - COMPOSITED) for name, keys in went["moved"]
                        if set(keys) - COMPOSITED}
             assert painted == {}, f"shut by {shut}, painted on every frame: {painted}"
@@ -346,9 +346,9 @@ def test_the_discord_is_under_the_landing_pages_question_and_at_its_foot_and_in_
     """Owner, 2026-11-18: "we need to add socials to the site in general, on the landing page where its
     appropriate like at the bottom, and somewhere in the app as well, so users can join and share their
     thoughts as well as their requests to the devs". The owner's Discord: under the landing page's question
-    and in its foot, and in the app in More and on the Help page, for every plan, Free too. Each opens in a
-    tab of its own. The site's Facebook, TikTok and Instagram are in the foot and nowhere else (owner,
-    2026-11-23: "they don't need to be mentioned anywhere else")."""
+    and in its foot, and in the app in the account's sheet and on the Help page, for every plan, Free too.
+    Each opens in a tab of its own. The site's Facebook, TikTok and Instagram are in the foot and nowhere else
+    (owner, 2026-11-23: "they don't need to be mentioned anywhere else")."""
     from libs.settings import SOCIALS
 
     base, email, _ = site
@@ -373,14 +373,14 @@ def test_the_discord_is_under_the_landing_pages_question_and_at_its_foot_and_in_
 
         _sign_up(page, base, email, capsys, member=False)
         _onboard(page)
-        # Discord in More on every page; where linking is not set up, joining alone behind it.
-        page.get_by_role("button", name="More", exact=True).click()
-        page.get_by_role("dialog", name="More").get_by_role("button", name="Discord").click()
+        # Discord in the account's sheet on every page; where linking is not set up, joining alone behind it.
+        page.get_by_role("button", name="Account", exact=True).click()
+        page.get_by_role("dialog", name="Account").get_by_role("button", name="Discord").click()
         sheet = page.get_by_role("dialog", name="Join us on Discord")
         expect(sheet.get_by_role("link", name="Join our Discord")).to_have_attribute("href", discord)
         page.keyboard.press("Escape")
-        page.get_by_role("button", name="More", exact=True).click()
-        page.get_by_role("dialog", name="More").get_by_role("link", name="Help and support").click()
+        page.get_by_role("button", name="Account", exact=True).click()
+        page.get_by_role("dialog", name="Account").get_by_role("link", name="Help and support").click()
         expect(page.get_by_role("heading", name="Help and support", level=1)).to_be_visible()
         join = page.locator("main").get_by_role("link", name="Join our Discord")
         expect(join).to_have_attribute("href", discord)
@@ -389,12 +389,12 @@ def test_the_discord_is_under_the_landing_pages_question_and_at_its_foot_and_in_
 
 
 def test_a_person_links_their_discord_from_the_menu_and_then_joins(site, capsys, monkeypatch):
-    """Owner, 2026-11-19: "a solid way to make sure people do not miss the fact that there is a discord on
-    the app ... link their discord first through the app, and then they can join the group after, so we can
-    assign proper roles for them". Discord is a row of the menu on every page: in More on a phone (owner,
-    2026-12-03, out of the bar up top), fitting the smallest; behind it, step one links on Discord's own page
-    (here a stand-in that says yes), and they are back in Settings, told it worked, with joining the next
-    step."""
+    """Owner, 2026-11-19: "a solid way to make sure people do not miss the fact that there is a discord on the
+    app ... link their discord first through the app, and then they can join the group after, so we can assign
+    proper roles for them". Discord is a row of the menu on every page: in the account's sheet on a phone
+    (owner, 2026-12-03, out of the bar up top), fitting the smallest; behind it, step one links on Discord's
+    own page (here a stand-in that says yes), and they are back in Settings, told it worked, with joining the
+    next step."""
     import httpx
 
     from services.api import discord_routes
@@ -417,12 +417,12 @@ def test_a_person_links_their_discord_from_the_menu_and_then_joins(site, capsys,
                                    is_mobile=True).new_page()
         _sign_up(page, base, email, capsys, member=False)
         _onboard(page)
-        more = page.get_by_role("dialog", name="More")
+        more = page.get_by_role("dialog", name="Account")
         for width in (320, 360, 390):
             page.set_viewport_size({"width": width, "height": 844})
-            page.get_by_role("button", name="More", exact=True).click()
+            page.get_by_role("button", name="Account", exact=True).click()
             expect(more.get_by_role("button", name="Discord")).to_be_visible()
-            assert page.evaluate(FAULTS) == NO_FAULTS, f"More with Discord at {width}px"
+            assert page.evaluate(FAULTS) == NO_FAULTS, f"the account's sheet with Discord at {width}px"
             page.keyboard.press("Escape")
 
         # Discord's page, saying yes: straight back to the address it was given, with a code and the state.
@@ -433,7 +433,7 @@ def test_a_person_links_their_discord_from_the_menu_and_then_joins(site, capsys,
                                                + f"?code=code-1&state={asked['state'][0]}"})
 
         page.route("https://discord.com/oauth2/authorize**", says_yes)
-        page.get_by_role("button", name="More", exact=True).click()
+        page.get_by_role("button", name="Account", exact=True).click()
         more.get_by_role("button", name="Discord").click()
         sheet = page.get_by_role("dialog", name="Join us on Discord")
         expect(sheet.get_by_role("link", name="Join our Discord")).to_be_visible()
@@ -466,12 +466,12 @@ def _every_source_is_under_the_hero(page) -> None:
     page.evaluate("scrollTo(0, 0)")
 
 
-def test_the_landing_page_shows_every_source_and_a_phones_bar_is_four_places_and_more(site, capsys):
+def test_the_landing_page_shows_every_source_and_a_phones_bar_is_four_places_and_their_account(site, capsys):
     """Under the hero, every source the harvest reads: the server's one list (`/stats`), which typed into
     the page said 25 sources long after that was true. Nothing runs off a phone's screen, and its bar keeps
     Sign in and Start free (owner, 2026-11-18). No sample review reaches a visitor. Sign in and sign up follow
-    the address, going back included. And signed in, a phone's bar is an app's: five places and More, the
-    rest in More's sheet (owner, 2026-11-17)."""
+    the address, going back included. And signed in, a phone's bar is an app's: four places and their account,
+    the rest in its sheet (owner, 2026-11-17 and 2026-12-12)."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -504,27 +504,28 @@ def test_the_landing_page_shows_every_source_and_a_phones_bar_is_four_places_and
 
 
 def _a_phones_bar(page) -> None:
-    """An app's (owner, 2026-11-17): five places and More (the map one since 2026-12-05), the rest in More's
-    sheet, My search and Alerts first (owner, 2026-12-11), and More lit on one of them. Sign out is its last
-    row, asked about before it signs out, so a stray tap changes nothing."""
-    bar = page.locator(".menu .place:visible")
-    expect(bar).to_have_text(["Jobs", "Saved", "Applied", "Map", "Docs", "More"], use_inner_text=True)
-    page.get_by_role("button", name="More", exact=True).click()
-    more = page.get_by_role("dialog", name="More")
+    """An app's (owner, 2026-11-17): four places (the map one since 2026-12-05) and their account, as a
+    phone's own apps have (owner, 2026-12-12), the rest in the account's sheet, My documents first, then My
+    search and Alerts (owner, 2026-12-11), and the account lit on one of them. Sign out is its last row, asked
+    about before it signs out, so a stray tap changes nothing."""
+    bar = page.locator(".menu .place:visible .place-short")
+    expect(bar).to_have_text(["Jobs", "Saved", "Applied", "Map", "Account"], use_inner_text=True)
+    page.get_by_role("button", name="Account", exact=True).click()
+    more = page.get_by_role("dialog", name="Account")
     expect(more.locator(".more-row .place-name")).to_have_text(
-        ["My search", "Alerts", "Settings", "Help and support", "Discord", "Sign out"])
+        ["My documents", "My search", "Alerts", "Settings", "Help and support", "Discord", "Sign out"])
     more.get_by_role("link", name="My search").click()
     expect(page.get_by_role("heading", name="My search", level=1)).to_be_visible()
     expect(more).to_have_count(0)
-    expect(page.get_by_role("button", name="More", exact=True)).to_have_class(re.compile(r"\bon\b"))
+    expect(page.get_by_role("button", name="Account", exact=True)).to_have_class(re.compile(r"\bon\b"))
 
     asked = page.get_by_role("dialog", name="Sign out?")
-    page.get_by_role("button", name="More", exact=True).click()
+    page.get_by_role("button", name="Account", exact=True).click()
     more.get_by_role("button", name="Sign out").click()
     asked.get_by_role("button", name="Stay signed in").click()
     expect(asked).to_have_count(0)
     expect(page.get_by_role("heading", name="My search", level=1)).to_be_visible()
-    page.get_by_role("button", name="More", exact=True).click()
+    page.get_by_role("button", name="Account", exact=True).click()
     more.get_by_role("button", name="Sign out").click()
     asked.get_by_role("button", name="Sign out").click()
     expect(page.locator(".landing")).to_be_visible()
@@ -1441,7 +1442,8 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
     with its count, and at its foot the theme over their account, by their name (owner, 2026-12-11), whose
     small menu has Help and support, Discord, Settings and Sign out, in that order; Help a page of its own
     there, not a circle up top; Admin for an admin only, showing what was sent from Help. On a tablet and a
-    phone on its side, a rail with every place and no More; on the smallest phone, five places and More."""
+    phone on its side, a rail with every place and no account tab; on the smallest phone, four places and the
+    account."""
     from libs.db import database
 
     base, email, _ = site
@@ -1508,10 +1510,10 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
 
 def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
     """Owner, 2026-12-04: "build the android back gesture". On a phone, Back (Android's gesture, the browser's
-    button) closes what is open on top, the app's own offer, More, Discord's steps opened from it, the whole
-    job, the bell's panel, and stays on the page. Closed by its own ×, nothing is left behind it, so the next
-    Back leaves the page; a place picked in More opens without the site loading again, and is one Back from
-    the page it was picked on, More shut."""
+    button) closes what is open on top, the app's own offer, the account's sheet, Discord's steps opened from
+    it, the whole job, the bell's panel, and stays on the page. Closed by its own ×, nothing is left behind
+    it, so the next Back leaves the page; a place picked in the account's sheet opens without the site loading
+    again, and is one Back from the page it was picked on, the sheet shut."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -1526,11 +1528,11 @@ def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
             expect(page).to_have_url(f"{base}{path}")
             expect(page.locator("main h1")).to_be_visible()
 
-        bar, more = page.locator(".menu"), page.get_by_role("dialog", name="More")
+        bar, more = page.locator(".menu"), page.get_by_role("dialog", name="Account")
         here = urlsplit(page.url).path  # the jobs, where onboarding left them
         opened = (
             (lambda: None, page.get_by_role("dialog", name="Get the Mahoraga app")),
-            (lambda: page.get_by_role("button", name="More", exact=True).click(), more),
+            (lambda: page.get_by_role("button", name="Account", exact=True).click(), more),
             (lambda: page.get_by_role("button", name=TITLES[0], exact=True).click(),
              page.get_by_role("dialog", name=TITLES[0])),
             (lambda: page.locator(".bell").click(), page.get_by_role("dialog", name="Notifications")),
@@ -1543,9 +1545,10 @@ def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
             on(here)
             expect(cards).to_have_count(2)
 
-        # One opening as another closes: Discord from More, one Back away. More opens whole: its last row,
-        # Sign out, in sight with "Get the app" above it (owner, 2026-12-11: "easy for users to see and use").
-        page.get_by_role("button", name="More", exact=True).click()
+        # One opening as another closes: Discord from the account's sheet, one Back away. It opens whole: its
+        # last row, Sign out, in sight with "Get the app" above it (owner, 2026-12-11: "easy for users to see
+        # and use").
+        page.get_by_role("button", name="Account", exact=True).click()
         expect(more.get_by_role("button", name="Sign out")).to_be_in_viewport(ratio=1)
         more.get_by_role("button", name="Discord").click()
         discord = page.get_by_role("dialog", name="Join us on Discord")
@@ -1559,16 +1562,17 @@ def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
         on("/applied")
         bar.get_by_role("link", name="Jobs").click()
         on("/jobs")
-        page.get_by_role("button", name="More", exact=True).click()
+        page.get_by_role("button", name="Account", exact=True).click()
         more.get_by_role("button", name="Close").click()
         expect(more).to_have_count(0)
         page.go_back()
         on("/applied")
 
-        # Picked in More, a place opens in the site as one on the bar does, not the whole site loaded again:
-        # a link in a sheet was the browser's, its loading bar and a blank screen (owner, 2026-12-08).
+        # Picked in the account's sheet, a place opens in the site as one on the bar does, not the whole site
+        # loaded again: a link in a sheet was the browser's, its loading bar and a blank screen (owner,
+        # 2026-12-08).
         page.evaluate("window.__stayed = true")
-        page.get_by_role("button", name="More", exact=True).click()
+        page.get_by_role("button", name="Account", exact=True).click()
         more.get_by_role("link", name="My search").click()
         on("/words")
         assert page.evaluate("window.__stayed === true"), "the site was loaded again"
@@ -1599,7 +1603,19 @@ def _drag(page, top, to_y: float, *, mouse: bool = False) -> None:
     cdp.detach()
 
 
-def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, capsys):
+def _swipe(page, from_x: float, to_x: float, y: float = 500) -> None:
+    """A finger put down at `from_x` and drawn straight across to `to_x`, as a phone's screen sends it, then
+    lifted."""
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": from_x, "y": y}]})
+    for step in range(1, 11):
+        cdp.send("Input.dispatchTouchEvent",
+                 {"type": "touchMove", "touchPoints": [{"x": from_x + (to_x - from_x) * step / 10, "y": y}]})
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
+
+
+def test_on_a_phone_a_finger_drags_sheets_and_the_maps_jobs_and_swipes_between_tabs(site, capsys):
     """Owner, 2026-12-08: "drag them down or fully up with a draggable from the top of the modal ... just like
     all the mobile applications have", and the map "takes up the entire screen and we can drag up to see the
     jobs and search and filter and drag down to see the whole screen again". On a phone, a sheet dragged down
@@ -1609,7 +1625,7 @@ def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, cap
     and one at its top shuts (owner, 2026-12-11: "if you're on top of the page and you drag down"). The map's
     jobs are off the screen until their drawer is dragged up, open from there, and go again dragged down, by
     anywhere on it as a sheet is (owner, 2026-12-12: "drag the bottom modal down from anywhere"); the search
-    taken brings them up."""
+    taken brings them up. And the tabs, swiped between (`_turned_by_a_swipe`)."""
     base, email, _ = site
     height = 844
     with sync_api.sync_playwright() as playwright:
@@ -1661,7 +1677,32 @@ def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, cap
         expect(jobs.first).not_to_be_in_viewport()
         page.get_by_label("Job title or town").tap()
         expect(jobs.first).to_be_in_viewport()
+        _turned_by_a_swipe(page, base)
         browser.close()
+
+
+def _turned_by_a_swipe(page, base: str) -> None:
+    """A tab's page swiped sideways opens the tab beside it (owner, 2026-12-12: "a swipe to the side just like
+    instagram or tiktok"), but never from the map's board, which a finger moves; and the tab open, tapped
+    again, goes back to its top, as a phone's own apps do."""
+    bar = page.locator(".menu")
+    bar.get_by_role("link", name="Jobs").click()
+    expect(page.locator("article.job-card").first).to_be_visible()
+    _swipe(page, 330, 60)
+    expect(page).to_have_url(f"{base}/bookmarks")
+    _swipe(page, 60, 330)
+    expect(page).to_have_url(f"{base}/jobs")
+
+    page.set_viewport_size({"width": 390, "height": 560})
+    page.evaluate("scrollTo(0, 300)")
+    page.wait_for_function("() => scrollY > 0")
+    bar.get_by_role("link", name="Jobs").tap()
+    page.wait_for_function("() => scrollY === 0")
+
+    bar.get_by_role("link", name="Map").click()
+    expect(page.get_by_role("region", name="The world").locator(".map-job")).to_have_count(len(TITLES))
+    _swipe(page, 60, 330, y=200)
+    assert urlsplit(page.url).path == "/map", "a finger moving the map turned to another tab"
 
 
 def _the_account_at_the_foot(page, name: str) -> None:
@@ -1679,10 +1720,11 @@ def _the_account_at_the_foot(page, name: str) -> None:
 
 
 def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
-    """A tablet, and a phone on its side: every place on the rail, a tap away, with no More, and nothing on it
-    over anything else. The smallest phone: the five places and More fit, each a whole word, Saved among them
-    and Alerts in More (2026-12-04), an admin's Admin in More (owner, 2026-11-17), and the bar up top is at
-    the very top of the screen (owner, 2026-11-07: a phone's page began 16px down)."""
+    """A tablet, and a phone on its side: every place on the rail, a tap away, with no account tab, and
+    nothing on it over anything else. The smallest phone: the four places and the account fit, each a whole
+    word, Saved among them and Alerts in the account's sheet (2026-12-04), an admin's Admin there (owner,
+    2026-11-17), and no bar over the page: its title at the top of the screen, with the bell beside its words
+    and not over them (owner, 2026-12-12: "don't build the top bar, remove it")."""
     menu = page.locator(".menu")
     shown = menu.locator(".place:visible .place-short")
     everything = ["Jobs", "Saved", "Applied", "Map", "Search", "Docs", "Alerts", "Admin", "Account"]
@@ -1691,7 +1733,7 @@ def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
         page.goto(f"{base}/jobs")
         expect(shown).to_have_text(everything, use_inner_text=True)
         expect(menu.get_by_role("group", name="Theme")).to_be_visible()
-        expect(page.get_by_role("button", name="More", exact=True)).to_be_hidden()
+        expect(menu.locator(".account-tab")).to_be_hidden()
         assert page.evaluate(FAULTS) == NO_FAULTS, f"the rail at {width}x{height}"
     # The account's menu beside the rail, whole, though the rail scrolls and cuts off what stands outside it.
     account = menu.get_by_role("button", name="Account")
@@ -1702,19 +1744,25 @@ def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
 
     page.set_viewport_size({"width": 320, "height": 640})
     page.goto(f"{base}/#/")
-    expect(shown).to_have_text(["Jobs", "Saved", "Applied", "Map", "Docs", "More"], use_inner_text=True)
+    expect(shown).to_have_text(["Jobs", "Saved", "Applied", "Map", "Account"], use_inner_text=True)
     assert page.evaluate("""() => [...document.querySelectorAll(".menu .place")]
         .filter((tab) => tab.getClientRects().length).every((tab) => {
             const word = tab.querySelector(".place-short");
             return word.scrollWidth <= word.clientWidth
                 && tab.getBoundingClientRect().right <= innerWidth;
         })"""), "a word cut short, or a tab past the screen's edge"
-    page.get_by_role("button", name="More", exact=True).click()
-    expect(page.get_by_role("dialog", name="More").locator(".more-row .place-name")).to_have_text(
-        ["My search", "Alerts", "Settings", "Admin", "Help and support", "Discord", "Sign out"])
+    page.get_by_role("button", name="Account", exact=True).click()
+    expect(page.get_by_role("dialog", name="Account").locator(".more-row .place-name")).to_have_text(
+        ["My documents", "My search", "Alerts", "Settings", "Admin", "Help and support", "Discord",
+         "Sign out"])
     page.keyboard.press("Escape")
     page.evaluate("scrollTo(0, 0)")
-    assert page.locator(".topbar").bounding_box()["y"] == 0, "space above the bar"
+    assert page.evaluate("""() => {
+        const title = document.querySelector("main h1"), box = title.getBoundingClientRect();
+        const bell = document.querySelector(".bell").getBoundingClientRect();
+        const words = box.right - parseFloat(getComputedStyle(title).paddingRight);
+        return box.top < bell.bottom && words <= bell.left;
+    }"""), "a bar over the page, or the bell over its title"
 
 
 def test_job_cards_carry_none_of_the_description_and_sit_two_to_a_row_on_a_laptop(site, capsys):
@@ -3922,8 +3970,9 @@ def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
 def test_a_phone_is_asked_to_install_the_app_once_a_visit_until_it_is_and_told_why(site, capsys):
     """Owner, 2026-11-17: installing the app pushed on a phone for Starter and Member, "in front of users
     until they do install it", with the benefits. On an iPhone: the sheet rises by itself once a visit, saying
-    why and how (Share, Add to Home Screen); "Get the app" stays first in More (owner, 2026-12-03: out of the
-    bar up top); a new visit asks again; and opened from the home screen, the app asks nothing."""
+    why and how (Share, Add to Home Screen); "Get the app" stays first in the account's sheet (owner,
+    2026-12-03: out of the bar up top); a new visit asks again; and opened from the home screen, the app asks
+    nothing."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -3951,23 +4000,24 @@ def test_a_phone_is_asked_to_install_the_app_once_a_visit_until_it_is_and_told_w
 
 
 def _asked_again_only_by_hand(page, sheet) -> None:
-    """Said "not now", the same visit is not asked by itself again; "Get the app" is More's first row, and
-    opens it."""
+    """Said "not now", the same visit is not asked by itself again; "Get the app" is the account sheet's first
+    row, and opens it."""
     _opened_and_left_a_minute(page, page.url)
     expect(sheet).to_have_count(0)
-    assert _offers_the_app(page), "More has no Get the app"
-    page.get_by_role("button", name="More", exact=True).click()
-    page.get_by_role("dialog", name="More").get_by_role("button", name="Get the app").click()
-    expect(page.get_by_role("dialog", name="More")).to_have_count(0)
+    assert _offers_the_app(page), "the account's sheet has no Get the app"
+    page.get_by_role("button", name="Account", exact=True).click()
+    page.get_by_role("dialog", name="Account").get_by_role("button", name="Get the app").click()
+    expect(page.get_by_role("dialog", name="Account")).to_have_count(0)
     expect(sheet).to_be_visible()
     sheet.get_by_role("button", name="Got it").click()
 
 
 def _offers_the_app(page) -> bool:
-    """Whether a phone's More starts with "Get the app", as it does while the phone is asked to install
-    (owner, 2026-11-17, and again 2026-12-11: "make sure get the app remains the first in mores row")."""
-    page.get_by_role("button", name="More", exact=True).click()
-    rows = page.get_by_role("dialog", name="More").locator(".more-row .place-name")
+    """Whether a phone's account sheet starts with "Get the app", as it does while the phone is asked to
+    install (owner, 2026-11-17, and again 2026-12-11: "make sure get the app remains the first in mores
+    row")."""
+    page.get_by_role("button", name="Account", exact=True).click()
+    rows = page.get_by_role("dialog", name="Account").locator(".more-row .place-name")
     expect(rows.first).to_be_visible()
     first = rows.first.inner_text()
     page.keyboard.press("Escape")

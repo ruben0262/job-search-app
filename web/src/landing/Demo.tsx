@@ -7,7 +7,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSPropert
 
 import { Track } from "../pages/AppliedPage";
 import { MORE_PICTURES, PICTURES } from "../pages/JobsPage";
-import { MORE_ICON, PLACES, TABS } from "../places";
+import { PERSON, PLACES, TABS } from "../places";
 import { t } from "../i18n";
 import { Mark } from "../wheel";
 
@@ -338,9 +338,10 @@ export function Phone() {
           </div>
         </div>
         {/* The app's tab bar, as a phone draws it (`places.tsx`): the tour taps it, and so can a visitor, for the
-            three pages the phone has. My search is in More, so More opens it and is lit on it. */}
+            three pages the phone has. My search is in the account's sheet, so the account opens it and is lit on
+            it. */}
         <div className="phone-tabs" aria-hidden="true">
-          {[...PLACES.filter(([key]) => TABS.includes(key)), ["more", t.menu.more, MORE_ICON, t.menu.more] as const].map(
+          {[...PLACES.filter(([key]) => TABS.includes(key)), ["more", t.menu.account, PERSON, t.menu.account] as const].map(
             ([key, , icon, short]) => (
               <span key={key} data-tab={key} className={(key === "more" ? page === "words" : key === page) ? "on" : undefined}
                     onClick={key === "jobs" || key === "applied" ? () => setPage(key)

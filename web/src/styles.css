@@ -412,7 +412,7 @@ body {
   }
 }
 
-/* A phone's bar: the five places used every day and More, each a picture over its short name, as tall as a
+/* A phone's bar: the four places used every day and their account, each a picture over its short name, as tall as a
    thumb, across the foot of the screen. */
 .menu {
   position: fixed;
@@ -573,8 +573,69 @@ body {
   bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 0.75rem);
 }
 
+/* Their account, last on a phone's bar: their photo or initials over the word, ringed in the purple while a place in
+   its sheet is open, as a phone's own apps draw theirs (owner, 2026-12-12). */
+.account-tab .avatar {
+  width: 1.5rem;
+  font-size: 0.5625rem;
+}
+
+.account-tab.on .avatar {
+  box-shadow: 0 0 0 1.5px var(--panel), 0 0 0 3px var(--accent);
+}
+
+/* A phone held upright: no bar up top (owner, 2026-12-12: "don't build the top bar, remove it, whichever is more
+   familiar"). The page's own title is at its top, under the phone's clock, with the bell at the top right beside its
+   first line, going up with the page. The places on the bar are swiped between (`useSwipe`). */
+@media (max-width: 599px) and (min-height: 500px) {
+  .app > main {
+    --swipe: 1;
+    padding-top: calc(1rem + env(safe-area-inset-top));
+  }
+
+  /* The screen's height at least, so a finger anywhere on it is on the page: an empty list's too. */
+  .app > main:not(.map-main) {
+    min-height: 100dvh;
+  }
+
+  .topbar {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 1rem + (1.15 * var(--text-title) - var(--control)) / 2);
+    right: max(0.25rem, env(safe-area-inset-right));
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    animation: none;
+  }
+
+  .topbar .brand,
+  .topbar-title {
+    display: none;
+  }
+
+  /* Clear of the bell: the title, and a document being made over it. */
+  .app > main > h1,
+  .app > main > .page-head > h1 {
+    padding-right: var(--control);
+  }
+
+  .app > main > .making-now {
+    margin-right: calc(var(--control) + 0.5rem);
+  }
+
+  /* Under the bell, and new jobs under the phone's clock. */
+  .topbar .bell-panel {
+    top: calc(env(safe-area-inset-top) + 3.75rem);
+  }
+
+  main .fresh-jobs {
+    top: calc(env(safe-area-inset-top) + 0.75rem);
+  }
+}
+
 /* A tablet, a phone on its side: every place on a rail down the left, its picture over its short name, and
-   the foot of the menu at the rail's foot. Nothing is in More here: everything fits. */
+   the foot of the menu at the rail's foot. Nothing is in the account's sheet here: everything fits. */
 @media (min-width: 600px), (max-height: 499px) {
   .app {
     display: grid;
@@ -620,7 +681,7 @@ body {
     display: flex;
   }
 
-  .menu .more-tab {
+  .menu .account-tab {
     display: none;
   }
 
@@ -3684,7 +3745,7 @@ button.toast-close:hover:not([disabled]) {
   justify-self: center;
 }
 
-/* More's sheet, on a phone: rows in groups, as a phone's own settings are, each its picture, its name, a line of
+/* The account's sheet, on a phone: rows in groups, as a phone's own settings are, each its picture, its name, a line of
    what it is for, and an arrow; the theme's Light and Dark among them. */
 .more-group {
   margin-top: 0.75rem;
@@ -3758,6 +3819,15 @@ button.toast-close:hover:not([disabled]) {
   display: none;
 }
 
+/* The red dot on My documents while About you says too little, before its arrow. */
+.more-row .place-dot {
+  position: relative;
+  top: auto;
+  left: auto;
+  flex: none;
+  box-shadow: none;
+}
+
 .more-row .chevron {
   flex: none;
   width: 1.1rem;
@@ -3770,8 +3840,8 @@ button.toast-close:hover:not([disabled]) {
 }
 
 /* The theme (`menu.tsx`): Light and Dark side by side in one track, each by its picture, the one in use on a step
-   of the ink as the open place is. By their words too in More and at a laptop's sidebar's foot; on a tablet's rail,
-   by the pictures alone. */
+   of the ink as the open place is. By their words too in the account's sheet and at a laptop's sidebar's foot; on
+   a tablet's rail, by the pictures alone. */
 .theme-switch {
   display: flex;
   flex: 1;
@@ -3849,7 +3919,7 @@ button.toast-close:hover:not([disabled]) {
   padding: 0.625rem 0.875rem;
 }
 
-/* In More, framed by its group: a second edge inside the first read as a box in a box. */
+/* In the account's sheet, framed by its group: a second edge inside the first read as a box in a box. */
 .more-theme .theme-switch {
   border-color: transparent;
 }
