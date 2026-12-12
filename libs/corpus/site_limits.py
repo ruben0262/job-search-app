@@ -77,6 +77,11 @@ HIMALAYAS_LATE = timedelta(minutes=150)
 # The most Jobicy sends a request, whatever `count` asks for (2026-12-01).
 JOBICY_MOST = 100
 
+# ── web3.career ──────────────────────────────────────────────────────
+
+# The most its API sends a request, its newest, with no page after them (its documentation, 2026-12-12).
+WEB3CAREER_MOST = 100
+
 # ── Profession.hu ────────────────────────────────────────────────────
 
 # Its ad pages read at once: one takes 1.3 to 1.8 s, and a busy quarter of an hour lists up to a hundred.

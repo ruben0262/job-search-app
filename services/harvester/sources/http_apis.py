@@ -88,6 +88,7 @@ from libs.corpus.site_limits import (
     REED_NET_MOST,
     REED_PAGE,
     TEACHING_PAGE,
+    WEB3CAREER_MOST,
 )
 from libs.settings import DEFAULT_SOURCE_QUERIES_PER_CYCLE
 from services.harvester.fetch import make_shared_client
@@ -317,6 +318,50 @@ def gather_jobicy(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                     # read in full, as anything past `MIN_DESCRIPTION` counts as described.
                     snippet=_striptags(j.get("jobDescription") or j.get("jobExcerpt")), is_remote=True))
             yield out
+
+
+# ── web3.career ───────────────────────────────────────────────────────
+
+WEB3CAREER = "https://web3.career/api/v1"
+WEB3CAREER_KEY = "WEB3CAREER_TOKEN"
+
+
+def gather_web3career(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """web3.career's jobs: crypto and blockchain companies' roles of every kind, from its free API, whose token is made
+    with an email and the site it is for (web3.career/web3-jobs-api). One ask for its newest, `WEB3CAREER_MOST`, each
+    whole: it has no page after them, so a list whose oldest job is newer than the last full read may have lost the
+    ones between, and says so. Each job's address is its `apply_url`: its terms ask that every link to a job be that
+    one, followed and with nothing added, and the jobs page's links are `noreferrer` only. Where a job is, a town and
+    country or "Remote", is judged by each person's countries. Its token goes in the address, which `cycle._said`
+    cuts from what is said of a read that stopped. Built from its documentation (2026-12-12), its answer a list with
+    the jobs' list inside, and when a job went up "may vary" in form: the date is read from what it gives."""
+    since, max_age = since_of(cfg), cfg.get("max_age_hours", 24)
+    with make_shared_client() as client:
+        body = client.get(WEB3CAREER, params={"token": os.environ.get(WEB3CAREER_KEY, "").strip(),
+                                              "limit": WEB3CAREER_MOST}).raise_for_status().json()
+    jobs = next((part for part in body if isinstance(part, list)), [part for part in body if isinstance(part, dict)])
+    if len(jobs) >= WEB3CAREER_MOST and all(is_since(_web3_posted(j), since) for j in jobs):
+        logger.warning("web3career: its %d newest all went up after the last full read at %s, so jobs between may be "
+                       "missing", len(jobs), f"{since:%Y-%m-%d %H:%M} UTC")
+    yield [JobLink(url=j.get("apply_url") or j["url"], title=(j.get("title") or "").strip(),
+                   company=(j.get("company") or "").strip(), location=(j.get("location") or "").strip() or "Remote",
+                   source="web3career", date_posted=_web3_posted(j), snippet=_striptags(j.get("description")),
+                   is_remote=True if j.get("remote") else None)
+           for j in jobs if (j.get("apply_url") or j.get("url")) and is_within_hours(_web3_posted(j), max_age)]
+
+
+def _web3_posted(job: dict) -> str | None:
+    """When a web3.career job went up, as ISO, from the first of its fields that gives it: a count of seconds, an ISO
+    date or one written as mail writes it ("Fri, 11 Dec 2026 09:30:00 GMT")."""
+    for field in ("date_epoch", "postedAt", "posted_at", "date"):
+        text = str(job.get(field) or "").strip()
+        if text.isdigit():
+            return epoch_to_iso(text)
+        if (moment := parse_date(text)) is not None:
+            return moment.isoformat()
+        if (written := _http_time(text)) is not None:
+            return written
+    return None
 
 
 # ── Findwork.dev ──────────────────────────────────────────────────────

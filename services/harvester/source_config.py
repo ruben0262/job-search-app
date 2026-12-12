@@ -10,7 +10,7 @@ from libs.contracts.config import migrate_config
 from libs.corpus.geo import allows, continent_of, wanted_countries
 from services.harvester.fetch import NAV_KEY, REED_KEY
 from services.harvester.sources import REGISTRY
-from services.harvester.sources.http_apis import APPRENTICESHIPS_KEY
+from services.harvester.sources.http_apis import APPRENTICESHIPS_KEY, WEB3CAREER_KEY
 
 # Removed 2026-08-04, with the measurement that removed them. Arbeitnow and Remote OK came back as feeds on
 # 2026-11-22, no board being asked a word since 2026-11-04. The Muse went on 2026-11-23: its public API
@@ -40,6 +40,7 @@ KEY_GATED = {
     "reed": REED_KEY,
     "nav": NAV_KEY,
     "apprenticeships": APPRENTICESHIPS_KEY,
+    "web3career": WEB3CAREER_KEY,
 }
 
 

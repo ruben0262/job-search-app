@@ -1372,6 +1372,53 @@ def test_a_jobicy_job_is_kept_whole_not_its_teaser(monkeypatch):
     assert _kinds(link) == ["part_time"]
 
 
+def test_web3career_is_read_from_the_list_inside_its_answer_each_job_at_its_apply_address(monkeypatch):
+    """web3.career's answer is a list holding two strings and then the jobs' list, its dates in more than one
+    form, and its terms ask that a job be linked at its `apply_url` (2026-12-12, from its documentation)."""
+    from datetime import UTC, datetime, timedelta
+    from email.utils import format_datetime
+
+    import httpx
+
+    from services.harvester.sources import http_apis
+
+    now = datetime.now(UTC).replace(microsecond=0)
+    jobs = [{"title": "Solidity Engineer", "company": "Parity", "location": "Berlin, Germany",
+             "remote": False, "url": "https://web3.career/solidity-engineer-parity/101",
+             "apply_url": "https://web3.career/solidity-engineer-parity/101?utm_source=api",
+             "description": "<p>Write <strong>contracts</strong>.</p>",
+             "date_epoch": int(now.timestamp()) - 3600},
+            {"title": "Community Manager", "company": "Aave", "location": "Remote", "remote": True,
+             "url": "https://web3.career/community-manager-aave/102",
+             "apply_url": "https://web3.career/community-manager-aave/102?utm_source=api",
+             "postedAt": (now - timedelta(hours=2)).isoformat()},
+            {"title": "Analyst", "company": "Kraken", "location": "Dublin, Ireland",
+             "url": "https://web3.career/analyst-kraken/103",
+             "apply_url": "https://web3.career/analyst-kraken/103?utm_source=api",
+             "date": format_datetime(now - timedelta(hours=3), usegmt=True)},
+            {"title": "Old", "company": "Gone", "location": "Paris, France", "apply_url": "https://web3.career/o/9",
+             "postedAt": (now - timedelta(days=3)).isoformat()}]
+    asked: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(200, json=["Web3 Jobs API", "Link to jobs with apply_url", jobs])
+
+    monkeypatch.setenv("WEB3CAREER_TOKEN", "t0ken")
+    monkeypatch.setattr(http_apis, "make_shared_client",
+                        lambda **_: httpx.Client(transport=httpx.MockTransport(answer)))
+
+    links = _read(http_apis.gather_web3career({"max_age_hours": 24}, logging.getLogger("test")))
+
+    assert [link.url for link in links] == [job["apply_url"] for job in jobs[:3]], "the three of the last day"
+    assert [datetime.fromisoformat(link.date_posted) for link in links] == [
+        now - timedelta(hours=hours) for hours in (1, 2, 3)]
+    assert (links[0].company, links[0].location, links[0].snippet) == (
+        "Parity", "Berlin, Germany", "Write contracts.")
+    assert [link.is_remote for link in links] == [None, True, None]
+    assert (asked[0].url.params["token"], asked[0].url.params["limit"]) == ("t0ken", "100")
+
+
 # ── one set of headers (2026-11-03) ───────────────────────────────────────────────────────────
 
 def test_an_adapter_adds_to_the_page_headers_rather_than_replacing_them():

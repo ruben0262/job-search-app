@@ -4500,12 +4500,44 @@ work, or opening and closing sessions faster, would help):
     jobs from a source, but all the jobs instead", "why has reed stopped", and France on their permission). Checked
     and fixed the same day (CHANGELOG 2026-12-12): Himalayas by its cursor, Teamtailor read whole, the check's
     sitemap reading, France Travail built, why a board stopped shown in Admin → Sources. **The owner's calls:**
-    - **Keys on the server** (`certificates/server.env`): `NAV_API_TOKEN` (asked by email, item 56),
-      `FINDWORK_API_KEY`, `APPRENTICESHIPS_API_KEY`, and `ADZUNA_APP_ID` with its key (US-mainly, the owner thinks it
-      can stay off). Each board without its key now says so in Admin under its name.
-    - **Reed**: after the next deploy Admin says under "reed" why its reads stop. If it names `REED_API_KEY`, the key
-      goes in `server.env`. If it is Cloudflare's wall (its `/jobs` list answered a 503 with a captcha here on
-      2026-12-10), it stays walled, never got around: Reed's keyed API within its limit, or asking Reed.
+    - **Keys on the server**, each a line in `certificates/server.env`, read by the next run with nothing restarted
+      (owner, 2026-12-12 afternoon: "we just need the credentials to make sure these are running"). Each board
+      without its key says so in Admin under its name. `WEB3CAREER_TOKEN`: an email and this site's address at
+      web3.career/web3-jobs-api. `APPRENTICESHIPS_API_KEY`: a name, an email and a password at
+      api-management.manage-apprenticeships.service.gov.uk/third-party-accounts/register, then the Display Advert
+      API's key. `NAV_API_TOKEN`: by email to nav.team.arbeidsplassen@nav.no with the terms
+      (arbeidsplassen.nav.no/vilkar-api) accepted, the company's name, a contact email, a phone and a person.
+      `FINDWORK_API_KEY`: an account at findwork.dev (developers' jobs, mostly remote). `ADZUNA_APP_ID` and
+      `ADZUNA_APP_KEY`: developer.adzuna.com; not US only, it has Austria, Belgium, France, Germany, Italy, the
+      Netherlands, Poland, Spain, Switzerland and the UK, but its free allowance (about 250 asks a day) is two
+      countries' newest 50 a run. France Travail needs none: it is read from the open search its own site calls.
+    - **Reed**: the key worked until 2026-12-01 20:29 UTC, and nothing came after its reader moved to its website's
+      list (CHANGELOG 2026-12-12, afternoon). Why is in the server's log: `grep -h "source reed" logs/harvester.log*
+      | tail -3` in the platform's folder there (no line at all: the harvester never reads Reed, so the key does not
+      reach it), and in Admin under "reed" once `9e8b56c` is deployed. If it is a wall (a 403 or 503, Cloudflare's
+      captcha), it stays walled, never got around: its keyed API gives its newest jobs only scattered (30 of the
+      website's 100 newest in its first 1,000), so the way left is its sitemaps (rebuilt twice a day, hours behind)
+      with each job read from the keyed API, or asking Reed.
+    - **eFinancialCareers**: its terms forbid any robot it has not approved, and it has no API or key to register
+      for. With its approval in writing, its sitemaps give the UK's, Germany's and France's 350 to 750 jobs a day
+      each, read ten seconds apart as its robots.txt asks.
+    - **More of Europe's jobs** (owner, 2026-12-12 afternoon: "other sources in europe that can get us more jobs per
+      country because they have popular sites and a lot of jobs we miss"). Surveyed that day, nothing built:
+      - *With a credential:* **VDAB** (Flanders' public employment service): an API of every vacancy and what
+        changed between two moments, 2,000 asks a minute, on a partner agreement: an account at
+        developer.vdab.be, then the agreement asked of api.coe@vdab.be (whether it needs a Belgian company number
+        or a fee is unknown); 26,000 to 52,000 vacancy changes a week. **ITJobs.pt** (Portugal, IT only): a free key
+        sent to an email at itjobs.pt/api.
+      - *Large private boards whose sitemaps are open to crawlers*, each job's page with its whole text:
+        karriere.at (Austria's largest, 12,577 jobs, 700 to 1,000 changed a day, robots allows all), Jobbird (the
+        Netherlands, ~101,000), eJobs.ro (Romania's largest, ~20,000), Helplavoro (Italy, ~19,700), and smaller
+        ones in Croatia, Slovenia, Estonia and Romania. **Their owners' database right applies** whatever robots.txt
+        allows: the EU Court held in CV-Online Latvia v Melons (C-762/19, 2021) that a job search engine taking a
+        board's listings can be stopped where it harms the board's investment. Advised: ask each for a feed or
+        its consent before building, as with eFinancialCareers.
+      - *Walled or closed:* Jobat, Nationale Vacaturebank, jobs.bg, kariera.gr, profesia.sk, cvbankas.lt,
+        duunitori.fi, apec.fr (bot walls); UWV, Jobnet, AMS, Töötukassa (no reading API). Finland's KEHA needs a
+        VAT number.
     - **A job listed again after its first row aged out** (21 days, `corpus_retention_days`). Profession re-dates an
       ad every six days and lists it again at 21 (167 came back as new on 12-11, their first rows gone); Greenhouse
       boards such as Accel Schools list the same role at the same school again every one to three weeks, held as the

@@ -52,6 +52,9 @@ services:
       # England's apprenticeships' key, made with a name, an email and a password (developer portal of Find an
       # apprenticeship). Unset, they are not read.
       APPRENTICESHIPS_API_KEY: ${APPRENTICESHIPS_API_KEY:-}
+      # web3.career's token, made with an email and this site's address (web3.career/web3-jobs-api). Unset, it
+      # is not read.
+      WEB3CAREER_TOKEN: ${WEB3CAREER_TOKEN:-}
       # LinkedIn is searched for members' countries only (`libs.membership`), and the admins are members.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       # Inside the container; bind-mounted to ./logs on the host below. Without the mount a

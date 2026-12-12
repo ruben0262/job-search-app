@@ -27,6 +27,8 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     "justjoinit": 12,
     "workingnomads": 24,
     "jobicy": 24,
+    # Its 100 newest, which hold days of its jobs: a day.
+    "web3career": 24,
     # Newest first by when a posting went up or was renewed: everything renewed in the last hour is on its
     # first four pages, and a run walks until a page has nothing inside the window (measured 2026-11-04).
     "nofluffjobs": 2,
@@ -86,7 +88,7 @@ HARVEST_SOURCES: tuple[str, ...] = (
     "feinaactiva", "uradprace", "arbeitsagentur", "hzz", "netempregos",
     "nhsjobs", "apprenticeships", "francetravail",
     # Key-gated, enabled only with a credential.
-    "findwork", "adzuna",
+    "findwork", "adzuna", "web3career",
     # The per-user tier, on the user's own proxy.
     "linkedin",
 )

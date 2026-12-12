@@ -14,6 +14,33 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12, afternoon — web3.career read on its token; why Reed stopped narrowed to its website's list; eFinancialCareers waits for its approval
+
+The owner: "we have the reeed api key, and its still not working ... we just need the credentials to make sure these
+are running", with web3.career and eFinancialCareers asked for, and more European boards with many jobs.
+
+- **Reed: its key is not the fault.** Production's last 200 Reed jobs (1 December, to 20:29 UTC) all carry the whole
+  text and the outside link that only its keyed API gives, so the server had a working key. Nothing came after the
+  reader moved from Reed's API to its website's own list that evening (`1eb6358`). From the laptop, on the server's
+  network and address, the website's list and the API both answer (12:14 and 12:45 UTC: the real reader, 2 pages,
+  50 jobs in a second), and the server's image has the same HTTP library. Its reason is in the server's log
+  (`source reed stopped ...` in `logs/harvester.log`) and in Admin once `9e8b56c` is deployed; the database holds
+  none. Reed's API is no way to its newest jobs: of its website's 100 newest, its search's first 1,000 held 30, from
+  the 1st to the 986th.
+- **web3.career** (`gather_web3career`), crypto and blockchain companies' jobs, on a token (`WEB3CAREER_TOKEN`) made
+  with an email and this site's address at web3.career/web3-jobs-api: its newest 100 a run (`WEB3CAREER_MOST`, the
+  most it sends, with no page after), each whole, each linked at its `apply_url` as its terms require (the jobs
+  page's links are `noreferrer`, never `nofollow`), and said when all 100 are newer than the last full read. Built
+  from its documentation, which says the moment a job went up "may vary" in form: a count of seconds, ISO and
+  mail-style dates are read. Not read until its token is in `server.env`; its first run is to be read.
+- **eFinancialCareers**: its sitemaps list 350 to 750 jobs a day each for the UK, Germany and France, and 15 to 160
+  for the Netherlands, Ireland, Luxembourg and Belgium, each job's page with its whole JobPosting, and its robots.txt
+  lets them be read ten seconds apart. Its terms forbid any robot "not approved by eFinancialCareers", and it has no
+  API or key to register for. Not built: its written approval is the owner's to ask for (ROADMAP 71).
+
+Tests: web3.career read from the list inside its answer, each job at its apply address and its date in each form
+(new code, so it fails on the commit before for want of its reader).
+
 ## 2026-12-12 — The page's name folds into the bar, and on a phone the list starts under its title and search
 
 The owner, of the four bar ideas and two layouts drawn on the real site that morning: "build A and E, things you

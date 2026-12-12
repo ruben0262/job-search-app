@@ -39,6 +39,7 @@ REGISTRY: dict[str, Source] = {
         Source("workingnomads", http_apis.gather_workingnomads),
         Source("jobicy", http_apis.gather_jobicy),
         Source("findwork", http_apis.gather_findwork),
+        Source("web3career", http_apis.gather_web3career),
         Source("adzuna", http_apis.gather_adzuna),
         Source("arbeitnow", http_apis.gather_arbeitnow),
         Source("remoteok", http_apis.gather_remoteok),
