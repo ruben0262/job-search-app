@@ -1,7 +1,7 @@
 /* The map (`pages/MapPage.tsx`, `IntelMap.tsx`, owner 2026-12-05): an intel board, dark whatever the theme,
  * the purple for every line, label and light on it, and a faint grid of dots behind. The board is the whole
- * page. On a phone the search and the list are a drawer over it, dragged up and down by its grip (`drag.ts`,
- * owner 2026-12-08); from a tablet up, they are panels floating over it. */
+ * page. On a phone the search and the list are a drawer over it, dragged up and down by its grip or
+ * anywhere on it (`drag.ts`, owner 2026-12-08 and 2026-12-12); from a tablet up, they are panels floating over it. */
 
 /* The board's own colours: the purple light enough to read on it, and the near-white of what just arrived. */
 .map-page,

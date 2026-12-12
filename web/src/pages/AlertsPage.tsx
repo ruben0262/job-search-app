@@ -9,10 +9,11 @@ import { useEffect, useId, useState } from "react";
 
 import { AlertsForMembers, PhoneSetup, TelegramSetup, usePhone, type Phone } from "../alerts";
 import { api, type Schema } from "../api";
-import { CompaniesSection, MoreFilters, type Offers, ScoreSection, SitesSection, WhereSection, WIDE, folded,
+import { CompaniesSection, MoreFilters, type Offers, PLUS, ScoreSection, SitesSection, WhereSection, WIDE, folded,
          narrowing } from "../finder";
 import { t } from "../i18n";
 import { peek, useKept } from "../kept";
+import { PLACES as MENU } from "../places";
 import { ago } from "../time";
 import { toast } from "../toast";
 import { go } from "../route";
@@ -44,6 +45,9 @@ function blank(page: Page): Draft {
   };
 }
 
+/** An alert's picture, the menu's for Alerts, at the head of each card. */
+const ALERT = MENU.find(([key]) => key === "alerts")?.[2];
+
 /** Where an alert can send, said as a person would: on the form, a hint under it, and on the card. */
 const CHANNELS = (["bell", "push", "telegram", "email"] as const satisfies Channel[])
   .map((way) => [way, ...t.alerts.channels[way]] as const);
@@ -72,8 +76,8 @@ export function AlertsPage({ onChanged, query, jobFilters }: {
       <Tips tips={t.alerts.tips} />
       {!page.can ? <AlertsForMembers /> : (
         <>
-          <button type="button" className="main" disabled={full} onClick={() => setEditing("new")}>
-            {t.alerts.newAlert}
+          <button type="button" className="main new-alert" disabled={full} onClick={() => setEditing("new")}>
+            {PLUS}{t.alerts.newAlert}
           </button>
           {full ? <p className="small muted">{t.alerts.full(page.most ?? 0)}</p> : null}
           <ul className="alert-list">
@@ -103,9 +107,10 @@ export function AlertsPage({ onChanged, query, jobFilters }: {
   );
 }
 
-/** One alert: what it follows, where it sends, what it found lately, and its switch: the only on and off. A place
- * it sends to that is not set up is said on it with the button that sets it up, since nothing would arrive there
- * and nothing else would say. Deleting it is inside Change, away from the buttons tapped every day. */
+/** One alert: its name over what it follows, how many it found lately and where it sends, and its switch: the only
+ * on and off. A place it sends to that is not set up is said on it with the button that sets it up, since nothing
+ * would arrive there and nothing else would say. Deleting it is inside Change, away from the buttons tapped every
+ * day. Its picture and its count in the purple while it is on (owner, 2026-12-12: "looks a bit dry"). */
 function AlertCard({ alert, page, phone, onEdit, onChanged }: {
   alert: Alert; page: Page; phone: Phone; onEdit: () => void; onChanged: () => void;
 }) {
@@ -135,7 +140,11 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
   return (
     <li className={`card alert-card${on ? "" : " off"}`}>
       <div className="alert-head">
-        <strong className="alert-name">{alert.name}</strong>
+        <svg className="alert-mark" viewBox="0 0 24 24" aria-hidden="true">{ALERT}</svg>
+        <span className="alert-what">
+          <strong className="alert-name">{alert.name}</strong>
+          <span className="alert-follows">{follows(alert)}</span>
+        </span>
         {/* When the alerts last looked is under a pointer held on the switch: a "Live" mark could not say they had
             stopped, and was left out (owner, 2026-12-05). */}
         <label className="switch" title={on && page.checked_at ? t.alerts.checked(ago(page.checked_at)) : undefined}>
@@ -144,10 +153,11 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
           {on ? t.alerts.on : t.alerts.off}
         </label>
       </div>
-      <p className="small">{follows(alert)}</p>
-      <p className="small muted">
-        {alert.found ? t.alerts.found(alert.found, page.found_days) : t.alerts.nothingYet}
-        {sends.length ? t.alerts.sendsTo(sends.join(", ")) : t.alerts.sendsNowhere}
+      <p className="alert-found">
+        <span className={alert.found ? "alert-count found" : "alert-count"}>
+          {alert.found ? t.alerts.found(alert.found, page.found_days) : t.alerts.nothingYet}
+        </span>
+        <span className="alert-sends">{sends.length ? t.alerts.sendsTo(sends.join(", ")) : t.alerts.sendsNowhere}</span>
       </p>
       {telegram ? (
         <div className="unset">

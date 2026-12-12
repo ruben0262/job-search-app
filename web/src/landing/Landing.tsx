@@ -8,6 +8,7 @@
 import { Fragment, Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode }
   from "react";
 
+import { ProviderMark } from "../aiaccounts";
 import { api, type Schema } from "../api";
 import { LanguagePicker } from "../i18n/offer";
 import { t } from "../i18n";
@@ -562,13 +563,20 @@ function AtsArt() {
 /** The same job search three ways (`#why`): each thing a search needs, what Mahoraga does of it, ticked and lit,
  * and what is left to somebody asking an AI or checking job sites, crossed, as a pricing card marks what it gives
  * and lacks. Across under the three names on a laptop; on a phone ours over the other two, each under its own
- * name. Every answer carries its name, so it reads whole to whatever does not see the columns. */
+ * name. Every answer carries its name, so it reads whole to whatever does not see the columns. Each name its mark:
+ * ours the wheel, the AI's ChatGPT's and Claude's own (owner, 2026-12-12). */
 function Versus() {
   const names = ["Mahoraga", ...t.landing.rivals];
+  const marks = [
+    <Mark key="ours" />,
+    <span key="ai" className="versus-ai" aria-hidden="true">
+      <ProviderMark provider="openai" /><ProviderMark provider="anthropic" />
+    </span>,
+  ];
   return (
     <div className="versus">
       <div className="versus-names" aria-hidden="true">
-        {names.map((name, i) => <b key={name} className={i ? undefined : "ours"}>{i ? null : <Mark />}{name}</b>)}
+        {names.map((name, i) => <b key={name} className={i ? undefined : "ours"}>{marks[i]}{name}</b>)}
       </div>
       {t.landing.tasks.map(([task, ...answers], row) => (
         <div key={task} className="versus-row" data-reveal style={after(row * 0.06)}>
@@ -576,7 +584,7 @@ function Versus() {
           {answers.map((answer, i) => (
             <p key={names[i]} className={i ? undefined : "ours"}>
               {i ? CROSS : TICK}
-              <span><b>{names[i]}</b> {answer}</span>
+              <span><b>{i ? marks[i] : null}{names[i]}</b> {answer}</span>
             </p>
           ))}
         </div>

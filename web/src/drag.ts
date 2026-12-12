@@ -63,10 +63,14 @@ function put(panel: HTMLElement, held: Held, shown: number, glide: boolean, also
   also?.(held.height - shown);
 }
 
+/** A box typed in, which is never dragged: a finger there moves the caret or picks words. */
+function typed(target: Element): boolean {
+  return !!target.closest("input, textarea, select, [contenteditable]");
+}
+
 /** Whether anything from `target` up to `content` is scrolled down from its top: a finger drawn down there scrolls
- * it back, and does not drag. A box typed in is never dragged: a finger there moves the caret or picks words. */
+ * it back, and does not drag. */
 function scrolled(target: Element, content: Element): boolean {
-  if (target.closest("input, textarea, select, [contenteditable]")) return true;
   for (let at: Element | null = target; at && at !== content.parentElement; at = at.parentElement) {
     if (at.scrollTop > 0) return true;
   }
@@ -82,12 +86,15 @@ function scrolled(target: Element, content: Element): boolean {
  *
  * `content`, what scrolls under the grip, drags too, as a phone's own sheets do (owner, 2026-12-11: "if you're on
  * top of the page and you drag down ... make it disappear"): by a finger, drawn down more than across, from where
- * nothing is scrolled. Drawn up, or across, it scrolls as it did; a mouse there picks text. */
+ * nothing is scrolled; and drawn up, while `up()` says the panel goes higher (the map's list, owner 2026-12-12:
+ * "drag the bottom modal down from anywhere ... just like other pages"). Any other way, it scrolls as it did; a
+ * mouse there picks text. */
 function useGrip(grip: RefObject<HTMLElement | null>, hand: {
   on: () => boolean;
   start: () => void;
   move: (dy: number) => void;
   end: (dy: number, speed: number) => void;
+  up?: () => boolean;
 }, content?: RefObject<HTMLElement | null>): void {
   const latest = useRef(hand);
   useEffect(() => {
@@ -99,8 +106,10 @@ function useGrip(grip: RefObject<HTMLElement | null>, hand: {
     if (!element) return;
     let from: number | null = null;
     let across = 0;
-    // Pressed on `body`, not the grip: it drags only down, and only once it is plainly down.
+    // Pressed on `body`, not the grip: it drags only the ways it may (`down`, `up`), and only once it plainly goes
+    // one of them.
     let inside: HTMLElement | null = null;
+    let [downward, upward] = [true, true];
     let dragging = false;
     let dragged = false;
     let id = 0;
@@ -108,7 +117,12 @@ function useGrip(grip: RefObject<HTMLElement | null>, hand: {
     const down = (event: PointerEvent) => {
       if (!event.isPrimary || event.button !== 0 || !latest.current.on()) return;
       inside = event.currentTarget === body ? body : null;
-      if (inside && (event.pointerType !== "touch" || scrolled(event.target as Element, inside))) return;
+      const target = event.target as Element;
+      // The grip inside what it drags (the map's list) is the grip's: pressed there, it is not pressed again here.
+      if (inside && (event.pointerType !== "touch" || typed(target) || element.contains(target))) return;
+      downward = !inside || !scrolled(target, inside);
+      upward = !inside || !!latest.current.up?.();
+      if (!downward && !upward) return;
       [from, across, dragging, id, track] = [event.clientY, event.clientX, false, event.pointerId,
         [[event.timeStamp, event.clientY]]];
     };
@@ -118,8 +132,8 @@ function useGrip(grip: RefObject<HTMLElement | null>, hand: {
       if (!dragging) {
         const dx = inside ? Math.abs(event.clientX - across) : 0;
         if (Math.max(Math.abs(dy), dx) < SLOP) return;
-        // Up or across what scrolls: its own scroll, and nothing of this.
-        if (inside && dy < dx) {
+        // Across what scrolls, or a way it may not go: its own scroll, and nothing of this.
+        if (inside && (Math.abs(dy) <= dx || !(dy > 0 ? downward : upward))) {
           from = null;
           return;
         }
@@ -155,12 +169,15 @@ function useGrip(grip: RefObject<HTMLElement | null>, hand: {
     const still = (event: TouchEvent) => {
       if (event.cancelable) event.preventDefault();
     };
-    // On what scrolls, only a finger dragging it, or on its way down to: the browser's scroll waits on this answer,
-    // so the first move decides, before the browser has taken the finger for a scroll of its own.
+    // On what scrolls, only a finger dragging it, or on its way to: the browser's scroll waits on this answer, so
+    // the first move decides, before the browser has taken the finger for a scroll of its own.
     const held = (event: TouchEvent) => {
       const touch = event.touches[0];
       if (from === null || !touch || !event.cancelable) return;
-      if (dragging || touch.clientY - from > Math.abs(touch.clientX - across)) event.preventDefault();
+      const dy = touch.clientY - from;
+      if (dragging || (Math.abs(dy) > Math.abs(touch.clientX - across) && (dy > 0 ? downward : upward))) {
+        event.preventDefault();
+      }
     };
     element.addEventListener("pointerdown", down);
     element.addEventListener("touchmove", still, { passive: false });
@@ -240,7 +257,7 @@ export function useSheetDrag(sheet: RefObject<HTMLElement | null>, head: RefObje
 
 /** The map's list on a phone, over the whole-screen map (owner, 2026-12-08: "drag up to see the jobs and search
  * and filter and drag down to see the whole screen again"): down, it shows `peek()` of itself, its search and
- * where the map is; halfway; or all of it. It opens down. A tap on its grip takes it halfway and back down; the
+ * where the map is; halfway; or all of it, dragged by its grip or anywhere on it. It opens down. A tap on its grip takes it halfway and back down; the
  * search taken, it goes all the way up, over the keyboard. How much shows when down is `--peek` on its parent,
  * what the map is fitted above. Whether it is up, for its grip to say. */
 export function useDrawer(drawer: RefObject<HTMLElement | null>, grip: RefObject<HTMLElement | null>,
@@ -292,7 +309,9 @@ export function useDrawer(drawer: RefObject<HTMLElement | null>, grip: RefObject
     },
     move: (dy) => place(follow(held.current, dy), "held"),
     end: (dy, speed) => place(landing(held.current, follow(held.current, dy), speed), "glide"),
-  });
+    // From anywhere on it, as a sheet: up until all of it shows, then its list scrolls.
+    up: () => held.current.shown < held.current.height,
+  }, drawer);
   const toggle = () => {
     const [low, half] = held.current.stops;
     place(held.current.shown > low! ? low! : half!, "glide");

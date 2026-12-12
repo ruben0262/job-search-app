@@ -60,7 +60,7 @@ const ORDERS = (["best", "newest", "arrived"] as const).map((order) => [order, .
  * Applied has them too. */
 export const MORE_PICTURES = {
   filters: SLIDERS,
-  make: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13" /></svg>,
+  make: PLUS,
   undo: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4.5 9.5 9 5M4.5 9.5H15a4.5 4.5 0 010 9h-3" /></svg>,
   page: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20a.5.5 0 01-.5.5H7a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5zM14 3.5v4h4M9.5 12.5h5M9.5 16h5" /></svg>,
   again: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 11-2.2-5.3M19.5 4.5v4.2h-4.2" /></svg>,
@@ -392,14 +392,15 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
                              onClick={() => go("/add")}>{PLUS}</button>}>
         {/* "Posted" and the time picked side by side, each as wide as its words ("Megjelenés" is twice "Posted"),
             the browser's own list over the whole of it; every time is laid in the same place and only the one picked
-            is seen, so the box is as wide as the longest and does not move as another is picked. */}
+            is seen, so the box is as wide as the longest and does not move as another is picked. The time first:
+            where both do not fit, "Posted" is the one that goes (`styles.css`). */}
         <label className="finder-posted">
-          <span className="finder-posted-name">{t.jobs.postedLabel}</span>
           <span className="finder-posted-value" aria-hidden="true">
             {times.map(([label, hours]) => (
               <span key={label} className={(hours ?? null) === within ? undefined : "unseen"}>{label}</span>
             ))}
           </span>
+          <span className="finder-posted-name">{t.jobs.postedLabel}</span>
           <select aria-label={t.jobs.postedLabel} value={within ?? ""}
                   onChange={(event) => set({ since_hours: event.target.value ? Number(event.target.value) : null })}>
             {times.map(([label, hours]) => <option key={label} value={hours ?? ""}>{label}</option>)}

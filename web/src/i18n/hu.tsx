@@ -310,8 +310,7 @@ export const hu: Messages = {
     heading: (total: string, _one: boolean, filtered: boolean) =>
       (filtered ? `${total} állás felel meg a keresésnek` : `${total} állás illik a kulcsszavaidhoz`),
     addJob: "+ Állás hozzáadása",
-    lede: "Itt minden állásban benne van legalább egy kulcsszavad a Keresésemből. Jelentkezz az állás saját oldalán, "
-      + "mentsd el későbbre vagy hagyd ki és elrejtjük.",
+    lede: "Állások a kulcsszavaiddal. Jelentkezz, mentsd el későbbre vagy hagyd ki.",
     search: "Keresés az állásaid között",
     postedLabel: "Megjelenés",
     failed: "Az állásaid nem töltődtek be. Frissítsd az oldalt és próbáld újra.",
@@ -549,7 +548,7 @@ export const hu: Messages = {
     count: (n: number) => `${n} mentett állás`,
     match: (n: number) => `${n} mentett állás felel meg a keresésnek`,
     none: "Még nincs mentett állásod",
-    lede: "Kattints egy állásnál a „Mentés későbbre” gombra és itt marad, amíg el nem távolítod.",
+    lede: "Kattints egy állásnál a „Mentés későbbre” gombra és itt marad.",
     search: "Keresés a mentett állások között",
     noneMatch: "Egyik mentett állásod sem felel meg.",
     failed: "A mentett állásaid nem töltődtek be. Frissítsd az oldalt és próbáld újra.",
@@ -566,8 +565,7 @@ export const hu: Messages = {
     someOf: (shown: number, total: number) => `${total} jelentkezésedből ${shown}`,
     appliedTo: (n: number) => `${n} állásra jelentkeztél`,
     failed: "A jelentkezéseid nem töltődtek be. Frissítsd az oldalt és próbáld újra.",
-    lede: "Minden állás, amit a „Jelentkeztem” gombbal jelöltél. Ha válaszolnak, kattints a következő lépésre, így "
-      + "látod, hol tart minden jelentkezésed.",
+    lede: "A „Jelentkeztem” gombbal jelölt állások. Ha válaszolnak, kattints a következő lépésre.",
     emptyLede: "Ha jelentkeztél egy állásra, kattints rajta a „Jelentkeztem” gombra és itt megőrizzük.",
     seeJobs: "Állásaid megtekintése",
     search: "Keresés a jelentkezések között",
@@ -601,7 +599,7 @@ export const hu: Messages = {
     title: "Dokumentumaim",
     lede: "Az önéletrajzod, az adatok, amikből írunk, és minden önéletrajz és motivációs levél, amit az állásaidhoz "
       + "készítettünk.",
-    madeForYou: "Az állásaidhoz készült önéletrajzok és motivációs levelek",
+    madeForYou: "Önéletrajzok és motivációs levelek",
     yourDetails: "Amiből megírjuk őket",
     detailsLede: "A saját önéletrajzod, a neved, a linkjeid és amit még magadról írsz. Minden önéletrajzot és "
       + "motivációs levelet ezekből írunk, ezért tartsd őket naprakészen.",
@@ -1048,8 +1046,7 @@ export const hu: Messages = {
     failed: "Az állásfigyelőid nem töltődtek be. Frissítsd az oldalt.",
     loading: "Állásfigyelőid betöltése…",
     title: "Állásfigyelők",
-    lede: "Az állásfigyelő új állásokat keres és azonnal szól, ha megjelenik egy: itt a csengő alatt, a telefonodon, "
-      + "Telegramon vagy egy reggeli e-mailben. Készíts egyet a keresésedre, egy cégre vagy egy városra.",
+    lede: "Az állásfigyelő azonnal szól, ha megjelenik egy neked való állás.",
     tips: [
       "Az Állások oldalad így is megtelik. Az állásfigyelő csak hamarabb szól.",
       "Az új állásfigyelő a Keresésem kulcsszavaival és országaival indul. Ha benne átírod őket, a Keresésem nem "
@@ -1064,8 +1061,8 @@ export const hu: Messages = {
     off: "Ki",
     found: (n: number, days: number) => `${n} találat az elmúlt ${days} napban`,
     nothingYet: "Még nincs találat",
-    sendsTo: (list: string) => ` · Küldés: ${list}`,
-    sendsNowhere: " · Sehová sem küld",
+    sendsTo: (list: string) => `Küldés: ${list}`,
+    sendsNowhere: "Sehová sem küld",
     telegramBroken: "A Telegram már nem fogadja az üzeneteket.",
     telegramNotConnected: "A Telegram még nincs összekapcsolva.",
     fixTelegram: "Telegram javítása",
@@ -1136,10 +1133,8 @@ export const hu: Messages = {
   },
 
   search: {
-    title: "Az állások, amiket keresel",
-    lede: "Ez az oldal dönti el, milyen állásokat látsz: a kulcsszavak, amikre keresünk, az országok, a nyelvek, "
-      + "hogyan dolgoznál és az állás típusa. Az Állások oldalon csak az ezekhez illő állásokat látod. Minden "
-      + "változás magától mentődik.",
+    title: "Keresésem",
+    lede: "Itt döntöd el, milyen állásokat látsz. Minden változás magától mentődik.",
     moreWords: (n: number) => `adj meg még ${n} keresett kulcsszót`,
     pickCountry: "válassz országot",
     pickLanguage: "válassz nyelvet",

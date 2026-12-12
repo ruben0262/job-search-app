@@ -2669,11 +2669,11 @@
   height: 22px;
 }
 
-.landing .versus-row circle {
+.landing .versus-row p > svg circle {
   fill: rgba(var(--ink-rgb), 0.07);
 }
 
-.landing .versus-row path {
+.landing .versus-row p > svg path {
   fill: none;
   stroke: var(--dim);
   stroke-width: 2;
@@ -2681,12 +2681,46 @@
   stroke-linejoin: round;
 }
 
-.landing .versus-row .ours circle {
+.landing .versus-row .ours > svg circle {
   fill: var(--accent);
 }
 
-.landing .versus-row .ours path {
+.landing .versus-row .ours > svg path {
   stroke: var(--accent-ink);
+}
+
+/* ChatGPT's and Claude's marks with the AI's name: over its column on a laptop, and on a phone on a line over the
+   name each of its answers carries, where beside it they took the name to two lines. "Job sites" is set as low, so
+   the two answers start level. */
+.landing .versus-ai {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.landing .versus-ai svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 859px) {
+  .landing .versus-row p:not(.ours) b {
+    display: grid;
+    align-content: end;
+    min-height: calc(1lh + 20px);
+  }
+}
+
+.landing .versus-names .versus-ai {
+  display: inline-flex;
+  gap: 6px;
+  margin: 0 10px 0 0;
+  vertical-align: -4px;
+}
+
+.landing .versus-names .versus-ai svg {
+  width: 22px;
+  height: 22px;
 }
 
 /* With room for it, a table: the names once over their columns, ours lit from its name to its last answer. */

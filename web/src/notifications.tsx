@@ -158,7 +158,7 @@ export function NotificationBell({ about, areas }: {
             ) : null}
             {feed.notifications.length === 0 ? (
               asking ? null : (
-                <p className="muted small" style={{ padding: "1rem 1.2rem" }}>
+                <p className="muted small" style={{ padding: "1rem 1.2rem 1rem 1.5rem" }}>
                   {t.bell.empty}
                 </p>
               )

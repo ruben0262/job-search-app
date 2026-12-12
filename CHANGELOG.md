@@ -14,6 +14,45 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12, afternoon — The owner's list: the time filter clear of its arrow, the map's list dragged from anywhere, one-line intros, and quieter notifications
+
+The owner, after A and E: the time filter "reaches into the dropdown arrow", the match score chips cannot be seen in
+light, the map's drawer does not drag from anywhere "just like other pages", the intros should be one line, a little
+longer, Discord its own logo and ChatGPT's and Claude's on the landing page's comparison, Applied's next step and its
+end should pulse "like 3 times", "CVs and cover letters", New alert a + and Alerts less dry, notifications without
+their thick bar, My search and My documents' titles too close to what follows on a phone, and My search titled so.
+
+- **Posted** (`.finder-posted`): its words ran under the arrow at widths set for one language and one font
+  ("Megjelenés" 8px past it at 412px, English with 15 to 23px to spare in Roboto, less in a wider font). Now the time
+  comes first in the page and "Posted" after it, drawn the other way round in a row that wraps at a fixed height:
+  where both do not fit, "Posted" wraps out of sight, in any language, font or text size. The 400px rule that hid it
+  is deleted. Measured at 360 to 1280px in English and Hungarian: never under the arrow; Hungarian at 412px has 72px
+  to spare. Every other filter is a real select, which cuts its own words short of its arrow.
+- **Match score in light**: each chip on a wash of its own colour, its number darker (L 0.45, was 0.5 as an outline).
+- **The map's list** drags from anywhere on it (`drag.ts`): down from where nothing is scrolled, as a sheet does, and
+  up until all of it shows (`up()`, the drawer's alone); a drag across a button does not press it. The phone test now
+  drags it up by where it says the map is and down by its list: on the last commit it fails ("expected to be in
+  viewport", ratio 0).
+- **Intros**: Jobs, Saved, Applied, Alerts and My search said in one short line, in English and Hungarian
+  (hu_lint 0 errors, 0 warnings); `.lede` 44rem wide (was 40), balanced where it wraps. On a laptop every one is one
+  line (Alerts and My search were three). On a phone each title keeps 16px under it where its intro is left out (was
+  7px). My search is titled "My search" ("Keresésem"), its name in the menu; My documents' first card "CVs and cover
+  letters".
+- **Discord** by its own mark in the menu, in the menu's one colour. **The landing's comparison**: ChatGPT's and
+  Claude's marks with "ChatGPT or Claude", shared from `aiaccounts.tsx` (`ProviderMark`) rather than copied; on a phone
+  on a line over the name, where beside it they took it to two lines and set its answers lower than the job sites'.
+- **Applied**: the next step and the end pulse three times as the page opens, a ring in each one's colour growing
+  out of it, then stay still. The ring that breathed round the next step for as long as the page was open is gone:
+  it never stopped and was painted every frame.
+- **Alerts**: New alert has the job lists' plus; each card its picture, its name over what it follows, what it found
+  in a pill and where it sends beside it; a place not set up in a wash of the purple, not a bar down its left.
+- **Notifications**: no bar down the left of each; unread is a dot before its title (red where something went wrong)
+  in a gutter of its own, and its title in ink.
+
+Checked on these files alone, on a clean copy of the last commit: import boundaries 2 kept, ruff clean, schema, the
+API's contract, the build; 13 of 96 test files reached, 372 passed, 0 skipped. Two tests named the old headings
+("The jobs you want", "CVs and cover letters made for your jobs") and now name the new.
+
 ## 2026-12-12, afternoon — web3.career read on its token; why Reed stopped narrowed to its website's list; eFinancialCareers waits for its approval
 
 The owner: "we have the reeed api key, and its still not working ... we just need the credentials to make sure these

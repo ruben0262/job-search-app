@@ -514,7 +514,7 @@ def _a_phones_bar(page) -> None:
     expect(more.locator(".more-row .place-name")).to_have_text(
         ["My search", "Alerts", "Settings", "Help and support", "Discord", "Sign out"])
     more.get_by_role("link", name="My search").click()
-    expect(page.get_by_role("heading", name="The jobs you want", level=1)).to_be_visible()
+    expect(page.get_by_role("heading", name="My search", level=1)).to_be_visible()
     expect(more).to_have_count(0)
     expect(page.get_by_role("button", name="More", exact=True)).to_have_class(re.compile(r"\bon\b"))
 
@@ -523,7 +523,7 @@ def _a_phones_bar(page) -> None:
     more.get_by_role("button", name="Sign out").click()
     asked.get_by_role("button", name="Stay signed in").click()
     expect(asked).to_have_count(0)
-    expect(page.get_by_role("heading", name="The jobs you want", level=1)).to_be_visible()
+    expect(page.get_by_role("heading", name="My search", level=1)).to_be_visible()
     page.get_by_role("button", name="More", exact=True).click()
     more.get_by_role("button", name="Sign out").click()
     asked.get_by_role("button", name="Sign out").click()
@@ -1607,8 +1607,9 @@ def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, cap
     (an iPad's, a narrow window's), whose pointer leaves the grip at its first move: the sheet never moved and
     the click above it shut it (2026-12-08). Drawn down by what is in it, a sheet scrolled down scrolls back,
     and one at its top shuts (owner, 2026-12-11: "if you're on top of the page and you drag down"). The map's
-    jobs are off the screen until their drawer is dragged up, open from there, and go again dragged down; the
-    search taken brings them up."""
+    jobs are off the screen until their drawer is dragged up, open from there, and go again dragged down, by
+    anywhere on it as a sheet is (owner, 2026-12-12: "drag the bottom modal down from anywhere"); the search
+    taken brings them up."""
     base, email, _ = site
     height = 844
     with sync_api.sync_playwright() as playwright:
@@ -1646,16 +1647,17 @@ def test_on_a_phone_a_sheet_and_the_maps_jobs_are_dragged_by_their_top(site, cap
         page.locator(".menu").get_by_role("link", name="Map").click()
         jobs = page.get_by_role("region", name="The world").locator(".map-job")
         expect(jobs).to_have_count(len(TITLES))
-        grip = page.get_by_role("button", name="Show the jobs")
         expect(jobs.first).not_to_be_in_viewport()
-        _drag(page, grip, 0)
+        # Up by where it says the map is, a row of buttons, not by its grip: a drag there taps none of them.
+        _drag(page, page.get_by_role("navigation", name="Where on the map"), 0)
         expect(jobs.first).to_be_in_viewport()
         title = jobs.first.locator("strong").inner_text()
         jobs.first.tap()
         expect(page.get_by_role("dialog", name=title)).to_be_visible()
         page.go_back()
         expect(page.get_by_role("dialog")).to_have_count(0)
-        _drag(page, page.get_by_role("button", name="Show the map"), height)
+        # Down by its list, at its top.
+        _drag(page, page.get_by_role("region", name="The world"), height)
         expect(jobs.first).not_to_be_in_viewport()
         page.get_by_label("Job title or town").tap()
         expect(jobs.first).to_be_in_viewport()
@@ -2157,7 +2159,7 @@ def _documents_in_order(page) -> None:
     firsts = page.locator("main section.card").evaluate_all("""cards => cards.map((card) =>
         (card.querySelector(':scope > h2') ?? card.querySelector('label')).innerText.split('\\n')[0])""")
     firsts = [first.strip() for first in firsts]
-    assert firsts == ["CVs and cover letters made for your jobs", "What we write them from",
+    assert firsts == ["CVs and cover letters", "What we write them from",
                       "How your CVs and cover letters look"]
 
 

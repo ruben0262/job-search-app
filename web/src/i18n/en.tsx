@@ -134,8 +134,7 @@ export const en = {
     heading: (total: string, one: boolean, filtered: boolean) =>
       `${total} ${one ? "job matches" : "jobs match"} your ${filtered ? "search" : "keywords"}`,
     addJob: "+ Add a job",
-    lede: "Every job here has at least one of your keywords from My search. Apply on the job's own site, save it for "
-      + "later or skip it to hide it.",
+    lede: "Jobs with your keywords from My search. Apply, save for later or skip.",
     search: "Search your jobs",
     postedLabel: "Posted",
     failed: "Your jobs did not load. Refresh the page to try again.",
@@ -386,7 +385,7 @@ export const en = {
     count: (n: number) => `${n} saved ${n === 1 ? "job" : "jobs"}`,
     match: (n: number) => `${n} saved ${n === 1 ? "job matches" : "jobs match"} your search`,
     none: "No saved jobs yet",
-    lede: "Tap “Save for later” on a job, and it is kept here until you remove it.",
+    lede: "Tap “Save for later” on a job to keep it here.",
     search: "Search saved jobs",
     noneMatch: "None of your saved jobs match.",
     failed: "Your saved jobs did not load. Refresh the page to try again.",
@@ -404,8 +403,7 @@ export const en = {
     someOf: (shown: number, total: number) => `${shown} of your ${total} ${total === 1 ? "application" : "applications"}`,
     appliedTo: (n: number) => `You applied to ${n} ${n === 1 ? "job" : "jobs"}`,
     failed: "Your applications did not load. Refresh the page to try again.",
-    lede: "Every job you marked “I applied”. Tap the next step on one when you hear back, so you can see where each "
-      + "application stands.",
+    lede: "Jobs you marked “I applied”. Tap the next step when you hear back.",
     emptyLede: "When you have applied to a job, tap “I applied” on it, and it is kept here.",
     seeJobs: "See your jobs",
     search: "Search applications",
@@ -438,7 +436,7 @@ export const en = {
   documents: {
     title: "My documents",
     lede: "Your CV, the details we write from, and every CV and cover letter we have made for your jobs.",
-    madeForYou: "CVs and cover letters made for your jobs",
+    madeForYou: "CVs and cover letters",
     yourDetails: "What we write them from",
     detailsLede: "Your own CV, your name and links, and more about you. Every CV and cover letter we make is "
       + "written from these, so keep them up to date.",
@@ -879,8 +877,7 @@ export const en = {
     failed: "Your alerts did not load. Refresh the page.",
     loading: "Loading your alerts…",
     title: "Alerts",
-    lede: "An alert watches for new jobs and tells you the moment one appears: here under the bell, on your phone, in "
-      + "Telegram or by a morning email. Make one for your search, a company or a city.",
+    lede: "An alert tells you the moment a new job you want is posted.",
     tips: [
       "Your Jobs page fills up either way. An alert only tells you sooner.",
       "A new alert starts with your keywords and countries from My search. Change them in the alert, and My search "
@@ -895,8 +892,8 @@ export const en = {
     off: "Off",
     found: (n: number, days: number) => `${n} found in the last ${days} days`,
     nothingYet: "Nothing found yet",
-    sendsTo: (list: string) => ` · Sends to ${list}`,
-    sendsNowhere: " · Sends nowhere",
+    sendsTo: (list: string) => `Sends to ${list}`,
+    sendsNowhere: "Sends nowhere",
     telegramBroken: "Telegram stopped taking messages.",
     telegramNotConnected: "Telegram is not connected yet.",
     fixTelegram: "Fix Telegram",
@@ -965,9 +962,8 @@ export const en = {
 
   // My search: the words, the countries, the languages and how they work.
   search: {
-    title: "The jobs you want",
-    lede: "This page decides which jobs you see: the keywords we look for, the countries, the languages, how you "
-      + "want to work and the job type. Your Jobs page shows only the jobs that fit. Every change saves by itself.",
+    title: "My search",
+    lede: "Choose which jobs you see. Every change saves by itself.",
     moreWords: (n: number) => `add ${n} more keyword${n === 1 ? "" : "s"} you want`,
     pickCountry: "pick a country",
     pickLanguage: "pick a language",

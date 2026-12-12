@@ -14,7 +14,7 @@ import { DOWN, openInstall } from "./install";
 import { usePhoto } from "./photo";
 import { HELP, MORE_ICON, PLACES, TABS } from "./places";
 import { useBack } from "./route";
-import { useSocials } from "./socials";
+import { NETWORKS, useSocials } from "./socials";
 import { Moon, Sun, useTheme } from "./theme";
 import { Error, Prompt, Sheet, useAction } from "./ui";
 
@@ -22,8 +22,9 @@ type Place = [key: string, label: string, icon: ReactNode, short: string];
 /** What is open over the page: More, Discord's steps, the account's menu, or the question before signing out. */
 type Open = "more" | "discord" | "account" | "leave" | null;
 
-/** Discord, in the menu's one colour: a speech bubble, where its own mark in its own blue was a second colour. */
-const CHAT = "M4.5 5.5h15v10h-9l-4.5 3.8v-3.8h-1.5z";
+/** Discord, by its own mark (owner, 2026-12-12: "discord can get its own logo in the app"), in the menu's one
+ * colour, not its own blue, and a size down: filled, it stands as large as the other pictures' lines. */
+const DISCORD = <path className="filled" transform="translate(3 3) scale(0.75)" d={NETWORKS.discord?.mark} />;
 /** Sign out: an arrow out of a door. */
 const LEAVE = "M10 4.5H5.5v15H10M14.5 8l4 4-4 4M18.5 12H9";
 /** Somebody with no name saved: a head and shoulders. */
@@ -80,7 +81,7 @@ export function Menu({ section, admin, applied, asking, asked, name, plan, onAdm
           </a>
           {discord ? (
             <button type="button" className="account-row" onClick={() => setOpen("discord")}>
-              <svg className="place-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={CHAT} /></svg>Discord
+              <svg className="place-icon" viewBox="0 0 24 24" aria-hidden="true">{DISCORD}</svg>Discord
             </button>
           ) : null}
           <a href="/settings" className="account-row" aria-current={section === "settings" ? "page" : undefined}
@@ -135,7 +136,7 @@ export function Menu({ section, admin, applied, asking, asked, name, plan, onAdm
             </a>
             {discord ? (
               <button type="button" className="more-row" onClick={() => setOpen("discord")}>
-                <Row icon={<path d={CHAT} />} name="Discord" what={WHAT.discord} />
+                <Row icon={DISCORD} name="Discord" what={WHAT.discord} />
                 {CHEVRON}
               </button>
             ) : null}
