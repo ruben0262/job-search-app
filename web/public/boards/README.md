@@ -13,14 +13,19 @@ an SVG could carry script. The logos are their owners' trademarks, shown to say 
 | `arbeitsagentur` | https://web.arbeitsagentur.de/design/dpl/assets/favicons/apple-touch-icon.png (2026-12-02) |
 | `ashby` | https://www.ashbyhq.com/icon.png |
 | `breezy` | https://cdn.prod.website-files.com/6127d83f257132e4fe0bddc6/620bbab0cc5dd2869894749c_breezyhr-icon-large.png |
+| `efinancialcareers` | https://cdn.filestackcontent.com/output=format:png/YcQpMH78Shu2V7wbHkRC, its 114px icon (2026-12-12) |
+| `ejobs` | https://www.ejobs.ro/apple-touch-icon.png (2026-12-12) |
 | `feinaactiva` | https://web.gencat.cat/content/dam/webgencat/logos/Isologotip.svg |
 | `findwork` | https://findwork.dev/static/jobs/images/favicon.0328f9bd2ddf.ico |
 | `francetravail` | https://candidat.francetravail.fr/rechercheoffre/assets/img/favicon/favicon-180x180.png (2026-12-12) |
 | `greenhouse` | https://cdn.prod.website-files.com/6668a687e71e2722fccb8357/679a83f9b21b5caab0c682c9_GH-logo-web.png |
+| `helplavoro` | https://www.helplavoro.it/favicon/android-icon-192x192.png (2026-12-12) |
 | `himalayas` | https://www.google.com/s2/favicons?domain=himalayas.app&sz=256 |
 | `hzz` | https://www.hzz.hr/apple-touch-icon.png (2026-12-02) |
+| `jobbird` | https://www.jobbird.com/apple-touch-icon.png (2026-12-12) |
 | `jobicy` | https://jobicy.com/data/elements/img/icon-default.192.png |
 | `justjoinit` | https://justjoin.it/_next/static/media/favicon_jjit_96x96.37da42b7w2z45.png?dpl=0f2158a |
+| `karriere` | https://www.karriere.at/assets/static/apple-touch-icon.png (2026-12-12) |
 | `lever` | https://www.lever.co/images/favicon-lever.png |
 | `linkedin` | https://unavatar.io/linkedin.com?fallback=false |
 | `nav` | https://www.nav.no/apple-touch-icon.png |

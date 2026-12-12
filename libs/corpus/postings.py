@@ -183,7 +183,8 @@ def jsonld_posting(html_text: str) -> dict | None:
     """Title, company, location, description and when it went up from a page's JSON-LD, or None if absent. Its
     town from the page's microdata where the JSON-LD names none: Profession.hu's hybrid and remote ads give it
     only their country, and "Hibrid • Budapest" on the page, in microdata; 1,187 of the dev copy's 4,415 open
-    jobs in Hungary were in no town (2026-12-05)."""
+    jobs in Hungary were in no town (2026-12-05). Its country as the page names it, mostly a code ("AT",
+    "it"): a board's town alone is no country ("UTRECHT" on Jobbird)."""
     for obj in _jsonld_objects(html_text):
         org = obj.get("hiringOrganization") or {}
         company = org.get("name") if isinstance(org, dict) else (org if isinstance(org, str) else "")
@@ -197,9 +198,11 @@ def jsonld_posting(html_text: str) -> dict | None:
                  or address.get("addressRegion") or address.get("addressCountry") or "")
         if isinstance(place, dict):
             place = place.get("name", "")
+        country = address.get("addressCountry") or ""
         return {"title": (obj.get("title") or "").strip(),
                 "company": (company or "").strip(),
                 "location": (place or "").strip(),
+                "country": str(country.get("name", "") if isinstance(country, dict) else country).strip(),
                 "description": strip_html(obj.get("description") or ""),
                 "posted": str(obj.get("datePosted") or "") or None,
                 "employment": jsonld_employment(html_text)}
@@ -660,7 +663,16 @@ def _reed_job(job: dict, out: Posting) -> str | None:
     if not job.get("jobId"):
         return None
     out["application_url"] = job.get("externalUrl") or None
+    out["employment"] = reed_employment(job) or None
     return strip_html(job.get("jobDescription") or "")
+
+
+def reed_employment(job: dict) -> str:
+    """A Reed job's hours and term in words, as its details API gives them: "Full-time, Permanent". Its search
+    gives none, and its site's list, which gave them, is walled (2026-12-12)."""
+    hours = [word for word, field in (("Full-time", "fullTime"), ("Part-time", "partTime"))
+             if str(job.get(field)).lower() == "true"]
+    return ", ".join([*hours, job["contractType"]] if job.get("contractType") else hours)
 
 
 def _workday_job(answer: dict, out: Posting) -> str | None:

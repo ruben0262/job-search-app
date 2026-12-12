@@ -109,7 +109,8 @@ def coverage(db, source_configs: dict[str, dict], *, hours: float, budget_second
             else:
                 out.missing.append(link.url)
         out.listed = len(inside)
-        for link in [link for link in inside if link.url in out.missing] if source.key in _SITEMAPS else []:
+        sitemapped = source.key in SITEMAP_BOARDS
+        for link in [link for link in inside if link.url in out.missing] if sitemapped else []:
             job = _sitemap_job(source.key, link)
             if job is None:
                 # A sitemap still lists a job for a while after it is gone: such a one is no job to miss.
@@ -127,22 +128,22 @@ def coverage(db, source_configs: dict[str, dict], *, hours: float, budget_second
         return list(pool.map(one, enabled))
 
 
-# The boards read from their sitemaps: what each lists is read from them, without a page each; where its jobs
-# are, which its sitemaps do not say; and how a run reads one of its pages into a job.
-_SITEMAPS = {"profession": ([f"{http_apis.PROFESSION}/sitemap-listings-index-hu.xml"], "Hungary",
-                            http_apis.profession_page, http_apis.profession_job)}
+# The boards read from their sitemaps: what each lists is read from them, without a page each, where its jobs
+# are, which its sitemaps do not say, and a missing one's page read as a run reads it.
+SITEMAP_BOARDS = http_apis.SITEMAP_BOARDS
 
 
 def _listed(source: Source, cfg: dict, boards) -> list[JobLink]:
     """Every job a board lists from `cfg["since"]` on, without its text."""
-    if source.key in _SITEMAPS:
+    if source.key in SITEMAP_BOARDS:
+        board = SITEMAP_BOARDS[source.key]
         with make_shared_client() as client:
-            indexes, where, _read, _job = _SITEMAPS[source.key]
-            return [JobLink(url=url, location=where, source=source.key, date_posted=at)
-                    for url, at in http_apis.sitemap_listed(client, indexes, cfg["since"]).items()]
+            listed, _tags = http_apis.sitemap_listed(client, board, cfg["since"])
+        return [JobLink(url=url, location=board.country, source=source.key, date_posted=at or None)
+                for url, at in listed.items()]
     if source.key == "reed":
         with make_shared_client() as client:
-            return [job for batch in http_apis.reed_list(client, cfg, logger) for job in batch]
+            return [job for batch in http_apis.reed_search(client, cfg, logger) for job in batch]
     kwargs = {"repo": boards} if source.key in ATS_SOURCES else {}
     return [job for batch in source.adapter(cfg, logger, **kwargs) for job in batch]
 
@@ -151,13 +152,14 @@ def _sitemap_job(source: str, link: JobLink) -> JobLink | None:
     """A sitemap's address read as a run reads it: the job on its page, with its title, company and place.
     `None` where it answers with a redirect to a search page, or not at all: gone. A page with no job read
     stays the address it was."""
-    _indexes, _where, read, job = _SITEMAPS[source]
+    board = SITEMAP_BOARDS[source]
     with make_shared_client() as client:
-        response = client.get(link.url, follow_redirects=False)
-    if response.status_code in (301, 302, 404, 410):
+        answered = list(http_apis.job_pages(client, [link.url], at_once=1, logger=logger, read=board.read,
+                                            pause=board.pause))
+    posting = answered[0][1] if answered else None
+    if posting == {}:
         return None
-    posting = read(response)
-    return job(link.url, posting, link.date_posted) if posting else link
+    return board.job(link.url, posting, link.date_posted) if posting else link
 
 
 def _between(date: str | None, start: datetime, end: datetime) -> bool:

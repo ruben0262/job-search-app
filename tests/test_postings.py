@@ -172,7 +172,7 @@ def test_the_json_ld_posting_carries_title_company_and_location():
     posting = postings.jsonld_posting(JSONLD_PAGE)
     assert posting == {"title": "Data Engineer", "company": "Acme Ltd", "location": "Berlin",
                        "description": posting["description"], "posted": None,
-                       "employment": "PART_TIME, TEMPORARY"}
+                       "employment": "PART_TIME, TEMPORARY", "country": ""}
 
 
 def test_a_page_without_json_ld_yields_none_rather_than_an_empty_posting():
@@ -315,16 +315,19 @@ REED_JOB = "https://www.reed.co.uk/jobs/support-worker/57600493"
 
 
 def test_a_reed_job_is_read_whole_from_its_details_api_with_where_it_is_applied_to():
-    """Its search gives a 450-character teaser, and its `/jobs/` pages are closed to crawlers by its
-    `robots.txt`: the details API, which its key opens, has the whole text and the outside link to apply."""
+    """Its search gives a 450-character teaser and no hours, and its `/jobs/` pages are closed to crawlers by
+    its `robots.txt`: the details API, which its key opens, has the whole text, its hours and term (its site's
+    list, which gave them, is walled, 2026-12-12) and the outside link to apply."""
     client, asked = _api_and_pages(httpx.Response(200, json={
         "jobId": 57600493, "jobDescription": "<p>Support adults in their own homes.</p>" * 10,
+        "partTime": "True", "fullTime": False, "contractType": "Temporary",
         "externalUrl": "https://careers.example.co.uk/apply/1"}))
     result = postings.fetch_job(REED_JOB, client=client, title="Support Worker")
     assert asked == ["https://www.reed.co.uk/api/1.0/jobs/57600493"]
     assert result.description.startswith("Support adults in their own homes.")
     assert "kakor" not in result.description
     assert result["application_url"] == "https://careers.example.co.uk/apply/1"
+    assert result["employment"] == "Part-time, Temporary"
 
 
 def test_a_workday_job_is_read_from_its_own_job_board_api_never_its_page():

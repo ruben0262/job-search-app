@@ -82,6 +82,16 @@ JOBICY_MOST = 100
 # The most its API sends a request, its newest, with no page after them (its documentation, 2026-12-12).
 WEB3CAREER_MOST = 100
 
+# ── Boards read from their sitemaps (`http_apis.SITEMAP_BOARDS`) ─────
+
+# A board's job pages read at once where its robots.txt asks for no delay: karriere.at, Jobbird and eJobs
+# answer one in 0.2 to 0.6 s (2026-12-12).
+SITEMAP_AT_ONCE = 2
+# Seconds before each page, as each one's robots.txt asks (`Crawl-Delay`, 2026-12-12): one at a time, so a
+# day's 3,000 Helplavoro offers take under an hour, and eFinancialCareers' 2,000 under six.
+HELPLAVORO_PAUSE = 1
+EFINANCIALCAREERS_PAUSE = 10
+
 # ── Profession.hu ────────────────────────────────────────────────────
 
 # Its ad pages read at once: one takes 1.3 to 1.8 s, and a busy quarter of an hour lists up to a hundred.
@@ -131,16 +141,12 @@ PLATSBANKEN_PAGE, PLATSBANKEN_LAST = 100, 2000
 
 # ── Reed (the UK) ────────────────────────────────────────────────────
 
-# Its site's own list of jobs, newest first by when each was shown, 25 a page (0.4 s); past about its 400th
-# page, 27 hours back, it sends that page again (2026-12-01).
-REED_PAGE = 25
-# Job pages read at once, for those its sitemaps list and the list did not give: one at a time read 80 in 23 s
-# with no refusal, where four at once were refused (429) in a run's first seconds (2026-12-01). Its keyed API
-# refused (403) after about 1,390 reads in a burst, for an hour, with no limit published: it is left to the
-# describer.
-REED_AT_ONCE = 1
-# Job pages its sitemaps' net reads in a run, the newest first: 80 in 23 s were never refused, and a net with
-# no end was refused every run (2026-12-07).
+# Its API's search: the most a request takes, and how deep it reads, past which it answers 500 (2026-12-01).
+REED_PAGE = 100
+REED_DEEPEST = 2000
+# Jobs its sitemaps' net reads from its details API after a rebuild, the newest first, one at a time: its
+# keyed API refused (403) after about 1,390 reads eight at once, for an hour, with no limit published
+# (2026-12-01), and a net with no end was refused every run (2026-12-07).
 REED_NET_MOST = 100
 
 # ── Teaching Vacancies ───────────────────────────────────────────────

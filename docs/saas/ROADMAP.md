@@ -4511,16 +4511,17 @@ work, or opening and closing sessions faster, would help):
       `ADZUNA_APP_KEY`: developer.adzuna.com; not US only, it has Austria, Belgium, France, Germany, Italy, the
       Netherlands, Poland, Spain, Switzerland and the UK, but its free allowance (about 250 asks a day) is two
       countries' newest 50 a run. France Travail needs none: it is read from the open search its own site calls.
-    - **Reed**: the key worked until 2026-12-01 20:29 UTC, and nothing came after its reader moved to its website's
-      list (CHANGELOG 2026-12-12, afternoon). Why is in the server's log: `grep -h "source reed" logs/harvester.log*
-      | tail -3` in the platform's folder there (no line at all: the harvester never reads Reed, so the key does not
-      reach it), and in Admin under "reed" once `9e8b56c` is deployed. If it is a wall (a 403 or 503, Cloudflare's
-      captcha), it stays walled, never got around: its keyed API gives its newest jobs only scattered (30 of the
-      website's 100 newest in its first 1,000), so the way left is its sitemaps (rebuilt twice a day, hours behind)
-      with each job read from the keyed API, or asking Reed.
-    - **eFinancialCareers**: its terms forbid any robot it has not approved, and it has no API or key to register
-      for. With its approval in writing, its sitemaps give the UK's, Germany's and France's 350 to 750 jobs a day
-      each, read ten seconds apart as its robots.txt asks.
+    - **Reed: ask it to let the server in, or for a feed.** Its Cloudflare refuses the server its website's list
+      (403 at the first page, every run since 2026-12-01: the server's log, 2026-12-09) and answers the laptop on the
+      same address. Since 2026-12-12 evening it is read from what its key opens (CHANGELOG): its API's search as
+      deep as it goes, which held 71% of its new jobs on a Saturday afternoon (a weekday unmeasured), and its
+      sitemaps behind it, hours late and 100 a rebuild. Whether the server reaches its sitemaps shows in its log
+      (`reed: its sitemaps' net stopped`: it does not). With the server allowed, the website's reader comes back
+      from git (`0b92c61`, `reed_list`): its own order, newest first.
+    - **eFinancialCareers, karriere.at, Jobbird, eJobs and Helplavoro** are read from their sitemaps since
+      2026-12-12 evening, on their owners' consent (owner: "we have consent"). Their first runs are long:
+      eFinancialCareers' 2,000 pages ten seconds apart take about five and a half hours of runs, and Jobbird's and
+      eJobs' about 10,000 pages each; each run reads until its time runs out and the next reads on.
     - **More of Europe's jobs** (owner, 2026-12-12 afternoon: "other sources in europe that can get us more jobs per
       country because they have popular sites and a lot of jobs we miss"). Surveyed that day, nothing built:
       - *With a credential:* **VDAB** (Flanders' public employment service): an API of every vacancy and what
@@ -4528,13 +4529,10 @@ work, or opening and closing sessions faster, would help):
         developer.vdab.be, then the agreement asked of api.coe@vdab.be (whether it needs a Belgian company number
         or a fee is unknown); 26,000 to 52,000 vacancy changes a week. **ITJobs.pt** (Portugal, IT only): a free key
         sent to an email at itjobs.pt/api.
-      - *Large private boards whose sitemaps are open to crawlers*, each job's page with its whole text:
-        karriere.at (Austria's largest, 12,577 jobs, 700 to 1,000 changed a day, robots allows all), Jobbird (the
-        Netherlands, ~101,000), eJobs.ro (Romania's largest, ~20,000), Helplavoro (Italy, ~19,700), and smaller
-        ones in Croatia, Slovenia, Estonia and Romania. **Their owners' database right applies** whatever robots.txt
-        allows: the EU Court held in CV-Online Latvia v Melons (C-762/19, 2021) that a job search engine taking a
-        board's listings can be stopped where it harms the board's investment. Advised: ask each for a feed or
-        its consent before building, as with eFinancialCareers.
+      - *Large private boards whose sitemaps are open to crawlers*: karriere.at, Jobbird, eJobs.ro and Helplavoro
+        built on their consent (above). Smaller ones in Croatia, Slovenia, Estonia and Romania not built: **their
+        owners' database right applies** whatever robots.txt allows (CV-Online Latvia v Melons, C-762/19, 2021), so
+        each needs its consent first, as these had.
       - *Walled or closed:* Jobat, Nationale Vacaturebank, jobs.bg, kariera.gr, profesia.sk, cvbankas.lt,
         duunitori.fi, apec.fr (bot walls); UWV, Jobnet, AMS, Töötukassa (no reading API). Finland's KEHA needs a
         VAT number.

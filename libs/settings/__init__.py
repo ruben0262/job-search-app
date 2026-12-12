@@ -32,8 +32,13 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     # Newest first by when a posting went up or was renewed: everything renewed in the last hour is on its
     # first four pages, and a run walks until a page has nothing inside the window (measured 2026-11-04).
     "nofluffjobs": 2,
-    # Read from its sitemaps since 2026-12-01: what changed since the last full read, a day when never read.
+    # Read from its sitemaps since 2026-12-01: every ad they date inside it not read at that date yet.
     "profession": 24,
+    # Read from their sitemaps (2026-12-12), each listing once a date. karriere.at's is made once a day, its
+    # jobs at the moment each went up, up to a day before; Helplavoro's and eFinancialCareers' date one by the
+    # day, so two days hold today's and yesterday's; Jobbird's and eJobs' to the second, eJobs' every one anew
+    # each morning.
+    "karriere": 48, "jobbird": 48, "ejobs": 48, "helplavoro": 48, "efinancialcareers": 48,
     # Its whole API every run, each job of the last day kept: it lists a job from half an hour to hours after
     # it went up, and in no strict order (2026-12-01).
     "arbeitnow": 24,
@@ -42,8 +47,9 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     "remoteok": 72,
     # What went up in the last two hours, newest first, asked every fifteen minutes, as No Fluff Jobs is.
     "platsbanken": 2,
-    # Its site's list, read since 2026-12-01, gives a time to the second and reaches 27 hours back: a day.
-    "reed": 24,
+    # Its API's search, read since 2026-12-12: a job's date has no time, so two days hold today's and
+    # yesterday's.
+    "reed": 48,
     # A job's date has no time, so a window counts from midnight: two days hold today's and yesterday's.
     "teachingvacancies": 48,
     # Feina Activa's offers are dated without a time too; its file is made as asked, so today's are in it.
@@ -87,6 +93,8 @@ HARVEST_SOURCES: tuple[str, ...] = (
     "nofluffjobs", "profession", "justjoinit", "arbeitnow", "platsbanken", "reed", "teachingvacancies", "nav",
     "feinaactiva", "uradprace", "arbeitsagentur", "hzz", "netempregos",
     "nhsjobs", "apprenticeships", "francetravail",
+    # Read from their sitemaps, by their owners' consent (owner, 2026-12-12).
+    "karriere", "jobbird", "ejobs", "helplavoro", "efinancialcareers",
     # Key-gated, enabled only with a credential.
     "findwork", "adzuna", "web3career",
     # The per-user tier, on the user's own proxy.

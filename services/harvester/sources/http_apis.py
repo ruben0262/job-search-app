@@ -56,6 +56,7 @@ import os
 import re
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime, parsedate_to_datetime
 from time import monotonic
@@ -66,7 +67,8 @@ import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party f
 import httpx
 
 from libs.corpus.filters import epoch_to_iso, is_within_hours, parse_date
-from libs.corpus.postings import jsonld_posting, strip_html
+from libs.corpus.geo import country_name
+from libs.corpus.postings import jsonld_posting, reed_employment, strip_html
 from libs.corpus.repository import MIN_DESCRIPTION
 from libs.corpus.site_limits import (
     ARBEITNOW_PACE,
@@ -74,9 +76,11 @@ from libs.corpus.site_limits import (
     ARBEITSAGENTUR_PAGE,
     ARBEITSAGENTUR_PAGES,
     APPRENTICESHIPS_PAGE,
+    EFINANCIALCAREERS_PAUSE,
     FRANCE_TRAVAIL_DEPTH,
     FRANCE_TRAVAIL_PACE,
     FRANCE_TRAVAIL_PAGE,
+    HELPLAVORO_PAUSE,
     HIMALAYAS_LATE,
     HZZ_AT_ONCE,
     JOBICY_MOST,
@@ -84,9 +88,10 @@ from libs.corpus.site_limits import (
     PLATSBANKEN_LAST,
     PLATSBANKEN_PAGE,
     PROFESSION_AT_ONCE,
-    REED_AT_ONCE,
     REED_NET_MOST,
+    REED_DEEPEST,
     REED_PAGE,
+    SITEMAP_AT_ONCE,
     TEACHING_PAGE,
     WEB3CAREER_MOST,
 )
@@ -468,20 +473,9 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
             yield out
 
 
-# ── Profession.hu, read from its sitemaps ─────────────────────────────
+# ── Boards read from the sitemaps they publish for crawlers ───────────
 
 PROFESSION = "https://www.profession.hu"
-
-
-def gather_profession(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
-    """Every ad Profession.hu lists, from the sitemaps it publishes for crawlers: one per field of work, 23 of them,
-    10,301 ads in 1.7 MB, each with the moment it last changed (2026-12-01), read by `sitemap_board`.
-
-    Its RSS feed, read until 2026-12-01, held its 15 newest ads, four minutes of a weekday morning, sorted by a date
-    an ad can carry before it goes live, and robots.txt bars it: the platform held 61% of the ads Profession listed,
-    and none of their companies (CHANGELOG)."""
-    yield from sitemap_board(cfg, logger, [f"{PROFESSION}/sitemap-listings-index-hu.xml"], profession_job,
-                             at_once=PROFESSION_AT_ONCE, read=profession_page)
 
 
 def profession_job(url: str, posting: dict, posted: str | None) -> JobLink:
@@ -511,88 +505,270 @@ def profession_page(response: httpx.Response) -> dict | None:
     return posting
 
 
-def sitemap_board(cfg: dict[str, Any], logger, indexes: list[str],
-                  job: Callable[[str, dict, str | None], JobLink], *, at_once: int,
-                  read: Callable[[httpx.Response], dict | None] | None = None) -> Iterator[list[JobLink]]:
-    """A board read from the sitemaps it publishes: every listing changed since the last full read (`sitemap_listed`),
-    and each one not stored yet read from its own page, `at_once` at a time, whose schema.org JobPosting gives its
-    title, company, place and whole text (`job` makes it a job, dated by `_went_up`). Not a wider window: a listing
-    stored from another board, or under its address before an edit, would be read again every run while it lasted
-    (13 of a run's 20 on Profession, 2026-12-01). A listing gone but still in its sitemap answers a redirect or a
-    404 (41 of 589 on Profession, 2026-12-01), and is passed over.
+def board_job(source: str) -> Callable[[str, dict, str | None], JobLink]:
+    """A board's job page as a job: its town, then its country by name, from the code its page gives ("AT",
+    "it"): a town alone is no country ("UTRECHT" on Jobbird, "Rapallo (GE)" on Helplavoro)."""
+    def job(url: str, posting: dict, posted: str | None) -> JobLink:
+        code = posting.get("country", "").upper()
+        place = ", ".join(part for part in (posting["location"], country_name(code) if len(code) == 2 else code)
+                          if part)
+        return JobLink(url=url, title=posting["title"], company=posting["company"], location=place, source=source,
+                       date_posted=posted, snippet=posting["description"],
+                       employment=posting.get("employment") or "")
+    return job
 
-    Only for a board whose sitemaps date a listing by when it changed: Arbeitnow's date one by when it was last
-    looked at, about 500 an hour (2026-12-01)."""
+
+def ejobs_page(response: httpx.Response) -> dict | None:
+    """An eJobs ad's page: its JSON-LD, which gives every ad Romania for its country, one abroad too ("Franta",
+    "Străinătate", 2026-12-12): one placed abroad keeps its town alone."""
+    page = response.raise_for_status().text
+    posting = jsonld_posting(page)
+    if posting and '"Străinătate"' in page:
+        posting["country"] = ""
+    return posting
+
+
+@dataclass(frozen=True)
+class SitemapBoard:
+    """A board read from the sitemaps it publishes for crawlers (`sitemap_board`): by a run, and by the completeness
+    check (`services.harvester.coverage`)."""
+    roots: tuple[str, ...]                 # its sitemaps, or the indexes naming them
+    job: Callable[[str, dict, str | None], JobLink]
+    country: str                           # where its jobs are, which its sitemaps do not say
+    at_once: int = SITEMAP_AT_ONCE         # its pages read at once
+    pause: float = 0                       # seconds before each of its pages, where its robots.txt asks a delay
+    read: Callable[[httpx.Response], dict | None] | None = None   # its page as read, past its JSON-LD
+    files: str = ""                        # what an index's sitemap of its jobs has in its address
+    listings: str = ""                     # what a job's address has, beside a sitemap's other pages
+    newest_first: bool = False             # its sitemaps list the newest first: each read to the window's edge
+
+
+# eFinancialCareers' sites in Europe, each its own country's jobs, none of one in another's (2026-12-12: the UK
+# 10,420, Germany 8,681, France 8,257, the Netherlands 2,126, Ireland 1,479, Luxembourg 865, Belgium 739, Denmark,
+# Italy and Sweden under ten each).
+EFINANCIALCAREERS_SITES = ("co.uk", "de", "fr", "nl", "ie", "lu", "be", "dk", "it", "se")
+
+# Each board read from its sitemaps, by the owner's consent (owner, 2026-12-12: "we have consent"), each job's
+# page whole with its schema.org JobPosting (2026-12-12 unless said):
+SITEMAP_BOARDS: dict[str, SitemapBoard] = {
+    # Every ad Profession.hu lists: one sitemap per field of work, 23 of them, 10,301 ads in 1.7 MB, each with the
+    # moment it last changed (2026-12-01). Its RSS feed, read until then, held its 15 newest, four minutes of a
+    # weekday morning: the platform held 61% of its ads, and none of their companies (CHANGELOG).
+    "profession": SitemapBoard((f"{PROFESSION}/sitemap-listings-index-hu.xml",), profession_job, "Hungary",
+                               at_once=PROFESSION_AT_ONCE, read=profession_page),
+    # Austria's largest board: 12,577 jobs in one sitemap made once a day (at about 16:00 UTC), each listed at the
+    # moment it went up, so a day late; its own list is drawn in the browser, nothing in its page.
+    "karriere": SitemapBoard(("https://www.karriere.at/static/sitemaps/sitemap-jobs-https.xml",),
+                             board_job("karriere"), "Austria"),
+    # The Netherlands': about 101,000 open jobs, 5,000 a sitemap in the order of their numbers, the newest on the
+    # last, 4,000 to 5,000 new a day; its closed jobs' sitemaps beside them are not read.
+    "jobbird": SitemapBoard(("https://www.jobbird.com/nl/sitemaps/index.xml",), board_job("jobbird"),
+                            "Netherlands", files="/jobs.xml?page=", listings="/vacature/"),
+    # Romania's largest: 10,299 jobs in 68 sitemaps, one a field of work, each dated anew at 05:00 every morning.
+    "ejobs": SitemapBoard(("https://www.ejobs.ro/sitemap-listings-index.xml",), board_job("ejobs"), "Romania",
+                          read=ejobs_page),
+    # Italy's: about 39,000 offers in four sitemaps, newest first, dated by the day, about 3,000 a weekday; 2.2 MB
+    # each and never compressed, so each is read only to the window's edge. Its courses beside them are not read.
+    "helplavoro": SitemapBoard(("https://www.helplavoro.it/sitemap.xml",), board_job("helplavoro"), "Italy",
+                               at_once=1, pause=HELPLAVORO_PAUSE, files="/xmlofferte",
+                               listings="/offerta-di-lavoro", newest_first=True),
+    # Finance's jobs: each country's site has one sitemap of every job it lists, dated by the day.
+    "efinancialcareers": SitemapBoard(
+        tuple(f"https://www.efinancialcareers.{site}/sitemap-secure/latestjobs/xml" for site in EFINANCIALCAREERS_SITES),
+        board_job("efinancialcareers"), "", at_once=1, pause=EFINANCIALCAREERS_PAUSE),
+}
+
+
+def sitemap_board(board: SitemapBoard, cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """A board read from its sitemaps: every listing they date inside the window that is not stored, and was not
+    read at that date before, is read from its own page, the newest first, `at_once` at a time and `pause` seconds
+    apart; its schema.org JobPosting gives its title, company, place and whole text (`job` makes it a job, dated by
+    `_went_up`). A listing gone but still in its sitemap answers a redirect or a 404 (41 of 589 on Profession,
+    2026-12-01), and is passed over.
+
+    Each listing read is remembered with its date beside the board's files' tags (`validators`), and read again only
+    when a sitemap dates it anew: a listing stored under another board's posting, which `stored` never names, was
+    read again every run while it lasted (13 of a run's 20 on Profession, 2026-12-01). By its date, and not as
+    changed since the last full read, a sitemap that lags (karriere.at's, made once a day, each listing at the
+    moment it went up), one dating a listing by its day alone (eFinancialCareers', Helplavoro's) and one dating
+    every listing anew each morning (eJobs') each give every listing once. One remembered and then stored, or dated
+    before the window, is forgotten.
+
+    Each sitemap is asked with the tag of the copy last read, so one unchanged answers 304 and is not read again,
+    and its tag is kept once every listing it gave was read. Where the run's time runs out first, or the board asks
+    us to slow down (`job_pages`), the read ends there and the next run reads on: the listings read are remembered.
+    Held back to the last full read instead, a list read again every run outgrew what a run could read (Reed's
+    sitemaps, 2026-12-07)."""
+    max_age, until = float(cfg.get("max_age_hours", 24)), cfg.get("until")
     stored = cfg.get("stored") or (lambda urls: set())
+    known, keep = cfg.get("validators") or (dict, _forget)
+    seen = known()
+    edge = datetime.now(UTC) - timedelta(hours=max_age)
     with make_shared_client() as client:
-        changed = sitemap_listed(client, indexes, since_of(cfg))
-        known = stored(list(changed))
-        new = [url for url in changed if url not in known]
-        for url, posting in job_pages(client, new, at_once=at_once, until=cfg.get("until"), logger=logger,
-                                      read=read):
-            yield [job(url, posting, _went_up(changed[url], posting["posted"]))]
+        listed, tags = sitemap_listed(client, board, edge, seen=seen)
+        held = stored(list(listed))
+        new = sorted((url for url in listed if url not in held and seen.get(url) != listed[url]),
+                     key=lambda url: listed[url] or "", reverse=True)
+        marks = [(url, None, False) for url, at in seen.items()
+                 if url in held or (parse_date(at) is not None and not is_since(at, edge))]
+        done = 0
+        try:
+            for url, posting in job_pages(client, new, at_once=board.at_once, logger=logger, read=board.read,
+                                          pause=board.pause):
+                done += 1
+                marks.append((url, listed[url], True))
+                if posting:
+                    yield [board.job(url, posting, _went_up(listed[url], posting["posted"]))]
+                if until is not None and monotonic() >= until:
+                    logger.warning("%s: the run's time ran out with %d of its %d new listings read; the next run "
+                                   "reads on", url.split("/")[2], done, len(new))
+                    break
+        finally:
+            keep(marks + (tags if done == len(new) else []))
 
 
-def job_pages(client, urls: list[str], *, at_once: int, until: float | None, logger,
-              read: Callable[[httpx.Response], dict | None] | None = None) -> Iterator[tuple[str, dict]]:
-    """Each address's own page read, `at_once` at a time, for its schema.org JobPosting or as its board's `read`
-    reads it: the address and what was read, for each page that has it. A page gone (a redirect, a 404, a 410) is
-    passed over, and one with nothing to read is said and not stored. A refusal (403, 429) ends the read,
-    unfinished, and the pages not begun are not asked."""
-    def page(url: str) -> dict | None:
-        if until is not None and monotonic() >= until:
-            raise Unfinished("the run's time ran out before every new listing was read")
-        response = client.get(url, follow_redirects=False)
+def job_pages(client, urls: list[str], *, at_once: int, logger,
+              read: Callable[[httpx.Response], dict | None] | None = None,
+              pause: float = 0) -> Iterator[tuple[str, dict | None]]:
+    """Each address's own page read, `at_once` at a time and `pause` seconds apart, for its schema.org JobPosting or
+    as its board's `read` reads it: the address and what was read, `{}` for a page gone (a redirect, a 404, a 410),
+    `None` for one with nothing to read, said once for all and not stored. A page that does not answer (a 5xx, or
+    no connection) is passed over and said, to be read another time: one of karriere.at's answered 500 among
+    hundreds that answered (2026-12-12). The pages not begun are not asked after the board asks us to slow down
+    (429), which ends the read, said, or refuses us (403), which ends it unfinished: Profession.hu asked it of a
+    read of 231 pages, eight at once (2026-12-12)."""
+    def page(url: str) -> dict | object | None:
+        if pause:
+            time.sleep(pause)
+        try:
+            response = client.get(url, follow_redirects=False)
+        except httpx.TransportError:
+            return _UNANSWERED
+        if response.status_code >= 500:
+            return _UNANSWERED
         if response.status_code in (301, 302, 404, 410):
             return {}
-        if response.status_code in (403, 429):
-            raise Unfinished(f"its site refused us ({response.status_code}) with {len(urls)} pages to read")
+        if response.status_code == 429:
+            raise _SlowDown
+        if response.status_code == 403:
+            raise Unfinished(f"its site refused us (403) with {len(urls)} pages to read")
         return read(response) if read else jsonld_posting(response.raise_for_status().text)
 
     unread: list[str] = []
-    for url, posting in zip(urls, each_at_once(page, urls, at_once), strict=True):
-        if posting is None:
-            unread.append(url)
-        elif posting:
+    done = unanswered = 0
+    try:
+        for url, posting in zip(urls, each_at_once(page, urls, at_once), strict=True):
+            done += 1
+            if posting is _UNANSWERED:
+                unanswered += 1
+                continue
+            if posting is None:
+                unread.append(url)
             yield url, posting
+    except _SlowDown:
+        logger.warning("%s: it asked us to slow down (429) with %d of %d pages read; the next run reads on",
+                       urls[0].split("/")[2], done, len(urls))
+    if unanswered:
+        logger.warning("%s: %d page(s) did not answer, to be read another time", urls[0].split("/")[2], unanswered)
     if unread:
         logger.warning("%s: %d page(s) had nothing to read, so were not stored, e.g. %s",
                        unread[0].split("/")[2], len(unread), unread[0])
 
 
+class _SlowDown(Exception):
+    """A board's 429 to one of its pages."""
+
+
+# A page that did not answer, beside the answers `job_pages` gives.
+_UNANSWERED = object()
+
+
 def _went_up(changed: str | None, posted: str | None) -> str | None:
     """When a sitemap's listing went up: the moment its sitemap says it changed, where its page says it went up that
     day, else the page's own date. An ad edited is listed again at the moment of the edit: 5 of 25 Profession ads
-    changed in a day had gone up from 1 to 20 days before (2026-12-01)."""
+    changed in a day had gone up from 1 to 20 days before (2026-12-01). A sitemap that dates it by the day alone
+    gives the page's own moment that day."""
     moment, day = parse_date(changed), parse_date(posted)
-    return changed if day is None or (moment is not None and moment.date() == day.date()) else posted
+    if day is None or (moment is not None and moment.date() == day.date() and len((changed or "").strip()) > 10):
+        return changed
+    return posted
 
 
-def sitemap_listed(client, indexes: list[str], since: datetime) -> dict[str, str | None]:
-    """Every listing the sitemaps under these indexes say changed since `since`, with when. An index's sitemap not
-    changed since is not asked."""
-    changed: dict[str, str | None] = {}
-    for index in indexes:
-        for address, lastmod in sitemap_entries(client, index, "sitemap"):
-            if is_since(lastmod, since):
-                changed.update((url, at) for url, at in sitemap_entries(client, address, "url")
-                               if url and is_since(at, since))
-    return changed
+def sitemap_listed(client, board: SitemapBoard, edge: datetime, *,
+                   seen: dict[str, str] | None = None) -> tuple[dict[str, str], list[tuple[str, str, bool]]]:
+    """Every job a board's sitemaps date at or after `edge`, with when, and the tag of each sitemap read. A root is a
+    sitemap, or an index of them, each read that has `files` in its address. A sitemap asked with the tag of the
+    copy last read (`seen`) and unchanged answers 304, and gives nothing; an index is asked afresh every time, for
+    its sitemaps change while it does not."""
+    seen = seen or {}
+    listed: dict[str, str] = {}
+    tags: list[tuple[str, str, bool]] = []
+
+    def one(address: str) -> None:
+        answer = _sitemap(client, address, seen.get(address), edge if board.newest_first else None)
+        if answer is None:
+            return
+        kind, entries, tag = answer
+        if kind == "sitemap":
+            for child, _changed in entries:
+                if board.files in child:
+                    one(child)
+            return
+        if tag:
+            tags.append((address, tag, True))
+        listed.update((url, at or "") for url, at in entries
+                      if url and board.listings in url and is_since(at, edge))
+
+    for root in board.roots:
+        one(root)
+    return listed, tags
 
 
-def sitemap_entries(client, address: str, tag: str) -> list[tuple[str, str | None]]:
-    """A sitemap's entries (`url`) or an index's sitemaps (`sitemap`): each address, with when it last changed. By
-    the tags' own names: Reed's job sitemaps name the standard's namespace with "https://", its index and
-    everybody else's with "http://" (2026-12-01)."""
+def _sitemap(client, address: str, tag: str | None,
+             edge: datetime | None) -> tuple[str, list[tuple[str, str | None]], str | None] | None:
+    """A sitemap as it arrives: whether it is an index (`sitemap`) or a list of pages (`url`), each entry's address
+    with when it last changed, and its tag; `None` when it is unchanged since the copy tagged `tag`. With `edge`, a
+    list kept newest first is read only to the first entry before it. By the tags' own names: Reed's job sitemaps
+    name the standard's namespace with "https://", its index and everybody else's with "http://" (2026-12-01)."""
     def named(element) -> str:
         return element.tag.rsplit("}", 1)[-1]
 
-    out = []
-    for entry in ET.fromstring(client.get(address).raise_for_status().content).iter():
-        if named(entry) == tag:
-            field = {named(part): (part.text or "").strip() for part in entry}
-            out.append((field.get("loc", ""), field.get("lastmod")))
-    return out
+    kind, entries = "url", []
+    with client.stream("GET", address, headers={"If-None-Match": tag} if tag else {}) as response:
+        if response.status_code == 304:
+            return None
+        response.raise_for_status()
+        for _event, element in ET.iterparse(_Arriving(response.iter_bytes()), events=("end",)):
+            if named(element) in ("url", "sitemap"):
+                kind = named(element)
+                field = {named(part): (part.text or "").strip() for part in element}
+                entries.append((field.get("loc", ""), field.get("lastmod")))
+                element.clear()
+                if edge is not None and kind == "url" and not is_since(field.get("lastmod"), edge):
+                    break
+        return kind, entries, response.headers.get("etag")
+
+
+class _Arriving:
+    """An answer's bytes as a file to parse while they arrive."""
+
+    def __init__(self, chunks: Iterator[bytes]):
+        self._chunks, self._left = chunks, b""
+
+    def read(self, size: int = -1) -> bytes:
+        while size < 0 or len(self._left) < size:
+            chunk = next(self._chunks, None)
+            if chunk is None:
+                break
+            self._left += chunk
+        out, self._left = (self._left, b"") if size < 0 else (self._left[:size], self._left[size:])
+        return out
+
+
+def sitemap_entries(client, address: str, tag: str) -> list[tuple[str, str | None]]:
+    """A sitemap's entries (`url`) or an index's sitemaps (`sitemap`): each address, with when it last changed."""
+    answer = _sitemap(client, address, None, None)
+    return [entry for entry in answer[1] if answer[0] == tag] if answer else []
 
 
 # ── Arbeitnow ─────────────────────────────────────────────────────────
@@ -700,97 +876,109 @@ def _local(posted: str | None, zone: ZoneInfo) -> str | None:
 # ── Reed (the UK) ─────────────────────────────────────────────────────
 
 REED = "https://www.reed.co.uk"
-# Its site's own list is read, not its API's search: that lists jobs in an order of its own, neither by date nor by
-# id, with no sort: of the 618 dated 2026-12-01 in its first 2,000, a run's three pages held 98.
-_LONDON = ZoneInfo("Europe/London")
-_NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', re.S)
 
 
 def gather_reed(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
-    """The UK's jobs from Reed: its site's list, newest first by when each was shown, back to the last full read
-    (`reed_list`), then its sitemaps each time they are rebuilt (`_reed_sitemaps`)."""
-    with make_shared_client() as client:
-        yield from reed_list(client, cfg, logger)
+    """The UK's jobs from Reed, as its keyed API gives them (`reed_search`), then each one its sitemaps list and
+    the search let past, once they are rebuilt (`_reed_sitemaps`).
+
+    Its site's own list, newest first, was read from 2026-12-01: its Cloudflare refused the server every run, at
+    its first page (403), while it answered the laptop on the same address, and refused the laptop too with a
+    captcha on 2026-12-10. A wall is never got round: production stored no Reed job from 2026-12-01 20:29 UTC
+    until this. Its API is what Reed gives programs, on the owner's key."""
+    with make_shared_client(headers=_JSON) as client:
+        yield from reed_search(client, cfg, logger)
         yield from _reed_sitemaps(client, cfg, logger)
 
 
-def reed_list(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
-    """Reed's site's own list of jobs, newest first by when each was shown, back to the last full read. Its page has
-    no text but a teaser: the whole is read from Reed's details API by the describer (`libs.corpus.postings`), with
-    where it is applied to. Times are London's, written without an offset. It goes back about 27 hours and then
-    sends its last page again: taken as its end, said, and what lies past it left to the sitemaps."""
-    since, until, max_age = since_of(cfg), cfg.get("until"), cfg.get("max_age_hours", 24)
-    last: list[int] = []
-
-    def page(number: int) -> list[dict]:
-        found = _NEXT_DATA.search(client.get(f"{REED}/jobs", params={"pageno": number + 1}).raise_for_status().text)
-        if found is None:
-            raise ValueError("Reed's list page carried no list: its site has changed")
-        jobs = [{**item["jobDetail"], "url": item["url"]}
-                for item in json.loads(found.group(1))["props"]["pageProps"]["searchResults"]["jobs"]]
-        if jobs and last and jobs[0]["jobId"] == last[0]:
-            logger.warning("reed: its list ends %s, after the last full read at %s; its sitemaps bring the rest",
-                           jobs[-1].get("displayDate"), f"{since:%Y-%m-%d %H:%M} UTC")
-            return []
-        last[:] = [jobs[0]["jobId"]] if jobs else []
-        return jobs
-
-    for jobs in newest_first(page, lambda j: _local(j.get("displayDate"), _LONDON), since, size=REED_PAGE,
-                             until=until):
-        yield [JobLink(url=REED + j["url"], title=j.get("jobTitle") or "", company=j.get("ouName") or "",
-                       location=_in_uk(j.get("displayLocationName")), source="reed",
-                       date_posted=_local(j.get("dateCreated"), _LONDON), employment=_reed_kind(j),
-                       is_remote=True if j.get("workingOption") == "remote" else None)
-               for j in jobs if j.get("url") and is_within_hours(_local(j.get("displayDate"), _LONDON), max_age)]
+def reed_search(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Reed's API's search with no word: as deep as it reads (`REED_DEEPEST`), each job dated inside the window.
+    It lists in an order of its own, neither by date nor by number, and the order moves: on a Saturday afternoon
+    (2026-12-12, six reads from 13:44 to 15:48 UTC) its 2,000 held 23 to 74 jobs dated that day, anywhere from 0
+    to 1,900 deep, and of the 75 its website showed made in that time, 53 (71%) were in a later read's 2,000; the
+    rest are its sitemaps' net's. Its first three pages, read until 2026-12-01, held 3,000 to 3,800 jobs new to the
+    platform a weekday. Its date has no time, so a window counts from midnight. Its text is a teaser of 450 characters
+    ending "...", left out: the whole, its hours and where it is applied to are read from Reed's details API by
+    the describer (`libs.corpus.postings`)."""
+    max_age = cfg.get("max_age_hours", 48)
+    for skip in range(0, REED_DEEPEST, REED_PAGE):
+        jobs = client.get(f"{REED}/api/1.0/search", params={"resultsToTake": REED_PAGE, "resultsToSkip": skip}
+                          ).raise_for_status().json().get("results") or []
+        yield [JobLink(url=j["jobUrl"], title=j.get("jobTitle") or "", company=j.get("employerName") or "",
+                       location=_in_uk(j.get("locationName")), source="reed", date_posted=_reed_day(j.get("date")))
+               for j in jobs if j.get("jobUrl") and is_within_hours(_reed_day(j.get("date")), max_age)]
+        if len(jobs) < REED_PAGE:
+            return
 
 
-def _reed_kind(job: dict) -> str:
-    """Its hours and term in words, from its list's flags and the number of its kind, which Reed's own filters
-    give (2026-12-09): 1 permanent, 2 contract, 4 temporary."""
-    return ", ".join(word for word in ("Full-time" if job.get("isFullTime") else "",
-                                       "Part-time" if job.get("isPartTime") else "",
-                                       {1: "Permanent", 2: "Contract", 4: "Temporary"}.get(job.get("jobType"), ""))
-                     if word)
+def _reed_day(day: str | None) -> str | None:
+    """Reed's "12/12/2026" as an ISO date, or `None` where it gives none."""
+    try:
+        return datetime.strptime(day or "", "%d/%m/%Y").date().isoformat()
+    except ValueError:
+        return None
 
 
 def _reed_sitemaps(client, cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Reed's live-jobs sitemaps, every job it has open (111,308 in three files, 1.9 MB, 2026-12-01), said to be
     rebuilt about twice a day (they say when; a 12-hour cache), and read once after each rebuild: every job changed
-    inside the window that is not held is read from its own page, whose JobPosting has its title, company, place and
-    whole text (`job_pages`), one at a time, the newest changed first, `REED_NET_MOST` a run. The safety net behind
-    the list, for a stoppage longer than the list reaches or a job it let past. Not from its API, which read them
-    first: after 1,390 in one run it refused (403) the describer's reads of the list's jobs too, for an hour, and
-    those are not shown until read (2026-12-01). What they list lags: a file said rebuilt at 17:25 held nothing
-    changed after 11:02.
+    inside the window that is not held is read from Reed's details API, one at a time, the newest changed first,
+    `REED_NET_MOST` a rebuild. The safety net behind the search, for the jobs its order keeps past its depth. From
+    its API, its pages being behind the same wall as its list; a burst of 1,390 reads eight at once was refused
+    (403) for an hour (2026-12-01). What they list lags: a file said rebuilt at 17:25 held nothing changed after
+    11:02.
 
-    Its refusal (429), or the run's time spent, ends the net and not the run: the list's read stands and is the next
-    run's start. Ending the run with it left the mark where it was, so each run read the whole list again and met a
-    net of 39,946 pages it could never read before being refused (2026-12-07, the dev copy)."""
-    since, until, max_age = since_of(cfg), cfg.get("until"), cfg.get("max_age_hours", 24)
+    Anything that stops it, a refusal, the run's time spent, its sitemaps walled as its list is, ends the net and
+    not the run: the search's read stands and is the next run's start. Ending the run with it left the mark where
+    it was, so each run read the whole list again and met a net of 39,946 pages it could never read before being
+    refused (2026-12-07, the dev copy)."""
+    until, max_age = cfg.get("until"), cfg.get("max_age_hours", 48)
     stored = cfg.get("stored") or (lambda urls: set())
-    files = [address for address, _ in sitemap_entries(client, f"{REED}/sitemap.xml", "sitemap") if "/live-jobs-" in address]
-    rebuilt = [address for address in files if is_since(_http_time(client.head(address).headers.get("last-modified")),
-                                                        since)]
-    if not rebuilt:
-        return
-    changed = {url: at for address in rebuilt for url, at in sitemap_entries(client, address, "url")
-               if url and is_within_hours(at, max_age)}
-    known = stored(list(changed))
-    missing = sorted((url for url in changed if url not in known), key=lambda url: changed[url] or "", reverse=True)
     try:
-        for url, posting in job_pages(client, missing[:REED_NET_MOST], at_once=REED_AT_ONCE, until=until,
-                                      logger=logger):
-            yield [JobLink(url=url, title=posting["title"], company=posting["company"],
-                           location=_in_uk(posting["location"]), source="reed", date_posted=posting["posted"],
-                           snippet=posting["description"], employment=posting.get("employment") or "")]
-    except Unfinished as stop:
-        logger.warning("reed: its sitemaps' net stopped, %s; the list's read stands", stop)
-    logger.info("reed: its sitemaps were rebuilt; %d jobs changed in the window, %d the list had not given, the "
-                "newest %d read from their pages", len(changed), len(missing), min(len(missing), REED_NET_MOST))
+        files = [address for address, _ in sitemap_entries(client, f"{REED}/sitemap.xml", "sitemap")
+                 if "/live-jobs-" in address]
+        rebuilt = [address for address in files
+                   if is_since(_http_time(client.head(address).headers.get("last-modified")), since_of(cfg))]
+        if not rebuilt:
+            return
+        changed = {url: at for address in rebuilt for url, at in sitemap_entries(client, address, "url")
+                   if url and is_within_hours(at, max_age)}
+        known = stored(list(changed))
+        missing = sorted((url for url in changed if url not in known), key=lambda url: changed[url] or "",
+                         reverse=True)
+        for url in missing[:REED_NET_MOST]:
+            if until is not None and monotonic() >= until:
+                raise Unfinished("the run's time ran out")
+            if job := _reed_details(client, url):
+                yield [job]
+    except (Unfinished, httpx.HTTPError) as stop:
+        logger.warning("reed: its sitemaps' net stopped, %s; the search's read stands", stop)
+        return
+    logger.info("reed: its sitemaps were rebuilt; %d jobs changed in the window, %d the search had not given, the "
+                "newest %d read from its API", len(changed), len(missing), min(len(missing), REED_NET_MOST))
+
+
+def _reed_details(client, url: str) -> JobLink | None:
+    """A job its sitemap lists, from Reed's details API: `None` for one it no longer has (a blank job numbered 0,
+    or a 404). A refusal ends the net (`_reed_sitemaps`)."""
+    number = re.search(r"/(\d+)(?:[/?#]|$)", url)
+    answer = client.get(f"{REED}/api/1.0/jobs/{number.group(1)}") if number else None
+    if answer is None or answer.status_code in (404, 410):
+        return None
+    if answer.status_code in (403, 429):
+        raise Unfinished(f"its API refused us ({answer.status_code})")
+    job = answer.raise_for_status().json()
+    if not job.get("jobId"):
+        return None
+    return JobLink(url=url, title=job.get("jobTitle") or "", company=job.get("employerName") or "",
+                   location=_in_uk(job.get("locationName")), source="reed", date_posted=_reed_day(job.get("datePosted")),
+                   snippet=strip_html(job.get("jobDescription") or ""), employment=reed_employment(job),
+                   application_url=job.get("externalUrl") if job.get("externalUrl") != job.get("jobUrl") else None)
 
 
 def _in_uk(where: str | None) -> str:
-    """A Reed place, in the UK: a town the place list does not know is still there, the only country Reed lists."""
+    """A Reed place, in the UK: a town the place list does not know is still there, the only country Reed lists.
+    Its API gives a postcode for most ("NN11DE"): alone, 168 of 200 could not be placed (2026-11-23)."""
     where = where or ""
     return where if "united kingdom" in where.lower() else f"{where}, United Kingdom".lstrip(", ")
 
@@ -1133,13 +1321,21 @@ def gather_hzz(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                     listed[f"{HZZ}/RadnoMjesto_Ispis.aspx?WebSifra={number.group(1)}"] = posted
         known = stored(list(listed))
         new = [url for url in listed if url not in known]
-        short = 0
-        for url, ad in job_pages(client, new, at_once=HZZ_AT_ONCE, until=until, logger=logger, read=_hzz_ad):
+        short = answered = 0
+        for url, ad in job_pages(client, new, at_once=HZZ_AT_ONCE, logger=logger, read=_hzz_ad):
+            if until is not None and monotonic() >= until:
+                raise Unfinished(f"the run's time ran out with {len(new) - answered} new ads to read")
+            answered += 1
+            if not ad:
+                continue
             if len(ad["description"]) < MIN_DESCRIPTION:
                 short += 1
                 continue
             yield [JobLink(url=url, title=ad["title"], company=ad["company"], location=ad["location"], source="hzz",
                            date_posted=listed[url], snippet=ad["description"])]
+    if answered < len(new):
+        # Its feeds' tags kept, the ads whose pages did not answer would never be listed again.
+        raise Unfinished(f"{len(new) - answered} new ads' pages did not answer")
     keep(read)
     if short:
         logger.info("hzz: %d new ads passed over, under %d characters", short, MIN_DESCRIPTION)
@@ -1335,6 +1531,9 @@ def gather_nhsjobs(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
             yield out
     if short:
         logger.info("nhsjobs: %d jobs passed over, under %d characters with their facts", short, MIN_DESCRIPTION)
+
+
+_LONDON = ZoneInfo("Europe/London")
 
 
 def _nhs_posted(item) -> str | None:

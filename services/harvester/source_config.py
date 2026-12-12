@@ -55,7 +55,8 @@ def keyless(env: Mapping[str, str] | None = None) -> dict[str, str]:
 ONE_COUNTRY = {"reed": "GB", "teachingvacancies": "GB", "platsbanken": "SE", "nav": "NO", "feinaactiva": "ES",
                "profession": "HU", "nofluffjobs": "PL", "justjoinit": "PL", "uradprace": "CZ",
                "arbeitsagentur": "DE", "hzz": "HR", "netempregos": "PT",
-               "nhsjobs": "GB", "apprenticeships": "GB", "francetravail": "FR"}
+               "nhsjobs": "GB", "apprenticeships": "GB", "francetravail": "FR",
+               "karriere": "AT", "jobbird": "NL", "ejobs": "RO", "helplavoro": "IT"}
 
 # Endpoints and rate limits: genuinely platform-level, lifted from the reference's config.yaml.
 PLATFORM_DEFAULTS: dict[str, dict] = {

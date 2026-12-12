@@ -14,6 +14,78 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12, evening — Reed read from what its key opens; karriere.at, Jobbird, eJobs, Helplavoro and eFinancialCareers read from their sitemaps, on their consent
+
+The owner, with the server's log: `source reed stopped after 0 listed, 0 new ... HTTPStatusError: Client error '403
+Forbidden' for url 'https://www.reed.co.uk/jobs?pageno=1'` (2026-12-09), and "we have consent we just need a way to
+connect to the jobs that's all".
+
+- **Reed: its Cloudflare refuses the server, not the laptop.** Every run since its reader moved to its website's own
+  list (`1eb6358`, 2026-12-01 evening) was refused at the list's first page, while the laptop, on the same network and
+  the same public address, was answered (and refused with a captcha on 2026-12-10). A wall is not got round (owner,
+  2026-11-14), so Reed is read again from what its key opens:
+  - **Its API's search, as deep as it reads** (`reed_search`): 20 asks of 100 (`REED_PAGE`, `REED_DEEPEST`; past
+    2,000 it answers 500), each job dated today or yesterday kept (Reed's window, 48 hours). Measured that Saturday
+    afternoon in six reads, 13:44 to 15:48 UTC (a quarter of an hour apart but for one gap of an hour), against its
+    website's own newest 300 read from the laptop. Its 2,000 are in no order of date, and the order moves: 23 to 74 of them dated that day, from 0
+    to 1,900 deep, and 147 of the 2,000 changed in a quarter of an hour. Of the 75 jobs its website showed made between
+    13:44 and 15:33, 53 (71%) were in a later read's 2,000, each dated that day; the other 22 never were. A Saturday:
+    a weekday's share is not measured.
+  - **Its sitemaps behind it** (`_reed_sitemaps`), only after a rebuild (about twice a day, by their Last-Modified):
+    each job changed inside the window and not stored read from its details API, the newest first, 100 a rebuild
+    (`REED_NET_MOST`): about 200 a day, against the 29% the search let past, which on a weekday's 2,500 to 3,800 new
+    jobs would be 700 to 1,100. If its sitemaps are walled to the server as its list is, the net says so (`reed: its
+    sitemaps' net stopped`) and the search's read stands.
+  - A Reed job's hours and kind now come from its details API (`reed_employment`: "Part-time, Temporary"), so the
+    job-type filter reads it as it read the website's list.
+  - **Deleted**: the website's reader (`reed_list`, `_NEXT_DATA`, `_reed_kind`, `REED_AT_ONCE`). It is in git at
+    `0b92c61`, to come back if Reed lets the server in, which is the real fix and the owner's to ask (ROADMAP 71): its
+    list is newest first, the API's search is in no order of date.
+- **Five boards read from their sitemaps, on their owners' consent** (`SITEMAP_BOARDS`, one reader for all:
+  `sitemap_board`, Profession's folded into it and `gather_profession` gone). Each listing's own page is read for
+  its schema.org JobPosting: title, company, place, country, whole text and kind.
+
+  | Board | Country | What its sitemaps hold (2026-12-12) | Pace |
+  |---|---|---|---|
+  | karriere.at | Austria | 12,577 jobs in one file made once a day, each at the moment it went up: a day late | 2 at once |
+  | Jobbird | the Netherlands | ~101,000 open, 5,000 a file in number order, 4,000 to 5,000 new a day | 2 at once |
+  | eJobs | Romania | 10,299 in 68 files, every one dated anew at 05:00 each morning | 2 at once |
+  | Helplavoro | Italy | ~39,000 in four files, newest first, by the day: 2,300 to 3,200 a weekday | 1 s apart |
+  | eFinancialCareers | ten European sites | one file each, by the day: the UK 10,420, Germany 8,681, France 8,257 | 10 s apart |
+
+  The pauses are each board's robots.txt `Crawl-Delay`. The four single-country boards are read only while somebody
+  picks their country (`ONE_COUNTRY`). A dry run from the laptop placed every job (karriere.at's one in Czechia as
+  CZ, eJobs' abroad by their town), and its time box ended each with the next run to read on.
+  - **Each listing is read once a date, by the window.** A listing read is remembered with its sitemap's date beside
+    the board's file tags, and read again only when its sitemap dates it anew; one then stored or dated before the
+    window is forgotten. So a sitemap made late (karriere.at's), one dating by the day (Helplavoro's,
+    eFinancialCareers'), and one re-dating everything each morning (eJobs') each give a listing once; listed since
+    the last full read instead, the first two's would never have been. Windows 48 hours. **Profession changes with
+    it**, listed by its window and not since the last full read: its sitemaps list a change within 0 to 3 minutes,
+    so it gives the same ads.
+  - **Each sitemap is asked with its last copy's tag** (`If-None-Match`): one unchanged answers 304 and is not read.
+    Helplavoro's (2.2 MB each, never compressed) are read only to the window's edge: whole, every run, 840 MB a day.
+  - **First runs are long**, read by successive runs: eFinancialCareers' ~2,000 pages ten seconds apart take about
+    five and a half hours; Jobbird's and eJobs' about 10,000 pages each.
+  - Their logos in `web/public/boards`, their names in `libs/corpus/boards.py`, the completeness check
+    (`check_sources.py --complete`) reads them as a run does.
+- **A board's pages that do not answer no longer stop it.** One of karriere.at's pages answered 500 among hundreds
+  that answered, and ended its read: a 5xx or no connection is passed over, said, and read next run. A 429 ends the
+  page read quietly, with what was read remembered: Profession asked it of a dry run of 231 pages, eight at once. A
+  403 still ends the read unfinished. HZZ keeps its files' tags only when every ad's page answered, as the others.
+- **The JSON-LD reader gives the posting's country** (`jsonld_posting`), which places a sitemap board's job before
+  its town is guessed.
+
+Tests (new code: each fails on `0b92c61`, 16 of them): Reed read from its search as deep as it reads and never its
+website; its sitemaps' net after a rebuild, the stored and out-of-window jobs not asked; a refusal of its details
+API or its sitemaps ends the net and not the read; the net's newest 100 only; a sitemap board reads each listing once
+a date however late its sitemap, a page with no answer read next run and an unchanged sitemap not read again; each of
+the five places its jobs in their country, pauses as its robots.txt asks, reads only job listings; Helplavoro read to
+the window's edge and no further; Profession's ads by the window.
+
+Gates, on the last commit with only this change's files: import boundaries (2 kept), ruff, schema, contract, build,
+tests affected 91 of 96 files, 2,101 passed, 5 skipped (the Stripe sandbox's, no test key here).
+
 ## 2026-12-12, afternoon — The owner's list: the time filter clear of its arrow, the map's list dragged from anywhere, one-line intros, and quieter notifications
 
 The owner, after A and E: the time filter "reaches into the dropdown arrow", the match score chips cannot be seen in

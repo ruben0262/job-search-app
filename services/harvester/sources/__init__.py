@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from functools import partial
 from typing import NamedTuple
 
 from services.harvester.sources import ats, http_apis
@@ -33,7 +34,6 @@ REGISTRY: dict[str, Source] = {
 
         # Board APIs — feed-shaped, so they need no query set at all (HARVESTER_PLAN.md §1).
         Source("nofluffjobs", http_apis.gather_nofluffjobs),
-        Source("profession", http_apis.gather_profession),
         Source("justjoinit", http_apis.gather_justjoinit),
         Source("himalayas", http_apis.gather_himalayas),
         Source("workingnomads", http_apis.gather_workingnomads),
@@ -55,6 +55,8 @@ REGISTRY: dict[str, Source] = {
         Source("nhsjobs", http_apis.gather_nhsjobs),
         Source("apprenticeships", http_apis.gather_apprenticeships),
         Source("francetravail", http_apis.gather_francetravail),
+        # Read from their sitemaps, each by its own description.
+        *(Source(key, partial(http_apis.sitemap_board, board)) for key, board in http_apis.SITEMAP_BOARDS.items()),
     )
 }
 
