@@ -522,23 +522,28 @@ _TT = "{https://teamtailor.com/locations}"
 def fetch_teamtailor(token: str, etag: str | None = None,
                      within: float | None = None) -> tuple[list[JobLink] | None, str | None]:
     """A company's public feed (`<token>.teamtailor.com/jobs.rss`), which Teamtailor publishes for job boards to
-    read, ETag-capable, and a 404 for a company that is not there: each job with its whole text, its time to the
-    second and every place it is in, the company as the feed's title names it. Measured 2026-11-23: care homes,
-    restaurants and builders in Sweden among the 17 our postings named."""
-    r, new_etag, status = _conditional_get(f"https://{token}.teamtailor.com/jobs.rss", etag)
+    read, and a 404 for a company that is not there: each job with its whole text, its time to the second and
+    every place it is in, the company as the feed's title names it. Measured 2026-11-23: care homes, restaurants
+    and builders in Sweden among the 17 our postings named.
+
+    Read whole every run, never asked "changed since?": the tag its feed sends does not follow its jobs. One
+    board sent the same tag with 7 jobs, 4, 2 and none (`offset`, `per_page`), and a `Last-Modified` two months
+    before its newest job; production kept the feed's current tag and none of the jobs under it, so every run
+    after was told "not modified". Of the jobs its 555 boards listed in 72 hours production held 77%, half
+    of those it had stored over half an hour late and a quarter over nine hours (2026-12-12). Whole, the 555
+    are 9 s and 44 MB. No tag is sent and none is given back to keep (`AtsRepository.record_polls`)."""
+    r, _tag, status = _conditional_get(f"https://{token}.teamtailor.com/jobs.rss", None)
     if status != "ok":
-        return (None if status == "304" else GONE), new_etag
+        return GONE, None
     out: list[JobLink] = []
     for page in range(TEAMTAILOR_PAGES):
         if page:
             r = _http().get(f"https://{token}.teamtailor.com/jobs.rss", params={"offset": page * TEAMTAILOR_PAGE},
                             timeout=ATS_TIMEOUT)
             if r.status_code != 200:
-                break
-        try:
-            channel = ET.fromstring(r.content).find("channel")
-        except ET.ParseError:
-            break
+                # Not an end of its feed: the board did not answer, and is asked again (`gather_ats`).
+                raise RuntimeError(f"HTTP {r.status_code}")
+        channel = ET.fromstring(r.content).find("channel")
         items = channel.findall("item") if channel is not None else []
         for item in items:
             url, title = (item.findtext("link") or "").strip(), (item.findtext("title") or "").strip()
@@ -554,7 +559,7 @@ def fetch_teamtailor(token: str, etag: str | None = None,
                                is_remote=True if (item.findtext("remoteStatus") or "").strip() == "fully" else None))
         if len(items) < TEAMTAILOR_PAGE:
             break
-    return out, new_etag
+    return out, None
 
 
 def _rss_time(text: str | None) -> str | None:

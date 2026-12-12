@@ -60,6 +60,9 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     "netempregos": 48,
     # Newest first to the minute, read back to the last full read whatever this says.
     "nhsjobs": 48, "apprenticeships": 48,
+    # Newest first to the second, read back to the last full read whatever this says; a first read goes back
+    # this far, a day of its offers (7,201 on 2026-12-12).
+    "francetravail": 24,
     # Company boards, reached when our token list gets there.
     "greenhouse": 72, "ashby": 72, "lever": 72, "smartrecruiters": 72,
     "recruitee": 72, "breezy": 72, "personio": 72, "workable": 72, "teamtailor": 72,
@@ -81,7 +84,7 @@ HARVEST_SOURCES: tuple[str, ...] = (
     # European boards, Sweden's public employment service among them.
     "nofluffjobs", "profession", "justjoinit", "arbeitnow", "platsbanken", "reed", "teachingvacancies", "nav",
     "feinaactiva", "uradprace", "arbeitsagentur", "hzz", "netempregos",
-    "nhsjobs", "apprenticeships",
+    "nhsjobs", "apprenticeships", "francetravail",
     # Key-gated, enabled only with a credential.
     "findwork", "adzuna",
     # The per-user tier, on the user's own proxy.

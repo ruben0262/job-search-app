@@ -17,6 +17,7 @@ Field maps and quirks below were confirmed against the live APIs (2026-06/07):
   Arbeitsagentur   GET  pc/v6/jobs (newest change first), v4 jobdetails  aenderungsdatum (Berlin)   referenznummer  (Germany)
   HZZ Burza rada   GET  rss/rsszup<county>.xml, each new ad's printed page  pubDate (a day)  WebSifra  (Croatia)
   Net-Empregos     GET  rss.asp (its 1,000 newest, their text cut)        pubDate (RFC 822)   link  (Portugal)
+  France Travail   POST public/v2/offres/recherche (newest first, 150 a request)  dateCreationIso (Paris)  idOffre  (France)
 
 Every adapter is a generator (`base`): it yields what it reads a page at a time, keeps what went up inside its
 window (`max_age_hours`) by the source's own date, reads a list kept newest first back to the last full read
@@ -73,8 +74,10 @@ from libs.corpus.site_limits import (
     ARBEITSAGENTUR_PAGE,
     ARBEITSAGENTUR_PAGES,
     APPRENTICESHIPS_PAGE,
+    FRANCE_TRAVAIL_DEPTH,
+    FRANCE_TRAVAIL_PACE,
+    FRANCE_TRAVAIL_PAGE,
     HIMALAYAS_LATE,
-    HIMALAYAS_PAGE,
     HZZ_AT_ONCE,
     JOBICY_MOST,
     NHS_PAGE,
@@ -110,20 +113,34 @@ _JSON = {"Accept": "application/json"}
 
 
 def gather_himalayas(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
-    """Himalayas' whole list, newest first, 20 a page, back to the last full read and `HIMALAYAS_LATE` before it: a
-    page was six minutes of a Tuesday afternoon (2026-12-01), when five pages a run, the most it was read to before,
-    were half an hour.
+    """Himalayas' whole list, newest first, 20 a page, each page asked from where the one before ended (its
+    `nextCursor`), back to the last full read and `HIMALAYAS_LATE` before it: a page was six minutes of a Tuesday
+    afternoon (2026-12-01), when five pages a run, the most it was read to before, were half an hour.
+    Not by `offset`, as it was until 2026-12-12: every page is a copy its CDN keeps two hours, each made at its
+    own moment, and pages counted from the top of a list that had moved between them do not fit together. Six
+    asked together held 28 of their 120 jobs twice (by cursor, none), and of the jobs it listed in 24 hours
+    production held 510 of 751: of one batch 18, 31 and 5 came at three runs and 137 never. A first page that
+    says it is an older copy than `HIMALAYAS_LATE` leaves the read unfinished: the jobs made since are in no page.
     A search per word cost a request per word, 20 jobs each; the list costs the same however many words there are.
     """
     endpoint = cfg.get("endpoint", "https://himalayas.app/jobs/api")
     max_age = cfg.get("max_age_hours", 24)
+    after: str | None = None
     with make_shared_client() as client:
         def page(number: int) -> list[dict]:
-            return client.get(endpoint, params={"limit": HIMALAYAS_PAGE, "offset": number * HIMALAYAS_PAGE}
-                              ).raise_for_status().json().get("jobs", [])
+            nonlocal after
+            if number and not after:
+                return []
+            response = client.get(endpoint, params={"cursor": after} if number else None).raise_for_status()
+            age = int(response.headers.get("age") or 0)
+            if not number and age > HIMALAYAS_LATE.total_seconds():
+                raise Unfinished(f"its list is a copy {age // 60} minutes old")
+            body = response.json()
+            after = body.get("nextCursor")
+            return body.get("jobs", [])
 
         for jobs in newest_first(page, lambda j: epoch_to_iso(j.get("pubDate")), since_of(cfg) - HIMALAYAS_LATE,
-                                 size=HIMALAYAS_PAGE, until=cfg.get("until")):
+                                 until=cfg.get("until")):
             out = []
             for j in jobs:
                 iso = epoch_to_iso(j.get("pubDate"))
@@ -413,23 +430,24 @@ PROFESSION = "https://www.profession.hu"
 
 def gather_profession(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Every ad Profession.hu lists, from the sitemaps it publishes for crawlers: one per field of work, 23 of them,
-    10,301 ads in 1.7 MB, each with the moment it last changed (2026-12-01), read by `sitemap_board`. Remote only on a
-    remote word in its title; hybrid tags its place.
+    10,301 ads in 1.7 MB, each with the moment it last changed (2026-12-01), read by `sitemap_board`.
 
     Its RSS feed, read until 2026-12-01, held its 15 newest ads, four minutes of a weekday morning, sorted by a date
     an ad can carry before it goes live, and robots.txt bars it: the platform held 61% of the ads Profession listed,
     and none of their companies (CHANGELOG)."""
-    def job(url: str, posting: dict, posted: str | None) -> JobLink:
-        title, low = posting["title"], posting["title"].lower()
-        location = f"{posting['location']}, Hungary" if posting["location"] else "Hungary"
-        if "hibrid" in low or "hybrid" in low:
-            location += " (Hybrid)"
-        return JobLink(url=url, title=title, company=posting["company"], location=location, source="profession",
-                       date_posted=posted, snippet=posting["description"], employment=posting.get("employment") or "",
-                       is_remote=True if ("remote" in low or "távmunka" in low) else None)
+    yield from sitemap_board(cfg, logger, [f"{PROFESSION}/sitemap-listings-index-hu.xml"], profession_job,
+                             at_once=PROFESSION_AT_ONCE, read=profession_page)
 
-    yield from sitemap_board(cfg, logger, [f"{PROFESSION}/sitemap-listings-index-hu.xml"], job,
-                             at_once=PROFESSION_AT_ONCE, read=_profession_page)
+
+def profession_job(url: str, posting: dict, posted: str | None) -> JobLink:
+    """A Profession.hu ad as a job. Remote only on a remote word in its title; hybrid tags its place."""
+    title, low = posting["title"], posting["title"].lower()
+    location = f"{posting['location']}, Hungary" if posting["location"] else "Hungary"
+    if "hibrid" in low or "hybrid" in low:
+        location += " (Hybrid)"
+    return JobLink(url=url, title=title, company=posting["company"], location=location, source="profession",
+                   date_posted=posted, snippet=posting["description"], employment=posting.get("employment") or "",
+                   is_remote=True if ("remote" in low or "távmunka" in low) else None)
 
 
 # The box beside a Profession.hu ad of its hours, schedule and kind of employment, each a bullet: its JSON-LD
@@ -437,7 +455,7 @@ def gather_profession(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
 _PROFESSION_BOX = re.compile(r'classificationType">(.*?)</div>', re.S)
 
 
-def _profession_page(response: httpx.Response) -> dict | None:
+def profession_page(response: httpx.Response) -> dict | None:
     """A Profession.hu ad's page: its JSON-LD, and the words of the box beside it ("Teljes munkaidő, Kötött
     munkarend, Alkalmazotti jogviszony")."""
     page = response.raise_for_status().text
@@ -975,14 +993,14 @@ def gather_arbeitsagentur(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]
                                "last full read was further back", ARBEITSAGENTUR_PAGES,
                                ARBEITSAGENTUR_PAGES * ARBEITSAGENTUR_PAGE)
                 return []
-            return _again(client, f"{ARBEITSAGENTUR}/pc/v6/jobs", params={
+            return _again(client.get, f"{ARBEITSAGENTUR}/pc/v6/jobs", params={
                 "size": ARBEITSAGENTUR_PAGE, "page": number + 1}).raise_for_status().json().get("ergebnisliste") or []
 
         def details(job: dict) -> dict:
             if until is not None and monotonic() >= until:
                 raise Unfinished("the run's time ran out before every new job's text was read")
             number = base64.b64encode(job["referenznummer"].encode()).decode()
-            response = _again(client, f"{ARBEITSAGENTUR}/pc/v4/jobdetails/{number}")
+            response = _again(client.get, f"{ARBEITSAGENTUR}/pc/v4/jobdetails/{number}")
             if response.status_code in (403, 429):
                 raise Unfinished(f"its job search refused us ({response.status_code})")
             return response.json() if response.status_code == 200 else {}
@@ -998,12 +1016,13 @@ def gather_arbeitsagentur(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]
                    zip(new, each_at_once(details, new, ARBEITSAGENTUR_AT_ONCE), strict=True)]
 
 
-def _again(client, url: str, **kwargs) -> httpx.Response:
-    """A request, asked once more if the server closed the connection it was sent on."""
+def _again(send, url: str, **kwargs) -> httpx.Response:
+    """A request (`client.get`, `client.post`), asked once more if the server closed the connection it was sent
+    on."""
     try:
-        return client.get(url, **kwargs)
+        return send(url, **kwargs)
     except httpx.RemoteProtocolError:
-        return client.get(url, **kwargs)
+        return send(url, **kwargs)
 
 
 def _arbeitsagentur_job(job: dict, read: dict) -> JobLink:
@@ -1139,6 +1158,88 @@ def _rfc822(when: str | None) -> str | None:
         return parsedate_to_datetime(when).isoformat() if when else None
     except (TypeError, ValueError):
         return None
+
+
+# ── France Travail (France's public employment service) ──────────────
+
+FRANCE_TRAVAIL = "https://api.francetravail.fr/exp-rechercheoffre/public/v2/offres/recherche"
+# Its regions, by the INSEE codes its own search page asks with ("84R"): thirteen on the mainland and five
+# overseas. Their lists held 41,821 of the 41,911 offers the whole country's did in a week (2026-12-12).
+FRANCE_TRAVAIL_REGIONS = ("84", "27", "53", "24", "94", "44", "32", "11", "28", "75", "76", "52", "93",
+                          "01", "02", "03", "04", "06")
+_PARIS = ZoneInfo("Europe/Paris")
+
+
+def gather_francetravail(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """France Travail's own offers (167,856 open, 7,201 new in a day, 2026-12-12), the owner's permission given
+    (2026-12-12): the list its site's search page reads, open to anybody (no key, no sign-in), newest first by
+    when each was made, 150 a request, each with its whole text, back to the last full read. It reads no further
+    than its 1,050th offer: where the last full read was further back (a first read, a stoppage) each region's own
+    list is read as far, and a region whose list still ends short is said. Not the offers of its partner boards,
+    another 49,000 a day shown on its site: those are other job sites'. An offer under 200 characters is passed
+    over. A refusal (403, 429) ends the read unfinished."""
+    since, max_age, until = since_of(cfg), cfg.get("max_age_hours", 24), cfg.get("until")
+    seen: set[str] = set()
+    short: list[str] = []
+    thin = 0
+    with make_shared_client(headers=_JSON) as client:
+        def read(region: str) -> Iterator[list[dict]]:
+            def page(number: int) -> list[dict]:
+                first = number * FRANCE_TRAVAIL_PAGE
+                if first >= FRANCE_TRAVAIL_DEPTH:
+                    short.append(region)
+                    return []
+                time.sleep(FRANCE_TRAVAIL_PACE)
+                response = _again(client.post, FRANCE_TRAVAIL, json={
+                    "range": f"{first}-{first + FRANCE_TRAVAIL_PAGE - 1}", "tri": 1, "offresPartenaires": False,
+                    **({"lieux": [{"code": f"{region}R"}]} if region else {})})
+                if response.status_code in (403, 429):
+                    raise Unfinished(f"its job list refused us ({response.status_code})")
+                return response.raise_for_status().json().get("listeOffres") or []
+
+            return newest_first(page, lambda offer: _local(offer.get("dateCreationIso"), _PARIS), since,
+                                size=FRANCE_TRAVAIL_PAGE, until=until)
+
+        def kept(offers: list[dict]) -> list[JobLink]:
+            nonlocal thin
+            new = [offer for offer in offers if offer.get("idOffre") and offer["idOffre"] not in seen
+                   and is_within_hours(_local(offer.get("dateCreationIso"), _PARIS), max_age)]
+            seen.update(offer["idOffre"] for offer in new)
+            jobs = [_francetravail_job(offer) for offer in new]
+            thin += sum(1 for job in jobs if len(job.snippet) < MIN_DESCRIPTION)
+            return [job for job in jobs if len(job.snippet) >= MIN_DESCRIPTION]
+
+        for offers in read(""):
+            yield kept(offers)
+        if short:
+            # The whole country's list ended before the last full read: each region's reaches as far again.
+            short.clear()
+            for region in FRANCE_TRAVAIL_REGIONS:
+                for offers in read(region):
+                    yield kept(offers)
+            if short:
+                logger.warning("francetravail: the lists of %d region(s) end before the last full read at %s, so "
+                               "offers made between are not read: %s", len(short), f"{since:%Y-%m-%d %H:%M} UTC",
+                               ", ".join(short))
+    if thin:
+        logger.info("francetravail: %d new offers passed over, under %d characters", thin, MIN_DESCRIPTION)
+
+
+def _francetravail_job(offer: dict) -> JobLink:
+    """An offer as a job: its town, or its département where it names none, its text with its pay, contract and
+    hours after it, and its contract and hours as it words them ("CDD - 6 Mois, Temps partiel")."""
+    facts = " ".join(f"{label} : {' '.join(str(value).split())}." for label, value in (
+        ("Salaire", offer.get("salaireLib") or offer.get("salaireComment")),
+        ("Contrat", offer.get("typeContratLibLong")), ("Durée du travail", offer.get("dureeTravailLib"))) if value)
+    where = (offer.get("lieuTravailCommuneLib") or offer.get("lieuTravailDepartementLib") or "").strip()
+    return JobLink(
+        url=f"https://candidat.francetravail.fr/offres/recherche/detail/{offer['idOffre']}",
+        title=(offer.get("intituleOffre") or "").strip(), company=(offer.get("nomEntreprise") or "").strip(),
+        location=f"{where}, France".lstrip(", "), source="francetravail",
+        date_posted=_local(offer.get("dateCreationIso"), _PARIS),
+        snippet="\n\n".join(part for part in ((offer.get("description") or "").strip(), facts) if part),
+        employment=", ".join(word for word in (offer.get("typeContratLibLong"), offer.get("dureeTravailLibConverti"))
+                             if word and word != "Non renseigné"))
 
 
 # ── NHS Jobs (England and Wales) ─────────────────────────────────────

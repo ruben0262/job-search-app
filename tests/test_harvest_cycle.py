@@ -331,6 +331,38 @@ def test_a_board_is_read_back_to_its_last_full_read_and_a_failed_read_is_read_ba
     assert ctx[SweptPlace.COLLECTION].count_documents({"_id": "greenhouse"}) == 0
 
 
+def test_why_a_boards_read_stopped_is_kept_for_admin_until_it_is_read_to_its_end_again(ctx, monkeypatch):
+    """A board that found nothing gave no reason anywhere but the server's log: Reed stored nothing for eleven
+    days from 2026-12-01, and nobody could say whether its key was not set or its read was failing. The
+    reason is kept beside the board's mark, without what its address was asked with (Adzuna's key goes
+    there), and Admin's sources carry it until the board is read to its end again. A board with no key says
+    that; a company board that reads well still has no row."""
+    from libs.db.models import SweptPlace
+    from libs.ops.pipeline import sources
+
+    _active_user(ctx)
+    monkeypatch.delenv("FINDWORK_API_KEY", raising=False)
+    failing = {"himalayas": True}
+
+    def board(source, cfg, repo):
+        if failing.get(source.key):
+            raise RuntimeError("503 for url 'https://himalayas.app/jobs/api?app_key=hunter2hunter2'\nmore")
+        return []
+
+    def said() -> dict:
+        run_cycle(ctx, source_configs=_sources(himalayas={}, greenhouse={}), run_source=board, describe=False)
+        return {row["source"]: row["stopped"] for row in sources(ctx)}
+
+    first = said()
+    assert first["himalayas"] == "RuntimeError: 503 for url 'https://himalayas.app/jobs/api'"
+    assert first["findwork"] == "not read: its key, FINDWORK_API_KEY, is not set"
+    assert first["greenhouse"] is None
+    assert ctx[SweptPlace.COLLECTION].count_documents({"_id": "greenhouse"}) == 0, "and no row made for it"
+
+    failing["himalayas"] = False
+    assert said()["himalayas"] is None, "read to its end again: nothing to say"
+
+
 def test_the_completeness_check_counts_each_boards_jobs_of_the_window_against_what_is_held(ctx):
     """How many of the jobs each board listed from a moment on are held, the measure of every source being
     read whole (owner, 2026-12-01). Inside the window by the board's own date, in a country somebody picked;
@@ -356,6 +388,47 @@ def test_the_completeness_check_counts_each_boards_jobs_of_the_window_against_wh
     (result,) = coverage(ctx, _sources(himalayas={}), hours=2, read=lambda *_: listed)
 
     assert (result.listed, result.held, result.missing) == (3, 2, ["https://himalayas.app/jobs/2"])
+
+
+def test_the_completeness_check_reads_a_sitemaps_address_as_a_run_does_before_calling_it_missing(
+        ctx, monkeypatch):
+    """A sitemap lists addresses, not jobs, and an employer who lists an ad again gives it a new one: by
+    address the check said production held 94.3% of a day of Profession's ads, where 57 of the 69 not held
+    were jobs held under their old number (2026-12-12). An address not held is read as a run reads it: gone
+    is no job to miss, the same company, title and town as a job held is held."""
+    import json
+    from datetime import UTC, datetime, timedelta
+
+    import httpx
+
+    from libs.corpus.repository import CorpusRepository
+    from services.harvester import coverage as check
+
+    user = _active_user(ctx)
+    TenantRepository(ctx).save_config(user.id, {"keywords": ["x"], "locations": ["hungary"]})
+    site = "https://www.profession.hu/allas"
+    CorpusRepository(ctx).add(**JobLink(url=f"{site}/apolo-korhaz-gyor-100", title="Ápoló", company="Kórház",
+                                        location="Győr, Hungary", source="profession").as_corpus_row())
+    pages = {"apolo-korhaz-gyor-200": ("Ápoló", "Kórház"), "hegeszto-vasmu-gyor-300": ("Hegesztő", "Vasmű")}
+
+    def answer(request):
+        name = request.url.path.rsplit("/", 1)[1]
+        if name not in pages:
+            return httpx.Response(302, headers={"location": "/allasok"})
+        title, company = pages[name]
+        posting = {"@type": "JobPosting", "title": title, "hiringOrganization": {"name": company},
+                   "jobLocation": {"address": {"addressLocality": "Győr"}}, "description": "Munka. " * 40}
+        return httpx.Response(200, text=f'<script type="application/ld+json">{json.dumps(posting)}</script>')
+
+    monkeypatch.setattr(check, "make_shared_client", lambda **_: httpx.Client(
+        transport=httpx.MockTransport(answer)))
+    hour_ago = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    listed = [JobLink(url=f"{site}/{name}", location="Hungary", source="profession", date_posted=hour_ago)
+              for name in ("apolo-korhaz-gyor-200", "hegeszto-vasmu-gyor-300", "gone-400")]
+
+    (result,) = check.coverage(ctx, _sources(profession={}), hours=2, read=lambda *_: listed)
+
+    assert (result.listed, result.held, result.missing) == (2, 1, [f"{site}/hegeszto-vasmu-gyor-300"])
 
 
 # ── the budget ────────────────────────────────────────────────────────────────────────────────

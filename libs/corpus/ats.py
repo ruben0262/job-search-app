@@ -101,3 +101,12 @@ def revive_all_once(db: Database) -> int:
         return 0
     return db[AtsToken.COLLECTION].update_many({"dead_at": {"$ne": None}},
                                                {"$set": {"dead_at": None}}).modified_count
+
+
+def forget_teamtailor_tags_once(db: Database) -> int:
+    """Teamtailor's stored validators removed, once ever; how many. Its feed's tag does not follow its jobs,
+    so its boards are read whole and no tag of theirs is sent or kept (`sources.ats.fetch_teamtailor`,
+    2026-12-12): the rows left were ones nothing reads."""
+    if next_ids(db, "ats.forget_teamtailor_tags_once")[0] != 1:
+        return 0
+    return db[AtsEtag.COLLECTION].delete_many({"ats": "teamtailor"}).deleted_count

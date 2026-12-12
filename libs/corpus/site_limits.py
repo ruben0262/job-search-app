@@ -65,11 +65,11 @@ LINKEDIN_REST_SECONDS = 30
 
 # ── Himalayas ────────────────────────────────────────────────────────
 
-# Himalayas answers at most 20 jobs a page, whatever `limit` asks for (measured 2026-11-03).
-HIMALAYAS_PAGE = 20
-# How long after its own time a Himalayas job can first be listed: of server_db's 2,037 in three days, half 50
-# minutes after, nine in ten 104, 99 in 100 132 (2026-12-01). A run reads back that much past its last full
-# read, where reading back to it lost 5 of the 17 of four hours.
+# How old a copy of its list Himalayas hands over. Its CDN keeps each page two hours (`s-maxage=7200`) and
+# answers with it once more while it fetches the next (`stale-while-revalidate`), so a job is in no page for
+# up to two hours and a quarter after its own time: of server_db's rows of twelve days half were stored 73
+# minutes after, nine in ten 155 (2026-12-12). A run reads back this much past its last full read, and a first
+# page that says it is an older copy than this is an unfinished read.
 HIMALAYAS_LATE = timedelta(minutes=150)
 
 # ── Jobicy ───────────────────────────────────────────────────────────
@@ -100,6 +100,16 @@ HZZ_AT_ONCE = 4
 # A page of each, the most each gives: NHS Jobs' `limit` and the apprenticeships API's `PageSize` ("max is
 # 100").
 NHS_PAGE, APPRENTICESHIPS_PAGE = 100, 100
+
+# ── France Travail (France) ──────────────────────────────────────────
+
+# The list its site's search page reads: the most it sends a request, and the furthest it reads. A "range"
+# past its 1,050th answers 500; that deep was 17 hours of a Friday evening and night, its own offers alone
+# (2026-12-12).
+FRANCE_TRAVAIL_PAGE, FRANCE_TRAVAIL_DEPTH = 150, 1050
+# Seconds between its requests: thirty in a row a second apart, and thirty half a second apart, were never
+# refused; about twenty in eight seconds were (429) (2026-12-12).
+FRANCE_TRAVAIL_PACE = 1.0
 
 # ── Arbeitnow ────────────────────────────────────────────────────────
 

@@ -1041,12 +1041,14 @@ def pipeline_shape(db: Database = Depends(get_db), admin: User = Depends(require
 
 
 class SourceFound(BaseModel):
-    """One source's window: found, with text, still waiting for text, and its newest."""
+    """One source's window: found, with text, still waiting for text, its newest, and why its last read
+    stopped, if it did."""
     source: str
     found: int
     with_text: int
     waiting: int
     newest: datetime | None
+    stopped: str | None = None
 
 
 class SourcesFound(BaseModel):

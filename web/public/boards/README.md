@@ -15,6 +15,7 @@ an SVG could carry script. The logos are their owners' trademarks, shown to say 
 | `breezy` | https://cdn.prod.website-files.com/6127d83f257132e4fe0bddc6/620bbab0cc5dd2869894749c_breezyhr-icon-large.png |
 | `feinaactiva` | https://web.gencat.cat/content/dam/webgencat/logos/Isologotip.svg |
 | `findwork` | https://findwork.dev/static/jobs/images/favicon.0328f9bd2ddf.ico |
+| `francetravail` | https://candidat.francetravail.fr/rechercheoffre/assets/img/favicon/favicon-180x180.png (2026-12-12) |
 | `greenhouse` | https://cdn.prod.website-files.com/6668a687e71e2722fccb8357/679a83f9b21b5caab0c682c9_GH-logo-web.png |
 | `himalayas` | https://www.google.com/s2/favicons?domain=himalayas.app&sz=256 |
 | `hzz` | https://www.hzz.hr/apple-touch-icon.png (2026-12-02) |

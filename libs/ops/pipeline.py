@@ -18,7 +18,7 @@ from pymongo.database import Database
 from libs.corpus.freshness import platform_windows, showable
 from libs.corpus.repository import DESCRIBE_MAX_FAILURES, awaiting_description_conditions
 from libs.db import now as clock
-from libs.db.models import CorpusJob, PushSubscription, QueueJob, User, UserJobState
+from libs.db.models import CorpusJob, PushSubscription, QueueJob, SweptPlace, User, UserJobState
 from libs.ops.steps import THRESHOLDS, text_queue, waiting
 from libs.settings import HARVEST_SOURCES
 
@@ -150,7 +150,8 @@ def pipeline(db: Database, *, hours: int = 24) -> dict:
 def sources(db: Database, *, hours: int = 24) -> list[dict]:
     """Each source's last `hours`: jobs found, how many of them have their text, how many wait for it,
     and when its newest was found. Every source the harvester reads is listed, a silent one as a zero:
-    a board that stops answering raises nothing, and this is where it shows."""
+    a board that stops answering raises nothing, and this is where it shows, with why its last read
+    stopped where the harvest noted one (`SweptPlace.stopped`: an error, a key not set)."""
     since = datetime.now(UTC) - timedelta(hours=hours)
     found = {row["_id"]: row for row in db[CorpusJob.COLLECTION].aggregate([
         {"$match": {"first_seen_at": {"$gte": since}}},
@@ -161,9 +162,11 @@ def sources(db: Database, *, hours: int = 24) -> list[dict]:
         {"$group": {"_id": "$source", "n": {"$sum": 1}}}])}
     names = sorted(set(HARVEST_SOURCES) | set(found) | set(waiting), key=lambda name: (
         -(found.get(name) or {}).get("found", 0), name or ""))
+    stopped = {row["_id"]: row.get("stopped") for row in db[SweptPlace.COLLECTION].find(
+        {"_id": {"$in": [name for name in names if name]}})}
     return [{"source": name or "unknown", "found": (found.get(name) or {}).get("found", 0),
              "with_text": (found.get(name) or {}).get("with_text", 0), "waiting": waiting.get(name, 0),
-             "newest": (found.get(name) or {}).get("newest")} for name in names]
+             "newest": (found.get(name) or {}).get("newest"), "stopped": stopped.get(name)} for name in names]
 
 
 def _tally(since: datetime) -> dict:

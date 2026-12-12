@@ -78,6 +78,22 @@ def test_one_board_is_one_document_whoever_writes_it(db):
         db[AtsEtag.COLLECTION].insert_one({"ats": "greenhouse", "token": "acme", "etag": "b"})
 
 
+def test_teamtailors_stored_validators_are_removed_once_and_every_other_boards_kept(db, r):
+    """Teamtailor's boards are read whole, its tag not following its jobs (2026-12-12): the tags stored for
+    them are rows nothing reads, removed by the deploy's schema step, once. Another ATS's are still asked
+    with."""
+    from libs.corpus.ats import forget_teamtailor_tags_once
+
+    other = _ats_name()
+    r.record_polls("teamtailor", [("vardaga", 'W/"same"', True)])
+    r.record_polls(other, [("acme", 'W/"abc123"', True)])
+
+    assert forget_teamtailor_tags_once(db) >= 1
+    assert (r.etags("teamtailor"), r.etags(other)) == ({}, {"acme": 'W/"abc123"'})
+    r.record_polls("teamtailor", [("vardaga", 'W/"later"', True)])
+    assert forget_teamtailor_tags_once(db) == 0, "once ever"
+
+
 # ── etags ─────────────────────────────────────────────────────────────────────────────────────
 
 def test_etags_round_trip_in_the_shape_the_poll_loop_expects(r):

@@ -15,18 +15,20 @@ alert of an account that had paused them all is switched off, once ever (`libs.a
 the pause having gone. And every alert stored before 2026-12-08 is put in the shape of a list's filters
 (`libs.alerts.reshaped`), before the prune, which removes the old fields it reads. And every company board
 given up before a failed poll was told from a missing board is asked again, once ever
-(`libs.corpus.ats.revive_all_once`). And every stored posting's country and town is read again, once for each
-reader of places (`libs.corpus.repository.read_places`), and its hours and term, once for each version of
-their reader (`libs.corpus.repository.read_employment`). And every stored Profession.hu and Reed posting's
-canonical address made its number, once ever (`libs.corpus.repository.canonical_once`). And with `--prune`,
-the stored rows of settings removed since (`libs.settings.drop_removed`).
+(`libs.corpus.ats.revive_all_once`), and Teamtailor's stored validators, which its boards are no longer
+asked with, are removed, once ever (`libs.corpus.ats.forget_teamtailor_tags_once`). And every stored posting's
+country and town is read again, once for each reader of places (`libs.corpus.repository.read_places`), and its
+hours and term, once for each version of their reader (`libs.corpus.repository.read_employment`). And every
+stored Profession.hu and Reed posting's canonical address made its number, once ever
+(`libs.corpus.repository.canonical_once`). And with `--prune`, the stored rows of settings removed since
+(`libs.settings.drop_removed`).
 """
 from __future__ import annotations
 
 import sys
 
 from libs.alerts import alerts_for_existing, paused_for_existing, reshaped
-from libs.corpus.ats import revive_all_once
+from libs.corpus.ats import forget_teamtailor_tags_once, revive_all_once
 from libs.corpus.repository import canonical_once, read_employment, read_places
 from libs.db import database, ensure_schema
 from libs.db.models import MODELS
@@ -51,6 +53,8 @@ def main() -> int:
         print(f"alerts: {alerts} alert(s) given the filters a list has")
     if revived := revive_all_once(db):
         print(f"ats_tokens: {revived} board(s) given up before 2026-11-20 are asked again")
+    if forgotten := forget_teamtailor_tags_once(db):
+        print(f"ats_etags: {forgotten} Teamtailor validator(s) removed, its boards being read whole")
     if placed := read_places(db):
         print(f"corpus: {placed} posting(s) given another town or country by a new reader of places")
     if kinds := read_employment(db):

@@ -6892,7 +6892,7 @@
         "type": "object"
       },
       "SourceFound": {
-        "description": "One source's window: found, with text, still waiting for text, and its newest.",
+        "description": "One source's window: found, with text, still waiting for text, its newest, and why its last read\nstopped, if it did.",
         "properties": {
           "found": {
             "title": "Found",
@@ -6913,6 +6913,17 @@
           "source": {
             "title": "Source",
             "type": "string"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
           },
           "waiting": {
             "title": "Waiting",

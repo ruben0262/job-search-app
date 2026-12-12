@@ -42,12 +42,19 @@ KEY_GATED = {
     "apprenticeships": APPRENTICESHIPS_KEY,
 }
 
+
+def keyless(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The boards not read for want of their key, each with the name of the key."""
+    env = env if env is not None else os.environ
+    return {source: name for source, name in KEY_GATED.items() if not env.get(name)}
+
+
 # Boards that list one country's jobs alone, each read only while somebody has picked that country, the only
 # one whose jobs would be kept (owner, 2026-11-04; `cycle._ingest`). The others list many countries at once.
 ONE_COUNTRY = {"reed": "GB", "teachingvacancies": "GB", "platsbanken": "SE", "nav": "NO", "feinaactiva": "ES",
                "profession": "HU", "nofluffjobs": "PL", "justjoinit": "PL", "uradprace": "CZ",
                "arbeitsagentur": "DE", "hzz": "HR", "netempregos": "PT",
-               "nhsjobs": "GB", "apprenticeships": "GB"}
+               "nhsjobs": "GB", "apprenticeships": "GB", "francetravail": "FR"}
 
 # Endpoints and rate limits: genuinely platform-level, lifted from the reference's config.yaml.
 PLATFORM_DEFAULTS: dict[str, dict] = {
@@ -124,8 +131,7 @@ def build_source_configs(
     # agreeing, and the key alone switched a board on even once that list had dropped it (Jooble, 2026-08).
     # A board of one country's jobs only while somebody has picked that country (`ONE_COUNTRY`).
     active = [name for name in settings.HARVEST_SOURCES
-              if name in REGISTRY and (name not in KEY_GATED or env.get(KEY_GATED[name]))
-              and allows(ONE_COUNTRY.get(name), wanted)]
+              if name in REGISTRY and name not in keyless(env) and allows(ONE_COUNTRY.get(name), wanted)]
 
     # The widest window any active user asked for.
     windows = []

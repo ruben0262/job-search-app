@@ -207,15 +207,18 @@ class CountedMap(Document):
 
 @dataclass(kw_only=True)
 class SweptPlace(Document):
-    """When the LinkedIn pass last read a place's new jobs to the end (`services.harvester.linkedin`), so
-    the next sweep of it reaches back to there."""
+    """When a list was last read to its end, so the next read of it reaches back to there: a place's new
+    jobs by the LinkedIn pass (`services.harvester.linkedin`), a board's by the harvest (`cycle._gather`).
+    And why a board's last read stopped, until it is read to its end again: what Admin says beside a board
+    that found nothing, where before only the server's log said it (Reed, eleven days from 2026-12-01)."""
 
     COLLECTION = "swept_places"
     OWNER = None
     BACKED_UP = False
 
-    id: str  # LinkedIn's name for the place
-    swept_at: datetime
+    id: str  # LinkedIn's name for the place, or a board's key
+    swept_at: datetime | None = None
+    stopped: str | None = None
 
 
 @dataclass(kw_only=True)

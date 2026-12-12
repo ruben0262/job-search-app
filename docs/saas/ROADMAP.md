@@ -3917,7 +3917,7 @@ work, or opening and closing sessions faster, would help):
       writing, the company's name, a contact email, a phone number and a contact person.
     - **Germany's employment agency:** no open API, and the unofficial key its GitHub documentation gives answered
       403. Theirs to open.
-    - **France Travail:** left out (owner, 2026-11-22).
+    - **France Travail:** left out (owner, 2026-11-22); built on the owner's permission, 2026-12-12 (item 71).
     - Out: Remotive (its terms forbid showing its jobs on another job site, and hold them back a day); EURES (only
       its partners may extract).
 
@@ -4496,6 +4496,34 @@ work, or opening and closing sessions faster, would help):
     the owner's call. Open: GeoNames' first division is uneven (the UK's four nations, Slovenia's 212
     municipalities), and its names outside Hungary are in English where it has no Hungarian ("Thuringia", "State
     of Berlin" on `/hu`).
+71. **Every board whole, and what waits for the owner** (owner, 2026-12-12: "we are not only fetching 95% or less
+    jobs from a source, but all the jobs instead", "why has reed stopped", and France on their permission). Checked
+    and fixed the same day (CHANGELOG 2026-12-12): Himalayas by its cursor, Teamtailor read whole, the check's
+    sitemap reading, France Travail built, why a board stopped shown in Admin → Sources. **The owner's calls:**
+    - **Keys on the server** (`certificates/server.env`): `NAV_API_TOKEN` (asked by email, item 56),
+      `FINDWORK_API_KEY`, `APPRENTICESHIPS_API_KEY`, and `ADZUNA_APP_ID` with its key (US-mainly, the owner thinks it
+      can stay off). Each board without its key now says so in Admin under its name.
+    - **Reed**: after the next deploy Admin says under "reed" why its reads stop. If it names `REED_API_KEY`, the key
+      goes in `server.env`. If it is Cloudflare's wall (its `/jobs` list answered a 503 with a captcha here on
+      2026-12-10), it stays walled, never got around: Reed's keyed API within its limit, or asking Reed.
+    - **A job listed again after its first row aged out** (21 days, `corpus_retention_days`). Profession re-dates an
+      ad every six days and lists it again at 21 (167 came back as new on 12-11, their first rows gone); Greenhouse
+      boards such as Accel Schools list the same role at the same school again every one to three weeks, held as the
+      first while it is held, and stored at the board's next change once it is not (19 to 70 hours late, never past
+      the 72-hour window). Ways: leave it (advised: it is mostly the same job again); never bring a re-listing back;
+      or let a re-listing make the held row new again, which shows the same role every few weeks.
+    - **France Travail's partner offers** (`offresPartenaires: true`): other boards' ads it lists, some of them
+      boards read already. Not read; their number unmeasured.
+    - **Choisir le service public**: three ways, none easy. Its feed (20 newest, no employer or place, each offer's
+      209 KB page to read); its list (53,044 offers, no dates, ordered by last update, so new cannot be told from
+      changed without the pages); data.gouv.fr's weekly file (150 MB, Licence Ouverte 2.0, a week late). Advised:
+      the weekly file only if France's public jobs a week late are worth it to the owner.
+    - **Himalayas** is keyless and its allowance shared by every keyless caller (a 429 came here at an uncached page
+      after ~850 asks in 16 minutes of measuring). A run asks ~24 pages. If Admin shows a 429 there, a key from
+      Himalayas, its terms read first.
+    - **Not measured by the check from the laptop**: Personio (560 of 651 boards refused its burst), arbeitsagentur
+      (its search refuses the laptop, 403, while production stores thousands a day), hzz (down since 2026-12-10). A
+      check that asks fewer boards at once would measure the first.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

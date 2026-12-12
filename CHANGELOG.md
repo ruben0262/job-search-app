@@ -14,6 +14,100 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12 — Every board checked whole: Himalayas by its cursor, Teamtailor read whole, France Travail, and why a board stopped in Admin
+
+The owner: "Lets complete another check on all our sources makes sure everything is arriving as per usual and we are
+not only fetching 95% or less jobs from a source, but all the jobs instead. Lets also make sure the companies on the
+job boards are increasing steadily", then why Admin showed nothing for adzuna, apprenticeships, findwork, hzz, nav,
+reed and workingnomads ("why has reed stopped and can we fix it in a way that we can always fetch the latest
+jobs?"), and France: "I also got permission to pull from sites around the eu and starting with france".
+
+**The check** (`deploy/scripts/check_sources.py --complete 24`, read-only on server_db, 09:11 UTC): each board's jobs of
+the last day against what production holds. 100% for arbeitnow, ashby, breezy, feinaactiva, jobicy, netempregos,
+nhsjobs, nofluffjobs, personio, recruitee, teachingvacancies, uradprace, workable and workday; justjoinit, platsbanken
+and smartrecruiters one short each, lever 82 of 83, greenhouse 447 of 457, profession 1,146 of 1,215 (94.3%), and
+**himalayas 510 of 751 (67.9%) and teamtailor 67 of 99 (67.7%)**. Not measured from here: arbeitsagentur (its search
+refuses the laptop, 403; production stored 5,847 of its jobs that day), hzz (down), and the boards that refused the
+check's own burst, 429 (Greenhouse 610 of 2,220, Personio 560 of 651, Recruitee 115 of 765: the check asks every board
+at once). Company boards: 7,253 stored, 7,184 of them live, from +85 to +368 a day over the week.
+
+- **Himalayas** was read by `offset`, and each page is its own copy at Cloudflare (`s-maxage=7200`, and answered
+  stale for up to a day while it fetches again): one read's pages came from different moments. Six pages held 28 of
+  120 jobs twice; of one batch 18, 31 and 5 jobs came at three runs and 137 never; over twelve days production's
+  batches arrived 13 to 241 minutes late. Now read by its `nextCursor` from the first page, which follows one list,
+  and a first page older than `HIMALAYAS_LATE` (150 min, from its `Age`) leaves the read unfinished, so the next run
+  reads back. Live: 480 jobs, none twice, 24 requests, 8 s.
+- **Teamtailor**: its feed's tag does not follow its jobs (one board sent one tag with 7 jobs, 4, 2 and none), and
+  production kept the feed's tag without the jobs under it, so every run after was told "not modified": 77% of 72
+  hours held, half of those over half an hour late. Read whole every run (555 boards, 9 s, 44 MB), no tag sent or
+  kept, and the stored tags removed once by the deploy's schema step (`libs.corpus.ats.forget_teamtailor_tags_once`).
+- **Profession**: the check compared addresses, and 57 of its 69 "missing" were the same ad at a new address
+  (Profession re-dates an ad every six days and lists it again at 21). The check now reads a sitemap's missing
+  address as a run does before calling it missing: 99.3% (8 of 1,170), the 8 ads listed again after their first row
+  had passed the 21-day retention. Its sitemaps list a changed ad 0 to 3 minutes after its stamp (watched every three
+  minutes for half an hour), inside the 15 minutes a run reads back.
+- **Greenhouse**: all ten from one board, Accel Schools (Ohio schools), which lists the same role at the same school
+  again every one to three weeks under a new address; 24 of its jobs of the last 72 hours were held as the earlier
+  listing (`content_key`). Once that row passes the retention, the new listing is stored only at the board's next
+  change: its tag is the SHA-256 of its answer, so nothing reads as changed until a job is added. Not a reader fault;
+  whether a re-listing should come back as a new job is the owner's (ROADMAP 71).
+
+**The boards that showed nothing.** adzuna, findwork, nav and apprenticeships have no key on the server and are not
+read. hzz's feeds time out for everybody since 2026-12-10 (last stored 12-09 03:46). workingnomads and workable answer
+and list little in Europe (2 a day). **Reed** stored nothing after 2026-12-01; its reader, run here with the key, reads
+its list, and the server's reason cannot be seen from here (no log): its key not in `server.env`, or a read that
+fails every run. So **why a board stopped is now kept and shown**: a read that raises keeps its error's first line
+beside the board's mark (`SweptPlace.stopped`, what an address was asked with cut off, since Adzuna's key goes in its
+address), a board unread for want of its key says which key, and Admin → Sources shows it under the board's name until
+a read ends well. Reed's reason is on that page after the next deploy.
+
+**France Travail** (left out 2026-11-22; the owner's permission 2026-12-12): the open search its own site calls
+(`candidat.francetravail.fr`, POST, newest first, 150 an ask, 1,050 deep), no key and no sign-in. A run reads newest
+first back to the last full read, each offer whole; where the country's list ends before that (a first read, a busy
+hour), each region's list (`FRANCE_TRAVAIL_REGIONS`). Its own offers only (`offresPartenaires: false`); the partner
+boards' offers it also lists are the owner's call. Read only while somebody has picked France (`ONE_COUNTRY`). Live:
+a run 2 asks, 3 s, 300 offers; the first 24-hour read 5,926 offers, 81 asks, 70 MB, 104 s. A closed connection is
+asked once more (`_again`, now any request): the first read lost its 40th ask that way.
+
+**Choisir le service public**: measured, not built. Its feed holds the 20 newest with no employer or place (one
+hospital group filled it in six minutes); its list (53,044 offers, 50 a page) gives a title and a reference, ordered
+by last update with no date, so each offer needs its own 209 KB page; the open-data file on data.gouv.fr (DGAFP,
+Licence Ouverte 2.0) is weekly, 150 MB, last renewed 2026-11-23. ROADMAP 71.
+
+Tests, each failing on the commit before: Himalayas read whole between two copies of its pages, and an older copy
+unfinished; Teamtailor read whole with no tag kept, and its stored tags removed once; why a read stopped kept for
+Admin and cleared by a good read; the check reading a sitemap's address as a run does; France Travail's three (new).
+
+## 2026-12-12 — A phone's pages a size down: titles, cards and the room over them, and a job's title its own height
+
+The owner: "we still have larger buttons and images and fonts on mobile ... audit the phone screens of this app,
+compare to other apps and see if we can improve it ... layout, spacing, sizes". Every signed-in page, More, the bell,
+an opened job and the filters were drawn at 360x780, 375x667, 393x852 and 412x915 (and 768x1024) on the e2e site
+with twelve jobs, in Roboto (the machine's own Noto Sans is wider than a phone's letters and made every page look
+bigger than it is), measured before and after.
+
+- **A job's title stood 44px tall on one line**: it is a button, and every button in a page is held to a thumb's
+  44px (`--control`), so a title of one line had 22px of nothing under it on every card, at every size. A tap on the
+  title is a tap on the card, which opens the job all the same, so `.title` is out of that rule, as a link in a
+  sentence is. A job card on a phone 233 -> 202px (360px wide, whose titles take two lines: 233 -> 224).
+- **A phone's steps** (`:root`, max-width 720px): a page's title 26 -> 24px and the sign-in and setting-up pages' 30
+  -> 28, 16px inside a card as outside it (18 before; a job card 12 by 16 from 14 by 18), its corners 16px from 18,
+  16px over the page from 20; what a page is for 15 -> 14px at a line height of 1.5, 16px under it from 24, and the
+  page's one button 16px under that. A card's title stays 20px (owner, 2026-12-10), what is read and typed 16px,
+  every control 44px. The bar (52px) and a big figure (24px) are not changed: the landing page's bar and prices are
+  drawn at them. On a phone the landing's "How it works" numbers, at a page title's size, are 24px from 26, and its
+  demo phone's job card, the app's own, 12px over and under from 14 with 16px corners.
+- **Measured**: the first job on Jobs 375 -> 355px down a 393x852 iPhone (405 -> 355 at 360px wide, where the
+  title now takes one line), jobs wholly in sight there 1 -> 2; the Jobs page 8-11% shorter, the other pages
+  1-8%. Tablets and laptops unchanged but for the title (a one-line title's card 22px lower).
+- **Not changed, offered to the owner** with drawings of each on the real site: the bar's name folding into it as the
+  page's title scrolls away (it says the page's name twice today), the search in the bar on the job lists, a bar
+  that goes while scrolling down, their account in the bar; and on Jobs, what the page is for hidden on a phone with
+  "+ Add a job" a plus beside Filters, which with the search in the bar puts the first job at 179px from 355 on a
+  375x667 iPhone SE. Sizes alone moved it 20px: the room over the list is its layout, not its sizes.
+- No test: what changed is how big things are drawn, which CLAUDE.md §2 leaves untested.
+  `test_nothing_runs_off_the_screen_or_over_something_else_at_any_size` still walks 320-1440px.
+
 ## 2026-12-11 — Sheets go down as they shut, however they are shut, and the theme's circle at one speed
 
 The owner: "I would like to optimize the bottom modal movement especially in the menu because its not smooth, it

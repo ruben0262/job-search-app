@@ -1055,7 +1055,10 @@ function PipelineTab() {
             <tbody>
               {sources.map((row) => (
                 <tr key={row.source}>
-                  <td><strong>{row.source}</strong></td>
+                  <td>
+                    <strong>{row.source}</strong>
+                    {row.stopped && <div className="behind">{row.stopped}</div>}
+                  </td>
                   <td className="num">{row.found ? row.found.toLocaleString() : <span className="behind">nothing</span>}</td>
                   <td className="num">{row.found ? `${row.with_text.toLocaleString()} (${Math.round((100 * row.with_text) / row.found)}%)` : "—"}</td>
                   <td className="num">{row.waiting ? row.waiting.toLocaleString() : "—"}</td>

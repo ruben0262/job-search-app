@@ -4880,7 +4880,8 @@ export interface components {
         };
         /**
          * SourceFound
-         * @description One source's window: found, with text, still waiting for text, and its newest.
+         * @description One source's window: found, with text, still waiting for text, its newest, and why its last read
+         *     stopped, if it did.
          */
         SourceFound: {
             /** Found */
@@ -4889,6 +4890,8 @@ export interface components {
             newest: string | null;
             /** Source */
             source: string;
+            /** Stopped */
+            stopped?: string | null;
             /** Waiting */
             waiting: number;
             /** With Text */

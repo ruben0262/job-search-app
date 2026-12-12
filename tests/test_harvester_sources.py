@@ -157,7 +157,7 @@ def test_a_teamtailor_board_is_read_from_its_feed_each_job_whole_with_its_places
         return httpx.Response(200, text=TEAMTAILOR_FEED, headers={"etag": 'W/"v1"'})
 
     monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(teamtailor)))
-    jobs, etag = ats.fetch_teamtailor("vardaga")
+    jobs, _ = ats.fetch_teamtailor("vardaga")
 
     assert [(job.title, job.company, job.location) for job in jobs] == [
         ("Undersköterska", "Vardaga", "Västerås, Sweden"), ("Support Agent", "Vardaga", "")]
@@ -165,8 +165,45 @@ def test_a_teamtailor_board_is_read_from_its_feed_each_job_whole_with_its_places
     assert (jobs[0].is_remote, jobs[1].is_remote) == (None, True)
     assert parse_date(jobs[0].date_posted) == datetime(2026, 11, 23, 12, 58, 33, tzinfo=UTC)
     assert jobs[0].snippet == "Vi söker en undersköterska." and jobs[0].source == "teamtailor"
-    assert ats.fetch_teamtailor("vardaga", etag)[0] is None, "unchanged since: not modified"
     assert ats.fetch_teamtailor("nosuchcompany")[0] is ats.GONE
+
+
+def test_a_teamtailor_board_is_read_whole_every_run_as_its_tag_does_not_follow_its_jobs(monkeypatch):
+    """Teamtailor's feed sends a tag that stays the same when a job is added (one board: the same tag with 7
+    jobs, 4, 2 and none, 2026-12-12). Asked "changed since this tag?" it answered "not modified" over new
+    jobs, and production held 77% of what its boards listed in 72 hours. A second read finds the job added
+    since, under the same tag, and no tag is given back to keep."""
+    from services.harvester.sources import ats
+
+    added = TEAMTAILOR_FEED.replace("</channel>", """<item><title>Kock</title>
+<link>https://vardaga.teamtailor.com/jobs/3-kock</link><pubDate>Mon, 23 Nov 2026 15:00:00 +0100</pubDate>
+<description>Laga mat.</description></item></channel>""")
+    feeds = iter([TEAMTAILOR_FEED, added])
+
+    def teamtailor(request: httpx.Request) -> httpx.Response:
+        if request.headers.get("if-none-match") == 'W/"same"':
+            return httpx.Response(304)
+        return httpx.Response(200, text=next(feeds), headers={"etag": 'W/"same"'})
+
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(teamtailor)))
+    first, kept = ats.fetch_teamtailor("vardaga")
+    again, _ = ats.fetch_teamtailor("vardaga", 'W/"same"')
+
+    assert kept is None
+    assert [job.title for job in again] == [*(job.title for job in first), "Kock"]
+
+
+def test_a_teamtailor_feed_that_cannot_be_read_is_a_board_that_did_not_answer(monkeypatch):
+    """Half a feed (a connection cut, an error page) read as a board with nothing open, said nowhere. It is
+    raised, so the run asks the board again and counts it among those that did not answer."""
+    from xml.etree.ElementTree import ParseError
+
+    from services.harvester.sources import ats
+
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, text=TEAMTAILOR_FEED[:300]))))
+    with pytest.raises(ParseError):
+        ats.fetch_teamtailor("vardaga")
 
 
 # ── the JobLink contract ──────────────────────────────────────────────────────────────────────
@@ -1023,6 +1060,129 @@ def test_nhs_jobs_is_read_newest_first_from_its_feed_alone_its_text_with_its_fac
     assert parse_date(one.date_posted) == went_up.replace(tzinfo=UTC)
 
 
+def _france_travail(monkeypatch, lists: dict[str, list[dict]], *, page: int, depth: int) -> list[dict]:
+    """France Travail's job list answering from `lists`, the whole country's under "" and a region's under
+    its code, `page` offers a request and none past its `depth`th, as its own does; what it was asked, in
+    order."""
+    import json
+
+    from services.harvester.sources import http_apis
+
+    asked: list[dict] = []
+
+    def site(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        asked.append(body)
+        first, last = map(int, body["range"].split("-"))
+        if first >= depth:
+            return httpx.Response(500, json={"message": "Erreur externe au composant"})
+        region = (body.get("lieux") or [{"code": "R"}])[0]["code"][:-1]
+        return httpx.Response(200, json={"listeOffres": lists.get(region, [])[first:last + 1]})
+
+    monkeypatch.setattr(http_apis, "FRANCE_TRAVAIL_PAGE", page)
+    monkeypatch.setattr(http_apis, "FRANCE_TRAVAIL_DEPTH", depth)
+    monkeypatch.setattr(http_apis.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(http_apis, "make_shared_client",
+                        lambda **_: httpx.Client(transport=httpx.MockTransport(site)))
+    return asked
+
+
+def _offer(ref: str, hours: float, **fields) -> dict:
+    """One of France Travail's offers, made `hours` ago: its time is Paris's, written without an offset."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    made = datetime.now(ZoneInfo("Europe/Paris")).replace(tzinfo=None) - timedelta(hours=hours)
+    text = "Nous recherchons un serveur ou une serveuse pour notre restaurant du centre-ville. " * 3
+    return {"idOffre": ref, "intituleOffre": "Serveur / Serveuse (H/F)", "nomEntreprise": "LE GRAND CAFE",
+            "description": text, "dateCreationIso": made.isoformat(timespec="milliseconds"),
+            "lieuTravailCommuneLib": "Bordeaux", "lieuTravailDepartementLib": "Gironde",
+            "typeContratLibLong": "CDI", "dureeTravailLibConverti": "Temps plein", **fields}
+
+
+def test_france_travail_is_read_newest_first_each_offer_whole_back_to_the_last_full_read(monkeypatch):
+    """France Travail's own offers, from the list its site's search page reads (open: no key, no sign-in):
+    newest first by when each was made, each with its whole text, back to the last full read and no further;
+    its partner boards' offers not asked for; an offer too short to be shown passed over (2026-12-12)."""
+    from datetime import UTC, datetime, timedelta
+
+    from libs.corpus.filters import parse_date
+    from libs.corpus.geo import posting_place
+    from services.harvester.sources import http_apis
+
+    now = datetime.now(UTC)
+    lists = {"": [
+        _offer("217AAA1", 0.1, salaireLib="Mensuel de 2130.0 Euros à 2300.0 Euros",
+               dureeTravailLib="39H/semaine\nTravail le samedi"),
+        _offer("217AAA2", 0.2, lieuTravailCommuneLib=None, typeContratLibLong="CDD - 6 Mois",
+               dureeTravailLibConverti="Temps partiel", nomEntreprise=None),
+        _offer("217AAA3", 0.3, description="Serveur."), _offer("217AAA4", 5),
+        _offer("217AAA5", 6), _offer("217AAA6", 7)]}
+    asked = _france_travail(monkeypatch, lists, page=2, depth=1000)
+    cfg = {"since": now - timedelta(hours=1), "max_age_hours": 24}
+    jobs = _read(http_apis.gather_francetravail(cfg, logging.getLogger("test")))
+
+    assert [body["range"] for body in asked] == ["0-1", "2-3", "4-5"], "to the first page with nothing since"
+    assert all(body["tri"] == 1 and body["offresPartenaires"] is False and "lieux" not in body
+               for body in asked)
+    assert [job.url.rsplit("/", 1)[1] for job in jobs] == ["217AAA1", "217AAA2", "217AAA4", "217AAA5",
+                                                           "217AAA6"], "not the short one"
+    one, two = jobs[:2]
+    assert one.url == "https://candidat.francetravail.fr/offres/recherche/detail/217AAA1"
+    assert (one.title, one.company, one.source) == (
+        "Serveur / Serveuse (H/F)", "LE GRAND CAFE", "francetravail")
+    assert posting_place(one.location) == ("FR", "Bordeaux")
+    assert (two.location, two.company) == ("Gironde, France", ""), "its département where it names no town"
+    assert one.snippet.startswith("Nous recherchons un serveur") and one.snippet.endswith(
+        "Salaire : Mensuel de 2130.0 Euros à 2300.0 Euros. Contrat : CDI. "
+        "Durée du travail : 39H/semaine Travail le samedi.")
+    assert [_kinds(job) for job in jobs[:2]] == [["full_time"], ["part_time", "contract"]]
+    assert abs(parse_date(one.date_posted) - (now - timedelta(hours=0.1))) < timedelta(seconds=2), \
+        "Paris's time"
+
+
+def test_france_travail_reads_each_regions_list_where_the_whole_countrys_ends_before_the_last_read(
+        monkeypatch, caplog):
+    """Its list reads no further than its 1,050th offer, an hour or two of a weekday. After a stoppage, or
+    on a first read, the last full read is further back than that: each region's own list reaches as far
+    again, so it is read too, every offer once, and a region whose list still ends short is said
+    (2026-12-12)."""
+    from datetime import UTC, datetime, timedelta
+
+    from services.harvester.sources import http_apis
+
+    rhone = [_offer("R1", 0.1), _offer("R2", 3), _offer("R3", 4), _offer("R4", 5)]
+    paris = [_offer("P1", 0.2), _offer("P2", 2), _offer("P3", 30)]
+    lists = {"": [rhone[0], paris[0], paris[1], rhone[1], rhone[2], rhone[3], paris[2]],
+             "84": rhone, "11": paris}
+    asked = _france_travail(monkeypatch, lists, page=2, depth=2)
+    monkeypatch.setattr(http_apis, "FRANCE_TRAVAIL_REGIONS", ("84", "11"))
+    cfg = {"since": datetime.now(UTC) - timedelta(hours=12), "max_age_hours": 24}
+    with caplog.at_level(logging.WARNING):
+        jobs = _read(http_apis.gather_francetravail(cfg, logging.getLogger("test")))
+
+    assert [(body["range"], (body.get("lieux") or [{}])[0].get("code")) for body in asked] == [
+        ("0-1", None), ("0-1", "84R"), ("0-1", "11R")], "the country's list, then each region's"
+    assert sorted(job.url.rsplit("/", 1)[1] for job in jobs) == ["P1", "P2", "R1", "R2"], "each once"
+    assert "the lists of 2 region(s) end before the last full read" in caplog.text
+
+
+def test_france_travails_refusal_ends_its_read_unfinished(monkeypatch):
+    """A refusal is not the end of its list: the read is left unfinished, so the run says so and the next one
+    reads back past it."""
+    from datetime import UTC, datetime, timedelta
+
+    from services.harvester.sources import http_apis
+    from services.harvester.sources.base import Unfinished
+
+    monkeypatch.setattr(http_apis.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(429))))
+    with pytest.raises(Unfinished):
+        _read(http_apis.gather_francetravail({"since": datetime.now(UTC) - timedelta(hours=1)},
+                                             logging.getLogger("test")))
+
+
 def test_englands_apprenticeships_are_read_newest_first_with_their_whole_text_by_their_key(monkeypatch):
     """The Department for Education's Display Advert API, by the key the owner makes: newest first, each with
     its whole text, back to the last full read (2026-12-07)."""
@@ -1421,7 +1581,8 @@ Gy&#337;r
 
 def _himalayas(monkeypatch, *, old_from_page: int = 99,
                titles=("Python Developer", "Registered Nurse", "Sales Manager", "Welder")) -> list:
-    """Himalayas' list, newest first, 20 a page, every job posted an hour ago until `old_from_page`."""
+    """Himalayas' list, newest first, 20 a page, each page naming the next (`nextCursor`), every job posted an
+    hour ago until `old_from_page`."""
     from datetime import UTC, datetime, timedelta
 
     from services.harvester.sources import http_apis
@@ -1430,10 +1591,10 @@ def _himalayas(monkeypatch, *, old_from_page: int = 99,
 
     def answer(request):
         requests.append(request)
-        page = int(request.url.params["offset"]) // 20
+        page = int(request.url.params.get("cursor", 0))
         posted = datetime.now(UTC) - timedelta(hours=1 if page < old_from_page else 500)
         page_titles = list(titles) * (20 // len(titles))
-        return httpx.Response(200, json={"jobs": [{
+        return httpx.Response(200, json={"nextCursor": str(page + 1), "jobs": [{
             "title": title, "companyName": f"Company {page}-{n}", "pubDate": int(posted.timestamp()),
             "guid": f"https://himalayas.app/jobs/{page}-{n}", "description": f"<p>{title} wanted.</p>",
             "locationRestrictions": ["Germany"], "employmentType": "Contractor"}
@@ -1462,9 +1623,10 @@ def test_himalayas_is_read_as_its_newest_list_every_job_kept_however_many_words(
 
 
 def test_a_himalayas_job_listed_late_under_an_earlier_time_is_read(monkeypatch):
-    """Himalayas lists a job up to two hours and more after its own time (half of server_db's 2,037 50
-    minutes after, 99 in 100 132): read back to the last full read, a run stopped at a page of such jobs,
-    and kept 12 of the 17 of four hours (2026-12-01). It reads back two and a half hours past it."""
+    """Himalayas hands over a copy of its list up to two hours and a quarter old, so a job is first listed
+    that long after its own time (half of server_db's rows 73 minutes after, nine in ten 155): read back to
+    the last full read, a run stopped at a page of such jobs, and kept 12 of the 17 of four hours
+    (2026-12-01). It reads back two and a half hours past it."""
     from datetime import UTC, datetime, timedelta
 
     from services.harvester.sources import http_apis
@@ -1473,11 +1635,11 @@ def test_a_himalayas_job_listed_late_under_an_earlier_time_is_read(monkeypatch):
     now = datetime.now(UTC)
 
     def answer(request):
-        page = int(request.url.params["offset"]) // 20
+        page = int(request.url.params.get("cursor", 0))
         asked.append(page)
         # Listed since the last full read, every one of them under a time an hour and more before it.
         hours = 1.2 + page * 0.4
-        return httpx.Response(200, json={"jobs": [{
+        return httpx.Response(200, json={"nextCursor": str(page + 1), "jobs": [{
             "title": "Nurse", "companyName": "Acme", "guid": f"https://himalayas.app/jobs/{page}-{n}",
             "pubDate": int((now - timedelta(hours=hours)).timestamp()), "locationRestrictions": ["Germany"]}
             for n in range(20)]})
@@ -1489,6 +1651,77 @@ def test_a_himalayas_job_listed_late_under_an_earlier_time_is_read(monkeypatch):
 
     assert asked == [0, 1, 2, 3, 4, 5], "back to two and a half hours before the last full read, and one past"
     assert len(jobs) == 120
+
+
+def test_a_batch_himalayas_lists_between_two_copies_of_its_pages_is_read_whole(monkeypatch):
+    """Every page of its list is a copy its CDN keeps two hours, each made at its own moment. Counted from the
+    top (`offset`), a new copy of the first page beside older copies of the rest left out whatever had gone up
+    between them: of a batch of 191 production kept 54, and of 24 hours 510 of 751 (2026-12-12). Each page is
+    asked from where the one before ended, so no copy stands in for a place the list has moved from."""
+    from datetime import UTC, datetime, timedelta
+
+    from services.harvester.sources import http_apis
+
+    now = datetime.now(UTC)
+
+    def job(name: str, minutes: int) -> dict:
+        return {"title": "Nurse", "companyName": "Acme", "guid": f"https://himalayas.app/jobs/{name}",
+                "pubDate": int((now - timedelta(minutes=minutes)).timestamp()),
+                "locationRestrictions": ["Spain"]}
+
+    listed = [job(f"old-{n}", 40 + n) for n in range(60)]
+    copies: dict[str, dict] = {}
+
+    def answer(request):
+        # Its CDN: what an address answered first is what it answers until that copy goes.
+        if str(request.url) not in copies:
+            params = request.url.params
+            first = (next(n for n, each in enumerate(listed) if each["guid"] == params["cursor"]) + 1
+                     if "cursor" in params else int(params.get("offset", 0)))
+            page = listed[first:first + 20]
+            copies[str(request.url)] = {"jobs": page, **({"nextCursor": page[-1]["guid"]} if page else {})}
+        return httpx.Response(200, json=copies[str(request.url)])
+
+    monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
+        transport=httpx.MockTransport(answer)))
+    cfg = {"since": now - timedelta(minutes=30), "max_age_hours": 12}
+    assert len(_read(http_apis.gather_himalayas(cfg, logging.getLogger("test")))) == 60
+
+    # Forty go up at once, and the first page, which everybody asks for, is copied again; the rest are not.
+    listed[:0] = [job(f"batch-{n}", 5) for n in range(40)]
+    for address in [each for each in copies if "cursor" not in each and "offset=2" not in each
+                    and "offset=4" not in each and "offset=6" not in each]:
+        del copies[address]
+    again = _read(http_apis.gather_himalayas(cfg, logging.getLogger("test")))
+
+    assert sum(1 for each in again if "/batch-" in each.url) == 40, "all of the batch, not its first page"
+    assert len({each.url for each in again}) == len(again) == 100, "and no job twice"
+
+
+def test_a_himalayas_list_that_says_it_is_an_older_copy_than_a_run_reads_back_is_unfinished(monkeypatch):
+    """Its CDN may answer with a copy a day old while it fetches a new one
+    (`stale-while-revalidate=86400`), and says how old in `Age`. A run reads back `HIMALAYAS_LATE` past its
+    last full read: under a copy older than that, the jobs made since it are in no page, and the next copy
+    would be read from too late to have them. Left unfinished, the next run reads back past this one."""
+    from datetime import UTC, datetime
+
+    from libs.corpus.site_limits import HIMALAYAS_LATE
+    from services.harvester.sources import base, http_apis
+
+    now = int(datetime.now(UTC).timestamp())
+    age = {"seconds": HIMALAYAS_LATE.total_seconds() + 60}
+
+    def answer(_request):
+        return httpx.Response(200, headers={"Age": str(int(age["seconds"]))}, json={"jobs": [{
+            "title": "Nurse", "guid": "https://himalayas.app/jobs/1", "pubDate": now - 4000}]})
+
+    monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
+        transport=httpx.MockTransport(answer)))
+    with pytest.raises(base.Unfinished, match="copy"):
+        _read(http_apis.gather_himalayas({"max_age_hours": 24}, logging.getLogger("test")))
+
+    age["seconds"] = 7200
+    assert len(_read(http_apis.gather_himalayas({"max_age_hours": 24}, logging.getLogger("test")))) == 1
 
 
 def test_himalayas_stops_at_the_first_page_older_than_the_window(monkeypatch):
@@ -1616,15 +1849,16 @@ def test_a_list_is_read_back_to_its_last_full_read_however_many_pages_that_is(mo
 
 
 def test_a_page_the_board_sends_again_ends_the_read_unfinished(monkeypatch):
-    """An offset a board ignores sends its first page for every page: read to "the first page with nothing
-    new", that never ends. Nothing is taken for the list's end, so the next run reads back past it."""
+    """A board that ignores where it is asked to go on from sends its first page for every page: read to "the
+    first page with nothing new", that never ends. Nothing is taken for the list's end, so the next run reads
+    back past it."""
     from datetime import UTC, datetime
 
     from services.harvester.sources import base, http_apis
 
     now = int(datetime.now(UTC).timestamp())
-    page = {"jobs": [{"title": "Nurse", "guid": f"https://himalayas.app/jobs/{n}", "pubDate": now}
-                     for n in range(20)]}
+    page = {"nextCursor": "on", "jobs": [{"title": "Nurse", "guid": f"https://himalayas.app/jobs/{n}",
+                                          "pubDate": now} for n in range(20)]}
     monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
         transport=httpx.MockTransport(lambda _request: httpx.Response(200, json=page))))
 

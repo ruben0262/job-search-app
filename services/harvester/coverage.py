@@ -9,6 +9,10 @@ a list kept newest first only roughly is read past the window's edge; Profession
 every ad listed, and Reed's from its site's list. A job is held when it is stored under its address, its
 number, or as another board's (`find_duplicate`). A job listed in the last half hour is left out: a run
 may not have come since.
+
+A sitemap lists addresses, not jobs: one not held is read as a run reads it (`_sitemap_job`) before it is
+called missing. Of 69 Profession addresses not held, 57 were ads held under the number they had before their
+employer listed them again (2026-12-12): 94.3% by address, 99.0% by job.
 """
 from __future__ import annotations
 
@@ -105,11 +109,16 @@ def coverage(db, source_configs: dict[str, dict], *, hours: float, budget_second
             else:
                 out.missing.append(link.url)
         out.listed = len(inside)
-        if source.key in _SITEMAPS and out.missing:
-            # A sitemap still lists a job for a while after it is gone: such a one is no job to miss.
-            gone = set(filter(_gone, out.missing))
-            out.missing = [url for url in out.missing if url not in gone]
-            out.listed -= len(gone)
+        for link in [link for link in inside if link.url in out.missing] if source.key in _SITEMAPS else []:
+            job = _sitemap_job(source.key, link)
+            if job is None:
+                # A sitemap still lists a job for a while after it is gone: such a one is no job to miss.
+                out.missing.remove(link.url)
+                out.listed -= 1
+            elif corpus.find_duplicate(job.url, job.title, job.company, job.location):
+                # Listed again under a new address by its employer: the same job, held.
+                out.missing.remove(link.url)
+                out.held += 1
         return out
 
     enabled = [source for source in REGISTRY.values() if source_configs.get(source.key, {}).get("enabled")
@@ -118,16 +127,17 @@ def coverage(db, source_configs: dict[str, dict], *, hours: float, budget_second
         return list(pool.map(one, enabled))
 
 
-# The boards read from their sitemaps: what each lists is read from them, without a page each, and where its
-# jobs are, which its sitemaps do not say.
-_SITEMAPS = {"profession": ([f"{http_apis.PROFESSION}/sitemap-listings-index-hu.xml"], "Hungary")}
+# The boards read from their sitemaps: what each lists is read from them, without a page each; where its jobs
+# are, which its sitemaps do not say; and how a run reads one of its pages into a job.
+_SITEMAPS = {"profession": ([f"{http_apis.PROFESSION}/sitemap-listings-index-hu.xml"], "Hungary",
+                            http_apis.profession_page, http_apis.profession_job)}
 
 
 def _listed(source: Source, cfg: dict, boards) -> list[JobLink]:
     """Every job a board lists from `cfg["since"]` on, without its text."""
     if source.key in _SITEMAPS:
         with make_shared_client() as client:
-            indexes, where = _SITEMAPS[source.key]
+            indexes, where, _read, _job = _SITEMAPS[source.key]
             return [JobLink(url=url, location=where, source=source.key, date_posted=at)
                     for url, at in http_apis.sitemap_listed(client, indexes, cfg["since"]).items()]
     if source.key == "reed":
@@ -137,10 +147,17 @@ def _listed(source: Source, cfg: dict, boards) -> list[JobLink]:
     return [job for batch in source.adapter(cfg, logger, **kwargs) for job in batch]
 
 
-def _gone(url: str) -> bool:
-    """A sitemap's job that answers with a redirect to a search page, or not at all."""
+def _sitemap_job(source: str, link: JobLink) -> JobLink | None:
+    """A sitemap's address read as a run reads it: the job on its page, with its title, company and place.
+    `None` where it answers with a redirect to a search page, or not at all: gone. A page with no job read
+    stays the address it was."""
+    _indexes, _where, read, job = _SITEMAPS[source]
     with make_shared_client() as client:
-        return client.get(url, follow_redirects=False).status_code in (301, 302, 404, 410)
+        response = client.get(link.url, follow_redirects=False)
+    if response.status_code in (301, 302, 404, 410):
+        return None
+    posting = read(response)
+    return job(link.url, posting, link.date_posted) if posting else link
 
 
 def _between(date: str | None, start: datetime, end: datetime) -> bool:

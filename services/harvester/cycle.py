@@ -43,6 +43,7 @@ from services.harvester.source_config import (
     ATS_SOURCES,
     DEFAULT_HARVEST_WINDOW_HOURS,
     kept_countries,
+    keyless,
     union_locations,
 )
 from services.harvester.sources import REGISTRY, JobLink, Source
@@ -183,6 +184,13 @@ def run_cycle(
     return report
 
 
+def _said(exc: Exception) -> str:
+    """Why a board's read stopped, in a line fit for the log and for Admin: the error's first line, without
+    what an address was asked with. Adzuna's key goes in its address, and the whole error was logged."""
+    first = (str(exc).splitlines() or [""])[0]
+    return f"{type(exc).__name__}: {re.sub(r'[?][^\s\x27\x22]*', '', first)}"[:200]
+
+
 def _archive_expired(db: Database, report: CycleReport) -> None:
     """Move aged-out postings to the archive file, and never let that stop a harvest.
 
@@ -233,7 +241,14 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
     A board's list is read back to its last full read (`freshness.read_since`, as LinkedIn's places are), and
     kept by its window, widened to that read when the last one was longer ago. One read to its end is noted as
     the next run's start; one that failed is not, so the next run reads back past it. The company boards are
-    read whole each time they changed, by their own window: they are not marked."""
+    read whole each time they changed, by their own window: they are not marked.
+
+    Why a board's read stopped, or that it has no key, is kept beside its mark until it is read to its end
+    again (`SweptPlace.stopped`): Admin's sources say it, where a board that found nothing gave no reason."""
+    notes = db[SweptPlace.COLLECTION]
+    for key, name in keyless().items():
+        notes.update_one({"_id": key}, {"$set": {"stopped": f"not read: its key, {name}, is not set"}},
+                         upsert=True)
     shared = [s for s in REGISTRY.values() if source_configs.get(s.key, {}).get("enabled")]
     if not shared:
         # Every source disabled looks exactly like every source finding nothing.
@@ -242,8 +257,7 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
     now = datetime.now(UTC)
     windows = platform_windows(db)
     oldest = candidate_since(windows.max_age_hours, now=now)
-    marks = {row["_id"]: row["swept_at"]
-             for row in db[SweptPlace.COLLECTION].find({"_id": {"$in": [s.key for s in shared]}})}
+    marks = {row["_id"]: row.get("swept_at") for row in notes.find({"_id": {"$in": [s.key for s in shared]}})}
     storing = threading.Lock()
 
     def read(source: Source) -> None:
@@ -263,13 +277,15 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
                 with storing:
                     new += _ingest(corpus, batch, report, wanted=wanted)
         except Exception as exc:                                    # noqa: BLE001
+            why = _said(exc)
             logger.warning("source %s stopped after %d listed, %d new, and is read back past this run next "
-                           "time: %s: %s", source.key, listed, new, type(exc).__name__, exc)
-            report.source_failures[source.key] = f"{type(exc).__name__}: {exc}"[:200]
+                           "time: %s", source.key, listed, new, why)
+            report.source_failures[source.key] = why
+            notes.update_one({"_id": source.key}, {"$set": {"stopped": why}}, upsert=True)
         else:
-            if marked:
-                db[SweptPlace.COLLECTION].update_one({"_id": source.key}, {"$set": {"swept_at": now}},
-                                                     upsert=True)
+            notes.update_one({"_id": source.key}, {"$unset": {"stopped": ""},
+                                                   **({"$set": {"swept_at": now}} if marked else {})},
+                             upsert=marked)
             if not listed:
                 logger.warning("source %s returned nothing: down, or nothing in its window", source.key)
         with storing:
