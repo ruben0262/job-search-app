@@ -24,12 +24,12 @@ from libs.db.models import BuiltDocument, CorpusJob, User, UserJobState
 from libs.db.models.tenant import record_state
 from libs.documents import about
 from libs.documents.saved import for_jobs
-from libs.matching import Match, norm, offers, page, scan_for
+from libs.matching import Match, norm, offers, page
 from libs.matching import narrowing as narrowed
 from libs.membership import FREE, PLANS, choosing, is_admin, jobs_as_of, tier, wait_hours
 from libs.obs import audit
 from libs.onboarding import onboarding_state
-from libs.settings import HARVEST_SOURCES
+from libs.settings import HARVEST_SOURCES, list_most, snapshot
 from libs.tenant import applications
 from libs.tenant.filters import theirs_among, theirs_to_open
 from services.api.deps import current_user, get_db
@@ -265,7 +265,7 @@ class Feed(Offers):
     # How long after it is found a job reaches this list, in hours, as their plan waits
     # (`libs.membership.delay_hours`): none for a member. "Posted" offers only the times longer than it.
     delay_hours: int = 0
-    # More of their jobs matched than one read takes in (`libs.matching.scan_for`): the list is the newest
+    # More of their jobs matched than one read takes in (`libs.settings.list_most`): the list is the newest
     # of them, and the page says so rather than call it all of them.
     cut: bool
     # This account has match scores: its plan has them, and it has documents to compare with.
@@ -429,20 +429,21 @@ def feed(*, db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
     # An account on a plan that waits sees a job that long after a member does (`libs.membership`), so a
     # "Posted" shorter than that would be empty: it is all of their list instead, as the page shows it.
     # New jobs are counted from when its list stands, the newest a job in it can have arrived.
-    user, plan = get(db, User, user_id), tier(db, user_id)
-    delay = wait_hours(db, plan)
+    # The platform's settings read once, all of them: the plan's wait, the shelf life and the list's length.
+    user, plan, stored = get(db, User, user_id), tier(db, user_id), snapshot(db)
+    delay = wait_hours(stored, plan)
     behind = jobs_as_of(db, user, delay)
     if since_hours and since_hours <= delay:
         since_hours = None
     as_of = behind or now()
-    windows = platform_windows(db)
+    windows = platform_windows(stored)
     longest = shelf_life(windows)
     cutoff = now() - timedelta(hours=since_hours) if since_hours else None
     # Made by the database, the page and the counts beside the filters alike (`libs.matching.page`): only the
     # page leaves it. Reading the whole list here took 1,025 ms at 15,554 jobs and grew with the list
-    # (2026-11-15). The read reaches as far back as asked, "Any time" being the longest shelf life
-    # (`scan_for`); what the filters offer is counted inside the time asked, as the list is shown: "golang 5"
-    # beside a list of 2 from the last day disagreed (2026-11-07).
+    # (2026-11-15). The read reaches as far back as asked, "Any time" being the longest shelf life, and
+    # takes in the newest `list_most` of it; what the filters offer is counted inside the time asked, as the
+    # list is shown: "golang 5" beside a list of 2 from the last day disagreed (2026-11-07).
     made_for = [] if made is None else db[BuiltDocument.COLLECTION].distinct("job_id", {"user_id": user_id})
     picked = sorted({norm(each) for each in word if each.strip()})
     wanted = [*narrow, *(condition for on, condition in (
@@ -460,7 +461,7 @@ def feed(*, db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
     kept = fit.kept(db, user_id, mine) if mine is not None and min_fit is not None else None
     if kept is not None:
         wanted.append(fit.at_least(mine, kept, min_fit))
-    found = page(db, user, since=cutoff, scan=scan_for(since_hours or longest),
+    found = page(db, user, since=cutoff, scan=list_most(stored),
                  wanted={"$and": wanted} if wanted else {}, order=sort, offset=offset, limit=limit,
                  found_after=since, fit=None if mine is None or counts else fit.scored(mine),
                  unkept=None if kept is None else fit.unkept(kept), only=job, counts=counts, delay=delay,
@@ -493,14 +494,13 @@ def waiting(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
     ones that reached it after their list's moment (`jobs_as_of`), counted by the Jobs list's own read with no
     wait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so a page asks once,
     after the list has answered; 0 at once for a plan that does not wait."""
-    user, plan = get(db, User, user_id), tier(db, user_id)
-    delay = wait_hours(db, plan)
+    user, plan, stored = get(db, User, user_id), tier(db, user_id), snapshot(db)
+    delay = wait_hours(stored, plan)
     if not delay:
         return Waiting(jobs=0)
-    windows = platform_windows(db)
-    found = page(db, user, since=None, scan=scan_for(shelf_life(windows)), wanted={}, order="best",
-                 offset=0, limit=0, found_after=jobs_as_of(db, user, delay), counts=True, delay=0,
-                 windows=windows)
+    found = page(db, user, since=None, scan=list_most(stored), wanted={}, order="best", offset=0, limit=0,
+                 found_after=jobs_as_of(db, user, delay), counts=True, delay=0,
+                 windows=platform_windows(stored))
     return Waiting(jobs=found.arrived or 0)
 
 

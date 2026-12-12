@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from time import monotonic
 
 from libs import fit
+from libs.corpus.mapcount import recount
 from libs.corpus.terms import catch_up
 from libs.db import database, ensure_schema
 from libs.obs import configure
@@ -72,6 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         beside.submit(_run_linkedin_pass)
         code = _run_shared()
     _find_words()
+    _count_map()
     return code
 
 
@@ -125,6 +127,18 @@ def _find_words() -> None:
                 logger.info("terms: another harvest holds the lock; its own pass will find the words")
     except Exception:
         logger.exception("finding the words in the postings failed; matching reads them the slow way")
+
+
+def _count_map() -> None:
+    """The world map's count of every job it shows, once a run (`libs.corpus.mapcount`). A failure leaves the
+    map showing the last one."""
+    try:
+        clock = monotonic()
+        kept = recount(database())
+        logger.info("map: %d jobs counted in %d countries in %.1f s", sum(kept.countries.values()),
+                    len(kept.countries), monotonic() - clock)
+    except Exception:
+        logger.exception("counting the map failed; it shows the last count")
 
 
 if __name__ == "__main__":

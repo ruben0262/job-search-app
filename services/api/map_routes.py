@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import uuid as _uuid
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
@@ -18,18 +18,15 @@ from pydantic import BaseModel
 from pymongo.database import Database
 
 from libs import fit, languages
-from libs.corpus import worldmap
+from libs.corpus import mapcount, worldmap
 from libs.corpus.boards import apply_on, board_name
-from libs.corpus.freshness import platform_windows
-from libs.corpus.geo import CONTINENTS, continent_of, countries_in, towns_named
+from libs.corpus.geo import CONTINENTS, continent_of, countries_in, search_of, towns_named
 from libs.corpus.words import norm
 from libs.db import find_one, get, now
 from libs.db.models import CorpusJob, CountedMap, User
 from libs.documents.saved import for_jobs
 from libs.matching import green_words, marks, narrowing, with_words
 from libs.membership import PLANS, jobs_as_of, tier
-from libs.settings import PLATFORM_TICK_MIN
-from libs.tenant.filters import UserFilters, candidate_conditions
 from libs.tenant.repository import TenantRepository
 from services.api.dashboard_routes import Employer, FeedSource, bookmarked
 from services.api.deps import current_user, get_db
@@ -41,7 +38,7 @@ router = APIRouter(tags=["map"])
 # over the time to the next look (`live.ts`): 60 were the map's first fifteen seconds at four a second, half a
 # slowed phone's main thread in their words alone; twelve are some seven seconds (2026-12-06).
 PINGS, LISTED = 12, 40
-# The words of a search looked for in a title, at most: each is a scan of every open job's title.
+# The words of a search looked for in a title, at most.
 SEARCH_WORDS = 4
 # The towns offered under the map's search as a name is typed: a few, so the one wanted is seen at a glance.
 TOWNS_OFFERED = 6
@@ -79,13 +76,20 @@ class Pings(BaseModel):
 
 class MapTown(BaseModel):
     """A town offered by name, where it is on the map, how many jobs the map shows in it, and the region it is
-    in (`MapRegion`), if any."""
+    in (`MapRegion`), if any; or a whole country, named in a search ("nurse in Germany"), its town empty."""
     country: str
     town: str
     x: float
     y: float
     jobs: int
     region: str | None
+
+
+class MapTowns(BaseModel):
+    """The places a search is offered (`towns`), and what is left of it when one is picked: its job's words,
+    "nurse" of "nurse in Budapest", none of "Buda" or "Budapest"."""
+    towns: list[MapTown]
+    words: str
 
 
 class MapRegion(BaseModel):
@@ -130,19 +134,53 @@ def narrowed(request: Request, background: BackgroundTasks, *, q: str | None = Q
     """What the map is narrowed to, each a condition, none by default: every job coming in (owner, 2026-12-07:
     "by default it just shows the corpus without the users filters so they can see all the jobs incoming");
     and the filters a Jobs page has, where they mean something for every open job (owner, 2026-12-08): a
-    search, every one of its words in a title; remote only, from the job sites picked, from the employers
-    named (`libs.matching.narrowing`); one of the person's own words (`mine`) or each of those picked
-    (`libs.matching.with_words`); and a match score, which the jobs of their list alone have
-    (`libs.fit.kept_at_least`), kept after this answer when none is (`libs.fit.fill`), as the Jobs page
+    search, every one of its job's words in a title (`searched`, `titled`); remote only, from the job sites
+    picked, from the employers named (`libs.matching.narrowing`); one of the person's own words (`mine`) or
+    each of those picked (`libs.matching.with_words`); and a match score, which the jobs of their list alone
+    have (`libs.fit.kept_at_least`), kept after this answer when none is (`libs.fit.fill`), as the Jobs page
     does."""
-    words = (q or "").split()[:SEARCH_WORDS]
+    words = searched(db, q)[0] if q else []
     user_id = current_user(request, db) if mine or min_fit else None
     theirs = green_words(TenantRepository(db).get_config(user_id)) if mine else None
-    return [*({"title": {"$regex": re.escape(each), "$options": "i"}} for each in words),
+    return [*([titled(words)] if words else []),
             *narrowing(remote=True if remote else None, source=source, company=company),
             *([with_words(db, theirs)] if theirs is not None else []),
             *(with_words(db, [norm(each)]) for each in word),
             *([_fits(db, user_id, min_fit, background)] if min_fit else [])]
+
+
+def searched(db: Database, q: str) -> tuple[list[str], list[tuple[str, str]]]:
+    """What is typed in the map's search, read as a person says it (`geo.search_of`): its job's words, and the
+    places its last words name whole that the map shows jobs at, as last counted (`counted`)."""
+    kept = find_one(db, CountedMap, {"_id": "all"}, projection={"towns": 0})
+    countries = kept.countries if kept else {}
+
+    def here(place: tuple[str, str]) -> bool:
+        country, town = place
+        return bool(countries.get(country)) and (not town or any(
+            name == town and jobs for name, jobs in towns_in(db, [country]).get(country, [])))
+
+    words, places = search_of(q, here)
+    return words[:SEARCH_WORDS], places
+
+
+def titled(words: list[str], *, recent: bool = False) -> dict:
+    """A condition: every one of these words in a job's title, each as it is typed, anywhere in it, case and
+    accents aside. Over every open job, found through the titles' words (`title_words`), where a pattern read
+    each of two million titles, 8.3 s a search (2026-12-12); the index finds a word in its forms ("nurses" is
+    "nurse"), and the words are then read as they are typed. Over the jobs since the last look (`recent`), a
+    handful the newest-first index has found already, a pattern each, as the index would read every job with
+    the words again for every look."""
+    if recent:
+        return {"$and": [{"title": {"$regex": re.escape(each), "$options": "i"}} for each in words]}
+    return {"$text": {"$search": " ".join('"' + each.replace('"', "") + '"' for each in words)}}
+
+
+def narrowed_since(q: str | None = Query(None, max_length=100), narrow: list[dict] = Depends(narrowed),
+                   db: Database = Depends(get_db)) -> list[dict]:
+    """`narrowed`, for the jobs since the last look: its search read by pattern (`titled`)."""
+    words = searched(db, q)[0] if q else []
+    return [titled(words, recent=True) if "$text" in each else each for each in narrow]
 
 
 def _fits(db: Database, user_id: _uuid.UUID, shown: int, background: BackgroundTasks) -> dict:
@@ -157,46 +195,10 @@ def _fits(db: Database, user_id: _uuid.UUID, shown: int, background: BackgroundT
     return {"_id": {"$in": fit.kept_at_least(kept, shown)}}
 
 
-def _open(db: Database, narrow: list[dict]) -> list[dict]:
-    """The jobs the map shows, as conditions: those a Jobs page can show anybody, read by its own rule with
-    nobody's own filters (`candidate_conditions`: open, read, in the shelf life, not one somebody added for
-    themselves), narrowed as asked (`narrowed`)."""
-    return [*candidate_conditions(UserFilters(max_age_hours=platform_windows(db).max_age_hours)), *narrow]
-
-
-def _count(db: Database, shown: list[dict]) -> tuple[dict[str, int], list[list[float]],
-                                                     dict[str, list[list]]]:
-    """These jobs by country; by town as [x, y, jobs], busiest first; and each country's towns by name as
-    [town, jobs], busiest first."""
-    countries: dict[str, int] = {}
-    spots: dict[tuple[float, float], int] = {}
-    towns: dict[str, list[list]] = {}
-    by_town = {"_id": {"country": "$country", "city": "$city"}, "n": {"$sum": 1}}
-    for row in db[CorpusJob.COLLECTION].aggregate([{"$match": {"$and": shown}}, {"$group": by_town}]):
-        country, town, jobs = row["_id"].get("country"), row["_id"].get("city"), row["n"]
-        if country:
-            countries[country] = countries.get(country, 0) + jobs
-            if town:
-                towns.setdefault(country, []).append([town, jobs])
-        if (point := worldmap.where(country, town)) is not None:
-            spots[point] = spots.get(point, 0) + jobs
-    return (countries, [[x, y, jobs] for (x, y), jobs in sorted(spots.items(), key=lambda spot: -spot[1])],
-            {code: sorted(named, key=lambda each: (-each[1], each[0])) for code, named in towns.items()})
-
-
 def counted(db: Database) -> CountedMap:
-    """Every job the map shows without a search, counted at most a harvest run ago (`CountedMap`), read
-    without its towns (`towns_in`)."""
-    kept = find_one(db, CountedMap, {"_id": "all"}, projection={"towns": 0})
-    if kept is None or now() - kept.counted_at > timedelta(minutes=PLATFORM_TICK_MIN):
-        shown = _open(db, [])
-        countries, spots, towns = _count(db, shown)
-        sources = {row["_id"]: row["count"] for row in db[CorpusJob.COLLECTION].aggregate(
-            [{"$match": {"$and": shown}}, {"$sortByCount": "$source"}])}
-        kept = CountedMap(id="all", counted_at=now(), countries=countries, spots=spots, sources=sources,
-                          towns=towns)
-        db[CountedMap.COLLECTION].replace_one({"_id": kept.id}, kept.to_doc(), upsert=True)
-    return kept
+    """Every job the map shows without a search, as counted at the end of the last harvest run
+    (`mapcount.recount`), read without its towns (`towns_in`); counted now only where no run has yet."""
+    return find_one(db, CountedMap, {"_id": "all"}, projection={"towns": 0}) or mapcount.recount(db)
 
 
 def towns_in(db: Database, countries: Sequence[str]) -> dict[str, list[list]]:
@@ -214,12 +216,20 @@ def _ping(job: dict) -> Ping | None:
                 title=job["title"]) if point else None
 
 
-def _newest(db: Database, shown: list[dict], since: datetime | None = None) -> list[Ping]:
-    """The newest of these, read since then, oldest first, as the map shows them arriving."""
-    after = [{"described_at": {"$gt": since}}] if since else []
-    rows = list(db[CorpusJob.COLLECTION].find({"$and": [*shown, *after]}, _SHOWN)
-                .sort("described_at", -1).limit(PINGS))
+# The newest `PINGS` of the jobs read, as the stages that find them.
+_NEWEST = [{"$sort": {"described_at": -1}}, {"$limit": PINGS}, {"$project": _SHOWN}]
+
+
+def _arriving(rows: list[dict]) -> list[Ping]:
+    """The newest jobs, oldest first, as the map shows them arriving."""
     return [ping for ping in map(_ping, reversed(rows)) if ping]
+
+
+def _newest(db: Database, shown: list[dict], since: datetime | None = None) -> list[Ping]:
+    """The newest of these, read since then (`_arriving`)."""
+    after = [{"described_at": {"$gt": since}}] if since else []
+    found = {"$match": {"$and": [*shown, *after]}}
+    return _arriving(list(db[CorpusJob.COLLECTION].aggregate([found, *_NEWEST])))
 
 
 @router.get("/map/world", response_class=FileResponse,
@@ -234,46 +244,62 @@ def world() -> FileResponse:
 @router.get("/map", response_model=MapView)
 def live_map(narrow: list[dict] = Depends(narrowed), db: Database = Depends(get_db)) -> MapView:
     """Every job a Jobs page can show, narrowed as asked (`narrowed`), by country and town, and the newest."""
-    shown = _open(db, narrow)
+    shown = mapcount.shown(db, narrow)
     if narrow:
-        countries, spots, _ = _count(db, shown)
+        countries, spots, _, _, newest = mapcount.count(db, shown, newest=_NEWEST)
+        arriving = _arriving(newest)
     else:
         kept = counted(db)
-        countries, spots = kept.countries, kept.spots
+        countries, spots, arriving = kept.countries, kept.spots, _newest(db, shown)
     return MapView(as_of=now(), total=sum(countries.values()), countries=countries,
-                   spots=[(x, y, int(jobs)) for x, y, jobs in spots], pings=_newest(db, shown))
+                   spots=[(x, y, int(jobs)) for x, y, jobs in spots], pings=arriving)
 
 
 @router.get("/map/pings", response_model=Pings)
-def pings(since: datetime, narrow: list[dict] = Depends(narrowed), db: Database = Depends(get_db)) -> Pings:
+def pings(since: datetime, narrow: list[dict] = Depends(narrowed_since),
+          db: Database = Depends(get_db)) -> Pings:
     """The jobs read since the last look, the newest `PINGS` of them, oldest first."""
     as_of = now()
-    return Pings(as_of=as_of, pings=_newest(db, _open(db, narrow), since))
+    return Pings(as_of=as_of, pings=_newest(db, mapcount.shown(db, narrow), since))
 
 
-@router.get("/map/towns", response_model=list[MapTown])
+@router.get("/map/towns", response_model=MapTowns)
 def towns(q: str = Query(min_length=2, max_length=60), db: Database = Depends(get_db),
-          _: _uuid.UUID = Depends(current_user)) -> list[MapTown]:
-    """The towns a name being typed can be (owner, 2026-12-10: "people want to search for their home town or
-    city on the map ... make sure it comes up"), however it is written (`geo.towns_named`): the most jobs
-    first (as last counted, `towns_in`), then the whole name before a part of one, the town's own name before
-    another way of writing it, and Europe, whose people the site is for, before the rest. A town with no job
-    now is offered all the same: it is where they want to work."""
-    found = towns_named(q)
+          _: _uuid.UUID = Depends(current_user)) -> MapTowns:
+    """The places a search can be (owner, 2026-12-10: "people want to search for their home town or city on
+    the map ... make sure it comes up"), and none for a job (owner, 2026-12-12: "when we search for jobs, it
+    should not bring up suggestions"). The places its last words name whole that the map has jobs at
+    (`searched`: "nurse in Budapest", "Bécs", "Germany"); else every town whose name, however it is written,
+    starts so (`geo.towns_named`), with a job now or not: it is where they want to work. Unless more open jobs
+    have its words in their titles than the busiest of those towns has jobs: then it is a job. A name half
+    typed is a word of some title among 2 million ("Bud", "Lon", "Man"), and offered nothing until a letter
+    more (2026-12-12). The most jobs first (as last counted, `towns_in`), then the whole name before a part of
+    one, the town's own name before another way of writing it, and Europe, whose people the site is for,
+    before the rest."""
+    words, named = searched(db, q)
+    found = dict.fromkeys(named, (True, True)) or towns_named(q)
     counts = towns_in(db, sorted({country for country, _ in found}))
-    jobs = {(country, town): n for country, named in counts.items() for town, n in named}
+    jobs = {(country, town): n for country, held in counts.items() for town, n in held}
+    if words and not named:
+        busiest = max((jobs.get(place, 0) for place in found), default=0)
+        titled_so = {"$and": mapcount.shown(db, [titled(words)])}
+        if db[CorpusJob.COLLECTION].count_documents(titled_so, limit=busiest + 1) > busiest:
+            return MapTowns(towns=[], words=q)
+    countries = counted(db).countries if any(not town for _, town in found) else {}
     offered = []
     def order(place: tuple[str, str]) -> tuple:
         whole, own = found[place]
-        return -jobs.get(place, 0), not whole, not own, continent_of(place[0]) != "EU", place[1]
+        return (-(jobs.get(place, 0) or countries.get(place[0], 0)), not whole, not own,
+                continent_of(place[0]) != "EU", place[1])
 
-    for place in sorted(found, key=order):
-        if (point := worldmap.where(*place)) is not None:
-            offered.append(MapTown(country=place[0], town=place[1], x=point[0], y=point[1],
-                                   jobs=jobs.get(place, 0), region=worldmap.region_of(*place)))
+    for country, town in sorted(found, key=order):
+        if (point := worldmap.where(country, town) if town else worldmap.centre(country)) is not None:
+            offered.append(MapTown(country=country, town=town, x=point[0], y=point[1],
+                                   jobs=jobs.get((country, town), 0) if town else countries.get(country, 0),
+                                   region=worldmap.region_of(country, town) if town else None))
         if len(offered) == TOWNS_OFFERED:
             break
-    return offered
+    return MapTowns(towns=offered, words=" ".join(words) if named else "")
 
 
 @router.get("/map/regions", response_model=list[MapRegion])
@@ -306,7 +332,7 @@ def map_jobs(narrow: list[dict] = Depends(narrowed), *,
     the newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,
     which leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has
     the same buttons."""
-    shown = _open(db, narrow)
+    shown = mapcount.shown(db, narrow)
     skipped, applied = marks(db, user_id)
     if skipped or applied:
         shown.append({"_id": {"$nin": [*skipped, *applied]}})

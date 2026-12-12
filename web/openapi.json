@@ -4576,7 +4576,7 @@
         "type": "object"
       },
       "MapTown": {
-        "description": "A town offered by name, where it is on the map, how many jobs the map shows in it, and the region it is\nin (`MapRegion`), if any.",
+        "description": "A town offered by name, where it is on the map, how many jobs the map shows in it, and the region it is\nin (`MapRegion`), if any; or a whole country, named in a search (\"nurse in Germany\"), its town empty.",
         "properties": {
           "country": {
             "title": "Country",
@@ -4619,6 +4619,28 @@
           "region"
         ],
         "title": "MapTown",
+        "type": "object"
+      },
+      "MapTowns": {
+        "description": "The places a search is offered (`towns`), and what is left of it when one is picked: its job's words,\n\"nurse\" of \"nurse in Budapest\", none of \"Buda\" or \"Budapest\".",
+        "properties": {
+          "towns": {
+            "items": {
+              "$ref": "#/components/schemas/MapTown"
+            },
+            "title": "Towns",
+            "type": "array"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "towns",
+          "words"
+        ],
+        "title": "MapTowns",
         "type": "object"
       },
       "MapView": {
@@ -5833,6 +5855,10 @@
             "title": "Job Max Age Hours",
             "type": "integer"
           },
+          "list_most": {
+            "title": "List Most",
+            "type": "integer"
+          },
           "members_channel_url": {
             "title": "Members Channel Url",
             "type": "string"
@@ -5893,6 +5919,7 @@
         },
         "required": [
           "job_max_age_hours",
+          "list_most",
           "source_freshness_hours",
           "source_queries_per_cycle",
           "source_results_per_query",
@@ -13439,7 +13466,7 @@
     },
     "/map/towns": {
       "get": {
-        "description": "The towns a name being typed can be (owner, 2026-12-10: \"people want to search for their home town or\ncity on the map ... make sure it comes up\"), however it is written (`geo.towns_named`): the most jobs\nfirst (as last counted, `towns_in`), then the whole name before a part of one, the town's own name before\nanother way of writing it, and Europe, whose people the site is for, before the rest. A town with no job\nnow is offered all the same: it is where they want to work.",
+        "description": "The places a search can be (owner, 2026-12-10: \"people want to search for their home town or city on\nthe map ... make sure it comes up\"), and none for a job (owner, 2026-12-12: \"when we search for jobs, it\nshould not bring up suggestions\"). The places its last words name whole that the map has jobs at\n(`searched`: \"nurse in Budapest\", \"B\u00e9cs\", \"Germany\"); else every town whose name, however it is written,\nstarts so (`geo.towns_named`), with a job now or not: it is where they want to work. Unless more open jobs\nhave its words in their titles than the busiest of those towns has jobs: then it is a job. A name half\ntyped is a word of some title among 2 million (\"Bud\", \"Lon\", \"Man\"), and offered nothing until a letter\nmore (2026-12-12). The most jobs first (as last counted, `towns_in`), then the whole name before a part of\none, the town's own name before another way of writing it, and Europe, whose people the site is for,\nbefore the rest.",
         "operationId": "towns_map_towns_get",
         "parameters": [
           {
@@ -13459,11 +13486,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MapTown"
-                  },
-                  "title": "Response Towns Map Towns Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/MapTowns"
                 }
               }
             },

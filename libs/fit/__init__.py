@@ -356,9 +356,8 @@ def fill(db: Database, user_id: _uuid.UUID) -> None:
     """A score kept for every job of their list that has none for their profile as it is: the whole list after
     their documents change, the new jobs after that, all in the database. Each kept until its job is archived.
     Run after a page that found nothing kept, or had to work a score out (`unkept`)."""
-    from libs.corpus.freshness import platform_windows, shelf_life  # noqa: PLC0415 - matching imports this module
-    from libs.matching import _read, marks, scan_for  # noqa: PLC0415
-    from libs.settings import corpus_retention_days  # noqa: PLC0415
+    from libs.matching import _read, marks  # noqa: PLC0415 - matching imports this module
+    from libs.settings import corpus_retention_days, list_most  # noqa: PLC0415
 
     with _keeping_lock:
         if user_id in _keeping:
@@ -369,8 +368,7 @@ def fill(db: Database, user_id: _uuid.UUID) -> None:
         user = User.from_doc(db[User.COLLECTION].find_one({"_id": user_id}))
         made = None if user is None else profile(db, user)
         skipped, applied = marks(db, user_id)
-        longest = shelf_life(platform_windows(db))
-        read = None if made is None else _read(db, user, scan=scan_for(longest), skip=skipped | set(applied))
+        read = None if made is None else _read(db, user, scan=list_most(db), skip=skipped | set(applied))
         if read is None:
             return
         stages, how = read

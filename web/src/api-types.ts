@@ -1852,11 +1852,16 @@ export interface paths {
         };
         /**
          * Towns
-         * @description The towns a name being typed can be (owner, 2026-12-10: "people want to search for their home town or
-         *     city on the map ... make sure it comes up"), however it is written (`geo.towns_named`): the most jobs
-         *     first (as last counted, `towns_in`), then the whole name before a part of one, the town's own name before
-         *     another way of writing it, and Europe, whose people the site is for, before the rest. A town with no job
-         *     now is offered all the same: it is where they want to work.
+         * @description The places a search can be (owner, 2026-12-10: "people want to search for their home town or city on
+         *     the map ... make sure it comes up"), and none for a job (owner, 2026-12-12: "when we search for jobs, it
+         *     should not bring up suggestions"). The places its last words name whole that the map has jobs at
+         *     (`searched`: "nurse in Budapest", "Bécs", "Germany"); else every town whose name, however it is written,
+         *     starts so (`geo.towns_named`), with a job now or not: it is where they want to work. Unless more open jobs
+         *     have its words in their titles than the busiest of those towns has jobs: then it is a job. A name half
+         *     typed is a word of some title among 2 million ("Bud", "Lon", "Man"), and offered nothing until a letter
+         *     more (2026-12-12). The most jobs first (as last counted, `towns_in`), then the whole name before a part of
+         *     one, the town's own name before another way of writing it, and Europe, whose people the site is for,
+         *     before the rest.
          */
         get: operations["towns_map_towns_get"];
         put?: never;
@@ -4043,7 +4048,7 @@ export interface components {
         /**
          * MapTown
          * @description A town offered by name, where it is on the map, how many jobs the map shows in it, and the region it is
-         *     in (`MapRegion`), if any.
+         *     in (`MapRegion`), if any; or a whole country, named in a search ("nurse in Germany"), its town empty.
          */
         MapTown: {
             /** Country */
@@ -4058,6 +4063,17 @@ export interface components {
             x: number;
             /** Y */
             y: number;
+        };
+        /**
+         * MapTowns
+         * @description The places a search is offered (`towns`), and what is left of it when one is picked: its job's words,
+         *     "nurse" of "nurse in Budapest", none of "Buda" or "Budapest".
+         */
+        MapTowns: {
+            /** Towns */
+            towns: components["schemas"]["MapTown"][];
+            /** Words */
+            words: string;
         };
         /**
          * MapView
@@ -4466,6 +4482,8 @@ export interface components {
             };
             /** Job Max Age Hours */
             job_max_age_hours: number;
+            /** List Most */
+            list_most: number;
             /** Members Channel Url */
             members_channel_url: string;
             /** Price Was */
@@ -8286,7 +8304,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MapTown"][];
+                    "application/json": components["schemas"]["MapTowns"];
                 };
             };
             /** @description Validation Error */

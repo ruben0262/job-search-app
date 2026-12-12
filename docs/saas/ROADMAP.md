@@ -4555,6 +4555,23 @@ work, or opening and closing sessions faster, would help):
       (its search refuses the laptop, 403, while production stores thousands a day), hzz (down since 2026-12-10). A
       check that asks fewer boards at once would measure the first.
 
+72. **The Jobs page and the map at 2.1 million jobs** (owner, 2026-12-12: "issues with being stuck on the jobs page
+    and its not loading either on desktop"; the map's search "should happen fast"). Built: CHANGELOG 2026-12-12,
+    night. For the owner:
+    - **Done: a list is its newest 5,000**, whatever the time asked, set in Admin (`list_most`; owner: "5000 is
+      fine lets keep it in admin to change, but ideally its enough for us to store all the jobs every day").
+      Raising it costs about 84 µs a job, 190 µs with a score picked. In production every active account's last
+      24 hours is whole under it: 0 to 2,543 jobs (2026-12-12).
+    - **A list of many words in many countries reads every match**: past 200 ranges of the words index (words ×
+      countries, 248 for one account) the database no longer merges them in order. 7.5 s in production. Next.
+    - **A list with a score picked is still 1.17 s.** Every score kept for the person is read and sent back in the
+      question twice (50,648 here, 300 ms, about 100,000 after a month of a broad list), and the score's features are
+      brought to every job of the list, kept or not. Next to measure and build.
+    - **A broad word on the map** ("manager", 139,866 jobs) is 2.9 s: every job with it is counted by place. Counts
+      kept by word would answer at once, as a second way of counting: not built.
+    - **A word inside a compound** is not found by the map's search ("entwickler" in "Softwareentwickler").
+    - **No open job waits for its words** in production (`terms_at` empty: 0, 2026-12-12, the owner's go-ahead).
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

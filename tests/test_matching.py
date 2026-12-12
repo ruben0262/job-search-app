@@ -221,10 +221,6 @@ def test_a_match_reads_the_newest_postings_with_the_words_and_never_the_older_on
     """What a match reads grows with the postings recent enough to show, not with all those stored.
     Asked as one question with an "or", at 1.5 million postings the database read every posting with a
     person's words, up to 586,000, and took over three minutes (2026-11-04)."""
-    import os
-
-    from pymongo import MongoClient, monitoring
-
     from libs.db import now
     from libs.db.models import CorpusJob
     from libs.matching import matching_jobs
@@ -240,6 +236,46 @@ def test_a_match_reads_the_newest_postings_with_the_words_and_never_the_older_on
          "terms_at": old} for n in range(400)])
     _jobs(db, *[("Backend Engineer", "Build APIs", True, 60) for _ in range(5)])
     db.vocabulary.insert_one({"_id": "backend engineer", "indexed_at": recent})
+
+    found, read = _read_for(db, lambda watched: matching_jobs(watched, user))
+    assert len(found) == 5
+    assert read <= 5, f"read {read} postings to show 5: the 400 older ones were read too"
+
+
+@needs_db
+def test_a_list_longer_than_its_budget_is_read_newest_first_and_no_further(account):
+    """A read stops at its budget (`libs.settings.list_most`): the database reads the words index newest first
+    and stops there, however many more match. With the posting's text let go between the question and the
+    newest, it read every match and sorted them: at 2.1 million postings 177,000 for a list of 60,000, a Jobs
+    page of 31 s (2026-12-12)."""
+    from libs.db import now
+    from libs.db.models import CorpusJob
+    from libs.matching import matching_jobs
+
+    db, user = account
+    _search(db, user, {"sections": [{"platform": "all", "keywords": ["backend engineer"],
+                                     "locations": ["germany"], "workplaces": []}]})
+    recent = now() - timedelta(hours=1)
+    db[CorpusJob.COLLECTION].insert_many([
+        {"_id": 900_000 + n, "url": f"https://example.com/{n}", "source": "test", "title": "Backend Engineer",
+         "country": "DE", "first_seen_at": recent - timedelta(minutes=n), "posted_at": recent,
+         "described_at": recent, "closed_at": None, "describe_failures": 0, "terms": ["backend engineer"],
+         "title_terms": ["backend engineer"], "terms_at": recent} for n in range(40)])
+    db.vocabulary.insert_one({"_id": "backend engineer", "indexed_at": recent})
+
+    found, read = _read_for(db, lambda watched: matching_jobs(watched, user, scan=5))
+    assert sorted(match.job.id for match in found) == [900_000 + n for n in range(5)], "the newest five"
+    assert read <= 5, f"read {read} postings for a budget of 5: every match was read"
+
+
+def _read_for(db, ask) -> tuple:
+    """What `ask` answers of the database it is given, and how many postings the database read for it, by its
+    own account of each question (`explain`), asked as it was asked."""
+    import os
+
+    from pymongo import MongoClient, monitoring
+
+    from libs.db.models import CorpusJob
 
     asked: list[dict] = []
 
@@ -258,13 +294,13 @@ def test_a_match_reads_the_newest_postings_with_the_words_and_never_the_older_on
     watched = MongoClient(os.environ["MONGODB_URI"], uuidRepresentation="standard", tz_aware=True,
                           event_listeners=[Aggregates()])[db.name]
     try:
-        assert len(matching_jobs(watched, user)) == 5
+        found = ask(watched)
         read = 0
         for command in asked:
-            plan = watched.command("explain", {"aggregate": command["aggregate"],
-                                               "pipeline": command["pipeline"], "cursor": {}},
+            plan = watched.command("explain", {key: command[key] for key in ("aggregate", "pipeline", "hint")
+                                               if key in command} | {"cursor": {}},
                                    verbosity="executionStats")
             read += plan.get("stages", [plan])[0].get("$cursor", plan)["executionStats"]["totalDocsExamined"]
     finally:
         watched.client.close()
-    assert read <= 5, f"read {read} postings to show 5: the 400 older ones were read too"
+    return found, read

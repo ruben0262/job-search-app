@@ -14,6 +14,92 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12, night — The Jobs page and the map at 2.1 million jobs
+
+The owner: "one thing that's gotten slow is the loading of the jobs page, on mobile", then "im getting reports that
+there is issues with being stuck on the jobs page and its not loading either on desktop"; and of the map, "when we
+search for jobs it doesn't work, and we get cities or towns listed instead of jobs ... it should not bring up
+suggestions ... in proper language too, and the search for it should happen fast".
+
+The site's code had not got slower: the first card drew in 1.1-1.4 s on every build from `08cb19d` to `0953587`,
+on the dev copy. The corpus had grown. Production's public map counts 2,155,209 open jobs against the dev copy's
+40,675. Measured on a throwaway copy of 2,063,759 jobs (dev's jobs repeated in production's countries, by their
+weights), in-process, on two cores, warm, with a 3.5 GB cache like server_db's; with a 1 GB cache every number was
+two to six times this.
+
+**The Jobs list** (`libs.matching`). The first account's words matched 98,000 jobs in a month. "Any time" read
+60,000 of them (`SCAN`, 2,000 a day of the time asked) and it read them badly:
+
+- **The read stops at its budget again.** The text was let go between the question and the newest, and with a
+  stage there the database could not read the words index newest first and stop: it read every match, 177,000,
+  and sorted them. Let go after the newest, it reads the index in order and stops. The answers are the same. On the
+  dev copy, whose lists are under the budget, it costs 30 ms (369 to 405 ms).
+- **A list is its newest 5,000, whatever the time asked, and Admin sets the number** (`list_most`, Admin →
+  Settings, "Jobs on a list"). The owner: "5000 is fine lets keep it in admin to change, but ideally its enough
+  for us to store all the jobs every day". It replaces 2,000 for each day of the time asked (`SCAN`, `scan_for`,
+  gone from the list), which cut a broad search's day at 2,000: the first account's words match about 3,300 a
+  day, and a day with fewer than the number is now whole. A longer time still reads further back, up to it
+  (owner, 2026-11-07). A read costs what it reads, about 84 µs a job and 190 µs with a match score picked, so no
+  number reaches back a month of a broad search and stays usable. A list with more is its newest and says so
+  ("5000+"), as a list past its budget always did. The page reads every platform setting in one question for it.
+  `SCAN` stays for an alert's read, of the jobs since its last pass.
+
+| The first account, as the page asks | before | after |
+|---|---|---|
+| Last 24 hours (with 2,000 a day then: now up to 5,000, below) | 375 ms | 206 ms |
+| A week | 1.5 s | 451 ms |
+| Any time | 5.4 s | 436 ms |
+| Any time, newest, score 7 or more (their own) | 8.9 s, 18.3 s before a fill | 1.17 s |
+| The count every open page asks for each minute, the same | 8.5 s | 1.1 s |
+| The scores kept after a page (`fit.fill`, in the background) | 5.6-24.7 s | 0.9 s |
+
+In production, read-only, with this code: no open job waits for its words (`terms_at` empty: 0); 44,854 jobs
+were read in the last day; the job shelf life is 21 days there, so "Any time" read up to 42,000. Of the ten
+active accounts, the last 24 hours hold 0 to 2,543 jobs, every one whole under 5,000, read in 0.0-0.8 s, and "Any
+time" took 0.1-0.5 s, **except one in 7.5 s**: its 8 words in 31 countries are 248 ranges of the words index, past
+the 200 the database merges in order, so it read every match, 632,335, and sorted them. Next.
+
+Not done, and next for a list with a score picked: every one of its scores kept is read into the API and sent back
+in the question twice. That was 50,648 scores, 300 ms of the 1.17 s, and it grows as a broad list moves on, about
+100,000 after a month. The score's features are also brought to every job of the list, kept or not.
+
+**The map's search** (`services.api.map_routes`, `libs.corpus.geo.search_of`).
+
+- **Read as a person says it.** "nurse jobs in Budapest" is a nurse's job in Budapest. The last words that name a
+  place the map has jobs at, whole ("Budapest", "Germany", "Bécs"), are the place. "jobs", "in", "near", "állás",
+  "Stellen" and their kind are dropped (`FILLER`), and the rest are the job's words.
+- **No town is offered for a job.** A search whose words more open jobs have in their titles than the busiest
+  town it starts has jobs offers no place, though towns' names start with it or are it (Driver and Cook are towns
+  in Australia, Sales one in France). A name half typed is still offered its towns: among 2 million titles "Bud",
+  "Lon" and "Man" are each some title's word, and asked only whether any title had it, no town came up until a
+  letter more. A place named with a job is offered with the job's words, which stay the search once picked.
+- **By the words of titles, in their forms** (a text index, `title_words`): "nurses" finds "nurse", and "ápoló"
+  finds "apolo". A pattern read each of 2.1 million titles, 8.3-8.8 s a search on the live site. English rules
+  for every title. A word inside a compound is not found ("entwickler" finds 36 titles, not the 18
+  "Softwareentwickler"). What the map shows arriving every 8 s is still found by pattern, over the jobs read
+  since the last look.
+- **One read for a search's count and its newest**, not two.
+
+| A map search | before | after |
+|---|---|---|
+| "nurse" (5,562 jobs) | 8.3-8.8 s live | 141 ms |
+| "developer" (19,624) | the same | 614 ms |
+| "software developer" | the same | 1.06 s |
+| "manager" (139,866) | the same | 2.9 s |
+| A place offered, or none for a job | | 14-61 ms |
+
+**The map's count of every job is made at the end of a harvest run** (`libs.corpus.mapcount.recount`,
+`services.harvester`), not by the page that found it a run old. That page waited 13.6 s on the live site, and
+every page asking in those seconds counted it again. 26-29 s on the copy, once a run. A look counts nothing; a
+failed count leaves the last one shown.
+
+**The deploy builds the title index** in its schema step: 60 s for 2,063,759 titles on two cores, 84 MB.
+
+Tests, each shown failing on `0953587`: a list longer than its budget is read no further than it
+(`test_matching`); a list is the newest Admin says, a day whole and a longer time further back
+(`test_dashboard`); a harvest run counts the map and a look
+never does, and a search for a job finds its jobs, offers no town and shows its newest (`test_map`).
+
 ## 2026-12-12, late evening — On a phone: each tab where it was left, and no scrollbars
 
 The owner: "build the scroll memory too", then "when we scroll to the side or up and down on mobile can we remove the

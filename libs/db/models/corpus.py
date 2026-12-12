@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from pymongo import DESCENDING, IndexModel
+from pymongo import DESCENDING, TEXT, IndexModel
 
 from libs.db import Document, now
 
@@ -96,7 +96,14 @@ class CorpusJob(Document):
                # The postings whose words are still to be found, which matching reads the slow way: newest
                # first too, so the two halves of a match merge in order.
                IndexModel([("terms_at", 1), ("first_seen_at", DESCENDING), ("_id", DESCENDING)],
-                          name="terms_at_newest"))
+                          name="terms_at_newest"),
+               # The words of every title, case and accents aside, each in its forms ("nurses" is "nurse"):
+               # what the map's search finds a job by (`services.api.map_routes.titled`), where a pattern
+               # read each of 2.1 million titles, 8.3 s a search (2026-12-12). By English's rules for every
+               # title: a posting's own `language` names some the database has none for ("pl", "hr"), and
+               # it would refuse to store one, so the index reads its language from a field nothing writes.
+               IndexModel([("title", TEXT)], name="title_words", default_language="english",
+                          language_override="search_language"))
 
     id: int | None = None
     url: str
@@ -183,11 +190,10 @@ class CountryCount(Document):
 
 @dataclass(kw_only=True)
 class CountedMap(Document):
-    """The world map without a search, counted (`services.api.map_routes`): every job a Jobs page can show, by
-    country, and by town as [x, y, jobs]. Counted again once it is a harvest run old (`PLATFORM_TICK_MIN`),
-    not at every look: a count reads every open job of the shelf life, 1.5 s at 690,000 (2026-12-05), and the
-    landing page asks for it for every visitor. Kept in the database, not in a process: every process of the
-    API reads the one count."""
+    """The world map without a search, counted (`libs.corpus.mapcount`): every job a Jobs page can show, by
+    country, and by town as [x, y, jobs]. Counted at the end of each harvest run, not at a look: a count reads
+    every open job of the shelf life, 13.6 s at 2.1 million (2026-12-12). Kept in the database, not in a
+    process: every process of the API reads the one count."""
 
     COLLECTION = "counted_maps"
     OWNER = None

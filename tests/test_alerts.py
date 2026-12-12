@@ -427,7 +427,8 @@ def test_an_alerts_filters_keep_what_the_jobs_pages_keep(db):
     the jobs page"): with each filter, what an alert lets through of a person's list is what their Jobs page
     keeps with that filter on, places picked inside and beside each other included."""
     from libs.db.models import CorpusJob, User
-    from libs.matching import Ask, narrowing, on_lists, page, scan_for
+    from libs.matching import Ask, narrowing, on_lists, page
+    from libs.settings import list_most
 
     user, word = _person(db, alert=False)
     jobs = [_posting(db, word, country="DK", source="greenhouse", company="The LEGO Group"),
@@ -444,7 +445,7 @@ def test_an_alerts_filters_keep_what_the_jobs_pages_keep(db):
                            for index, each in enumerate(filters)})
 
     for index, each in enumerate(filters):
-        listed = page(db, get(db, User, user.id), since=None, scan=scan_for(24 * 30),
+        listed = page(db, get(db, User, user.id), since=None, scan=list_most(db),
                       wanted={"$and": narrowing(**each)}, order="best", offset=0, limit=50)
         kept = {match.job.id for match in listed.matches} & set(ids)
         assert kept, f"the premise: {each} keeps something"

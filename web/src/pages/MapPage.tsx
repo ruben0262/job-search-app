@@ -36,6 +36,7 @@ export { readWorld } from "../map/world";
 type MapJobs = Schema<"MapJobs">;
 type MapJob = Schema<"MapJob">;
 type Town = Schema<"MapTown">;
+type Towns = Schema<"MapTowns">;
 type Region = Schema<"MapRegion">;
 /** Where the map is: a continent or a country, apart (Asia and American Samoa are both "AS"), a region of a
  * country, a town in one, or the world. */
@@ -240,9 +241,10 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
   const [narrow, setNarrow] = useState<Narrow>(WIDE);
   const [filtering, setFiltering] = useState(false);
   const [place, setPlace] = useState<Place>(null);
-  // The towns what is typed can be (owner, 2026-12-10: "search for their home town or city on the map"), offered
-  // under the search: one picked, the map goes to it and lists its jobs.
-  const [towns, setTowns] = useState<Town[]>([]);
+  // The places what is typed can be (owner, 2026-12-10: "search for their home town or city on the map"), offered
+  // under the search, and none for a job (owner, 2026-12-12: "when we search for jobs, it should not bring up
+  // suggestions"): one picked, the map goes to it and lists its jobs, the search left with its job's words.
+  const [towns, setTowns] = useState<Towns>({ towns: [], words: "" });
   const [jobs, setJobs] = useState<MapJobs | null>(null);
   const [open, setOpen] = useState<MapJob | null>(null);
   // Skipped or applied to here: gone from the list, as from a Jobs page, and its Undo while it is open.
@@ -274,17 +276,22 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
 
   useEffect(() => {
     let live = true;
-    setTowns([]);
+    setTowns({ towns: [], words: "" });
     if (q.length >= 2) {
-      api.get<Town[]>(`/map/towns?q=${encodeURIComponent(q)}`).then((found) => live && setTowns(found), () => undefined);
+      api.get<Towns>(`/map/towns?q=${encodeURIComponent(q)}`).then((found) => live && setTowns(found), () => undefined);
     }
     return () => {
       live = false;
     };
   }, [q]);
-  const goTo = (town: Town) => {
-    setTyped("");
-    setQ("");
+  // A country has no town: "nurse in Germany".
+  const goTo = (town: Town, words = "") => {
+    setTyped(words);
+    setQ(words);
+    if (!town.town) {
+      setPlace({ kind: "country", code: town.country });
+      return;
+    }
     setPlace({ kind: "town", code: town.country, town });
     map.current?.plot({ x: town.x, y: town.y }, town.town.toUpperCase());
   };
@@ -387,17 +394,20 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
         <section className="map-find" data-panel aria-label={t.map.find}>
           <Finder query={typed} onQuery={setTyped} label={t.map.search} on={on.length}
                   onOpen={() => setFiltering(true)} />
-          {towns.length && typed.trim() ? (
+          {towns.towns.length && typed.trim() ? (
             <ul className="map-towns" aria-label={t.map.towns}>
-              {towns.map((town) => (
-                <li key={`${town.country}/${town.town}`}>
-                  <button type="button" className="map-town" onClick={() => goTo(town)}>
-                    <strong>{town.town}</strong>
-                    <span>{world?.countries.find((each) => each.id === town.country)?.name ?? town.country}</span>
-                    <small>{t.map.townJobs(town.jobs, count(town.jobs))}</small>
-                  </button>
-                </li>
-              ))}
+              {towns.towns.map((town) => {
+                const country = world?.countries.find((each) => each.id === town.country)?.name ?? town.country;
+                return (
+                  <li key={`${town.country}/${town.town}`}>
+                    <button type="button" className="map-town" onClick={() => goTo(town, towns.words)}>
+                      <strong>{town.town || country}</strong>
+                      {town.town ? <span>{country}</span> : null}
+                      <small>{t.map.townJobs(town.jobs, count(town.jobs))}</small>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
           <FiltersOn on={on} set={set} clear={() => setNarrow(WIDE)} />

@@ -52,6 +52,8 @@ type Tab = "health" | "settings" | "ai" | "corpus" | "pipeline" | "latency" | "s
 const PLATFORM: [string, string, string, number[], (n: number) => string][] = [
   ["job_max_age_hours", "Job shelf life", "How old a job may be and still be shown.",
    [6, 12, 24, 36, 48, 72, 96, 168, 336, 504, 720], (h) => (h < 48 ? `${h} hours` : `${h / 24} days`)],
+  ["list_most", "Jobs on a list", "A person's newest, any time picked. Enough for a day's; 5,000 read in 0.4 s.",
+   [2000, 3000, 5000, 10000, 20000], (n) => n.toLocaleString()],
   ["proxy_exits", "Proxy addresses", "LinkedIn pages read at once, one an address. Match the proxy.",
    [1, 2, 3, 4, 5, 6, 7, 8, 10, 12], String],
   ["read_everywhere", "Jobs read in", "LinkedIn and every board. Outside Europe needs more proxy addresses.",

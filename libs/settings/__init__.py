@@ -224,6 +224,14 @@ HARVEST_CYCLE_WARN_FRACTION = 0.75
 # The Jobs page opens on the last 24 hours, and "Posted" reaches back the rest.
 DEFAULT_JOB_MAX_AGE_HOURS = 720
 
+# The most of a person's newest matches one Jobs list reads, whatever time they pick (`libs.matching._read`):
+# a list with more is its newest, and says so. Enough for a broad search's whole day, which is what it is for
+# (owner, 2026-12-12: "5000 is fine ... ideally its enough for us to store all the jobs every day"): the
+# first account's words matched about 3,300 jobs a day among 2.1 million. A read costs what it reads, about
+# 84 µs a job and 190 µs with a match score picked: "Any time" read 60,000 in 5.1 s, and 10.6 s with a
+# score, every minute for the count of new jobs too; 5,000 in 0.42 s and 1.2 s (2026-12-12).
+DEFAULT_LIST_MOST = 5_000
+
 # The model each provider writes each thing with, until the operator says otherwise: a CV, a cover letter, and
 # the help chat's answers (`WRITES`). One model a provider for all three until 2026-11-30, when the owner
 # asked for "models for both the cv and the cover to switch if needed": a letter could not go to a bigger
@@ -341,6 +349,7 @@ DEFAULT_PRICE_WAS = {"member": 2999, "starter": 1899}
 
 DEFAULTS: dict[str, object] = {
     "job_max_age_hours": DEFAULT_JOB_MAX_AGE_HOURS,
+    "list_most": DEFAULT_LIST_MOST,
     "source_freshness_hours": DEFAULT_SOURCE_FRESHNESS_HOURS,
     # Its twin, and deliberately adjacent: one says how far back a source is asked, the
     # other how long what it returned stays deliverable. Kept in one place so an operator
@@ -474,6 +483,11 @@ def gpt_effort(db: Database | Snapshot, kind: str) -> str:
 def document_keep_hours(db: Database) -> int:
     """How many hours a built document is kept for download."""
     return int(get(db, "document_keep_hours"))
+
+
+def list_most(db: Database | Snapshot) -> int:
+    """How many of a person's newest matches one Jobs list reads (`DEFAULT_LIST_MOST`)."""
+    return int(get(db, "list_most"))
 
 
 def corpus_retention_days(db: Database) -> int:

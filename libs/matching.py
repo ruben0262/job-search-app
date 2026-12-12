@@ -33,7 +33,8 @@ from libs.tenant.repository import TenantRepository
 
 logger = logging.getLogger(__name__)
 
-# How many of a person's newest jobs one call reads, for a day of postings asked for (`scan_for`).
+# How many of a person's newest jobs one read takes in where the caller does not say (`_read`): an alert's, of
+# the jobs read since its last pass. A Jobs list reads the operator's `list_most` (`libs.settings`).
 SCAN = 2_000
 # PCRE's `\w` is ASCII unless told otherwise; this makes a word boundary mean what Python's does.
 _UNICODE = "(*UCP)"
@@ -92,14 +93,6 @@ class Matches(list):
     they are the newest of their matches, not all of them, and a page says so."""
 
     cut = False
-
-
-def scan_for(hours: int) -> int:
-    """The budget for a read reaching `hours` back: `SCAN` a day. A week of a broad search is seven days'
-    postings, and at one day's budget the Jobs page showed the same day and a half whatever the job shelf
-    life was: 898 of the 3,210 a week held for the dev copy's words, 334 ms against 807 for all of them
-    (2026-11-07)."""
-    return SCAN * max(1, -(-hours // 24))
 
 
 # A posting whose words have not been looked for yet (`libs.corpus.terms`): its text is read instead.
@@ -236,14 +229,14 @@ def _read(db: Database, user: User, *, described_since: datetime | None = None,
                  *newest, *found_there]]
     how: dict = {}
     if searched:
-        # Found by the words stored on it, and with every word of theirs stored, nothing below reads its
-        # text: left behind before the newest are sorted and not after, so what is sorted is a tenth the
-        # size. 567 ms to 456 for a list of 5,894 (2026-11-21). With a word still pending, the text is read
-        # for it, and leaves after.
-        early = [{"$unset": left}]
-        # First: what the database is told about how to read applies to the question it begins with.
-        searches.insert(0, [{"$match": {"$and": [*where, {"terms": {"$in": searched}}]}}, *early, *newest,
-                            *(JOINED if pending else []), *found_there])
+        # First: what the database is told about how to read applies to the question it begins with. The
+        # newest straight after it, which the database then reads from the words index newest first and stops
+        # at `scan`: with the text let go in between, it read every match and sorted them, at 2.1 million
+        # postings 177,000 for a list of 60,000 in 31 s (2026-12-12). Let go after, where a posting still
+        # carries its text: 25 ms of the dev copy's 425 (2026-12-12). With a word still pending, the text is
+        # read for it, and leaves after.
+        searches.insert(0, [{"$match": {"$and": [*where, {"terms": {"$in": searched}}]}}, *newest,
+                            {"$unset": left}, *(JOINED if pending else []), *found_there])
         how = {} if only is not None or described_since is not None else {"hint": WORDS_INDEX}
     if pending:
         # A word not searched for yet, read in the newest candidates' text meanwhile. Only that word: when

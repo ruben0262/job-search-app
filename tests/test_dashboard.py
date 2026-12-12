@@ -8,6 +8,7 @@ from datetime import timedelta
 
 import pytest
 
+from libs import settings
 from libs.db import insert, now
 from libs.db.models import CorpusJob, User, UserJobState
 from libs.db.models.tenant import record_state
@@ -414,8 +415,6 @@ def test_a_job_stays_as_long_as_admin_says_on_every_board(api):
     """Admin's job shelf life, thirty days unless Admin says otherwise (owner, 2026-11-12), for every board
     alike since 2026-12-05 (Workday's kept a week at least until then), which is how far back "Any time"
     reads. The page no longer says it (owner, 2026-12-05)."""
-    from libs import settings
-
     http, db, _, _ = api
     found = {(source, hours): insert(db, CorpusJob(
         url=f"https://example.com/{uuid.uuid4()}", source=source, title="Backend Engineer", description="x",
@@ -435,14 +434,13 @@ def test_a_job_stays_as_long_as_admin_says_on_every_board(api):
     assert shown() == (48, {("linkedin", 23), ("linkedin", 25), ("linkedin", 47)})
 
 
-def test_a_longer_time_reads_further_back_and_a_list_cut_short_says_so(api, monkeypatch):
-    """A read stops at a budget, `SCAN` for each day of the time asked (`scan_for`). At one day's budget
-    whatever the time, the Jobs page showed the same newest jobs however long the shelf life was (owner,
-    2026-11-07). Small here, so four jobs are more than a day's."""
-    from libs import matching
-
+def test_a_list_is_the_newest_admin_says_a_day_whole_and_a_longer_time_further_back(api):
+    """A list reads the newest `list_most` of the time asked, as Admin sets it (owner, 2026-12-12: "5000 is
+    fine lets keep it in admin to change, but ideally its enough for us to store all the jobs every day"): a
+    day with fewer is whole, and a longer time reads further back (owner, 2026-11-07: at one day's budget
+    whatever the time, the Jobs page showed the same newest jobs). A list with more is its newest, and says
+    so. At 2.1 million jobs "Any time" read 60,000 of them, 5 to 18 s a page (2026-12-12)."""
     http, db, _, _ = api
-    monkeypatch.setattr(matching, "SCAN", 2)
     ago = now() - timedelta(days=3)
     older = insert(db, CorpusJob(url=f"https://example.com/{uuid.uuid4()}", source="test",
                                  title="Golang Developer", description="x", first_seen_at=ago, posted_at=ago,
@@ -451,20 +449,22 @@ def test_a_longer_time_reads_further_back_and_a_list_cut_short_says_so(api, monk
         insert(db, CorpusJob(url=f"https://example.com/{uuid.uuid4()}", source="test",
                              title="Golang Developer", description="x", described_at=now()))
 
-    day = http.get("/feed?since_hours=24").json()
-    assert day["cut"], "four of the last day's jobs, read two at a time: the page says they are the newest"
-    assert older.id not in _ids(day)
-    week = http.get("/feed").json()
-    assert older.id in _ids(week) and not week["cut"], "any time reads the whole week"
+    settings.put(db, "list_most", 6)
+    day, week = http.get("/feed?since_hours=24").json(), http.get("/feed").json()
+    assert (day["total"], day["cut"], older.id in _ids(day)) == (4, False, False), "the day's four, whole"
+    assert (week["total"], week["cut"], older.id in _ids(week)) == (5, False, True), "any time: further"
+
+    settings.put(db, "list_most", 3)
+    day, most = http.get("/feed?since_hours=24").json(), http.get("/feed").json()
+    assert (day["total"], day["cut"]) == (3, True), "the day's newest three, and the page says so"
+    assert (most["total"], most["cut"], older.id in _ids(most)) == (3, True, False), "the newest 3, cut"
 
 
-def test_a_read_that_reached_past_the_time_asked_is_not_called_cut(api, monkeypatch):
+def test_a_read_that_reached_past_the_time_asked_is_not_called_cut(api):
     """A read reaches a day before the time asked, for a board whose clock runs ahead of ours. A budget
     spent there has read the whole time asked, and the page must not say more match (2026-11-07)."""
-    from libs import matching
-
     http, db, _, _ = api
-    monkeypatch.setattr(matching, "SCAN", 3)
+    settings.put(db, "list_most", 3)
     ago = now() - timedelta(hours=30)
     for _ in range(2):
         insert(db, CorpusJob(url=f"https://example.com/{uuid.uuid4()}", source="test",
@@ -690,15 +690,15 @@ def test_an_alerts_link_finds_its_job_while_it_is_still_theirs(api):
     assert http.get(f"/feed?job={jobs[1].id}").json()["total"] == 0, "hidden is not in their list"
 
 
-def test_an_alerts_link_opens_its_job_however_long_their_list_is(api, monkeypatch):
-    """The job was looked for among the matches a page reads, the newest so many (`scan_for`): one older than
+def test_an_alerts_link_opens_its_job_however_long_their_list_is(api):
+    """The job was looked for among the matches a page reads, the newest so many (`list_most`): one older than
     that many of their matches opened as "not yours" from its own alert. And all of them were read and counted
     to show one job, 380 ms where the job alone takes 4 (2026-11-20). Here a page reads one match."""
     http, db, _user, jobs = api
     older, newer = jobs[0], jobs[1]
     db[CorpusJob.COLLECTION].update_one({"_id": older.id},
                                         {"$set": {"first_seen_at": now() - timedelta(hours=1)}})
-    monkeypatch.setattr("services.api.dashboard_routes.scan_for", lambda _hours: 1)
+    settings.put(db, "list_most", 1)
     assert _ids(http.get("/feed").json()) == [newer.id], "the premise: the list as read stops at the newest"
 
     assert _ids(http.get(f"/feed?job={older.id}").json()) == [older.id]

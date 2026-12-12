@@ -6,6 +6,7 @@ import re
 import unicodedata
 from array import array
 from bisect import bisect_left
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache, lru_cache
 from pathlib import Path
@@ -444,6 +445,28 @@ def towns_named(start: str) -> dict[tuple[str, str], tuple[bool, bool]]:
             found[code, town] = (whole or name == wanted, own or _fold(town).encode().startswith(wanted))
         line += 1
     return found
+
+
+# What a search says around its job and its place, in the site's languages, folded (`_fold`): "nurse jobs in
+# Budapest", "ápoló állás", "Pflege Stellen bei Wien". Never a job's word of its own.
+FILLER = frozenset({"job", "jobs", "work", "in", "at", "near", "around", "allas", "allasok", "munka",
+                    "stelle", "stellen", "bei"})
+
+
+def search_of(text: str, here: Callable[[tuple[str, str]], bool]) -> tuple[list[str], list[tuple[str, str]]]:
+    """A search typed on the map read as a person says it (owner, 2026-12-12: "search for the jobs themselves
+    in proper language"): the words of the job it asks for, and the places its last words name whole that
+    `here` has jobs at, as (country, town), the town empty for a country, best first. "nurse jobs in Budapest"
+    is a nurse at Budapest; "Budapest" is no job, at Budapest; "driver" is a job, as Driver, a town in
+    Australia, has none."""
+    words, named = text.split(), []
+    for size in (3, 2, 1):
+        if words[size - 1:]:
+            named = [place for place in _places(_fold(" ".join(words[-size:]))) if here(place)]
+        if named:
+            words = words[:-size]
+            break
+    return [word for word in words if _fold(word) not in FILLER], named
 
 
 @cache

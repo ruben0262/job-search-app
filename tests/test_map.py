@@ -15,7 +15,6 @@ from libs.corpus.geo import CITIES, PLACES_FILE
 from libs.db import insert, now
 from libs.db.models import BuiltDocument, CorpusJob, CountedMap, FitScore, User, UserConfig, Word
 from libs.languages import LANGUAGES
-from libs.settings import PLATFORM_TICK_MIN
 from tests.conftest import access_cookie, agreed
 
 pytest.importorskip("fastapi")
@@ -72,18 +71,58 @@ def test_every_job_a_jobs_page_shows_is_counted_where_it_is_for_anybody(running,
     assert _map(running, q="nurse")["countries"] == {"DE": 3, "FR": 1}
 
 
-def test_the_count_is_kept_for_a_harvest_run_and_a_new_job_is_shown_arriving_meanwhile(running, db, jobs):
-    """Every open job is counted at most once a harvest run, not at every look: over the shelf life a count is
-    1.5 s at 690,000 jobs, and the landing page asks for it for every visitor (2026-12-05)."""
+def test_a_harvest_run_counts_the_map_and_a_look_never_does(running, db, jobs, monkeypatch):
+    """Every open job is counted once a harvest run, at its end, and never by a look: at 2.1 million jobs a
+    count took 13.6 s for the page that found it a run old, and every page asking in those seconds counted it
+    again (2026-12-12). A new job is shown arriving meanwhile."""
+    from services.harvester import __main__ as harvester
     running.cookies.clear()
     assert _map(running)["total"] == 6
     _job(db, "Electrician", "ES", "Madrid", hours=-0.01)
+    db[CountedMap.COLLECTION].update_one({}, {"$set": {"counted_at": now() - timedelta(days=1)}})
     body = _map(running)
-    assert (body["total"], body["pings"][-1]["title"]) == (6, "Electrician")
-    a_run_ago = now() - timedelta(minutes=PLATFORM_TICK_MIN + 1)
-    db[CountedMap.COLLECTION].update_one({}, {"$set": {"counted_at": a_run_ago}})
+    assert (body["total"], body["pings"][-1]["title"]) == (6, "Electrician"), "a look counted the map"
+    for step in ("_run_shared", "_run_linkedin_pass", "_find_words"):
+        monkeypatch.setattr(harvester, step, lambda: 0)
+    assert harvester.main([]) == 0
     assert _map(running)["countries"] == {"DE": 4, "ES": 1, "FR": 1, "PL": 1}
     assert _map(running, q="electrician")["total"] == 1, "a search is counted as it is asked"
+
+
+def test_a_search_for_a_job_finds_its_jobs_and_offers_no_town(running, db, jobs):
+    """Owner, 2026-12-12: "when we search for jobs ... we get cities or towns listed instead of jobs ... it
+    should not bring up suggestions we should just be able to search for the jobs themselves in proper
+    language". A job's words find the jobs with them in their titles, in any case and whatever is said around
+    them, and offer no place, though towns' names start with them ("nurse": Nurseries) or are them (Driver, a
+    town in Australia, has no job); a place's whole name is offered ("Berlin", "Germany", "Bécs" for Vienna),
+    and with a job ("nurse jobs in Berlin") it is offered with the job's words, which stay the search when the
+    place is picked. A name half typed is still offered the towns it starts, though some job's title has it
+    for a word, while no more jobs have it than the busiest of those towns: among 2 million titles "Bud",
+    "Lon" and "Man" each named some, and no town came up until a letter more (2026-12-12)."""
+    _signed_in(running, db, subscription_status="active")
+    _job(db, "Lorry Driver", "AT", "Vienna")
+    _job(db, "MUN Technician", "PL", None)
+    _map(running)
+
+    def towns(q: str) -> tuple[list[tuple[str, str]], str]:
+        found = running.get("/map/towns", params={"q": q}).json()
+        return [(town["country"], town["town"]) for town in found["towns"]], found["words"]
+
+    searched = _map(running, q="NURSE jobs")
+    assert searched["countries"] == {"DE": 3, "FR": 1}
+    assert [ping["title"] for ping in searched["pings"]] == [
+        "Night Nurse", "Nurse", "Nurse", "Registered Nurse"], "its newest, oldest first, as they arrive"
+    found = running.get("/map/jobs", params={"q": "registered nurse"}).json()["jobs"]
+    assert [job["title"] for job in found] == ["Registered Nurse"]
+    assert towns("nurse") == ([], "nurse")
+    assert towns("driver") == ([], "driver")
+    assert towns("Berlin") == ([("DE", "Berlin")], "")
+    assert towns("nurse jobs in Berlin") == ([("DE", "Berlin")], "nurse")
+    assert _map(running, q="nurse jobs in Berlin")["countries"] == {"DE": 3, "FR": 1}, "a place is no word"
+    assert towns("nurse in germany") == ([("DE", "")], "nurse")
+    assert towns("Bécs") == ([("AT", "Vienna")], "")
+    assert ("DE", "Berlin") in towns("Berl")[0]
+    assert ("DE", "Munich") in towns("Mun")[0], "as many jobs in Munich as titles with the word"
 
 
 def test_the_map_page_asks_for_the_outlines_and_gets_them(running):
@@ -220,7 +259,7 @@ def test_a_country_is_gone_into_by_its_regions_each_listing_its_own_jobs(running
     listed = running.get("/map/jobs", params={"country": "DE", "region": bavaria}).json()["jobs"]
     assert [job["title"] for job in listed] == ["Backend Engineer"]
     assert running.get("/map/jobs", params={"country": "DE", "region": "nowhere"}).json()["jobs"] == []
-    found = running.get("/map/towns", params={"q": "munich"}).json()[0]
+    found = running.get("/map/towns", params={"q": "munich"}).json()["towns"][0]
     assert (found["town"], found["region"]) == ("Munich", bavaria), "a town found by name says its region"
 
 

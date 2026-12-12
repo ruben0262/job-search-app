@@ -20,7 +20,7 @@ from pymongo.errors import ExecutionTimeout
 from libs import templates
 from libs.contracts.config import WORKPLACE_NAMES, location_search_name, migrate_config
 from libs.corpus.boards import board_name
-from libs.corpus.freshness import platform_windows, shelf_life
+from libs.corpus.freshness import platform_windows
 from libs.corpus.geo import COUNTRIES
 from libs.corpus.repository import DESCRIBE_MAX_FAILURES, CorpusRepository
 from libs.db import delete_account, find, get, now
@@ -40,7 +40,7 @@ from libs.db.models.user import LIGHT
 from libs.documents.read import LANGUAGE_NAMES
 from libs.limits import all_for, describe, set_limit
 from libs.llm.accounts import listing as ai_listing
-from libs.matching import green_words, norm, page, scan_for
+from libs.matching import green_words, norm, page
 from libs.membership import (
     FREE,
     MEMBER,
@@ -74,6 +74,7 @@ from libs.settings import (
     MODELS,
     all_settings,
     freshness_hours,
+    list_most,
     put,
     queries_per_cycle,
     results_per_query,
@@ -461,11 +462,11 @@ def user_detail(user_id: _uuid.UUID, db: Database = Depends(get_db),
 
 
 def _usage(db: Database, user: User) -> AdminUsage:
-    # Their list at "Any time", read as far back as the Jobs page reads it (`scan_for`) and counted where
-    # it counts its own: by the database (`libs.matching.page`), the one job it must hand back unread. Every
-    # match was brought here to be counted, 5,884 postings and 675 ms for one account (2026-11-20).
-    jobs = page(db, user, since=None, scan=scan_for(shelf_life(platform_windows(db))), wanted={},
-                order="best", offset=0, limit=1, found_after=user.last_active_at)
+    # Their list at "Any time", read as the Jobs page reads it (`list_most`) and counted where it counts its
+    # own: by the database (`libs.matching.page`), the one job it must hand back unread. Every match was
+    # brought here to be counted, 5,884 postings and 675 ms for one account (2026-11-20).
+    jobs = page(db, user, since=None, scan=list_most(db), wanted={}, order="best", offset=0, limit=1,
+                found_after=user.last_active_at)
     words, places = dict(jobs.words), dict(jobs.countries)
     config = migrate_config(TenantRepository(db).get_config(user.id) or {})
     sections = config.get("sections") or []
