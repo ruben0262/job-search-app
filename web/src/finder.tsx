@@ -72,9 +72,12 @@ export const toggled = (list: string[], value: string) =>
 /** The sliders on the button that opens the filters. */
 export const SLIDERS = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" /></svg>;
 
+/** A +, drawn as the sliders are: Jobs' Add a job at the end of the search's row on a phone. */
+export const PLUS = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
+
 /** The search, and the button to every other filter, saying how many are on; anything else a page keeps at hand
- * between them (Jobs' "Posted"). */
-export function Finder({ query, onQuery, label, on, onOpen, children }: {
+ * between them (Jobs' "Posted"), and after them (Jobs' + on a phone). */
+export function Finder({ query, onQuery, label, on, onOpen, children, after }: {
   query: string;
   onQuery: (query: string) => void;
   /** What the search box says it searches: "Search your jobs". */
@@ -83,6 +86,7 @@ export function Finder({ query, onQuery, label, on, onOpen, children }: {
   on: number;
   onOpen: () => void;
   children?: ReactNode;
+  after?: ReactNode;
 }) {
   return (
     <div className={children ? "finder" : "finder plain"}>
@@ -93,6 +97,7 @@ export function Finder({ query, onQuery, label, on, onOpen, children }: {
               aria-label={on ? t.finder.filtersOn(on) : undefined} onClick={onOpen}>
         {SLIDERS}{t.finder.filters}{on ? <span className="finder-count">{on}</span> : null}
       </button>
+      {after}
     </div>
   );
 }

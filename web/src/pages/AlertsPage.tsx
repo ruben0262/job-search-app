@@ -154,7 +154,7 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
           <p className="small">
             {page.telegram === "broken" ? t.alerts.telegramBroken : t.alerts.telegramNotConnected}
           </p>
-          <button type="button" className="small" onClick={onEdit}>
+          <button type="button" className="secondary small" onClick={onEdit}>
             {page.telegram === "broken" ? t.alerts.fixTelegram : t.alerts.connectTelegram}
           </button>
         </div>
@@ -163,7 +163,7 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
         <div className="unset">
           <p className="small">{t.alerts.noPhone(phone.state === "off")}</p>
           {phone.state === "off" ? (
-            <button type="button" className="small" disabled={allow.busy} onClick={() => void allow.run()}>
+            <button type="button" className="secondary small" disabled={allow.busy} onClick={() => void allow.run()}>
               {t.alerts.turnOn}
             </button>
           ) : null}
@@ -317,7 +317,7 @@ function Found({ alert, days, onChanged }: { alert: Alert; days: number; onChang
     <>
       <button type="button" className="back" onClick={() => go("/alerts")}>{t.alerts.allAlerts}</button>
       <h1>{alert.name}</h1>
-      <p className="lede">
+      <p className="lede stays">
         {!jobs ? t.alerts.loadingFound : jobs.length ? t.alerts.foundNewest(alert.found, days)
           : t.alerts.nothingYetHere}
       </p>

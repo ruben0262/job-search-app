@@ -372,6 +372,46 @@ body {
   white-space: nowrap;
 }
 
+/* The page's name comes into the bar as the page's own title goes under it, as a phone's own apps do (owner,
+   2026-12-12): at the top of a page the bar is the wheel and the bell, and the name is said once. The bar's line
+   comes with it. Tied to the title itself, not to how far the page has moved, so a title lower down or a page that
+   barely scrolls does the right thing. Where there is no such title (the map), or two, or the browser cannot tie a
+   change to the scroll, or less motion was asked for, the name stays in the bar as before. */
+.app {
+  timeline-scope: --page-title;
+}
+
+.app > main > h1,
+.app > main > .page-head > h1 {
+  view-timeline: --page-title;
+  view-timeline-inset: calc(var(--bar) + env(safe-area-inset-top)) 0;
+}
+
+.topbar {
+  animation: bar-line linear both;
+  animation-timeline: --page-title;
+  animation-range: exit 0% exit 100%;
+}
+
+.topbar-title {
+  animation: bar-title linear both;
+  animation-timeline: --page-title;
+  animation-range: exit 0% exit 100%;
+}
+
+@keyframes bar-line {
+  from {
+    border-bottom-color: transparent;
+  }
+}
+
+@keyframes bar-title {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
 /* A phone's bar: the five places used every day and More, each a picture over its short name, as tall as a
    thumb, across the foot of the screen. */
 .menu {
@@ -579,7 +619,7 @@ body {
   }
 
   .place {
-    min-height: 3.5rem;
+    min-height: var(--tabbar);
     font-size: var(--text-xs);
   }
 
@@ -606,7 +646,7 @@ body {
 /* A phone on its side: little height, so the rail's places sit closer and the bar up top is lower. */
 @media (max-height: 499px) {
   .place {
-    min-height: 2.75rem;
+    min-height: var(--control);
     gap: 0.1rem;
   }
 
@@ -1990,7 +2030,7 @@ td.num {
   align-items: center;
   gap: 0.55rem;
   /* A whole row to tap, not a 13px box. */
-  min-height: 2.75rem;
+  min-height: var(--control);
   padding: 0.25rem 0;
   font-size: var(--text-sm);
   cursor: pointer;
@@ -2346,10 +2386,6 @@ td.num {
     grid-row: 3;
     justify-self: start;
   }
-
-  .page-head > .lede {
-    margin-bottom: 1rem;
-  }
 }
 
 /* ── the five places: jobs, words, documents, settings, help ─────────────────────────────────
@@ -2393,13 +2429,19 @@ button.main {
 }
 
 /* On a phone what a page is for is said two steps smaller than what is read on it, in lines a little closer, with
-   less room under it: three lines of it at 15px stood between the title and the first job (2026-12-12). And the
-   one thing to do on a page as close under it. */
+   less room under it; and the one thing to do on a page as close under it. Inside the app it is left out: the
+   page's title and what is on it say it, and three lines of it stood between the title and the first job (owner,
+   2026-12-12). One that says what is there, or how to do the page's one thing, stays (`.stays`): an empty list's
+   way to fill it, an alert's count, Add a job's "paste its link". */
 @media (max-width: 720px) {
   .lede {
     margin-bottom: 1rem;
     font-size: var(--text-sm);
     line-height: 1.5;
+  }
+
+  .app main .lede:not(.stays) {
+    display: none;
   }
 
   button.main {
@@ -2764,7 +2806,7 @@ button.main {
   align-items: center;
   justify-content: flex-start;
   gap: 0.45rem;
-  min-height: 2.75rem;
+  min-height: var(--control);
   padding: 0.35rem 0.7rem;
   border: none;
   border-radius: 11px;
@@ -2903,8 +2945,8 @@ button.making::after {
 
 /* The ×: small to look at, a full tap to hit. */
 .word button {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: var(--control);
+  min-height: var(--control);
   margin: -0.6rem -0.75rem -0.6rem -0.5rem;
   padding: 0;
   border: none;
@@ -2951,7 +2993,7 @@ button.making::after {
 
 .dismiss {
   grid-area: 1 / 2;
-  min-width: 2.75rem;
+  min-width: var(--control);
   padding: 0;
   border: none;
   background: none;
@@ -3065,7 +3107,7 @@ button.making::after {
 .drop-button {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
+  min-height: var(--control);
   padding: 0.6rem 1.6rem;
   border-radius: var(--radius);
   background: var(--accent);
@@ -3153,7 +3195,7 @@ button.making::after {
 }
 
 /* Download and remove, as pictures: a thumb's width each, and the bin red when it is pointed at. As tall
-   as every button on a page is at least (2.75rem, for a thumb), or the bin, a button, was an oval beside
+   as every button on a page is at least (`--control`, for a thumb), or the bin, a button, was an oval beside
    the round download, a link. */
 .file-acts {
   display: flex;
@@ -3163,8 +3205,8 @@ button.making::after {
 }
 
 .icon-btn.file-act {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--control);
+  height: var(--control);
 }
 
 .icon-btn.file-act svg {
@@ -3341,7 +3383,7 @@ button.toast-close:hover:not([disabled]) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.75rem;
+  min-height: var(--control);
   list-style: none;
   color: var(--muted);
   cursor: pointer;
@@ -6340,7 +6382,7 @@ input[type="checkbox"]:disabled {
   box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.2);
 }
 
-.finder-open svg {
+.finder button svg {
   flex: none;
   width: 1.15rem;
   height: 1.15rem;
@@ -6364,6 +6406,12 @@ input[type="checkbox"]:disabled {
   font-weight: 700;
 }
 
+/* Add a job: beside the count, and on a phone a + at the end of the search's row, where the words under the title
+   were (owner, 2026-12-12). */
+.finder > .add-job {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .finder {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -6377,6 +6425,20 @@ input[type="checkbox"]:disabled {
   .finder-open {
     gap: 0.45rem;
     padding-inline: 0.9rem;
+  }
+
+  .finder:has(> .add-job) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .finder > .add-job {
+    display: inline-flex;
+    width: var(--control);
+    padding: 0;
+  }
+
+  .page-head .add-job {
+    display: none;
   }
 }
 
@@ -6858,8 +6920,10 @@ button.calendar-day .calendar-date {
 
 /* ── two columns where there is room ───────────────────────────────────────────────────────── */
 
-/* Two columns on a laptop, one on a phone. */
-@media (min-width: 900px) {
+/* Two columns where each is at least as wide as a laptop's (333px at 1024): from 800px, an iPad Air held upright
+   or a phone on its side, where one card stood 664px wide and more, its Apply and Skip far apart (2026-12-12).
+   One on a phone, and on a small tablet, where two would be narrower than on any phone (298px at 744). */
+@media (min-width: 800px) {
   .jobs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -7710,7 +7774,7 @@ button.toggle[aria-pressed="true"]::before {
   flex: none;
   align-items: center;
   gap: 0.45rem;
-  min-height: 2.75rem;
+  min-height: var(--control);
   padding: 0 0.95rem 0 0.8rem;
   border: 1px solid var(--glass-line);
   border-radius: 999px;

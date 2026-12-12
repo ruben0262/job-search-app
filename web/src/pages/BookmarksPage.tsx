@@ -36,7 +36,8 @@ export function BookmarksPage({ onChanged }: {
   return (
     <>
       <h1>{!jobs ? t.saved.title : filtered ? t.saved.match(count) : count ? t.saved.count(count) : t.saved.none}</h1>
-      <p className="lede">{t.saved.lede}</p>
+      {/* How a job comes here, in sight on a phone too while none has. */}
+      <p className={jobs && !count && !filtered ? "lede stays" : "lede"}>{t.saved.lede}</p>
       {count || filtered ? (
         <>
           <Finder query={narrow.q} onQuery={(q) => set({ q })} label={t.saved.search} on={on.length}

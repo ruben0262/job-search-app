@@ -53,7 +53,7 @@ export function AddJobPage({ onChanged, can, starter }: {
     <>
       <button type="button" className="back" onClick={() => go("/jobs")}>{said.back}</button>
       <h1>{said.title}</h1>
-      <p className="lede">{said.lede}</p>
+      <p className="lede stays">{said.lede}</p>
 
       {can ? (
         <form className="toolbar" onSubmit={(event) => void find.run(event)}>

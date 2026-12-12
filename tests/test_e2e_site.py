@@ -1387,8 +1387,9 @@ def test_a_job_found_somewhere_else_is_brought_in_by_its_link(site, capsys):
         page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
         _sign_up(page, base, email, capsys)
         _onboard(page)
-        # Opened from the head of the Jobs page, not a place of its own: Jobs stays the place lit in the bar.
-        page.get_by_role("button", name="+ Add a job").click()
+        # Opened from the Jobs page, on a phone its + beside the filters, not a place of its own: Jobs stays
+        # the place lit in the bar.
+        page.get_by_role("button", name="Add a job", exact=True).click()
         expect(page.get_by_label("The job's link")).to_be_visible()
         expect(page.locator(".menu .place[aria-current=page]")).to_have_text("Jobs", use_inner_text=True)
 

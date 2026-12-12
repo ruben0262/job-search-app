@@ -136,7 +136,7 @@ export function AppliedPage() {
       <h1>
         {jobs === null ? t.applied.loading : filtered ? t.applied.someOf(jobs.length, total) : t.applied.appliedTo(total)}
       </h1>
-      <p className="lede">{shown?.total === 0 ? t.applied.emptyLede : t.applied.lede}</p>
+      {shown?.total === 0 ? <p className="lede stays">{t.applied.emptyLede}</p> : <p className="lede">{t.applied.lede}</p>}
       {failed ? <p className="error">{t.applied.failed}</p> : null}
       {shown?.total === 0 ? (
         <button type="button" className="main" onClick={() => go("/jobs")}>{t.applied.seeJobs}</button>

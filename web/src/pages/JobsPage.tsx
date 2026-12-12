@@ -7,8 +7,8 @@ import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { AlertsOffer } from "../alerts";
 import { api, request, type Ready, type Schema } from "../api";
 import { useBuild } from "../documents";
-import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, type Offers, ScoreSection, SitesSection, SLIDERS,
-         WhereSection, WIDE, folded, narrowed, narrowing, showing } from "../finder";
+import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, type Offers, PLUS, ScoreSection, SitesSection,
+         SLIDERS, WhereSection, WIDE, folded, narrowed, narrowing, showing } from "../finder";
 import { nameOf, said, t } from "../i18n";
 import { textsAhead } from "../jobtext";
 import { JobView } from "../jobview";
@@ -368,7 +368,8 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       ) : null}
 
       {/* "+" when more matched than one read takes in: these are the newest of them. A job found somewhere else
-          is brought in from here, the button beside the count (2026-12-04: it was the third of three tabs). */}
+          is brought in from here, the button beside the count (2026-12-04: it was the third of three tabs), on a
+          phone a + at the end of the search's row (owner, 2026-12-12). */}
       <div className="page-head">
         <h1>
           {feed === null ? t.jobs.finding : t.jobs.heading(`${total}${feed.cut ? "+" : ""}`, total === 1 && !feed.cut,
@@ -378,7 +379,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
           {/* On a plan that waits, how many of their jobs a member sees now, the way to the plans: asked once the
               list has its answer, as it costs a read of their list. */}
           {dashboard.plan !== "member" && dashboard.wait_hours && feed !== null ? <Waiting href="/upgrade" /> : null}
-          <button type="button" className="secondary small" onClick={() => go("/add")}>{t.jobs.addJob}</button>
+          <button type="button" className="secondary small add-job" onClick={() => go("/add")}>{t.jobs.addJob}</button>
         </div>
         <p className="lede">{t.jobs.lede}</p>
       </div>
@@ -386,7 +387,9 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       {/* The search and how far back, at hand; every other filter behind one button, and each one that is on
           said under them as a chip that takes it off (owner, 2026-11-16: "simplify it ... not clunky"). */}
       <Finder query={query} onQuery={(q) => set({ q })} label={t.jobs.search} on={on.length}
-              onOpen={() => setChoosing(true)}>
+              onOpen={() => setChoosing(true)}
+              after={<button type="button" className="secondary add-job" aria-label={t.menu.addJob}
+                             onClick={() => go("/add")}>{PLUS}</button>}>
         {/* "Posted" and the time picked side by side, each as wide as its words ("Megjelenés" is twice "Posted"),
             the browser's own list over the whole of it; every time is laid in the same place and only the one picked
             is seen, so the box is as wide as the longest and does not move as another is picked. */}

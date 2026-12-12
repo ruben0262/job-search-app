@@ -14,6 +14,39 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12 — The page's name folds into the bar, and on a phone the list starts under its title and search
+
+The owner, of the four bar ideas and two layouts drawn on the real site that morning: "build A and E, things you
+found and not changed could also be addressed".
+
+- **The page's name comes into the bar as the page's own title goes under it** (idea A), as a phone's own apps do:
+  at the top of a page the bar is the wheel and the bell, and the name is said once; its line under it comes with
+  it. Tied to the title itself (`view-timeline` on the page's `h1`, `timeline-scope` on `.app`), not to how far the
+  page has moved, so a page that barely scrolls never shows half a name. Below 1024px, wherever the bar says the
+  page's name. A page with no title of its own (the map), a browser that cannot tie a change to the scroll, and less
+  motion keep the name in the bar as before. Measured in Chromium and in WebKit 27.2 (an iPhone's engine) on Jobs,
+  My documents, My search, Settings and Help: the name unseen at the top and 12px down, half in at 30px, whole once
+  the title is under the bar.
+- **On a phone, no intro inside the app** (layout E, max-width 720px): the page's title and what is on it say what
+  it is for. One that says what is there, or how to do the page's one thing, stays (`.lede.stays`): an empty Saved's
+  and an empty Applied's way to fill them, an alert's count of what it found, Add a job's "paste its link".
+- **On a phone, Add a job is a + at the end of the search's row**, after Filters (`Finder`'s `after`), named "Add a
+  job" for a screen reader; beside the count from 721px as before. The first job on Jobs 355 -> 232px down a 375x667
+  iPhone SE and a 393x852 iPhone 15 (375 at the start of the day).
+- **One filled button on Alerts**: the button that sets up a place an alert sends to (Connect Telegram, Turn on for
+  this phone) is outlined, as See what it found and Change are. The line beside it in the accent still says
+  nothing would arrive there. New alert was one of three filled buttons on the page, and one more for each alert.
+- **Two columns of jobs from 800px, not 900**: one card stood 664 to 763px wide there, its Apply and Skip far apart.
+  At 820px (an iPad Air upright) each is now 335px, as a 1024px laptop's are (333). Small tablets keep one: two at
+  744px would be 298px, narrower than on any phone.
+- **A thumb's height is `--control` wherever it was typed as 2.75rem** (11 places), and the rail's places are a
+  tab's height (`--tabbar`) where 3.5rem was typed. Nothing moves today; the next change to either moves them all.
+  Left as typed, being other things: a provider's picture tile (2.75rem), the room a toast keeps for its 2rem x, More's
+  rows and the account picture (3.5rem).
+- Test: `test_a_job_found_somewhere_else_is_brought_in_by_its_link` opens Add a job on a phone by the + now, by its
+  name; before, no button there was named exactly "Add a job". The bar and the intros are looks (CLAUDE.md §2), and
+  the browser tests run with less motion, which keeps the name in the bar.
+
 ## 2026-12-12 — Every board checked whole: Himalayas by its cursor, Teamtailor read whole, France Travail, and why a board stopped in Admin
 
 The owner: "Lets complete another check on all our sources makes sure everything is arriving as per usual and we are
