@@ -246,7 +246,7 @@ export function SignOut({ onClose, onSignedOut }: { onClose: () => void; onSigne
 
 /** A place in the menu: its picture, its name, and the short name a phone's bar and a tablet's rail have room
  * for. Which of them shows is the stylesheet's, by the width of the screen. The place open, tapped again, goes back
- * to its top, as a phone's own apps do. */
+ * to its top (`route.ts`). */
 function PlaceLink({ place: [key, label, icon, short], section, inMore = false, count = 0, dot = false,
                      onPointerEnter }: {
   place: Place;
@@ -260,8 +260,7 @@ function PlaceLink({ place: [key, label, icon, short], section, inMore = false, 
   const on = section === key;
   return (
     <a href={`/${key}`} className={`place${inMore ? " in-more" : ""}${on ? " on" : ""}`}
-       aria-current={on ? "page" : undefined} onPointerEnter={onPointerEnter}
-       onClick={on ? () => window.scrollTo({ top: 0, behavior: "smooth" }) : undefined}>
+       aria-current={on ? "page" : undefined} onPointerEnter={onPointerEnter}>
       <svg className="place-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>
       <span className="place-name">{label}</span>
       <span className="place-short">{short}</span>

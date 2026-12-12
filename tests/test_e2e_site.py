@@ -1625,7 +1625,8 @@ def test_on_a_phone_a_finger_drags_sheets_and_the_maps_jobs_and_swipes_between_t
     and one at its top shuts (owner, 2026-12-11: "if you're on top of the page and you drag down"). The map's
     jobs are off the screen until their drawer is dragged up, open from there, and go again dragged down, by
     anywhere on it as a sheet is (owner, 2026-12-12: "drag the bottom modal down from anywhere"); the search
-    taken brings them up. And the tabs, swiped between (`_turned_by_a_swipe`)."""
+    taken brings them up. And the tabs, swiped between and each kept where it was left
+    (`_between_the_tabs`)."""
     base, email, _ = site
     height = 844
     with sync_api.sync_playwright() as playwright:
@@ -1677,14 +1678,15 @@ def test_on_a_phone_a_finger_drags_sheets_and_the_maps_jobs_and_swipes_between_t
         expect(jobs.first).not_to_be_in_viewport()
         page.get_by_label("Job title or town").tap()
         expect(jobs.first).to_be_in_viewport()
-        _turned_by_a_swipe(page, base)
+        _between_the_tabs(page, base)
         browser.close()
 
 
-def _turned_by_a_swipe(page, base: str) -> None:
-    """A tab's page swiped sideways opens the tab beside it (owner, 2026-12-12: "a swipe to the side just like
-    instagram or tiktok"), but never from the map's board, which a finger moves; and the tab open, tapped
-    again, goes back to its top, as a phone's own apps do."""
+def _between_the_tabs(page, base: str) -> None:
+    """A tab's page swiped sideways opens the tab beside it (owner, 2026-12-12: "a swipe to the side just
+    like instagram or tiktok"), but never from the map's board, which a finger moves. A tab opened again, by
+    the bar or by a swipe, is where it was left (owner, the same day: "build the scroll memory too"), and the
+    tab open, tapped again, goes back to its top, as a phone's own apps do."""
     bar = page.locator(".menu")
     bar.get_by_role("link", name="Jobs").click()
     expect(page.locator("article.job-card").first).to_be_visible()
@@ -1696,6 +1698,13 @@ def _turned_by_a_swipe(page, base: str) -> None:
     page.set_viewport_size({"width": 390, "height": 560})
     page.evaluate("scrollTo(0, 300)")
     page.wait_for_function("() => scrollY > 0")
+    down = page.evaluate("scrollY")
+    for back in (lambda: bar.get_by_role("link", name="Jobs").click(), lambda: _swipe(page, 60, 330, y=300)):
+        bar.get_by_role("link", name="Saved").click()
+        expect(page).to_have_url(f"{base}/bookmarks")
+        back()
+        expect(page).to_have_url(f"{base}/jobs")
+        page.wait_for_function("(y) => scrollY === y", arg=down)
     bar.get_by_role("link", name="Jobs").tap()
     page.wait_for_function("() => scrollY === 0")
 

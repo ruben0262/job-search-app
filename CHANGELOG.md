@@ -14,6 +14,42 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12, late evening — On a phone: each tab where it was left, and no scrollbars
+
+The owner: "build the scroll memory too", then "when we scroll to the side or up and down on mobile can we remove the
+side bars and the bottom bars cause they are in the way, it doesn't look too good either. lets make sure the
+scrolling is smoother too so there are no lags or jitters either".
+
+- **Each tab where it was left** (`route.ts` `go`, `arrived`; `App.tsx`): leaving a page notes how far down it was,
+  by its address (`/` counted as `/jobs`). The page opened starts at its top, but a tab opened again by the bar or a
+  swipe is put back where it was, as it is drawn and before it shows. Its limits: Jobs reads its list again when it
+  opens and keeps its first 25 (`FEED_PAGE`), so a place past "Show more" comes back at the end of those 25, and a
+  new job at the top moves it down by a card. Saved and Applied keep their whole lists.
+- **The open tab, tapped again, goes to its top** from `route.ts`'s click handler now, which reads `aria-current`
+  before React draws again. In the link's own `onClick` the page had already changed, so every tap on a tab read as
+  a tap on the open one and threw away the place just put back. It also no longer adds the same address to the
+  history a second time.
+- **No scrollbars on a touch screen** (`styles.css`, `@media (pointer: coarse)`): no strip down the side of a list or
+  along the foot of a row that scrolls across. Everything still scrolls, and a laptop keeps its thin bars.
+- **The page's least height is the screen's smallest** (`100svh` for `100dvh`): the dynamic height changes as the
+  browser's own bar slides away in a scroll, and the page is laid out again each time. Not measured: headless
+  Chromium has no such bar.
+- **Tried and not kept: the swipe on pointer events**, with `touch-action: pan-y` so that no touch listener can hold
+  up a scroll. Measured against `84ce2d2` in a touch-emulated Chromium at 4x slower CPU, the two builds taken in
+  turn, twice: a drag scrolled about 580 px in about 98 frames, none over 25 ms, the worst 17 ms, in both; one
+  touch move of 17 to 20 waited on the page's script in both, since Chromium stops waiting once a scroll has begun.
+  It bought nothing measurable and it lost taps: one made 100 to 600 ms after a swipe never became a click (the
+  browser took it as part of the swipe), and the committed swipe loses none. The committed swipe stays.
+- What emulation cannot show: the scrollbars the owner sees (Chromium's emulated bars are overlays, 0 px wide, in
+  both builds) and a real phone's jitter. Both are for a phone in the hand.
+- Tests: in `test_on_a_phone_a_finger_drags_sheets_and_the_maps_jobs_and_swipes_between_tabs`, `_between_the_tabs`
+  (was `_turned_by_a_swipe`): Jobs scrolled 300 px, left for Saved and opened again, by the bar and by a swipe,
+  is back at 300, and its tab, tapped, takes it to 0, a tap straight after the swipe (which caught the pointer
+  swipe). Shown failing on `84ce2d2` at the place kept.
+
+Gates on the change alone, in a clean worktree: contracts 2 kept, ruff clean, the build, affected 13 of 96 test
+files, 372 passed, 0 skipped.
+
 ## 2026-12-12, evening — On a phone: no bar up top, four tabs and their account, and a swipe from tab to tab
 
 The owner: "build something that people are already similar with in the app top bar or don't build the top bar,

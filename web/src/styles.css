@@ -593,9 +593,10 @@ body {
     padding-top: calc(1rem + env(safe-area-inset-top));
   }
 
-  /* The screen's height at least, so a finger anywhere on it is on the page: an empty list's too. */
+  /* The screen's height at least, so a finger anywhere on it is on the page: an empty list's too. Its smallest
+     height, which does not change as the browser's own bar comes and goes in a scroll, laying the page out again. */
   .app > main:not(.map-main) {
-    min-height: 100dvh;
+    min-height: 100svh;
   }
 
   .topbar {
@@ -4006,6 +4007,19 @@ button.toast-close:hover:not([disabled]) {
 /* The corner where two bars meet, which otherwise renders as a light square in dark mode. */
 *::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* None on a touch screen (owner, 2026-12-12: "remove the side bars and the bottom bars cause they are in the way, it
+   doesn't look too good either"): drawn there, a scrollbar is a strip down the side of every list and along the
+   foot of every row that scrolls across, where a phone's own apps show nothing. What scrolls still scrolls. */
+@media (pointer: coarse) {
+  * {
+    scrollbar-width: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* ── admin: sources, rows, deletion ──────────────────────────────────────────────────────────── */

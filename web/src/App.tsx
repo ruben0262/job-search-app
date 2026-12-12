@@ -1,5 +1,5 @@
 /** Routing, and the one decision the whole app hangs off: where a signed-in user belongs. */
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { needsMore } from "./about";
@@ -31,7 +31,7 @@ import { REVIEW, WordsPage } from "./pages/WordsPage";
 import { NotificationBell } from "./notifications";
 import { Menu } from "./menu";
 import { HELP, PLACES, TABS } from "./places";
-import { go, useRoute } from "./route";
+import { arrived, go, useRoute } from "./route";
 import { markSignedIn, markSignedOut, onSessionChanged, wasSignedIn } from "./session";
 import { readLimitsAhead } from "./aiaccounts";
 import { TEMPLATES } from "./templates";
@@ -180,14 +180,22 @@ export function App() {
     // A CV still being made when the page was loaded again is said again, wherever they are.
     if (ready) resumeBuilds();
   }, [ready]);
+  // A tab's own page: not one opened from it (Add a job).
+  const tab = TABS.includes(section) && !path.startsWith("/add");
   // On a phone, a tab's page swiped sideways opens the tab beside it (`useSwipe`); drawn at once, so the page that
-  // comes in is the new one. Not a page opened from a tab (Add a job).
+  // comes in is the new one.
   const [frame, setFrame] = useState<HTMLElement | null>(null);
   useSwipe(frame, (way) => {
-    const at = TABS.indexOf(section);
-    const to = TABS[at + way];
-    return at < 0 || !to || path.startsWith("/add") ? null : () => flushSync(() => go(`/${to}`));
+    const to = tab ? TABS[TABS.indexOf(section) + way] : undefined;
+    return to ? () => flushSync(() => go(`/${to}`)) : null;
   });
+  // A tab opened again is where it was left, as a phone's own apps keep theirs (owner, 2026-12-12: "build the scroll
+  // memory too"); any other page starts at its top (`go`). Once it is drawn: a list is drawn at once from what it
+  // read last (`kept.ts`), so it is as long as it was.
+  useLayoutEffect(() => {
+    const y = arrived();
+    if (y && tab) window.scrollTo(0, y);
+  }, [path, tab]);
   // Public, and reachable signed out: signup and the landing page's foot link them before anybody has an account.
   const legal = LEGAL_PAGES.find(([name]) => path === `/${name}`);
   if (legal) return <LegalPage name={legal[0]} />;

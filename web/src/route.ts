@@ -104,25 +104,47 @@ function settle(): void {
   });
 }
 
+/** How far down each page was when it was left by `go`, by its address; `/` is Jobs, as `/jobs` is (the installed
+ * app opens at `/`). */
+const left = new Map<string, number>();
+const page = (path: string) => (path === "/" ? "/jobs" : path);
+/** How far down the page `go` opened last was when it was left, until the page's frame asks (`arrived`). */
+let arriving = 0;
+
 /** Go to a page of the site. `replace`: in this one's place, so Back does not return to it. Another page
  * starts at its top: the address names no part of a page, and the browser left the new one scrolled as far
- * down as the old one was. Going back is the browser's own to put right, and is left to it. */
+ * down as the old one was. Where it was left is kept, for the page's frame to put a tab of the bar back there
+ * (`arrived`). Going back is the browser's own to put right, and is left to it. */
 export function go(to: string, replace = false): void {
   if (travelling) {
     waiting = () => go(to, replace);
     return;
   }
   const next = to.startsWith("#/") ? modern(to) : to;
-  const moved = next.split(/[?#]/)[0] !== window.location.pathname;
+  const path = next.split(/[?#]/)[0]!;
+  const moved = path !== window.location.pathname;
   if (moved && held(() => go(to, replace))) return;
   // From inside something open (a row of More, a link in the bell's panel): the new page takes that open
   // thing's step, so one Back returns to the page it was opened on, not to the page with nothing open on it.
   const fromStep = pushed > 0;
   pushed = 0;
+  // Before the new page is drawn, which may be at once (a swipe draws it in `flushSync`), so as not to undo it.
+  if (moved) {
+    left.set(page(window.location.pathname), window.scrollY);
+    arriving = left.get(page(path)) ?? 0;
+    window.scrollTo(0, 0);
+  }
   window.history[replace || fromStep ? "replaceState" : "pushState"](null, "", next);
   settle();
   changed();
-  if (moved) window.scrollTo(0, 0);
+}
+
+/** Once, how far down the page `go` has just opened was when it was left: 0 if it never was, or if it was opened
+ * any other way. */
+export function arrived(): number {
+  const y = arriving;
+  arriving = 0;
+  return y;
 }
 
 /** The address shown, as `/path?query`: every page draws from it and is drawn again when it changes. */
@@ -198,5 +220,13 @@ document.addEventListener("click", (event) => {
   if (!link || link.hasAttribute("target") || link.hasAttribute("download")) return;
   if (!(href.startsWith("/") && !href.startsWith("//")) && !href.startsWith("#/")) return;
   event.preventDefault();
+  // The menu's link to the page open, as it is (its tab tapped again), goes to its top, as a phone's own apps do,
+  // and adds no step to the history. Read here, before anything is drawn again: by its own handler, the page it
+  // had just opened was already the one open.
+  const open = page(window.location.pathname) + window.location.search;
+  if (link.getAttribute("aria-current") === "page" && href === open) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
   go(href);
 }, true);
