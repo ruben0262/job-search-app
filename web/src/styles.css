@@ -80,19 +80,23 @@
 }
 
 /* A phone's steps: titles, figures, circles, bars and cards a size down, so its screen holds more and
-   nothing looks swollen. What is read and typed stays at 16px. */
+   nothing looks swollen. What is read and typed stays at 16px, and every control a thumb's 44px. The page's title and
+   the room inside a card are those of a phone's own apps (owner, 2026-12-12: "we still have larger buttons and
+   images and fonts on mobile"): 16px inside a card as outside it, and a title two steps over a card's. A card's
+   title stays 20px (owner, 2026-12-10); the bar and a big figure stay as they were, which the landing page's bar
+   and prices are drawn at too. */
 @media (max-width: 720px) {
   :root {
     --text-lg: 1.0625rem;      /* 17 */
     --text-xl: 1.25rem;        /* 20 */
     --text-2xl: 1.5rem;        /* 24 */
-    --text-title: 1.625rem;    /* 26 */
-    --text-display: 1.875rem;  /* 30 */
+    --text-title: 1.5rem;      /* 24 */
+    --text-display: 1.75rem;   /* 28 */
     --circle: 2.25rem;         /* 36 */
     --bar: 3.25rem;            /* 52 */
-    --card-pad: 1.125rem;      /* 18 */
+    --card-pad: 1rem;          /* 16 */
     --gap: 1rem;
-    --radius-lg: 18px;
+    --radius-lg: 16px;
   }
 }
 
@@ -334,7 +338,7 @@ body {
   min-width: 0;
   max-width: 72rem;
   margin: 0 auto;
-  padding: 1.25rem max(1rem, env(safe-area-inset-right)) calc(var(--tabbar) + env(safe-area-inset-bottom) + 2.5rem)
+  padding: 1rem max(1rem, env(safe-area-inset-right)) calc(var(--tabbar) + env(safe-area-inset-bottom) + 2.5rem)
     max(1rem, env(safe-area-inset-left));
 }
 
@@ -2357,8 +2361,10 @@ td.num {
 
 /* Taps, not clicks. Admin is a laptop tool and keeps its dense controls. A link inside a sentence is a
    word of it: a thumb's height there pushed its line away from the one above ("Read it all"). A round
-   one is out of it, or it is drawn an oval; a sheet's Close reaches a thumb by its `::before` instead. */
-.app main:not(.admin) :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, .calendar-day, .dot),
+   one is out of it, or it is drawn an oval; a sheet's Close reaches a thumb by its `::before` instead. A job's
+   title too, a tap on which is a tap on its card: a title of one line stood in 44px, 22 of them empty, on every
+   card (2026-12-12). */
+.app main:not(.admin) :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, .calendar-day, .dot, .title),
 .wizard :is(button, .button):not(.theme-toggle, .swatch, .sheet .close) {
   min-height: var(--control);
 }
@@ -2386,10 +2392,18 @@ button.main {
   margin: 0 0 1.5rem;
 }
 
-/* On a phone what a page is for is said a step smaller than what is read on it, under a title a step bigger. */
+/* On a phone what a page is for is said two steps smaller than what is read on it, in lines a little closer, with
+   less room under it: three lines of it at 15px stood between the title and the first job (2026-12-12). And the
+   one thing to do on a page as close under it. */
 @media (max-width: 720px) {
   .lede {
-    font-size: var(--text-control);
+    margin-bottom: 1rem;
+    font-size: var(--text-sm);
+    line-height: 1.5;
+  }
+
+  button.main {
+    margin-top: 1rem;
   }
 }
 
@@ -6353,6 +6367,7 @@ input[type="checkbox"]:disabled {
 @media (max-width: 720px) {
   .finder {
     grid-template-columns: minmax(0, 1fr) auto;
+    margin-top: 1rem;
   }
 
   .finder input[type="search"] {
@@ -6869,6 +6884,17 @@ button.calendar-day .calendar-date {
 
 .jobs > .job-card > .job-actions {
   margin-top: auto;
+}
+
+/* On a phone the line over a job's buttons has 12px either side, as its card has over its title. */
+@media (max-width: 720px) {
+  .job-actions {
+    padding-top: 0.75rem;
+  }
+
+  .jobs > .job-card > :has(+ .job-actions) {
+    margin-bottom: 0.75rem;
+  }
 }
 
 /* A sheet's title and Close, in a bar that stays while the rest scrolls under it. */
