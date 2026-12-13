@@ -14,6 +14,32 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, evening — web3.career says why it stores nothing; production's boards counted
+
+Production, read once on the owner's leave (2026-12-13, 13:00 UTC), counts only:
+
+- **Every company board is asked every run.** In each of the ten families every live board was asked in the last
+  hour, so the 72 hours a board's jobs are kept by lose nothing between reads (the doubt the entry below raised).
+- **Personio is quiet, not broken**: 657 boards asked each run, 381 jobs stored in a week, the newest Saturday
+  morning. Greenhouse stored 17 that Sunday from 2,227 boards, Lever 4, Breezy 1.
+- **Workable has 11 live boards**, where the crawl of 2026-11-23 found 3,664 (Workday 44 of 2,748, Personio 658 of
+  2,005, Greenhouse 2,227 of 3,037): 28 jobs stored ever. Every real Workable company tried from the laptop (ten,
+  from postings' links and the dev copy) answers the reader with its jobs, so it does not give live boards up; where the others went
+  is in production's `ats_tokens` (ROADMAP 71).
+- **web3.career, Adzuna and Helplavoro had stored no job ever.** Helplavoro is the entry below. Adzuna says why
+  since `e6b7bf9`. web3.career's reads ended well every run: a token it does not take is a redirect to its sign-up
+  page, which stops the read, so its answers were JSON, and with them nothing. Its documentation (docs.bondex.app)
+  matches the reader: an array, two strings, then the jobs; one `location` string; one date, `postedAt`, "may vary".
+  Every form of date tried is read right or not at all, and a job with no date read is kept, so the window does not
+  turn them all away.
+
+**An answer from web3.career holding no jobs now stops its read with what it said**, a message in their place or an
+empty list, where it was read as a board with nothing new. Its newest 100 of about 104,000 are never none. Admin's
+sources show it after the next deploy.
+
+Test (fails on `c508307`): an answer of two strings, and one with an empty list, each stop the read with the answer's
+words.
+
 ## 2026-12-13, afternoon — Helplavoro read on the server: offered the one cipher its server takes
 
 The owner: "check the open problems and fix them to make sure they all work properly, we take all the jobs and store

@@ -1417,6 +1417,25 @@ def test_web3career_is_read_from_the_list_inside_its_answer_each_job_at_its_appl
     assert (asked[0].url.params["token"], asked[0].url.params["limit"]) == ("t0ken", "100")
 
 
+
+@pytest.mark.parametrize("answer", [["Web3 Jobs API", "Your token is waiting to be approved"],
+                                    ["Web3 Jobs API", "Link to jobs with apply_url", []]])
+def test_web3career_stops_with_what_its_answer_said_when_it_holds_no_jobs(monkeypatch, answer):
+    """Its newest 100 of about 104,000 jobs are never none. An answer without them, a message in their place
+    or an empty list, was read as a board with nothing new: web3.career had stored no job ever, its read
+    ending well every run (production, 2026-12-13)."""
+    import httpx
+
+    from services.harvester.sources import http_apis
+
+    monkeypatch.setenv("WEB3CAREER_TOKEN", "t0ken")
+    monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=answer))))
+
+    with pytest.raises(RuntimeError, match="no jobs") as stopped:
+        _read(http_apis.gather_web3career({"max_age_hours": 24}, logging.getLogger("test")))
+    assert answer[1] in str(stopped.value), "Admin says what its answer said"
+
 # ── one set of headers (2026-11-03) ───────────────────────────────────────────────────────────
 
 def test_an_adapter_adds_to_the_page_headers_rather_than_replacing_them():

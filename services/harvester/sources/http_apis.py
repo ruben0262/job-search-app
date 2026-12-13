@@ -341,12 +341,16 @@ def gather_web3career(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     one, followed and with nothing added, and the jobs page's links are `noreferrer` only. Where a job is, a town and
     country or "Remote", is judged by each person's countries. Its token goes in the address, which `cycle._said`
     cuts from what is said of a read that stopped. Built from its documentation (2026-12-12), its answer a list with
-    the jobs' list inside, and when a job went up "may vary" in form: the date is read from what it gives."""
+    the jobs' list inside, and when a job went up "may vary" in form: the date is read from what it gives. An answer
+    holding no jobs stops the read with what it said: its newest are never none."""
     since, max_age = since_of(cfg), cfg.get("max_age_hours", 24)
     with make_shared_client() as client:
         body = client.get(WEB3CAREER, params={"token": os.environ.get(WEB3CAREER_KEY, "").strip(),
                                               "limit": WEB3CAREER_MOST}).raise_for_status().json()
     jobs = next((part for part in body if isinstance(part, list)), [part for part in body if isinstance(part, dict)])
+    if not jobs:
+        # Read as a board with nothing new, every run: none of its jobs was stored ever (production, 2026-12-13).
+        raise RuntimeError(f"its answer held no jobs: {str(body)[:150]}")
     if len(jobs) >= WEB3CAREER_MOST and all(is_since(_web3_posted(j), since) for j in jobs):
         logger.warning("web3career: its %d newest all went up after the last full read at %s, so jobs between may be "
                        "missing", len(jobs), f"{since:%Y-%m-%d %H:%M} UTC")

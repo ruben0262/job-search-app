@@ -4531,15 +4531,17 @@ work, or opening and closing sessions faster, would help):
       itself is Jobbird's, and with its consent it can allow the address or give a feed.
     - **HZZ's job board (burzarada.hzz.hr) is down** from every network tried since 2026-12-10, its main site up.
       Nothing to change here; worth a line to HZZ if it stays down.
-    - **web3.career and Adzuna store nothing with their keys set** (2026-12-13). The server's log says which way:
+    - **web3.career and Adzuna store nothing with their keys set** (2026-12-13; none ever, in production). Since
+      the next deploy, Admin says why for each: Adzuna every country's refusal, web3.career an answer with no jobs
+      in it. The server's log says it now:
       `grep -h "harvest: by source" logs/harvester.log | tail -1` (listed/new per board), and
       `grep -hE "adzuna|web3career" logs/harvester.log | tail -20`. Or each key in its own file in the laptop's
       `certificates/`, to try them here.
-    - **Workable and Personio store nothing on the server** (2026-12-13), where every board of a laptop sample
-      answered with jobs, to the server's handshake too. Each keeps a board's jobs of the last 72 hours, so a family
-      that takes longer to come round its boards (Workable's 3,664, two at a time) loses jobs between: how long it
-      takes is `ats_tokens.polled_at` in production, and which boards refused is in the log
-      (`grep -hE "(workable|personio): " logs/harvester.log | tail -6`).
+    - **Workable has 11 live boards in production** (2026-12-13), of the 3,664 the crawl found (Workday 44 of
+      2,748), every one asked each run; Personio's 657 are asked each run and stored 381 jobs in a week. Every real
+      Workable company tried from the laptop answers the reader, so where the rest went (marked gone, and when, or
+      never stored) is in production's `ats_tokens`; `seed-ats --common-crawl --ats workable` stores them again
+      if they were never stored.
     - **More of Europe's jobs** (owner, 2026-12-12 afternoon: "other sources in europe that can get us more jobs per
       country because they have popular sites and a lot of jobs we miss"). Surveyed that day, nothing built:
       - *With a credential:* **VDAB** (Flanders' public employment service): an API of every vacancy and what
