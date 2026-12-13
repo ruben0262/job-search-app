@@ -4556,10 +4556,10 @@ work, or opening and closing sessions faster, would help):
         country"; CHANGELOG). To check after the deploy: Workday's waiting count in Admin falls, and its
         "refused us (429)" line in the log does not rise; the placing asks a board once more for each picked country that holds a
         job named "2 Locations", 2.5 times a whole read's asks on the dev copy's mostly European boards.
-      - **lxml for the pages without JSON-LD** (a package for the harvester's image, the owner's call): those are
-        still made into a tree by Python's own parser, most of what a page costs now.
-      - **The describer's core**: 24 readers filled 0.91 of one on the laptop, beside LinkedIn's round. If its
-        line (`describer (boards)`) reads fewer than ~2,000 a minute while many wait, a second core.
+      - **lxml** builds the pages' trees since 2026-12-13 late (owner: "add lxml"): a page's text 31 ms of
+        processor to 2.3, the same text on 411 pages; 24 readers fill 0.55 of a core where they filled 0.9. Not
+        compared on LinkedIn's live pages (it refused the laptop): after the deploy, the describer's line ("describer: N text(s)
+        read of M tried") should read as large a share of LinkedIn's as before.
     - **Recruitee's job lists need a token from 2027-02-10** (docs.recruitee.com, authentication): each company
       makes its own (`X-Careers-Sites-Token`), and a list asked without one answers 401. Its 786 boards stop then
       unless Recruitee gives a reader like this one a way in: worth asking Recruitee before February.

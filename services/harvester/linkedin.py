@@ -17,11 +17,10 @@ from datetime import UTC, datetime
 from time import monotonic
 
 import httpx
-from bs4 import BeautifulSoup
 
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
 from libs.corpus.geo import COUNTRY_LABELS
-from libs.corpus.postings import posted_from
+from libs.corpus.postings import page_tree, posted_from, with_class, words
 from libs.corpus.repository import CorpusRepository
 from libs.corpus.site_limits import (
     LINKEDIN_BACKOFF,
@@ -203,19 +202,18 @@ def _cards(html: str) -> list[JobLink]:
     The card's date has no time, its "39 minutes ago" has: read now, as a job is found, it is to the
     minute, where the job's page read an hour on says "1 hour ago" (`posted_from`)."""
     read_at, out = datetime.now(UTC), []
-    for card in BeautifulSoup(html, "html.parser").find_all(class_="base-search-card"):
+    root = page_tree(html)
+    for card in [] if root is None else with_class(root, "base-search-card"):
         job_id = str(card.get("data-entity-urn", "")).rsplit(":", 1)[-1]
-        title = card.find("h3", class_="base-search-card__title")
+        title, company, where = (next(iter(with_class(card, name, tag)), None) for tag, name in (
+            ("h3", "base-search-card__title"), ("h4", "base-search-card__subtitle"),
+            ("span", "job-search-card__location")))
         if not job_id.isdigit() or title is None:
             continue
-        company = card.find("h4", class_="base-search-card__subtitle")
-        where = card.find("span", class_="job-search-card__location")
-        posted = card.find("time")
-        out.append(JobLink(url=f"https://www.linkedin.com/jobs/view/{job_id}",
-                           title=title.get_text(strip=True),
-                           company=company.get_text(strip=True) if company else "",
-                           location=where.get_text(strip=True) if where else "", source="linkedin",
-                           date_posted=_when(posted, read_at), found_via="sweep"))
+        out.append(JobLink(url=f"https://www.linkedin.com/jobs/view/{job_id}", title=words(title),
+                           company=words(company) if company is not None else "",
+                           location=words(where) if where is not None else "", source="linkedin",
+                           date_posted=_when(next(card.iter("time"), None), read_at), found_via="sweep"))
     return out
 
 
@@ -223,7 +221,7 @@ def _when(posted, read_at: datetime) -> str | None:
     """A card's time as the stored posting time: its "N ago", else its date."""
     if posted is None:
         return None
-    ago = posted_from(posted.get_text(), now=read_at)
+    ago = posted_from("".join(posted.itertext()), now=read_at)
     return ago.isoformat() if ago else posted.get("datetime")
 
 

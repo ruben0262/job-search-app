@@ -11,10 +11,10 @@ defusedxml>=0.7            # the fetch layer; per-host transport mounts are load
 pymongo>=4.19,<5
 pydantic>=2.10         # libs/contracts config schema
 
-# The description pass (`libs/corpus/postings.py`). It degrades to a regex tag-strip without this,
-# which is not good enough to ship: the JSON-LD path is what gets the clean JD instead of the page's
-# nav and cookie banner, and that text is what every label is formed from.
-beautifulsoup4>=4.12
+# The description pass (`libs/corpus/postings.py`): a page without JSON-LD made into a tree for its text. It
+# degrades to a regex tag-strip without this, which is not good enough to ship. lxml in place of
+# BeautifulSoup, a fifteenth of the processor a page for the same text (2026-12-13, owner: "add lxml").
+lxml>=6.1
 cryptography>=44.0       # libs/secrets, reached from libs/obs — every service that logs needs it
 
 # The language filter (`libs/corpus/langfilter.py`). Pure Python, no models to download.

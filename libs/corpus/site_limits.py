@@ -50,7 +50,11 @@ TEAMTAILOR_PAGE, TEAMTAILOR_PAGES = 100, 5
 # The sites whose job pages are read at once for their texts, one page of each at a time
 # (`describe.describe_pending`). Measured over 2,192 jobs on 238 company sites, each reader count in a fresh
 # process (2026-12-13): 16 read 1,772 pages a minute at 375 MB; 24 read 2,492 at 503 MB and 0.91 of a core; 32
-# read 2,338. Past 24 one core is full, and Python reads on one core however many threads there are.
+# read 2,338. Past 24 one core was full, and Python reads on one core however many threads there are. With
+# lxml (2026-12-13, late, old and new taken in turn) 24 read the same 2,500 a minute on 0.55 of a core against
+# 0.88, and 48 read 2,677 and 2,857 against 2,382 and 2,627 on 0.43: the sites with the most jobs, one page
+# at a time each, are what is left. Left at 24: 48 adds a tenth, and 1,158 board jobs waited outside
+# Workday's (production, 2026-12-13).
 TEXT_SITES_AT_ONCE = 24
 
 # ── LinkedIn ─────────────────────────────────────────────────────────

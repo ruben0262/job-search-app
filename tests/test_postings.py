@@ -230,6 +230,10 @@ def test_a_description_keeps_its_paragraphs_and_its_list_items():
     ("&lt;p&gt;Escaped&lt;/p&gt;&lt;ul&gt;&lt;li&gt;one&lt;/li&gt;&lt;/ul&gt;", "Escaped\n\n• one"),
     # The page's own line breaks inside a paragraph are not breaks.
     ("<p>We are\n looking</p>", "We are looking"),
+    # What a browser does not show is not read: a script's text, a style's.
+    ("<p>Shown<script>var hidden = 1;</script><style>p { color: red }</style></p>", "Shown"),
+    # What a page puts after its `</html>`, a browser shows; lxml alone leaves it out.
+    ("<html><body><p>One</p></body></html><p>Two</p>", "One\n\nTwo"),
 ])
 def test_every_kind_of_description_reads_as_lines(given, laid_out):
     assert postings.strip_html(given) == laid_out

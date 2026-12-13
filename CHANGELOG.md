@@ -14,6 +14,32 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, late — Pages made into trees by lxml, a fifteenth of the processor a page
+
+The owner (2026-12-13): "add lxml". Once a page's JSON-LD was found by its pattern (the night's entry below), making
+the page into a tree was most of what reading it cost: BeautifulSoup over Python's own parser, for a page without
+JSON-LD, LinkedIn's job pages and its lists. lxml builds the tree in C now, read directly (`page_tree`, `words`,
+`with_class`): through BeautifulSoup, lxml's parser saved a quarter (19.8 to 14.9 ms), BeautifulSoup's own tree
+being the cost.
+
+- **The same text.** Over 411 pages saved from company sites and the dev copy's queue, every page's text, every
+  page's title, company and main part (`_page_guess`) and all 125 JSON-LD descriptions came out the same, character
+  for character. lxml leaves out all a page puts after its `</html>`, which a browser shows (five HelloFresh pages
+  put a hidden token there): read past it. One page, not LinkedIn's, read an apply link differently (the words of a
+  `<template>`, which BeautifulSoup left out); that reader is asked of LinkedIn's pages, and gave no link either
+  way. **LinkedIn's own pages were not compared**: LinkedIn refused the laptop (429). Its markup in the tests (cards,
+  top card, apply button, text) reads the same.
+- **Processor**: a page's text 31.3 ms to 2.3 (median 21 to 1.5, one in ten over 74 to 5.0), 411 pages, on mains.
+  The describer's boards loop, old and new taken in turn over 2,192 jobs on 238 company sites: 24 readers read the
+  same 2,500 pages a minute on 0.55 and 0.58 of a core against 0.86 and 0.90, at 455 and 474 MB against 530 and
+  535; 48 read 2,677 and 2,857 against 2,382 and 2,627, on 0.43. `TEXT_SITES_AT_ONCE` left at 24 (`site_limits`).
+- **Packages**: lxml in place of beautifulsoup4 in the harvester's and the API's requirements (the API's image had
+  it already, python-docx's) and in `requirements-dev.txt`; the image pins written again by `scripts/pin_runtime.py`,
+  beautifulsoup4 and soupsieve gone. docgen has neither and strips tags, as before.
+
+Tests: a script's and a style's text are not read, and what follows `</html>` is; each fails without its line. Every
+other test of page texts, LinkedIn's cards, top card and apply button reads the same.
+
 ## 2026-12-13, late — Workday's lists asked for the countries people picked
 
 The owner (2026-12-13): "yes ask workday per country". Of the 22,475 jobs waiting for their texts, 21,317 were

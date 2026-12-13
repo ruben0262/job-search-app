@@ -10,7 +10,6 @@ anyio==4.15.1
 argon2-cffi==25.1.0
 argon2-cffi-bindings==26.1.0
 attrs==26.1.0
-beautifulsoup4==4.15.0
 certifi==2026.10.23
 cffi==2.1.1
 charset-normalizer==3.5.2
@@ -50,7 +49,6 @@ pywebpush==2.5.0
 pyyaml==6.0.3
 requests==2.34.2
 six==1.17.0
-soupsieve==3.0.4
 starlette==1.10.0
 stripe==16.1.0
 typing-extensions==4.16.0

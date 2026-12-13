@@ -33,9 +33,9 @@ def _proxy_refused(exc: Exception, refused: int) -> None:
         raise ProxyUnusable(str(exc)) from exc
 
 try:
-    from bs4 import BeautifulSoup
-except ImportError:  # pragma: no cover - only the harvester image installs it
-    BeautifulSoup = None  # type: ignore[assignment]
+    from lxml import etree
+except ImportError:  # pragma: no cover - the harvester's and the API's images install it, docgen's not
+    etree = None  # type: ignore[assignment]
 
 # What a page read sends: the harvest's and a pasted link's, one definition for both services.
 PAGE_HEADERS = {
@@ -98,37 +98,72 @@ _ATS_APPLY_RE = re.compile(
 
 # ── page → text ───────────────────────────────────────────────────────────────────────────────
 
-# Where the page breaks a line. Not whitespace, so folding the page's own spaces keeps it.
-_BREAK = "\0"
+# Where the page breaks a line. Not whitespace, so folding the page's own spaces keeps it; a character of
+# Unicode's private use, as a tree's text takes no "\0".
+_BREAK = "\ue000"
 # Elements set apart from what surrounds them. A list item is a line of its own, marked "•".
 _BLOCKS = ("p", "div", "section", "article", "header", "footer", "ul", "ol", "table", "tr",
            "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6")
+# A page read as the text it was decoded to, whatever its own `<meta charset>` says; nothing fetched.
+_PARSER = etree.HTMLParser(encoding="utf-8", no_network=True) if etree else None
+# Where lxml stops reading a page, and a browser does not: what follows is still shown.
+_PAGE_END = re.compile(r"</(?:body|html)\s*>", re.IGNORECASE)
+
+
+def page_tree(page: str):
+    """A page as lxml's tree: `None` for one with nothing in it, or that it cannot read (logged). Read past
+    its `</html>`, as a browser reads it: lxml leaves out all that follows (five pages of 411, 2026-12-13)."""
+    try:
+        return etree.fromstring(_PAGE_END.sub("", page).encode("utf-8", "replace"), _PARSER)
+    except (etree.LxmlError, ValueError) as exc:
+        logger.warning("a page of %d characters did not parse (%s): read without its markup", len(page), exc)
+        return None
+
+
+def words(node, between: str = "") -> str:
+    """What an element says, each of its parts' spaces trimmed, joined by `between`."""
+    return between.join(part.strip() for part in node.itertext() if part.strip())
 
 
 def strip_html(text: str, selector_class: str | None = None) -> str:
     """Visible text, optionally from one element, laid out as the page shows it: paragraphs apart,
     each list item a "•" line. It used to be one run-on line, which is how every card read
-    (owner, 2026-11-02). Falls back to a tag strip without bs4."""
+    (owner, 2026-11-02). Falls back to a tag strip without lxml (docgen)."""
     if "<" not in text and "&lt;" in text:
         # Escaped markup, as some boards put it in their JSON-LD.
         text = html.unescape(text)
     if "<" not in text:
         # Plain text already, whose line breaks are its layout.
         return _layout(text.split("\n"))
-    if not BeautifulSoup:
+    root = page_tree(text) if etree else None
+    if root is None:
         return _layout([re.sub(r"<[^>]+>", " ", text)])
-    soup = BeautifulSoup(text, "html.parser")
-    node = (soup.find(class_=re.compile(selector_class)) if selector_class else None) or soup
-    for br in node.find_all("br"):
-        br.replace_with(_BREAK)
-    for item in node.find_all("li"):
-        item.insert_before(_BREAK + "• ")
-    for block in node.find_all(_BLOCKS):
-        # Inside a list item it is part of that item's line.
-        if block.find_parent("li") is None:
-            block.insert_before(_BREAK * 2)
-            block.insert_after(_BREAK * 2)
-    return _layout(node.get_text().split(_BREAK))
+    picked = next((each for each in root.iter() if re.search(selector_class, each.get("class") or "")),
+                  None) if selector_class else None
+    return _laid_out(root if picked is None else picked)
+
+
+def _laid_out(node) -> str:
+    """`node`'s text as `strip_html` lays it out: its scripts and styles left out, as a browser shows none."""
+    etree.strip_elements(node, "script", "style", "template", with_tail=False)
+    for each in node.iterdescendants("br", "li", *_BLOCKS):
+        if each.tag == "br":
+            each.tail = _BREAK + (each.tail or "")
+        elif each.tag == "li":
+            _before(each, _BREAK + "• ")
+        elif next(each.iterancestors("li"), None) is None:    # inside a list item, part of its line
+            _before(each, _BREAK * 2)
+            each.tail = _BREAK * 2 + (each.tail or "")
+    return _layout("".join(node.itertext()).split(_BREAK))
+
+
+def _before(element, text: str) -> None:
+    """`text` put just before `element`: the end of the text before it, its sibling's or its parent's."""
+    if (previous := element.getprevious()) is not None:
+        previous.tail = (previous.tail or "") + text
+    else:
+        parent = element.getparent()
+        parent.text = (parent.text or "") + text
 
 
 def _layout(lines: list[str]) -> str:
@@ -318,14 +353,15 @@ def normalise_apply_url(href: str) -> str | None:
 
 def parse_apply_signal(html_text: str) -> tuple[bool | None, str | None]:
     """LinkedIn's main apply control as `(is_easy_apply, candidate_url)`."""
-    if BeautifulSoup:
+    if (root := page_tree(html_text) if etree else None) is not None:
         candidates: list[tuple[int, str, str]] = []
-        soup = BeautifulSoup(html_text, "html.parser")
-        for anchor in soup.find_all("a", href=True):
-            href = (anchor.get("href") or "").strip()
-            classes = " ".join(anchor.get("class") or [])
+        for anchor in root.iter("a"):
+            if anchor.get("href") is None:
+                continue
+            href = anchor.get("href").strip()
+            classes = " ".join((anchor.get("class") or "").split())
             combined = " ".join(
-                (" ".join(anchor.stripped_strings), anchor.get("aria-label") or "", classes)
+                (words(anchor, " "), anchor.get("aria-label") or "", classes)
             ).strip().lower()
             if not combined and "jobs-apply" not in href:
                 continue
@@ -469,13 +505,11 @@ def read_link(url: str, client: httpx.Client) -> dict[str, Any]:
 
 def _linkedin_card(page: str) -> dict[str, str]:
     """The title, company and place off LinkedIn's guest job page, which carries no JSON-LD."""
-    if not BeautifulSoup:
+    if (root := page_tree(page) if etree else None) is None:
         return {}
-    soup = BeautifulSoup(page, "html.parser")
 
     def text(name: str) -> str:
-        tag = soup.find(class_=name)
-        return tag.get_text(" ", strip=True) if tag else ""
+        return next((words(each, " ") for each in with_class(root, name)), "")
 
     return {"title": text("topcard__title"), "company": text("topcard__org-name-link"),
             "location": text("topcard__flavor--bullet")}
@@ -495,18 +529,23 @@ def _nofluff_card(posting: dict) -> dict[str, Any]:
 def _page_guess(page: str) -> dict[str, str]:
     """A page with no JobPosting in it: its title less the site's name after a "|", the site's own name
     for the company, and the text of its main part rather than its menus."""
-    if not BeautifulSoup:
+    if (root := page_tree(page) if etree else None) is None:
         return {"description": strip_html(page)}
-    soup = BeautifulSoup(page, "html.parser")
 
     def meta(name: str) -> str:
-        tag = soup.find("meta", attrs={"property": name})
-        return (tag.get("content") or "").strip() if tag else ""
+        tag = root.find(f".//meta[@property='{name}']")
+        return (tag.get("content") or "").strip() if tag is not None else ""
 
-    title = meta("og:title") or (soup.title.get_text() if soup.title else "")
-    main = soup.find("main") or soup.find("article")
+    heading = next(root.iter("title"), None)
+    title = meta("og:title") or ("".join(heading.itertext()) if heading is not None else "")
+    main = next(root.iter("main"), next(root.iter("article"), None))
     return {"title": title.split(" | ")[0].strip(), "company": meta("og:site_name"),
-            "description": strip_html(str(main) if main else page)}
+            "description": _laid_out(root if main is None else main)}
+
+
+def with_class(root, name: str, tag: str = "*") -> list:
+    """The `tag` elements under `root` with `name` among their classes, in the page's order."""
+    return root.xpath(f".//{tag}[contains(concat(' ', normalize-space(@class), ' '), ' {name} ')]")
 
 
 # A sentence's end, then the next one's start.
