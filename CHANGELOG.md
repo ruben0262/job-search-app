@@ -14,6 +14,24 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, after the deploy — A refused board asked once more after the rest; the crawl seed stored
+
+The owner, after deploying the entry below and running the crawl seed:
+
+- **The seed stored 12,503 new company boards** (2,280 there already) from CC-MAIN-2026-47's 161,925 addresses:
+  Workable 3,730, Greenhouse 3,254, Workday 2,881, Personio 2,112, Ashby 880, Teamtailor 684, Recruitee 644,
+  SmartRecruiters 538, Breezy 60. Common Crawl said "busy" twice a run, and was asked again five seconds later.
+- **The first run after the entry below**: Greenhouse 627 of 2,227 boards refused, Recruitee 333 of 786. Recruitee's
+  were half what they were before it: asked again after the rest, 167 of its 342 refused boards had answered, a limit
+  that eases within the run, where Greenhouse's does not. So a refused board is asked again once after the rest, as
+  any board that did not answer, and only refused again is it left for the next run, the first it asks. Every board is
+  still read at least every second run.
+- **Jobbird reads about 630 pages a run before its 403** (the morning's runs, two pages at once and no pause), and its
+  backlog went from 31,954 pages to 28,772: a limit on how fast, not a block. One page every two seconds since this
+  deploy; whether that stays under it shows in `grep -h "source jobbird" logs/harvester.log | tail -4`.
+
+Test (fails on `98ec95f`): a board refused at its first ask and answering at its second is read in the same run.
+
 ## 2026-12-13, late night — A board its system refuses is the first the next run asks
 
 The server's log, from the owner: every Greenhouse board that "did not answer twice" was refused, `HTTP 429`, 857 to

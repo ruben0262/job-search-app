@@ -101,9 +101,10 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
     The boards asked longest ago go first, and none is started after `cfg["until"]`, the company boards' share
     of the run (`cycle.run_cycle`): the rest are the first the next run asks. Every board a crawl lists
     (14,294, 2026-11-23) is more than one run can ask, Workable's 3,664 at two at a time above all. A board its ATS
-    refuses (429) is the next run's too, and not asked again in this one: Greenhouse refused 857 to 1,147 of its
-    2,227 a run past its allowance (2026-12-12/13), each again when asked again at once, and every run then asked
-    in the same order, so the same boards, those found last, were refused every run and never read."""
+    refuses (429) is asked again after the rest, like any that did not answer (Recruitee then answered 167 of 342),
+    and refused again it is the next run's first: Greenhouse refused 857 to 1,147 of its 2,227 a run past its
+    allowance (2026-12-12/13), and every board was marked asked, so each run asked in the same order and refused
+    the same boards, those found last, which were never read."""
     seed = [str(t).strip().lower() for t in (cfg.get("companies") or []) if str(t).strip()]
     companies = list(dict.fromkeys(
         seed + (load_harvested(repo, ats) if cfg.get("use_harvested", True) else [])))
@@ -126,8 +127,7 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
             return token, jobs, etag, ""
         except Exception as exc:
             # Why, without the board's own address, so the boards that failed alike are counted together.
-            why = re.sub(r"https?://\S+", "<url>", f"{type(exc).__name__}: {exc}")[:90]
-            return token, _LATER if re.search(r"\b429\b", why) else _FAILED, None, why
+            return token, _FAILED, None, re.sub(r"https?://\S+", "<url>", f"{type(exc).__name__}: {exc}")[:90]
 
     tally, seen = _Tally(), set()
     # Per-ATS worker cap: some boards (Recruitee) answer 429 to a burst, so `concurrency` goes lower.
@@ -174,11 +174,13 @@ class _Tally:
 
     def answered(self, token: str, jobs: Any, etag: str | None, why: str, *, first: bool) -> list[JobLink]:
         """The jobs one board's answer gives, the board noted for the repository and the log."""
-        if jobs is _LATER:                        # not begun in the run's share, or refused (429)
+        if jobs is _LATER:
             self.later.append(token)
-            self.refused += bool(why)
         elif jobs is _FAILED and first:
             self.again.append(token)
+        elif jobs is _FAILED and re.search(r"\b429\b", why):   # refused twice: the next run asks it first
+            self.later.append(token)
+            self.refused += 1
         elif jobs is _FAILED:                     # no answer, twice: nothing learnt about the board
             self.asked.append(token)
             self.unanswered[why] += 1

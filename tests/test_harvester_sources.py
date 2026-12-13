@@ -2462,12 +2462,35 @@ def test_a_run_asks_the_longest_unasked_boards_first_and_the_next_begins_where_i
 
 
 
+
+def test_a_board_refused_once_is_asked_again_after_the_rest():
+    """Recruitee refuses a burst and answers a moment later: of 342 boards refused at a run's first ask, 167
+    answered when asked again after the rest. Left for the next run at the first refusal, 333 a run were
+    (2026-12-13, the server's log)."""
+    from datetime import UTC, datetime
+
+    from services.harvester.sources.ats import gather_ats
+
+    asked: list[str] = []
+
+    def fetch(token, _etag, within=None):
+        asked.append(token)
+        if token == "company001" and asked.count(token) == 1:
+            raise RuntimeError("HTTP 429")
+        return [JobLink(url=f"https://example.com/{token}", title="Nurse",
+                        date_posted=datetime.now(UTC).isoformat())], None
+
+    links = _read(gather_ats({}, logging.getLogger("test"), ats="recruitee", repo=_boards(2),
+                             fetch_company=fetch))
+
+    assert sorted(link.url.rsplit("/", 1)[1] for link in links) == ["company000", "company001"]
+
 @needs_db
 def test_a_board_refused_is_the_first_the_next_run_asks_and_is_not_asked_again_at_once(db, caplog):
     """Greenhouse refuses (429) what a run asks past its allowance: 857 to 1,147 of its 2,227 boards a run
     since 2026-12-12 (the server's log). Asked again at once, each was refused again, and was marked asked
     like the rest, so every run asked in the same order and refused the same boards, those found last: their
-    new jobs were never read. A refused board is left for the next run, which asks it first."""
+    new jobs were never read. A board refused twice is left for the next run, which asks it first."""
     from datetime import UTC, datetime
 
     from libs.corpus.ats import AtsRepository
@@ -2492,7 +2515,6 @@ def test_a_board_refused_is_the_first_the_next_run_asks_and_is_not_asked_again_a
 
     with caplog.at_level(logging.WARNING):
         first = run()
-    assert len(asked) == 6, "a refused board is not asked again in the run that was refused"
     second = run()
 
     assert first | second == {f"board{n}" for n in range(6)}, "every board read within two runs"

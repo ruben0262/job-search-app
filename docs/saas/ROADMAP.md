@@ -4528,7 +4528,9 @@ work, or opening and closing sessions faster, would help):
       eJobs' about 10,000 pages each; each run reads until its time runs out and the next reads on.
     - **Jobbird: ask it to allow the server's address.** Its CloudFront blocked us after the first run's 30,443
       pages (2026-12-13), the laptop too. It is now read one page every two seconds; whether the block lifts by
-      itself is Jobbird's, and with its consent it can allow the address or give a feed.
+      itself is Jobbird's, and with its consent it can allow the address or give a feed. The morning's runs read
+      about 630 pages each before its 403, two at once with no pause, so it limits how fast rather than blocking;
+      `grep -h "source jobbird" logs/harvester.log | tail -4` says whether one every two seconds stays under it.
     - **Greenhouse and Recruitee refuse what a run asks past their allowance** (429; the server's log,
       2026-12-13: Greenhouse 857 to 1,147 of 2,227 boards a run, Recruitee 159 to 174 of 786). A refused board is
       now the first the next run asks (CHANGELOG); after the deploy, `grep -h "refused us" logs/harvester.log |
