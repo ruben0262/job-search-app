@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from time import monotonic
 from urllib.parse import urlsplit
 
@@ -50,7 +53,8 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
                      budget_seconds: float | None = None,
                      windows: PlatformWindows | None = None,
                      workers: int = 1, quiet: bool = False) -> DescribeReport:
-    """Fetch and store descriptions for corpus rows that are still thin, `workers` pages at a time.
+    """Fetch and store descriptions for corpus rows that are still thin, `workers` pages at a time, one page
+    of a site at a time and the sites taking turns. LinkedIn's come from the proxy's addresses, one each.
 
     `limit` of `None` is every row waiting; `budget_seconds` is then what bounds the pass.
     `windows` is the operator's delivery window (`freshness.platform_windows`). A posting past it cannot
@@ -62,8 +66,7 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
     wrong is said all the same.
     """
     report = DescribeReport()
-    jobs = corpus.awaiting_description(limit=limit or 0, linkedin=linkedin,
-                                       windows=windows)
+    jobs = _sites_in_turn(corpus.awaiting_description(limit=limit or 0, linkedin=linkedin, windows=windows))
     deadline = None if budget_seconds is None else monotonic() + budget_seconds
     refused = threading.Event()
     # As many pages in a row as there are readers, each refused on every try and every address: LinkedIn
@@ -78,11 +81,14 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
     # board the first to refuse ended the pass for every other, the ones answering among them (server_db,
     # 2026-12-09: 44 of the 692 found in a day read and 458 given up, where 371 of 390 were read before).
     refusing: set[str] = set()
-
-    def site(job: CorpusJob) -> str:
-        return urlsplit(job.url or "").netloc
+    # A site's one reader: several sites are read at once, never one site by several.
+    turns: dict[str, threading.Lock] = {}
 
     def fetch(job: CorpusJob) -> tuple[Posting | ProxyUnusable, dict[str, int]] | None:
+        with nullcontext() if job.source == "linkedin" else turns.setdefault(site(job), threading.Lock()):
+            return read(job)
+
+    def read(job: CorpusJob) -> tuple[Posting | ProxyUnusable, dict[str, int]] | None:
         """The page and how it went, or `None` when the pass is out of time, the proxy refused, or the
         job's site is refusing everything."""
         if (refused.is_set() or busy.is_set() or site(job) in refusing
@@ -144,6 +150,18 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
           still_thin=report.still_thin, abandoned=report.abandoned, throttled=report.throttled,
           linkedin=linkedin, outcomes=report.outcomes)
     return report
+
+
+def site(job: CorpusJob) -> str:
+    return urlsplit(job.url or "").netloc
+
+
+def _sites_in_turn(jobs: list[CorpusJob]) -> list[CorpusJob]:
+    """Each site's jobs in their order, the sites taking turns, so the readers are spread over the sites."""
+    by_site: dict[str, list[CorpusJob]] = defaultdict(list)
+    for job in jobs:
+        by_site[site(job)].append(job)
+    return [job for turn in zip_longest(*by_site.values()) for job in turn if job is not None]
 
 
 def _store(corpus: CorpusRepository, job: CorpusJob, posting: Posting, report: DescribeReport) -> None:

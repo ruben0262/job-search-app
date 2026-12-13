@@ -933,6 +933,49 @@ def test_the_text_pass_reads_no_page_once_the_runs_time_is_spent(db, monkeypatch
     assert too_late.requested == []
 
 
+def test_the_run_reads_several_sites_texts_at_once_and_one_page_of_a_site_at_a_time(db, monkeypatch):
+    """The run read every board's texts one page after another, in what the boards left of it: a few hundred a
+    run, behind the thousands its boards find (2026-12-13). Several sites are read at once now; one site still
+    one page at a time, as before, so no site is asked for more than it was."""
+    import threading
+
+    from libs.corpus.repository import CorpusRepository
+    from tests.test_describe import FakeClient
+
+    sites = ("acme.example", "bolt.example", "cobalt.example")
+    for site in sites:
+        for n in range(2):
+            CorpusRepository(db).add(url=f"https://{site}/jobs/{n}", source="greenhouse", title="Engineer",
+                                     company=site)
+    # Answers only once a page of every site is being read together: one page at a time never gets past it.
+    together, lock, reading, most = threading.Barrier(len(sites), timeout=10), threading.Lock(), {}, [0]
+
+    class Pages(FakeClient):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_failure):
+            return False
+
+        def get(self, url, **kwargs):
+            site = url.split("/")[2]
+            with lock:
+                first, reading[site] = site not in reading, reading.get(site, 0) + 1
+                most[0] = max(most[0], reading[site])
+            if first:
+                together.wait()
+            try:
+                return super().get(url, **kwargs)
+            finally:
+                with lock:
+                    reading[site] -= 1
+
+    monkeypatch.setattr(cycle, "make_shared_client", lambda **_session: Pages())
+
+    assert run_cycle(db, source_configs={}, run_source=lambda *_args: []).described == 6
+    assert most[0] == 1, "two pages of one site at once"
+
+
 def test_a_workday_jobs_text_is_asked_for_in_the_session_its_companys_list_opened(ctx, monkeypatch):
     """Workday answers a job's details to the session its list opened, and a Cloudflare challenge (429) to a
     client with none. The run read the lists with one client and asked for the texts with another: of the 635

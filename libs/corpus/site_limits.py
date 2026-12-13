@@ -47,6 +47,10 @@ ATS_LARGEST_ANSWER = 32_000_000
 # guide").
 TEAMTAILOR_PAGE, TEAMTAILOR_PAGES = 100, 5
 
+# The sites whose job pages the run reads at once for their texts, one page of each at a time
+# (`describe.describe_pending`). One at a time read a few hundred a run, after the boards' share of it.
+TEXT_SITES_AT_ONCE = 8
+
 # ── LinkedIn ─────────────────────────────────────────────────────────
 
 # Its guest job list: ten jobs a page, and nothing past the thousandth.

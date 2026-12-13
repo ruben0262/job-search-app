@@ -14,6 +14,27 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, evening — The run reads eight sites' texts at once
+
+The owner (2026-12-13): "I think the text reading is also keeping things up, we should ideally come up with a new or
+revolutionary way to fetch texts extremely fast". Jobs are shown only once they have their texts, and the run read
+every board's texts **one page after another**, in what the boards left of its eleven minutes, while its boards find
+over a thousand new jobs a run that need a page (SmartRecruiters 735, Workable 444, Teamtailor 361, Greenhouse up to
+1,309; the server's log, 2026-12-13). A page is not the slow part: Greenhouse's 0.66 s, SmartRecruiters' 0.18 s (median
+of 20 jobs, every one with its text).
+
+- **Eight readers, one page of a site at a time, the sites taking turns** (`describe_pending`,
+  `TEXT_SITES_AT_ONCE`). No site is asked for more at once than before, so a site that refuses (Workday's walls) is
+  refused no more often: 8 to 17 of Workday's 429s in a 40-second pass, with one reader and with eight. LinkedIn's
+  describer is as it was, four at once from the proxy's addresses.
+- **Measured** on the dev copy's 9,020 waiting jobs on 47 sites, the pass itself with nothing written, 40 s each, two
+  runs of each: one reader 89 and 108 pages a minute, 36 and 38 of them with their texts; eight 544 and 546 a minute,
+  330 and 322 with their texts. Sixteen read no more than eight (558 against 574): what is left waits on the sites with
+  the most jobs, one page at a time each.
+
+Test: the run's text pass reads a page of three sites together and never two of one site at once; fails on e9b9f06,
+where the three are read one after another.
+
 ## 2026-12-13, evening — Workable's jobs come with their texts
 
 **No Workable job had ever been shown.** Its job page (`apply.workable.com/j/<code>`) is a script that draws the job,

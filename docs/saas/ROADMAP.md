@@ -4542,6 +4542,15 @@ work, or opening and closing sessions faster, would help):
       the time is the harvester's own, and the share is what is left to give: the other half reads the jobs' texts,
       so that is the owner's call. Workday lists 42,000 to 48,000 jobs a run, read whole each time (it has no tag);
       how many are new, and the texts that waits on, is `harvest: by source` and Admin's text-read backlog.
+    - **Texts, faster** (owner, 2026-12-13: "a new or revolutionary way to fetch texts extremely fast ... or find a
+      way to fetch text with jobs in all instances possible"). Done (CHANGELOG 2026-12-13, evening): Workable's come
+      with its list, and the run reads eight sites' texts at once, one page of each. Which systems send texts with
+      their lists: Ashby, Lever, Recruitee, Personio, Teamtailor, Workable, and every public board that does. Not:
+      Greenhouse (with `content=true` its largest boards answer 12 to 17 times as much, and whole again at every
+      change), SmartRecruiters, Breezy, Workday, each read a page a job. What is left, once production's waiting
+      jobs by site are known (a read-only count, on the owner's approval): a site with thousands waiting is read one
+      page at a time, so Greenhouse's job pages (0.66 s) could be read from its job API (0.18 s), or a few at once
+      on a site that bears it; the run's texts still wait for the boards' half of the run (`BOARDS_SHARE_OF_RUN`).
     - **Recruitee's job lists need a token from 2027-02-10** (docs.recruitee.com, authentication): each company
       makes its own (`X-Careers-Sites-Token`), and a list asked without one answers 401. Its 786 boards stop then
       unless Recruitee gives a reader like this one a way in: worth asking Recruitee before February.

@@ -22,7 +22,7 @@ from libs.corpus.freshness import candidate_since, platform_windows, read_since
 from libs.corpus.geo import allows, posting_country
 from libs.corpus.keys import content_key
 from libs.corpus.repository import MIN_DESCRIPTION, TYPED, CorpusRepository
-from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE
+from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE, TEXT_SITES_AT_ONCE
 from libs.db import lease
 from libs.db.models import CorpusJob, SweptPlace
 from libs.obs import Timings, audit, report_timings, timed
@@ -147,6 +147,7 @@ def run_cycle(
                 # killed at, with every stage after this one never run (2026-11-20).
                 described = describe_pending(
                     corpus, client, linkedin=False, limit=describe_limit, windows=platform_windows(db),
+                    workers=TEXT_SITES_AT_ONCE,
                     budget_seconds=max(0.0, started + HARVEST_CYCLE_BUDGET_SECONDS - monotonic()))
             report.described = described.described
             report.describe_outcomes = described.outcomes
