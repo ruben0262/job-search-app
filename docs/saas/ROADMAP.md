@@ -4517,7 +4517,11 @@ work, or opening and closing sessions faster, would help):
       deep as it goes, which held 71% of its new jobs on a Saturday afternoon (a weekday unmeasured), and its
       sitemaps behind it, hours late and 100 a rebuild. Whether the server reaches its sitemaps shows in its log
       (`reed: its sitemaps' net stopped`: it does not). With the server allowed, the website's reader comes back
-      from git (`0b92c61`, `reed_list`): its own order, newest first.
+      from git (`0b92c61`, `reed_list`): its own order, newest first. **What its wall refuses is the server's TLS
+      handshake, not its address** (2026-12-13): asked from the laptop with the cipher list the server's Python
+      offers, its site answers 403, and with the list the laptop's Python offers, 200. Offering it the laptop's list
+      from the server would let the website's reader back, and would be getting round its wall: the owner's call,
+      with Reed's consent.
     - **eFinancialCareers, karriere.at, Jobbird, eJobs and Helplavoro** are read from their sitemaps since
       2026-12-12 evening, on their owners' consent (owner: "we have consent"). Their first runs are long:
       eFinancialCareers' 2,000 pages ten seconds apart take about five and a half hours of runs, and Jobbird's and
@@ -4531,6 +4535,11 @@ work, or opening and closing sessions faster, would help):
       `grep -h "harvest: by source" logs/harvester.log | tail -1` (listed/new per board), and
       `grep -hE "adzuna|web3career" logs/harvester.log | tail -20`. Or each key in its own file in the laptop's
       `certificates/`, to try them here.
+    - **Workable and Personio store nothing on the server** (2026-12-13), where every board of a laptop sample
+      answered with jobs, to the server's handshake too. Each keeps a board's jobs of the last 72 hours, so a family
+      that takes longer to come round its boards (Workable's 3,664, two at a time) loses jobs between: how long it
+      takes is `ats_tokens.polled_at` in production, and which boards refused is in the log
+      (`grep -hE "(workable|personio): " logs/harvester.log | tail -6`).
     - **More of Europe's jobs** (owner, 2026-12-12 afternoon: "other sources in europe that can get us more jobs per
       country because they have popular sites and a lot of jobs we miss"). Surveyed that day, nothing built:
       - *With a credential:* **VDAB** (Flanders' public employment service): an API of every vacancy and what

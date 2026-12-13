@@ -14,6 +14,32 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, afternoon — Helplavoro read on the server: offered the one cipher its server takes
+
+The owner: "check the open problems and fix them to make sure they all work properly, we take all the jobs and store
+them as well". Helplavoro had never finished a read on the server ("Connection reset by peer"), and read on the
+laptop, which asks from the same address.
+
+- **Why: its server takes one cipher, and the server's Python does not offer it.** Helplavoro's IIS 7.5 takes
+  AES256-GCM-SHA384, a key exchange without forward secrecy, and resets every handshake without it. The servers'
+  python:3.12-slim is built with Python's own cipher list, which leaves that one out; the laptop's Python offers
+  OpenSSL's, which keeps it. Asked from the laptop with Python's list, Helplavoro reset the connection; with
+  OpenSSL's, it answered over TLS 1.2.
+- **The boards' client offers OpenSSL's list to the hosts in `OLD_CIPHER_HOSTS`**, Helplavoro alone, and every
+  other board what it was offered before. Not a wall got round: Helplavoro's server has none, and it is read on its
+  owner's consent. Read on the laptop as the server reads: the plain client was reset, the boards' client read the
+  sitemap (200). One place, `make_shared_client`, so the run and the completeness check both have it.
+- **Every other board answers the server's handshake**: the 40 hosts the readers name, each asked with both lists;
+  HZZ answers neither, being down.
+- **Reed's wall reads the handshake, not the address.** Its site answers the server's cipher list with 403 and the
+  laptop's with 200, from the same address: why it refused the server alone since 2026-12-01. Not changed: offering
+  it the laptop's list to be let in would be getting round its wall (ROADMAP 71, the owner's call).
+- **Workable and Personio answer the server's handshake** (200 from a board of each), so that is not why they store
+  nothing on the server; ROADMAP 71 says what would show it.
+
+Test (fails on `e6b7bf9`): with Python's own list the default, as on the server, the boards' client offers
+Helplavoro its cipher and does not offer it to karriere.at.
+
 ## 2026-12-13 — Why a board is not read, said in Admin; Jobbird read slowly after its block; Adzuna says why it found nothing
 
 The owner, with Admin's sources: Jobbird "Unfinished: its site refused us (403) with 31317 pages to read",

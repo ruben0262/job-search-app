@@ -19,6 +19,13 @@ from libs.corpus.site_limits import SITE_TIMEOUT
 # Residential bandwidth is metered per GB, so only hosts that refuse datacenter IPs go through it.
 PROXIED_HOSTS = ("linkedin.com",)
 
+# Boards whose server takes only a cipher Python's own list leaves out, offered OpenSSL's whole list, as
+# a laptop's Python offers it. Helplavoro's IIS 7.5 takes AES256-GCM-SHA384 alone, a key exchange without
+# forward secrecy, and resets every handshake without it: the servers' python:3.12-slim is built with
+# Python's list, so Helplavoro read on a laptop and never once on the server (2026-12-13). Every other
+# board is offered what it was.
+OLD_CIPHER_HOSTS = ("www.helplavoro.it",)
+
 # The boards whose API takes a key of ours: Reed's as the user name of a basic-auth header, NAV's as a bearer
 # token, as each one's documentation asks. Added here, the one place a client is built, and sent to that API
 # alone: its list (`sources.http_apis`) and a job's details, which the page reader asks for
@@ -76,6 +83,10 @@ def _options(kwargs: dict[str, Any]) -> dict[str, Any]:
 
 def make_shared_client(**kwargs: Any) -> httpx.Client:
     """The boards' client: every request direct."""
+    if "transport" not in kwargs:
+        context = httpx.create_ssl_context()
+        context.set_ciphers("DEFAULT")
+        kwargs["mounts"] = {f"all://{host}": httpx.HTTPTransport(verify=context) for host in OLD_CIPHER_HOSTS}
     return httpx.Client(**_options(kwargs))
 
 

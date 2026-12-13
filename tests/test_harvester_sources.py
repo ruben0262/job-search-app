@@ -1735,6 +1735,35 @@ def test_helplavoro_s_sitemaps_are_read_only_to_the_window_s_edge(monkeypatch):
     assert [job.url for job in jobs] == [offer]
     assert not past_the_edge, "the sitemap was read past its first listing before the window"
 
+
+def test_helplavoro_is_offered_the_one_cipher_its_server_takes(monkeypatch):
+    """Helplavoro's server (IIS 7.5) takes one cipher, AES256-GCM-SHA384, a key exchange without forward
+    secrecy, and resets every handshake without it. Python's own cipher list, which the servers'
+    python:3.12-slim is built with, leaves it out, where a laptop's Python offers OpenSSL's: Helplavoro read
+    on a laptop and never once on the server, "Connection reset by peer" (2026-12-13). Every other board is
+    offered what it was."""
+    import ssl
+
+    from services.harvester.fetch import make_shared_client
+
+    made = ssl.create_default_context
+
+    def as_built_on_the_server(*args, **kwargs):
+        context = made(*args, **kwargs)
+        context.set_ciphers("@SECLEVEL=2:ECDH+AESGCM:ECDH+CHACHA20:ECDH+AES:DHE+AES:!aNULL:!eNULL:!aDSS:!SHA1:!AESCCM")
+        return context
+
+    monkeypatch.setattr(ssl, "create_default_context", as_built_on_the_server)
+
+    def offered(url: str) -> set[str]:
+        with make_shared_client() as client:
+            pool = client._transport_for_url(httpx.URL(url))._pool
+            return {cipher["name"] for cipher in pool._ssl_context.get_ciphers()}
+
+    assert "AES256-GCM-SHA384" in offered("https://www.helplavoro.it/xmlofferte1/sitemap.xml")
+    assert "AES256-GCM-SHA384" not in offered("https://www.karriere.at/jobs/1"), "another board got it"
+
+
 def test_a_profession_ad_is_one_ad_whatever_its_address_says_before_its_number():
     """Its address is rewritten when the ad is edited, and was read with "/sponsored" while promoted: 160 of
     the 6,314 live ads held were under another address than their sitemap's (2026-12-01). Its number is the
