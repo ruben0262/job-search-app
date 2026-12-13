@@ -81,6 +81,7 @@ from libs.corpus.site_limits import (
     FRANCE_TRAVAIL_PACE,
     FRANCE_TRAVAIL_PAGE,
     HELPLAVORO_PAUSE,
+    JOBBIRD_PAUSE,
     HIMALAYAS_LATE,
     HZZ_AT_ONCE,
     JOBICY_MOST,
@@ -95,6 +96,7 @@ from libs.corpus.site_limits import (
     TEACHING_PAGE,
     WEB3CAREER_MOST,
 )
+from libs.secrets import redacting
 from libs.settings import DEFAULT_SOURCE_QUERIES_PER_CYCLE
 from services.harvester.fetch import make_shared_client
 from services.harvester.sources.base import (
@@ -435,15 +437,14 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     max_age = cfg.get("max_age_hours", 24)
     per_page = int(cfg.get("results_per_page", 50))
     countries: list[str] = [c for c in cfg.get("countries") or [] if c in ADZUNA_COUNTRIES]
-    if not countries:
-        logger.warning("adzuna: nobody has picked a country Adzuna serves — asking for nothing this cycle")
-        return
     budget = int(cfg.get("max_queries") or DEFAULT_SOURCE_QUERIES_PER_CYCLE["adzuna"])
     asked = [countries[index] for index in turn(len(countries), budget)]
 
     max_days = max(1, round(max_age / 24))
     seen: set[str] = set()
-    with make_shared_client(headers=_JSON, follow_redirects=True) as client:
+    failed: list[Exception] = []
+    # Its key goes in the address, which a failure's warning carries whole (2026-12-13).
+    with redacting(app_key), make_shared_client(headers=_JSON, follow_redirects=True) as client:
         for country in asked:
             params = {"app_id": app_id, "app_key": app_key, "results_per_page": per_page,
                       "max_days_old": max_days, "sort_by": "date", "content-type": "application/json"}
@@ -452,6 +453,7 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                                      params=params).raise_for_status().json().get("results", [])
             except Exception as exc:
                 logger.warning("adzuna %s failed: %s", country, exc)
+                failed.append(exc)
                 continue
             out = []
             for j in results:
@@ -471,6 +473,10 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                     snippet=_striptags(j.get("description")), is_remote=None,
                 ))
             yield out
+    if asked and len(failed) == len(asked):
+        # Every country refused, a key Adzuna does not take among the reasons: said in Admin, not only in the
+        # log, where a read that ends well with nothing found says nothing (2026-12-13).
+        raise failed[-1]
 
 
 # ── Boards read from the sitemaps they publish for crawlers ───────────
@@ -563,7 +569,8 @@ SITEMAP_BOARDS: dict[str, SitemapBoard] = {
     # The Netherlands': about 101,000 open jobs, 5,000 a sitemap in the order of their numbers, the newest on the
     # last, 4,000 to 5,000 new a day; its closed jobs' sitemaps beside them are not read.
     "jobbird": SitemapBoard(("https://www.jobbird.com/nl/sitemaps/index.xml",), board_job("jobbird"),
-                            "Netherlands", files="/jobs.xml?page=", listings="/vacature/"),
+                            "Netherlands", at_once=1, pause=JOBBIRD_PAUSE, files="/jobs.xml?page=",
+                            listings="/vacature/"),
     # Romania's largest: 10,299 jobs in 68 sitemaps, one a field of work, each dated anew at 05:00 every morning.
     "ejobs": SitemapBoard(("https://www.ejobs.ro/sitemap-listings-index.xml",), board_job("ejobs"), "Romania",
                           read=ejobs_page),

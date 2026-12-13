@@ -91,6 +91,10 @@ SITEMAP_AT_ONCE = 2
 # day's 3,000 Helplavoro offers take under an hour, and eFinancialCareers' 2,000 under six.
 HELPLAVORO_PAUSE = 1
 EFINANCIALCAREERS_PAUSE = 10
+# Jobbird's, one at a time: two at once with none, its first run read 30,443 pages and its CloudFront then
+# refused every address we ask from, its robots.txt too (2026-12-13). At two seconds a run reads about 400,
+# against the 50 or so a quarter of an hour lists.
+JOBBIRD_PAUSE = 2
 
 # ── Profession.hu ────────────────────────────────────────────────────
 

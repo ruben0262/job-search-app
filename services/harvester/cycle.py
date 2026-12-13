@@ -43,8 +43,8 @@ from services.harvester.source_config import (
     ATS_SOURCES,
     DEFAULT_HARVEST_WINDOW_HOURS,
     kept_countries,
-    keyless,
     union_locations,
+    unread,
 )
 from services.harvester.sources import REGISTRY, JobLink, Source
 from services.harvester.sources.ats import FETCHERS, session, spellings
@@ -243,12 +243,12 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
     the next run's start; one that failed is not, so the next run reads back past it. The company boards are
     read whole each time they changed, by their own window: they are not marked.
 
-    Why a board's read stopped, or that it has no key, is kept beside its mark until it is read to its end
-    again (`SweptPlace.stopped`): Admin's sources say it, where a board that found nothing gave no reason."""
+    Why a board's read stopped, or why it is not read (`unread`), is kept beside its mark until it is read to
+    its end again (`SweptPlace.stopped`): Admin's sources say it, where a board that found nothing gave no
+    reason."""
     notes = db[SweptPlace.COLLECTION]
-    for key, name in keyless().items():
-        notes.update_one({"_id": key}, {"$set": {"stopped": f"not read: its key, {name}, is not set"}},
-                         upsert=True)
+    for key, why in unread(wanted).items():
+        notes.update_one({"_id": key}, {"$set": {"stopped": f"not read: {why}"}}, upsert=True)
     shared = [s for s in REGISTRY.values() if source_configs.get(s.key, {}).get("enabled")]
     if not shared:
         # Every source disabled looks exactly like every source finding nothing.

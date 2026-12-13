@@ -14,6 +14,45 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13 — Why a board is not read, said in Admin; Jobbird read slowly after its block; Adzuna says why it found nothing
+
+The owner, with Admin's sources: Jobbird "Unfinished: its site refused us (403) with 31317 pages to read",
+Helplavoro "ConnectError: Connection reset by peer", HZZ "ConnectTimeout", and "nothing" from Adzuna, Feina
+Activa, Personio, web3.career, Workable and Working Nomads: "lets resolve the sources so they are all working ...
+make sure we are gettting 100% of jobs too". Each was read from the laptop, which shares the server's address
+(the production database was not read: refused to this session):
+
+- **Jobbird blocked us.** Its first run read 30,443 pages, two at once with no pause, and its CloudFront now refuses
+  every address we ask from, its robots.txt and the laptop's too ("Request blocked", 403). Not got round: it is read
+  one page at a time, two seconds apart (`JOBBIRD_PAUSE`), about 400 a run against the 50 or so a quarter of an hour
+  lists, and each run asks its index once and stops at the refusal. Whether the block lifts by itself is Jobbird's;
+  with its consent, the owner can ask it to allow the server's address (ROADMAP 71).
+- **A board not read showed the last thing said of it.** Only a read to its end cleared its note, so a board left
+  unread kept an old error. Now one function says which boards a run does not read and why (`unread`, which
+  replaces `keyless`): its key not set, nobody having picked the one country it reads ("not read: nobody has picked
+  Italy"), or, for Adzuna, no picked country it serves, where it was read, asked nothing and said nothing. The run
+  chooses its boards by it and writes each reason for Admin. Helplavoro's and HZZ's notes may have been of this kind.
+- **Adzuna: every country refused is now a stop with its reason** (a key it does not take answers 401), where each
+  failure was logged and passed over and the board read as one with nothing new. **Its key is kept out of the
+  log**: every failure's warning carried the address with `app_key` in it, which the log's filter did not know to
+  hide (`redacting`, as LinkedIn's proxy address is).
+- **Read from the laptop, working, quiet**: Feina Activa (127 offers on Friday, 1 on Saturday, none on the Sunday),
+  Working Nomads (38 jobs, the newest Thursday's), Personio, Workable and Breezy (every board of a sample answered,
+  their newest jobs Friday's). Admin's "nothing" counts jobs first stored in 24 hours, a job held already from
+  another board not among them.
+- **Helplavoro reads from the laptop** (25 jobs in 40 seconds, all placed in Italy). If the server still fails, its
+  log says so with the reason.
+- **HZZ's job board is down**, not refusing us: burzarada.hzz.hr answered neither the laptop nor another network,
+  while www.hzz.hr answered (13,601 open jobs) and still links it. Nothing to change here.
+- **web3.career and Adzuna store nothing with their keys set** on the server; neither key is here to try. web3.career's
+  documentation matches its reader (an array with the jobs inside, `postedAt` "may vary", and a job with no date read
+  is kept). The server's per-board line (`harvest: by source, listed/new`) says which: listed and turned away, or
+  nothing listed.
+
+Tests (each fails on `419827a`): a board of a country nobody picked says so in Admin in place of an old error; a
+Budapest-only account does not read Adzuna and says why; Adzuna stops with the reason when every country refused,
+reads when one answered, and its key is not in the log.
+
 ## 2026-12-12, midnight — The map's search: a job's words in their forms, and at the end of a compound
 
 The owner: "fix the map words next". Two things the entry below left: a word inside a compound was not found

@@ -12,19 +12,21 @@ def test_adzuna_asks_the_countries_the_users_named():
     """One place turns a location into countries, and Adzuna serves a subset of it."""
     import uuid
 
-    from services.harvester.source_config import build_source_configs
+    from services.harvester.source_config import build_source_configs, unread
+
+    keys = {"ADZUNA_APP_ID": "x", "ADZUNA_APP_KEY": "y"}
 
     def countries(*places):
         configs = {uuid.uuid4(): {"sections": [{"keywords": ["engineer"],
                                                 "locations": list(places)}]}}
-        return build_source_configs(
-            configs, env={"ADZUNA_APP_ID": "x", "ADZUNA_APP_KEY": "y"})["adzuna"]["countries"]
+        return build_source_configs(configs, env=keys).get("adzuna", {}).get("countries")
 
     assert countries("london") == ["gb"]
     assert "pl" in countries("warsaw")
-    # Adzuna has no Hungarian edition, so a Budapest-only account gets nothing from it rather
-    # than a 404 per cycle.
-    assert countries("budapest") == []
+    # Adzuna has no Hungarian edition, so a Budapest-only account does not read it rather than get a 404 per
+    # cycle, and Admin says why: it read nothing and said nothing (2026-12-13).
+    assert countries("budapest") is None
+    assert unread(frozenset({"HU"}), env=keys)["adzuna"] == "nobody has picked a country it serves"
 
 
 def test_adzuna_is_not_asked_for_remote_work_on_everybody_s_behalf():

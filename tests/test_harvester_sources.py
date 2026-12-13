@@ -2191,6 +2191,34 @@ def test_adzuna_is_asked_each_countrys_newest_with_no_word_two_countries_a_run(m
     assert [_kinds(job) for job in found] == [["part_time", "contract"]] * 3
 
 
+def test_adzuna_says_why_when_every_country_it_asked_refused(monkeypatch, caplog):
+    """Each country's failure was logged and passed over, so a key Adzuna refused read as a board with nothing
+    new, with no reason in Admin (2026-12-13). Every country refusing stops the read with the reason; one
+    answering is a read. Its key, in the address each warning carried whole, is not in the log."""
+    from libs.secrets.redaction import install_on_handler
+    from services.harvester.sources import http_apis
+
+    install_on_handler(caplog.handler)
+    monkeypatch.setenv("ADZUNA_APP_ID", "id")
+    monkeypatch.setenv("ADZUNA_APP_KEY", "not-a-real-key-0123456789")
+    refusing = {"de", "fr"}
+
+    def answer(request):
+        if request.url.path.split("/")[4] in refusing:
+            return httpx.Response(401, json={"exception": "AUTH_FAIL"})
+        return httpx.Response(200, json={"results": []})
+
+    monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
+        transport=httpx.MockTransport(answer)))
+    cfg = {"countries": ["de", "fr"], "max_queries": 2}
+    with pytest.raises(httpx.HTTPStatusError, match="401"):
+        _read(http_apis.gather_adzuna(cfg, logging.getLogger("test")))
+
+    refusing.discard("fr")
+    assert _read(http_apis.gather_adzuna(cfg, logging.getLogger("test"))) == []
+    assert "401" in caplog.text and "not-a-real-key-0123456789" not in caplog.text
+
+
 # ── a board that did not answer, one with nothing open, one that is gone (2026-11-20) ─────────
 
 def test_a_board_is_given_up_only_when_its_ats_says_it_is_not_there(db, monkeypatch):

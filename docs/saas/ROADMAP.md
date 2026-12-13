@@ -4522,6 +4522,15 @@ work, or opening and closing sessions faster, would help):
       2026-12-12 evening, on their owners' consent (owner: "we have consent"). Their first runs are long:
       eFinancialCareers' 2,000 pages ten seconds apart take about five and a half hours of runs, and Jobbird's and
       eJobs' about 10,000 pages each; each run reads until its time runs out and the next reads on.
+    - **Jobbird: ask it to allow the server's address.** Its CloudFront blocked us after the first run's 30,443
+      pages (2026-12-13), the laptop too. It is now read one page every two seconds; whether the block lifts by
+      itself is Jobbird's, and with its consent it can allow the address or give a feed.
+    - **HZZ's job board (burzarada.hzz.hr) is down** from every network tried since 2026-12-10, its main site up.
+      Nothing to change here; worth a line to HZZ if it stays down.
+    - **web3.career and Adzuna store nothing with their keys set** (2026-12-13). The server's log says which way:
+      `grep -h "harvest: by source" logs/harvester.log | tail -1` (listed/new per board), and
+      `grep -hE "adzuna|web3career" logs/harvester.log | tail -20`. Or each key in its own file in the laptop's
+      `certificates/`, to try them here.
     - **More of Europe's jobs** (owner, 2026-12-12 afternoon: "other sources in europe that can get us more jobs per
       country because they have popular sites and a lot of jobs we miss"). Surveyed that day, nothing built:
       - *With a credential:* **VDAB** (Flanders' public employment service): an API of every vacancy and what

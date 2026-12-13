@@ -7,7 +7,7 @@ from uuid import UUID
 
 from libs import settings
 from libs.contracts.config import migrate_config
-from libs.corpus.geo import allows, continent_of, wanted_countries
+from libs.corpus.geo import allows, continent_of, country_name, wanted_countries
 from services.harvester.fetch import NAV_KEY, REED_KEY
 from services.harvester.sources import REGISTRY
 from services.harvester.sources.http_apis import APPRENTICESHIPS_KEY, WEB3CAREER_KEY
@@ -44,12 +44,6 @@ KEY_GATED = {
 }
 
 
-def keyless(env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """The boards not read for want of their key, each with the name of the key."""
-    env = env if env is not None else os.environ
-    return {source: name for source, name in KEY_GATED.items() if not env.get(name)}
-
-
 # Boards that list one country's jobs alone, each read only while somebody has picked that country, the only
 # one whose jobs would be kept (owner, 2026-11-04; `cycle._ingest`). The others list many countries at once.
 ONE_COUNTRY = {"reed": "GB", "teachingvacancies": "GB", "platsbanken": "SE", "nav": "NO", "feinaactiva": "ES",
@@ -57,6 +51,20 @@ ONE_COUNTRY = {"reed": "GB", "teachingvacancies": "GB", "platsbanken": "SE", "na
                "arbeitsagentur": "DE", "hzz": "HR", "netempregos": "PT",
                "nhsjobs": "GB", "apprenticeships": "GB", "francetravail": "FR",
                "karriere": "AT", "jobbird": "NL", "ejobs": "RO", "helplavoro": "IT"}
+
+
+def unread(wanted: frozenset[str] | None, env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The boards a run does not read, each with why, as Admin's sources say it (`cycle`): its key not set, or
+    nobody having picked a country it reads. A board not read kept the last thing said of it: Helplavoro and
+    HZZ showed a connection's failure days old while nobody picked Italy or Croatia (2026-12-13)."""
+    env = env if env is not None else os.environ
+    out = {source: f"its key, {name}, is not set" for source, name in KEY_GATED.items() if not env.get(name)}
+    for source, code in ONE_COUNTRY.items():
+        if not allows(code, wanted):
+            out.setdefault(source, f"nobody has picked {country_name(code)}")
+    if wanted is not None and not adzuna_countries(wanted):
+        out.setdefault("adzuna", "nobody has picked a country it serves")
+    return out
 
 # Endpoints and rate limits: genuinely platform-level, lifted from the reference's config.yaml.
 PLATFORM_DEFAULTS: dict[str, dict] = {
@@ -131,9 +139,9 @@ def build_source_configs(
     # adapter here: LinkedIn is a pass of its own. A board needing a key only with it: one that 401s every
     # cycle drowns real failures. Here as a second, hand-kept list until 2026-11-06, which only care kept
     # agreeing, and the key alone switched a board on even once that list had dropped it (Jooble, 2026-08).
-    # A board of one country's jobs only while somebody has picked that country (`ONE_COUNTRY`).
-    active = [name for name in settings.HARVEST_SOURCES
-              if name in REGISTRY and name not in keyless(env) and allows(ONE_COUNTRY.get(name), wanted)]
+    # None that `unread` names: without its key, or while nobody has picked a country it reads.
+    left = unread(wanted, env)
+    active = [name for name in settings.HARVEST_SOURCES if name in REGISTRY and name not in left]
 
     # The widest window any active user asked for.
     windows = []

@@ -336,12 +336,15 @@ def test_why_a_boards_read_stopped_is_kept_for_admin_until_it_is_read_to_its_end
     days from 2026-12-01, and nobody could say whether its key was not set or its read was failing. The
     reason is kept beside the board's mark, without what its address was asked with (Adzuna's key goes
     there), and Admin's sources carry it until the board is read to its end again. A board with no key says
-    that; a company board that reads well still has no row."""
+    that; a company board that reads well still has no row. A board not read for its country, nobody having
+    picked it, says so in place of the last thing said of it: Helplavoro and HZZ showed connections failed
+    days before (2026-12-13)."""
     from libs.db.models import SweptPlace
     from libs.ops.pipeline import sources
 
-    _active_user(ctx)
+    _active_user(ctx)  # the United Kingdom
     monkeypatch.delenv("FINDWORK_API_KEY", raising=False)
+    ctx[SweptPlace.COLLECTION].insert_one({"_id": "helplavoro", "stopped": "ConnectError: Connection reset"})
     failing = {"himalayas": True}
 
     def board(source, cfg, repo):
@@ -356,6 +359,7 @@ def test_why_a_boards_read_stopped_is_kept_for_admin_until_it_is_read_to_its_end
     first = said()
     assert first["himalayas"] == "RuntimeError: 503 for url 'https://himalayas.app/jobs/api'"
     assert first["findwork"] == "not read: its key, FINDWORK_API_KEY, is not set"
+    assert first["helplavoro"] == "not read: nobody has picked Italy"
     assert first["greenhouse"] is None
     assert ctx[SweptPlace.COLLECTION].count_documents({"_id": "greenhouse"}) == 0, "and no row made for it"
 
