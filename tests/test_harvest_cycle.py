@@ -1013,6 +1013,50 @@ def test_a_workday_jobs_text_is_asked_for_in_the_session_its_companys_list_opene
     assert ctx[CorpusJob.COLLECTION].find_one({"source": "workday"})["described_at"] is not None
 
 
+def test_a_workday_list_is_asked_for_the_countries_people_picked_and_each_job_is_in_its_own(ctx, monkeypatch):
+    """Workday names a place the run cannot read ("2 Locations", "Store 4707062 Eliot ME": two in three of the
+    dev copy's), and a job in no readable country is kept and shown to everyone: of the 22,475 jobs waiting
+    for their texts, 21,317 were Workday's, most in the United States (production, 2026-12-13). Its list is
+    asked for the countries people picked, and each job is stored in the country it was listed under (owner,
+    2026-12-13: "yes ask workday per country"). A country whose name does not read is asked too, its jobs
+    placed by what they say, so none in Europe is lost to a name."""
+    import json
+
+    import httpx
+
+    from services.harvester.sources import ats
+
+    _active_user(ctx)  # the United Kingdom
+    countries = [{"descriptor": "United Kingdom", "id": "uk", "count": 1},
+                 {"descriptor": "United States of America", "id": "us", "count": 1},
+                 {"descriptor": "Hong Kong", "id": "hk", "count": 1}]
+    facets = [{"facetParameter": "locationMainGroup",
+               "values": [{"facetParameter": "locationCountry", "values": countries}]}]
+    by_country = {"uk": ("2 Locations", "/job/Leeds/Picker_R1"),
+                  "us": ("Store 4707062 Eliot ME", "/job/Eliot/Clerk_R2"),
+                  "hk": ("Kowloon Bay", "/job/Kowloon/Analyst_R3")}
+    asked = []
+
+    def workday(request: httpx.Request) -> httpx.Response:
+        applied = json.loads(request.content)["appliedFacets"]
+        asked.append(applied)
+        ids = applied.get("locationCountry") or list(by_country)
+        postings = [{"title": path.split("/")[-1], "externalPath": path, "postedOn": "Posted Today",
+                     "locationsText": place} for each in ids for place, path in [by_country[each]]]
+        return httpx.Response(200, json={"total": len(postings), "facets": facets, "jobPostings": postings})
+
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(workday)))
+
+    run_cycle(ctx, describe=False,
+              source_configs=_sources(workday={"companies": ["acme:wd3:careers"], "use_harvested": False}))
+
+    rows = ctx[CorpusJob.COLLECTION].find({"source": "workday"})
+    assert {row["title"]: row.get("country") for row in rows} == {"Picker_R1": "GB"}
+    ids = [each for applied in asked for each in applied.get("locationCountry", [])]
+    assert "us" not in ids, "the country nobody picked is not asked for"
+    assert "hk" in ids, "a name that does not read is asked, placed by its jobs'"
+
+
 def test_links_the_last_run_stored_are_found_in_one_question_not_one_each(db):
     """**A relationship, not a stopwatch.** Most of a run's links are ones the run before stored (824 of 972
     in the log), and each was asked about on its own: 744 ms for a thousand against 12 for all of them at

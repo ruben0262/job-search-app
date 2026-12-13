@@ -4550,15 +4550,12 @@ work, or opening and closing sessions faster, would help):
       change), SmartRecruiters, Breezy, Workday, each read a page a job. Since that night every board's texts but
       Workday's are read all the time by the describer, 24 sites at once, a page at a third of its cost (CHANGELOG
       2026-12-13, night). For the owner:
-      - **Most of the waiting texts are jobs outside Europe, and they are shown to everyone.** Of 22,475 waiting,
-        21,317 are Workday's, on sites such as AdventHealth, Parsons, Northwell, CVS Health (production,
-        2026-12-13). Workday's list gives a place the run cannot read ("2 Locations", "Store 4707062 Eliot ME": two
-        in three of the dev copy's Workday jobs), and a job with no readable country is kept and shown to every
-        person (`libs.tenant.filters`, "a posting that names no readable place"). Workday's list can be asked for
-        a country at a time: its country ids are the same at every company (Airbus, Kyndryl and Sandvik), under a
-        facet named by each. Asked for the countries people picked, a run would list only their jobs, each in its
-        country, fewer pages for the walls, and none of the US jobs to read texts for. Not built: it changes which
-        jobs are stored.
+      - **Most of the waiting texts were jobs outside Europe, shown to everyone**: 21,317 of 22,475 were Workday's
+        (production, 2026-12-13), in places the run cannot read ("2 Locations"). Since 2026-12-13 late its lists
+        are asked for the countries people picked, each job in its country (owner: "yes ask workday per
+        country"; CHANGELOG). To check after the deploy: Workday's waiting count in Admin falls, and its
+        "refused us (429)" line in the log does not rise; the placing asks a board once more for each picked country that holds a
+        job named "2 Locations", 2.5 times a whole read's asks on the dev copy's mostly European boards.
       - **lxml for the pages without JSON-LD** (a package for the harvester's image, the owner's call): those are
         still made into a tree by Python's own parser, most of what a page costs now.
       - **The describer's core**: 24 readers filled 0.91 of one on the laptop, beside LinkedIn's round. If its

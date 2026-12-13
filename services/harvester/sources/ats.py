@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from functools import partial
 from time import monotonic
 from typing import Any, Callable
 
@@ -22,6 +23,7 @@ import httpx
 
 from libs.corpus.filters import epoch_to_iso, is_within_hours
 from libs.corpus.ats import AtsRepository
+from libs.corpus.geo import posting_country, read_country
 from libs.corpus.postings import strip_html
 from libs.corpus.site_limits import (
     ATS_AT_ONCE,
@@ -425,48 +427,120 @@ def _wd_date(posted_on: str | None) -> str | None:
     return (datetime.now(timezone.utc).date() - timedelta(days=days)).isoformat()
 
 
-def fetch_workday(token: str, etag: str | None = None,
-                  within: float | None = None) -> tuple[list[JobLink] | None, str | None]:
-    """token = 'tenant:wdN:site' (all three live in every myworkdayjobs.com job URL). Its list is newest first,
-    20 a page, by the day each went up, and is read to the first page reaching past the window: five pages a
-    board were a run's most until 2026-12-01, when Circle K listed 630 jobs in four days and Hitachi 212, and a
-    run read 100 of each. A page the same as the one before ends it, as the end."""
+def fetch_workday(token: str, etag: str | None = None, within: float | None = None,
+                  countries: frozenset[str] | None = None) -> tuple[list[JobLink] | None, str | None]:
+    """token = 'tenant:wdN:site' (all three live in every myworkdayjobs.com job URL). Its list is newest first
+    as near as Workday keeps it, 20 a page, by the day each went up, and is read to the first page reaching
+    past the window: five pages a board were a run's most until 2026-12-01, when Circle K listed 630 jobs in
+    four days and Hitachi 212, and a run read 100 of each. A page the same as the one before ends it.
+
+    Asked for `countries`, the ones people picked, in one list (`_wd_asks`): its own place is "2 Locations" or
+    "Store 4707062 Eliot ME" as often as not, and a job in no readable country was kept and shown to everyone;
+    21,317 of the 22,475 jobs waiting for their texts were Workday's, most in the United States (production,
+    2026-12-13). A job whose place names no country is put in the first of them, most jobs first, whose own
+    list holds it. 17 boards (2026-12-13): read whole, 39 asks and 425 jobs kept, 306 in no country; by
+    country, 96 asks and 173 kept, 4 in no country. A board listing none of them, or with nothing new on its
+    first page, is asked nothing more; one with no countries to ask by is read whole."""
     try:
         tenant, wd, site = token.split(":", 2)
     except ValueError:
         return GONE, None    # malformed harvested token -> dead
     api = f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs"
     base = f"https://{tenant}.{wd}.myworkdayjobs.com/{site}"
+    first = _wd_page(api, {}, 0)
+    if first is None:
+        return GONE, None
+    asks = _wd_asks(first.get("facets"), countries)
+    placed: dict[str, tuple[str, str]] = {}
+    if asks is None:
+        listed = list(_wd_listed(api, {}, within, first=first))
+    elif not (ids := [each for each, _, _ in asks[1]] + asks[2]) or not any(
+            _in_window(_wd_date(j.get("postedOn")), within) for j in first.get("jobPostings") or []):
+        listed = []    # none of them listed (an empty filter is none: the whole list), or nothing new
+    else:
+        key, picked, unread = asks
+        listed = list(_wd_listed(api, {key: ids}, within))
+        unsaid = {j.get("externalPath") for j, _ in listed if posting_country(j.get("locationsText")) is None}
+        for each, code, name in picked:
+            if not unsaid:
+                break
+            found = unsaid if len(picked) + len(unread) == 1 else unsaid & {
+                j.get("externalPath") for j, _ in _wd_listed(api, {key: [each]}, within)}
+            placed |= dict.fromkeys(found, (code, name))
+            unsaid -= found
     out: list[JobLink] = []
+    for j, date in listed:
+        path = (j.get("externalPath") or "").strip()
+        title = (j.get("title") or "").strip()
+        place = (j.get("locationsText") or "").strip()
+        if not path or not title:
+            continue
+        code, name = placed.get(path, (None, None))
+        if code:
+            place = f"{place}, {name}" if place else name
+        out.append(JobLink(url=base + path, title=title, company=tenant.replace("-", " ").title(),
+                           location=place, within=code, source="workday", date_posted=date, snippet=title))
+    return out, None
+
+
+def _wd_page(api: str, applied: dict, page: int) -> dict | None:
+    """One page of a Workday list, or `None` for a board that is not there: 401 or 403, the tenant gates the
+    API; 404 or 422, no such tenant or site. Only its first, unfiltered page says so."""
+    r = _http().post(api, json={"appliedFacets": applied, "limit": 20, "offset": page * 20, "searchText": ""})
+    if r.status_code in (401, 403, 404, 422) and not applied and not page:
+        return None
+    if r.status_code != 200:
+        raise RuntimeError(f"HTTP {r.status_code}")
+    return r.json()
+
+
+def _wd_listed(api: str, applied: dict, within: float | None,
+               first: dict | None = None) -> Iterator[tuple[dict, str | None]]:
+    """Each posting of a Workday list in the window, with its day, `first` its first page where it was asked."""
     previous: list | None = None
     for page in itertools.count():
-        r = _http().post(api, json={"appliedFacets": {}, "limit": 20,
-                                    "offset": page * 20, "searchText": ""})
-        # 401/403 = tenant gates the API; 404/422 = tenant or site segment doesn't exist.
-        if r.status_code in (401, 403, 404, 422):
-            return GONE, None
-        if r.status_code != 200:
-            raise RuntimeError(f"HTTP {r.status_code}")
-        postings = r.json().get("jobPostings") or []
+        postings = ((first if first is not None and not page else _wd_page(api, applied, page)) or {}).get(
+            "jobPostings") or []
         if postings == previous:
-            break
+            return
         previous, stale = postings, False
         for j in postings:
-            path = (j.get("externalPath") or "").strip()
-            title = (j.get("title") or "").strip()
-            if not path or not title:
-                continue
             date = _wd_date(j.get("postedOn"))
-            if not _in_window(date, within):
+            if _in_window(date, within):
+                yield j, date
+            else:
                 stale = True
-                continue
-            out.append(JobLink(url=base + path, title=title,
-                               company=tenant.replace("-", " ").title(),
-                               location=(j.get("locationsText") or "").strip(), source="workday",
-                               date_posted=date, snippet=title))
         if stale or len(postings) < 20:
-            break
-    return out, None
+            return
+
+
+def _wd_asks(facets: list | None, countries: frozenset[str] | None
+             ) -> tuple[str, list[tuple[str, str, str]], list[str]] | None:
+    """What a Workday list is asked by for `countries`: its facet's name; the id, code and name of each of
+    them it lists jobs in, most jobs first; and the ids of the countries whose names do not read ("Hong Kong",
+    one written in French), asked too so no job is lost to a name. `None`, read it whole: no countries to ask
+    by, or no facet of countries. Its ids are the same at every company (Airbus, Kyndryl, Sandvik), under a
+    name of its own ("locationCountry", "Country"), sometimes inside another (2026-12-13)."""
+    if countries is None:
+        return None
+    facet = next((each for each in _wd_facets(facets)
+                  if "country" in str(each.get("facetParameter")).lower()), None)
+    if facet is None:
+        return None
+    values = sorted(facet["values"], key=lambda value: -int(value.get("count") or 0))
+    read = [(value.get("id"), read_country(value.get("descriptor")), value.get("descriptor")) for value in values]
+    return (facet["facetParameter"], [each for each in read if each[1] in countries],
+            [each for each, code, _ in read if code is None])
+
+
+def _wd_facets(facets: list | None) -> Iterator[dict]:
+    """A Workday list's facets that name values to ask by, those inside another (`locationMainGroup`) too."""
+    for each in facets or []:
+        values = each.get("values") or []
+        if values and "values" in values[0]:
+            yield from _wd_facets(values)
+        elif values:
+            yield each
 
 
 def fetch_personio(token: str, etag: str | None = None,
@@ -627,7 +701,8 @@ def gather_breezy(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[
 
 
 def gather_workday(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
-    return gather_ats(cfg, logger, repo=repo, ats="workday", fetch_company=fetch_workday)
+    return gather_ats(cfg, logger, repo=repo, ats="workday",
+                      fetch_company=partial(fetch_workday, countries=cfg.get("countries")))
 
 
 def gather_personio(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:

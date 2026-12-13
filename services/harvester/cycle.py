@@ -266,6 +266,7 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
         # A board's own validators for the files it reads, the company boards' store by its name: Czechia's
         # day files, Croatia's county feeds, each asked with the ETag of the copy last read.
         cfg = {**source_configs[source.key], "until": until, "stored": corpus.stored_urls,
+               "countries": wanted,
                "validators": (partial(ats.etags, source.key), partial(ats.record_polls, source.key))}
         marked = source.key not in ATS_SOURCES
         if marked:

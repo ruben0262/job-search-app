@@ -2472,6 +2472,25 @@ def test_workday_is_read_as_far_back_as_its_window_says_not_four_days_of_its_own
     assert three_days == []
 
 
+@pytest.mark.parametrize("posted, country", [("Posted 30+ Days Ago", "Sweden"),
+                                             ("Posted Today", "United States of America")])
+def test_a_workday_board_with_nothing_new_in_the_picked_countries_is_asked_once(monkeypatch, posted, country):
+    """Asked for the countries people picked, a board is asked once more for them and once for each job to
+    place (2026-12-13). One whose newest jobs are older than the window, or that lists none of them, has
+    nothing to ask them for: asked by none, Workday's list is all of its jobs."""
+    from services.harvester.sources import ats
+
+    asked = []
+    page = {"facets": [{"facetParameter": "Country", "values": [{"descriptor": country, "id": "c"}]}],
+            "jobPostings": [{"externalPath": "/job/1", "title": "Welder", "postedOn": posted,
+                             "locationsText": "2 Locations"}]}
+    monkeypatch.setattr(ats, "_http", lambda: httpx.Client(transport=httpx.MockTransport(
+        lambda request: asked.append(request) or httpx.Response(200, json=page))))
+
+    assert ats.fetch_workday("tenant:wd3:site", within=72, countries=frozenset({"SE"}))[0] == []
+    assert len(asked) == 1
+
+
 @needs_db
 def test_a_run_asks_the_longest_unasked_boards_first_and_the_next_begins_where_it_stopped(db, monkeypatch):
     """With every board a crawl lists (14,294) a run cannot ask them all: Workable alone is 3,664 boards at

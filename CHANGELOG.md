@@ -14,6 +14,38 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, late — Workday's lists asked for the countries people picked
+
+The owner (2026-12-13): "yes ask workday per country". Of the 22,475 jobs waiting for their texts, 21,317 were
+Workday's, on sites such as AdventHealth, Parsons, Northwell and CVS Health (production, 2026-12-13). Workday's list
+names a place the run cannot read as often as not ("2 Locations", "Store 4707062 Eliot ME": 1,304 of the dev copy's
+2,013 Workday jobs), and a job in no readable country is kept and shown to every person (`libs.tenant.filters`).
+
+- **A board is asked for the countries people picked** (`fetch_workday`, `_wd_asks`). Its first page, asked whole,
+  says whether the board is there and which countries it lists, by ids that are the same at every company under a
+  facet each names its own way ("locationCountry", "Country"). Then one list of the picked countries it lists, and
+  of every country whose name does not read ("Hong Kong", one written in French), so no job is lost to a name. A
+  job whose place names no country is put in the first picked country, most jobs first, whose own list holds it.
+  A board listing none of them, or with nothing new on its first page, is asked nothing more: asked by no country,
+  Workday's list is all of its jobs. One with no country facet is read whole, as before. The coverage check asks
+  the same way.
+- **Measured** on the dev copy's 17 Workday boards that answered (4 refused the laptop, 429), Europe's countries
+  picked, production's 72-hour window: read whole, 39 asks, 425 jobs kept, 306 of them in no country (Circle K 271
+  kept, 265 in no country); by country, 96 asks, 173 kept, 4 in no country (TSYS's board has no country facet).
+  The placing is the cost, a country at a time where a board's unplaced jobs are in its smaller countries: P&G 1
+  ask to 19, Airbus 5 to 15, Miele 1 to 12, Coromant 1 to 11; Circle K 15 to 11. These boards are mostly
+  European; a US board whose list names no picked country is one ask, where a whole read paged through it.
+- **Found on the way: Workday's list is not strictly newest first.** Blue Origin's 15 Kraków jobs posted two days
+  ago were on neither of its first two pages, which reach 4 to 9 days back, so a whole read stopped before them;
+  asked for Poland they are its first page. By country kept 15 of its jobs, whole 2.
+- **A job in two picked countries is stored in one**, the one listing more jobs: one country a job, as every
+  other source gives it. Before, with no readable country, it was shown to everyone.
+
+Tests: a UK person's board lists the United Kingdom, the United States and Hong Kong; the United States is not
+asked, Hong Kong is, and the job named "2 Locations" is stored in the United Kingdom (fails on da87e48: stored in no
+country, the US job too). A board with nothing new, or listing none of the picked countries, is asked once (fails
+without either rule).
+
 ## 2026-12-13, night — Board texts read all the time, 24 sites at once, at a third of the cost a page
 
 The owner (2026-12-13): "i don't think texts should start when the boards half of the run is over, we should start
