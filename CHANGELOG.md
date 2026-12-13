@@ -14,6 +14,30 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, with the new boards — Every family's workers fit the turns
+
+The first runs with the crawl's boards (the owner's log, 13:24 and 13:39):
+
+- **Greenhouse recovered**: 1,309 new jobs in a run where the one before found 45; the next run 99 boards refused at
+  first, every one answering when asked again, none refused twice. Recruitee's 9 refused answered the same way.
+- **The new boards give jobs**: SmartRecruiters 735 in a run, Workable 444, Teamtailor 361; Workday lists 42,016 to
+  48,267 a run from 2,096 to 2,335 boards.
+- **Four families stopped together at the end of their share** (13:39:32): Workable read 343 of its 3,732 boards,
+  Personio 279 of 2,435, Recruitee 226 of 1,270, Ashby 1,016 of 2,018. The rest are the next run's first, so nothing
+  is lost, but a Workable board was read once in about eleven runs.
+- **Why so few: a board waited for a turn.** Workable's answer takes 0.17 s (median of ten boards, from the laptop),
+  Personio's 0.41 s, Recruitee's 0.25 s; on the server each of their two workers read a board every 1.9, 2.4 and
+  2.9 s. Every family is read at once and a board only in a turn, of which there are as many as the client has
+  connections (`ATS_AT_ONCE`, 120), and the families' workers came to 192: six at thirty, Ashby six, three at two.
+  A worker of a family held to two queued behind 72 others and Workday's boards of many pages.
+- **Now a family with no number of its own reads 18 at once** (`ATS_FAMILY_AT_ONCE`, from 30), so every family's
+  workers together are the 120 turns and none waits for one; the families held low for their refusals keep theirs.
+  Each site is asked by fewer at once than before, never more. Whether the waits were the turns or the harvester's
+  own time shows in the next runs' `polled` lines against the numbers above (ROADMAP 71).
+
+Test (fails on `fcce1a2`, where the families' workers come to 192): every family's workers, as a run's settings give
+them, are no more than the turns, and Workable, Personio and Recruitee keep two.
+
 ## 2026-12-13, after the deploy — A refused board asked once more after the rest; the crawl seed stored
 
 The owner, after deploying the entry below and running the crawl seed:

@@ -287,6 +287,21 @@ def test_workable_is_asked_two_boards_at_a_time():
     assert most == 2
 
 
+
+def test_every_company_board_familys_workers_together_are_no_more_than_the_turns():
+    """**A relationship.** The families are read at once and a board is read only in a turn (`ATS_AT_ONCE`).
+    Thirty workers each, 192 wanted 120 turns, and a board of a family held to two waited behind the rest: on
+    the server Workable took 1.9 s a board where its answer takes 0.17 s, and read 343 of its 3,732 boards in
+    the run's share, Personio 279 of 2,435, Recruitee 226 of 1,270 (2026-12-13)."""
+    from services.harvester.source_config import ATS_SOURCES, build_source_configs
+    from services.harvester.sources.ats import ATS_AT_ONCE, ATS_FAMILY_AT_ONCE
+
+    configs = build_source_configs({uuid.uuid4(): {"sections": [{"keywords": ["engineer"]}]}}, env={})
+    workers = {family: int(configs[family].get("concurrency", ATS_FAMILY_AT_ONCE)) for family in ATS_SOURCES}
+
+    assert sum(workers.values()) <= ATS_AT_ONCE, workers
+    assert workers["workable"] == workers["personio"] == workers["recruitee"] == 2, "low for their refusals"
+
 def test_just_join_it_is_read_page_by_page_back_to_the_last_full_read(monkeypatch):
     """Its old API answers 503 to everything since 2026-11-01; the site's own one lists newest first,
     a page at a time, read to the first page with nothing since the last full read. A page that fails ends the

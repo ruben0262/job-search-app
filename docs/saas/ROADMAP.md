@@ -4535,6 +4535,13 @@ work, or opening and closing sessions faster, would help):
       2026-12-13: Greenhouse 857 to 1,147 of 2,227 boards a run, Recruitee 159 to 174 of 786). A refused board is
       now the first the next run asks (CHANGELOG); after the deploy, `grep -h "refused us" logs/harvester.log |
       tail -8` says how many a run, and whether fewer boards at once is worth measuring.
+    - **How many boards a run reaches** (2026-12-13, with the crawl's 12,503): Workable 343 of 3,732 a run, Personio
+      279 of 2,435, Recruitee 226 of 1,270, Ashby 1,016 of 2,018, each stopped by the boards' share of the run (half
+      of its 11 minutes, `BOARDS_SHARE_OF_RUN`). Every family now fits the turns (CHANGELOG); `grep -hE "polled
+      [0-9]+ companies" logs/harvester.log | tail -12` after the deploy says whether those rose. If they did not,
+      the time is the harvester's own, and the share is what is left to give: the other half reads the jobs' texts,
+      so that is the owner's call. Workday lists 42,000 to 48,000 jobs a run, read whole each time (it has no tag);
+      how many are new, and the texts that waits on, is `harvest: by source` and Admin's text-read backlog.
     - **Recruitee's job lists need a token from 2027-02-10** (docs.recruitee.com, authentication): each company
       makes its own (`X-Careers-Sites-Token`), and a list asked without one answers 401. Its 786 boards stop then
       unless Recruitee gives a reader like this one a way in: worth asking Recruitee before February.

@@ -25,6 +25,7 @@ from libs.corpus.ats import AtsRepository
 from libs.corpus.postings import strip_html
 from libs.corpus.site_limits import (
     ATS_AT_ONCE,
+    ATS_FAMILY_AT_ONCE,
     ATS_LARGEST_ANSWER,
     ATS_TIMEOUT,
     LEVER_TIMEOUT,
@@ -131,7 +132,7 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
 
     tally, seen = _Tally(), set()
     # Per-ATS worker cap: some boards (Recruitee) answer 429 to a burst, so `concurrency` goes lower.
-    workers = int(cfg.get("concurrency", 30))
+    workers = int(cfg.get("concurrency", ATS_FAMILY_AT_ONCE))
     with ThreadPoolExecutor(max_workers=max(1, min(len(companies), workers))) as pool:
         # A board that did not answer is asked once more, after the rest: of one run's, nearly all were the
         # resolver giving up on a burst of new addresses, and answered a moment later (2026-11-23).

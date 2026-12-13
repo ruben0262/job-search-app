@@ -29,6 +29,11 @@ LEVER_TIMEOUT = 60
 # names asked of a public resolver (`deploy/compose.yml`): 10,730 boards, two runs, 9,099 reached against
 # 6,034 at 60 on the LAN's resolver, at 0.28 GB against 0.26 (2026-11-24). A slow resolver fails at 60.
 ATS_AT_ONCE = 120
+# Each family's workers where it sets no fewer of its own (`source_config.PLATFORM_DEFAULTS`): so many
+# that every family's together are no more than the turns. Thirty each, 192 workers wanted 120 turns, and a
+# family held to two waited behind the rest: Workable took 1.9 s a board on the server against the 0.17 s
+# its answer takes, and read 343 of its 3,732 boards in the run's share (2026-12-13).
+ATS_FAMILY_AT_ONCE = 18
 # Companies looked for at once, each trying its ATS in turn: at most this many requests at a time, and on one
 # ATS. Measured 2026-11-06: eight at once, 4 of 1,820 requests failed to connect; seven ATS sixteen at once
 # each, 88 of 280 did, and the look-ups took 101 s of a 60 s budget.
