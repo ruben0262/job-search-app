@@ -439,6 +439,85 @@ def test_pages_are_fetched_several_at_a_time_and_every_one_is_stored(repo):
     assert all("A real description." in _text(session, i) for i in ids)
 
 
+def test_the_describer_reads_several_sites_texts_at_once_and_one_page_of_a_site_at_a_time(repo, monkeypatch):
+    """The run read every board's texts one page after another, after its boards' half (2026-12-13). The
+    describer reads several sites at once; one site still one page at a time, so no site is asked for more at
+    once than it was."""
+    import threading
+
+    from services.harvester import describer
+
+    corpus, session = repo
+    sites = ("acme.example", "bolt.example", "cobalt.example")
+    for site in sites:
+        for n in range(2):
+            corpus.add(url=f"https://{site}/jobs/{n}", source="greenhouse", title="Engineer", company=site)
+    # Answers only once a page of every site is being read together: one page at a time never gets past it.
+    together, lock, reading, most = threading.Barrier(len(sites), timeout=10), threading.Lock(), {}, [0]
+
+    class Pages(FakeClient):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_failure):
+            return False
+
+        def get(self, url, **kwargs):
+            site = url.split("/")[2]
+            with lock:
+                first, reading[site] = site not in reading, reading.get(site, 0) + 1
+                most[0] = max(most[0], reading[site])
+            if first:
+                together.wait()
+            try:
+                return super().get(url, **kwargs)
+            finally:
+                with lock:
+                    reading[site] -= 1
+
+    monkeypatch.setattr(describer, "make_shared_client", lambda **_session: Pages())
+
+    assert describer.read_boards(session, set()).described == 6
+    assert most[0] == 1, "two pages of one site at once"
+
+
+def test_a_site_that_refused_is_left_alone_by_the_describer_until_the_next_tick(repo, monkeypatch):
+    """The describer reads the boards' texts round after round, where the run read them once a run. A site
+    that refused us is asked again after a tick, as it was once a run: asked each round, the wall would be
+    kept up (2026-12-07). Asked again it is, or it would never be read."""
+    import time
+
+    from libs.settings import PLATFORM_TICK_MIN
+    from services.harvester import describer
+
+    corpus, session = repo
+    for n in range(3):
+        corpus.add(url=f"https://walled.example/jobs/{n}", source="greenhouse", title="Picker",
+                   company="Walled")
+
+    class Walled(FakeClient):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_failure):
+            return False
+
+        def get(self, url, **kwargs):
+            self.requested.append(url)
+            return FakeResponse("", 429)
+
+    within_a_tick = Walled()
+    monkeypatch.setattr(describer, "make_shared_client", lambda **_session: within_a_tick)
+    describer.run(session, rounds=3, boards=True, sleep=lambda _seconds: None)
+    assert len(within_a_tick.requested) == 1, "asked once, refused, left for the tick"
+
+    a_tick_each = Walled()
+    monkeypatch.setattr(describer, "make_shared_client", lambda **_session: a_tick_each)
+    monkeypatch.setattr(describer, "monotonic", lambda: time.monotonic() + PLATFORM_TICK_MIN * 60)
+    describer.run(session, rounds=3, boards=True, sleep=lambda _seconds: None)
+    assert len(a_tick_each.requested) == 3, "asked again each tick"
+
+
 def test_a_description_is_kept_whole_up_to_the_ceiling(repo):
     """4,000 characters cut a third of postings mid-sentence; the ceiling is where it is stored."""
     from libs.corpus.repository import MAX_DESCRIPTION

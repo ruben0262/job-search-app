@@ -1832,6 +1832,18 @@ def test_a_profession_ad_is_one_ad_whatever_its_address_says_before_its_number()
     assert canonical_url("https://www.profession.hu/allas/welder-3060327") != one.pop()
 
 
+def test_a_pages_json_ld_is_read_with_its_type_written_as_a_character_reference():
+    """Three of 411 job pages write the type's "+" as `&#x2B;` (2026-12-13). Read from a tree of the page, the
+    reference was the character; the JSON-LD is found by its pattern now, which must read it too."""
+    from libs.corpus.postings import jsonld_description
+
+    page = ('<html><body><script id="js-job-posting" type="application/ld&#x2B;json">'
+            '{"@type": "JobPosting", "description": "' + "Drive the van and keep its log. " * 5 + '"}'
+            "</script></body></html>")
+
+    assert jsonld_description(page).startswith("Drive the van and keep its log.")
+
+
 def test_a_page_with_its_jobposting_in_a_graph_is_read():
     """Profession.hu's pages hold their JobPosting inside a `@graph`: none of their texts was read from it."""
     from libs.corpus.postings import jsonld_description, jsonld_posting

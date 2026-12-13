@@ -49,10 +49,12 @@ class DescribeReport:
 
 
 def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None = None,
+                     in_session: bool | None = None,
                      limit: int | None = SHARED_LIMIT,
                      budget_seconds: float | None = None,
                      windows: PlatformWindows | None = None,
-                     workers: int = 1, quiet: bool = False) -> DescribeReport:
+                     workers: int = 1, quiet: bool = False,
+                     refusing: set[str] | None = None) -> DescribeReport:
     """Fetch and store descriptions for corpus rows that are still thin, `workers` pages at a time, one page
     of a site at a time and the sites taking turns. LinkedIn's come from the proxy's addresses, one each.
 
@@ -63,16 +65,10 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
     Pages are fetched in parallel and written one at a time, here: the fetch is the slow part (a
     second or more each through the site proxy, measured 2026-11-02), and the writes stay in order.
     `quiet` leaves the summary to the caller, which runs this every half minute (`describer`); what went
-    wrong is said all the same.
+    wrong is said all the same. `refusing` is the sites that refused us, which this adds to: a caller that
+    passes the same set again leaves their jobs alone, asked again only once it empties the set.
     """
     report = DescribeReport()
-    jobs = _sites_in_turn(corpus.awaiting_description(limit=limit or 0, linkedin=linkedin, windows=windows))
-    deadline = None if budget_seconds is None else monotonic() + budget_seconds
-    refused = threading.Event()
-    # As many pages in a row as there are readers, each refused on every try and every address: LinkedIn
-    # is out of allowance for now, and asking on would spend what the next pass needs (measured
-    # 2026-11-02: past it, 880 of 991 tries were refused; 25 minutes later, 10 of 12 were read).
-    busy, lock, in_a_row = threading.Event(), threading.Lock(), [0]
     # A site that refused a page refuses the next, behind its one wall: its other jobs wait for the next
     # pass, not each asked and refused in turn, which kept the wall up (2026-12-07: every waiting Workday job
     # asked every run, each refused in 0.1 s; 325 of 709 in two days read more than an hour late). One a day
@@ -80,7 +76,16 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
     # answers, never its family: every Workday company has a site and a wall of its own, and taken as one
     # board the first to refuse ended the pass for every other, the ones answering among them (server_db,
     # 2026-12-09: 44 of the 692 found in a day read and 458 given up, where 371 of 390 were read before).
-    refusing: set[str] = set()
+    refusing = set() if refusing is None else refusing
+    jobs = _sites_in_turn([job for job in corpus.awaiting_description(
+        limit=limit or 0, linkedin=linkedin, in_session=in_session, windows=windows)
+        if site(job) not in refusing])
+    deadline = None if budget_seconds is None else monotonic() + budget_seconds
+    refused = threading.Event()
+    # As many pages in a row as there are readers, each refused on every try and every address: LinkedIn
+    # is out of allowance for now, and asking on would spend what the next pass needs (measured
+    # 2026-11-02: past it, 880 of 991 tries were refused; 25 minutes later, 10 of 12 were read).
+    busy, lock, in_a_row = threading.Event(), threading.Lock(), [0]
     # A site's one reader: several sites are read at once, never one site by several.
     turns: dict[str, threading.Lock] = {}
 

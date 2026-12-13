@@ -137,7 +137,8 @@ def run_cycle(
                     wanted=kept_countries(union_locations(configs), everywhere=read_everywhere(db)),
                     until=started + HARVEST_CYCLE_BUDGET_SECONDS * BOARDS_SHARE_OF_RUN)
 
-        # 5b. Fetch the postings' own text for rows that arrived with a thin snippet, and can still be shown.
+        # 5b. Workday's jobs' texts, which it answers only in the session its lists opened: every other
+        # board's are read all the time by the describer (`IN_ITS_LISTS_SESSION`).
         if describe:
             with timed("describe", report.timings), make_shared_client(cookies=session()) as client:
                 # In the session the company boards' lists were read in (`ats.session`): with a client of
@@ -146,8 +147,8 @@ def run_cycle(
                 # of its own: two hundred pages at their 25 s each is 83 minutes, past the 14 the run is
                 # killed at, with every stage after this one never run (2026-11-20).
                 described = describe_pending(
-                    corpus, client, linkedin=False, limit=describe_limit, windows=platform_windows(db),
-                    workers=TEXT_SITES_AT_ONCE,
+                    corpus, client, linkedin=False, in_session=True, limit=describe_limit,
+                    windows=platform_windows(db), workers=TEXT_SITES_AT_ONCE,
                     budget_seconds=max(0.0, started + HARVEST_CYCLE_BUDGET_SECONDS - monotonic()))
             report.described = described.described
             report.describe_outcomes = described.outcomes

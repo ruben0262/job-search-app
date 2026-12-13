@@ -14,6 +14,40 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, night — Board texts read all the time, 24 sites at once, at a third of the cost a page
+
+The owner (2026-12-13): "i don't think texts should start when the boards half of the run is over, we should start
+it as soon as possible, without limits. also not too sure if we can bump the number 8 up to get as many as possible
+working side by side".
+
+**Where texts wait** (production, read-only, 24 hours to 2026-12-13 evening): 22,475 jobs wait outside LinkedIn, on
+1,084 sites; Workday 21,317 of them (2,467 of the 23,785 it found had their texts), SmartRecruiters 866, Greenhouse
+215. Half of Workday's jobs had their text 35 minutes after they were found (one in ten 110), Greenhouse's 25 (54),
+SmartRecruiters' 6 (56); LinkedIn's, read all the time by the describer, 1 (3).
+
+- **Every board's texts but Workday's are read by the describer, all the time** (`describer.read_boards`, a loop
+  beside LinkedIn's), from the moment a run stores a job, not after the run's boards' half. Workday's stay with the
+  run, after its lists: Workday answers a job's details only in the session its list opened
+  (`IN_ITS_LISTS_SESSION`), and only the run opens it. A site that refuses is left alone until the next tick, as it
+  was until the next run; asked again then.
+- **A page costs a third of what it did.** Reading a job's text took 60 ms of processor a page, 36 of them making
+  the whole page into a tree, twice, to find its JSON-LD. It is found by its pattern now (`_JSONLD`): 1.7 ms against
+  65.1 for the JSON-LD readers, the same result on all 411 pages saved from company sites and the dev copy's
+  queue, three of them writing the type's "+" as `&#x2B;`. A page without JSON-LD is still made into a tree once for its text.
+- **24 sites at once** (`TEXT_SITES_AT_ONCE`, was 8). Python reads on one core however many threads, so readers past
+  a full core add memory and no pages. Measured over 2,192 jobs on 238 company sites, nothing written, each count in
+  a fresh process: 16 read 1,772 pages a minute (375 MB), 24 read 2,492 (503 MB, 0.91 of a core), 32 read 2,338.
+  Before the pattern, 16 already filled the core at 1,155 a minute and 64 read 1,255. Keeping 500 idle
+  connections instead of 20 read no more (1,564 against 1,561) and cost CPU and memory: not done. Storing a text
+  takes 24 ms, a fifth of the loop's time at these speeds.
+- **Deploy** (`deploy/compose.yml`): the describer's memory 512 MB to 1 GB, and Reed's and NAV's keys in its
+  environment, which their texts' APIs need. Its one core is left as it was: the boards' readers fill most of it.
+
+Tests: the describer reads three sites' pages together and never two of one site at once; the run reads Workday's
+texts and the describer every other board's, LinkedIn's in neither; a refused site is asked once in three rounds, and
+again each tick. Each fails on 30ae44b. A JSON-LD type written `ld&#x2B;json` is read (it guards the pattern, whose
+first version missed those three pages; the tree read it).
+
 ## 2026-12-13, evening — The run reads eight sites' texts at once
 
 The owner (2026-12-13): "I think the text reading is also keeping things up, we should ideally come up with a new or

@@ -76,9 +76,10 @@ services:
     mem_limit: 1g
     cpus: 2
 
-  # LinkedIn's job texts, read all the time (`services/harvester/describer.py`), in the harvester's image:
-  # the 15-minute harvest lists the jobs, this reads each one's text from then on, through the same proxy.
-  # A loop that waits on the network: a page at once per proxy address, one core is plenty.
+  # Job texts, read all the time (`services/harvester/describer.py`), in the harvester's image: the 15-minute
+  # harvest lists the jobs, this reads each one's text from then on. LinkedIn's through the same proxy, a page
+  # at once per proxy address; every board's but Workday's straight to the site, 24 sites at once
+  # (`TEXT_SITES_AT_ONCE`), which fill one core and peaked at 503 MB measured on the laptop (2026-12-13).
   describer:
     build:
       context: ..
@@ -92,11 +93,14 @@ services:
       MONGODB_URI: ${MONGODB_URI:?set it in certificates/server.env — see deploy/server.env.example}
       MONGODB_DB: ${MONGODB_DB:-mahoraga}
       HARVEST_PROXY: ${HARVEST_PROXY:-}
+      # Reed's and NAV's jobs' texts come from their APIs, with these (`services.harvester.fetch._board_keys`).
+      REED_API_KEY: ${REED_API_KEY:-}
+      NAV_API_TOKEN: ${NAV_API_TOKEN:-}
       LOG_DIR: /var/log/jobsearch
     volumes:
       - ../logs:/var/log/jobsearch
     dns: *web_names
-    mem_limit: 512m
+    mem_limit: 1g
     cpus: 1
 
   # The company boards the ATS sources poll: each company in deploy/scripts/ats_companies.txt looked for

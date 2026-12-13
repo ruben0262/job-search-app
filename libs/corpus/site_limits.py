@@ -47,9 +47,11 @@ ATS_LARGEST_ANSWER = 32_000_000
 # guide").
 TEAMTAILOR_PAGE, TEAMTAILOR_PAGES = 100, 5
 
-# The sites whose job pages the run reads at once for their texts, one page of each at a time
-# (`describe.describe_pending`). One at a time read a few hundred a run, after the boards' share of it.
-TEXT_SITES_AT_ONCE = 8
+# The sites whose job pages are read at once for their texts, one page of each at a time
+# (`describe.describe_pending`). Measured over 2,192 jobs on 238 company sites, each reader count in a fresh
+# process (2026-12-13): 16 read 1,772 pages a minute at 375 MB; 24 read 2,492 at 503 MB and 0.91 of a core; 32
+# read 2,338. Past 24 one core is full, and Python reads on one core however many threads there are.
+TEXT_SITES_AT_ONCE = 24
 
 # ── LinkedIn ─────────────────────────────────────────────────────────
 

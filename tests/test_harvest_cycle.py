@@ -898,11 +898,16 @@ def test_with_no_site_proxy_every_board_but_linkedin_is_harvested(ctx, monkeypat
 def test_the_text_pass_reads_no_page_once_the_runs_time_is_spent(db, monkeypatch):
     """The boards' texts were read one page after another with no bound of their own: two hundred at their
     25 s each is 83 minutes, and the run is killed at 14, with every stage after this one never reached. A
-    job not read in what is left of the run waits for the next one."""
+    job not read in what is left of the run waits for the next one. Workday's, the run's since 2026-12-13."""
+    import json
+
     from libs.corpus.repository import CorpusRepository
     from tests.test_describe import FakeClient
 
     class Pages(FakeClient):
+        def __init__(self):
+            super().__init__(json.dumps({"jobPostingInfo": {"jobDescription": "<p>Pick and pack.</p>" * 20}}))
+
         def __enter__(self):
             return self
 
@@ -910,8 +915,9 @@ def test_the_text_pass_reads_no_page_once_the_runs_time_is_spent(db, monkeypatch
             return False
 
     def thin_job() -> int:
-        return CorpusRepository(db).add(url=f"https://boards.greenhouse.io/acme/jobs/{uuid.uuid4().hex}",
-                                        source="greenhouse", title="Engineer", company="Acme")
+        return CorpusRepository(db).add(
+            url=f"https://acme.wd3.myworkdayjobs.com/careers/job/Oslo/Picker_R{uuid.uuid4().hex}",
+            source="workday", title="Picker", company="Acme")
 
     def run(pages: Pages):
         monkeypatch.setattr(cycle, "make_shared_client", lambda **_session: pages)
@@ -933,22 +939,24 @@ def test_the_text_pass_reads_no_page_once_the_runs_time_is_spent(db, monkeypatch
     assert too_late.requested == []
 
 
-def test_the_run_reads_several_sites_texts_at_once_and_one_page_of_a_site_at_a_time(db, monkeypatch):
-    """The run read every board's texts one page after another, in what the boards left of it: a few hundred a
-    run, behind the thousands its boards find (2026-12-13). Several sites are read at once now; one site still
-    one page at a time, as before, so no site is asked for more than it was."""
-    import threading
+def test_the_run_reads_workdays_texts_and_the_describer_every_other_boards(db, monkeypatch):
+    """Workday answers a job's text only in the session its list opened, which the run opens; every other
+    board's texts are read all the time by the describer, beside the run (owner, 2026-12-13: "we should
+    start it as soon as possible, without limits"). Neither reads the other's; LinkedIn's are its own."""
+    import json
 
     from libs.corpus.repository import CorpusRepository
-    from tests.test_describe import FakeClient
+    from services.harvester import describer
+    from tests.test_describe import JD, FakeClient, FakeResponse
 
-    sites = ("acme.example", "bolt.example", "cobalt.example")
-    for site in sites:
-        for n in range(2):
-            CorpusRepository(db).add(url=f"https://{site}/jobs/{n}", source="greenhouse", title="Engineer",
-                                     company=site)
-    # Answers only once a page of every site is being read together: one page at a time never gets past it.
-    together, lock, reading, most = threading.Barrier(len(sites), timeout=10), threading.Lock(), {}, [0]
+    corpus = CorpusRepository(db)
+    corpus.add(url="https://acme.wd3.myworkdayjobs.com/careers/job/Oslo/Picker_R1", source="workday",
+               title="Picker", company="Acme")
+    corpus.add(url="https://boards.greenhouse.io/bolt/jobs/1", source="greenhouse", title="Engineer",
+               company="Bolt")
+    corpus.add(url="https://www.linkedin.com/jobs/view/123456", source="linkedin", title="Engineer",
+               company="Cobalt")
+    details = json.dumps({"jobPostingInfo": {"jobDescription": "<p>Pick the orders, pack them.</p>" * 10}})
 
     class Pages(FakeClient):
         def __enter__(self):
@@ -958,22 +966,18 @@ def test_the_run_reads_several_sites_texts_at_once_and_one_page_of_a_site_at_a_t
             return False
 
         def get(self, url, **kwargs):
-            site = url.split("/")[2]
-            with lock:
-                first, reading[site] = site not in reading, reading.get(site, 0) + 1
-                most[0] = max(most[0], reading[site])
-            if first:
-                together.wait()
-            try:
-                return super().get(url, **kwargs)
-            finally:
-                with lock:
-                    reading[site] -= 1
+            self.requested.append(url)
+            return FakeResponse(details if "myworkdayjobs" in url else JD)
 
-    monkeypatch.setattr(cycle, "make_shared_client", lambda **_session: Pages())
+    run, boards = Pages(), Pages()
+    monkeypatch.setattr(cycle, "make_shared_client", lambda **_session: run)
+    monkeypatch.setattr(describer, "make_shared_client", lambda **_session: boards)
 
-    assert run_cycle(db, source_configs={}, run_source=lambda *_args: []).described == 6
-    assert most[0] == 1, "two pages of one site at once"
+    assert run_cycle(db, source_configs={}, run_source=lambda *_args: []).described == 1
+    assert describer.read_boards(db, set()).described == 1
+
+    assert [url.split("/")[2] for url in run.requested] == ["acme.wd3.myworkdayjobs.com"]
+    assert [url.split("/")[2] for url in boards.requested] == ["boards.greenhouse.io"]
 
 
 def test_a_workday_jobs_text_is_asked_for_in_the_session_its_companys_list_opened(ctx, monkeypatch):

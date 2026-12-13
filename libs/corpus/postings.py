@@ -137,16 +137,21 @@ def _layout(lines: list[str]) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(line for line in folded if line != "•")).strip()
 
 
+# A page's JSON-LD blocks, found without making the page into a tree: a script's text is read as it stands, to
+# the first `</script`, as a browser reads it. Its type's "+" written as a character reference too
+# ("ld&#x2B;json"), as some boards' pages write it.
+_JSONLD = re.compile(r"""<script\b[^>]*?\btype\s*=\s*["']?application/ld(?:\+|&#x0*2b;|&#0*43;)json"""
+                     r"""["']?[^>]*>(.*?)</script""", re.IGNORECASE | re.DOTALL)
+
+
 def _jsonld_objects(html_text: str) -> list[dict]:
     """Every schema.org JobPosting object embedded in a page, one inside a `@graph` too: Profession.hu's are,
-    and none of its pages' texts was read from it until 2026-12-01."""
-    if not BeautifulSoup:
-        return []
+    and none of its pages' texts was read from it until 2026-12-01. Found by `_JSONLD`: made into a tree
+    first, twice a page, the page was most of what reading a job's text cost, 36 of its 60 ms (2026-12-13)."""
     found = []
-    soup = BeautifulSoup(html_text, "html.parser")
-    for tag in soup.find_all("script", type="application/ld+json"):
+    for block in _JSONLD.findall(html_text or ""):
         try:
-            data = json.loads(tag.string or "")
+            data = json.loads(block)
         except Exception:
             continue
         for obj in (data if isinstance(data, list) else [data]):

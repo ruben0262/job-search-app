@@ -4547,10 +4547,22 @@ work, or opening and closing sessions faster, would help):
       with its list, and the run reads eight sites' texts at once, one page of each. Which systems send texts with
       their lists: Ashby, Lever, Recruitee, Personio, Teamtailor, Workable, and every public board that does. Not:
       Greenhouse (with `content=true` its largest boards answer 12 to 17 times as much, and whole again at every
-      change), SmartRecruiters, Breezy, Workday, each read a page a job. What is left, once production's waiting
-      jobs by site are known (a read-only count, on the owner's approval): a site with thousands waiting is read one
-      page at a time, so Greenhouse's job pages (0.66 s) could be read from its job API (0.18 s), or a few at once
-      on a site that bears it; the run's texts still wait for the boards' half of the run (`BOARDS_SHARE_OF_RUN`).
+      change), SmartRecruiters, Breezy, Workday, each read a page a job. Since that night every board's texts but
+      Workday's are read all the time by the describer, 24 sites at once, a page at a third of its cost (CHANGELOG
+      2026-12-13, night). For the owner:
+      - **Most of the waiting texts are jobs outside Europe, and they are shown to everyone.** Of 22,475 waiting,
+        21,317 are Workday's, on sites such as AdventHealth, Parsons, Northwell, CVS Health (production,
+        2026-12-13). Workday's list gives a place the run cannot read ("2 Locations", "Store 4707062 Eliot ME": two
+        in three of the dev copy's Workday jobs), and a job with no readable country is kept and shown to every
+        person (`libs.tenant.filters`, "a posting that names no readable place"). Workday's list can be asked for
+        a country at a time: its country ids are the same at every company (Airbus, Kyndryl and Sandvik), under a
+        facet named by each. Asked for the countries people picked, a run would list only their jobs, each in its
+        country, fewer pages for the walls, and none of the US jobs to read texts for. Not built: it changes which
+        jobs are stored.
+      - **lxml for the pages without JSON-LD** (a package for the harvester's image, the owner's call): those are
+        still made into a tree by Python's own parser, most of what a page costs now.
+      - **The describer's core**: 24 readers filled 0.91 of one on the laptop, beside LinkedIn's round. If its
+        line (`describer (boards)`) reads fewer than ~2,000 a minute while many wait, a second core.
     - **Recruitee's job lists need a token from 2027-02-10** (docs.recruitee.com, authentication): each company
       makes its own (`X-Careers-Sites-Token`), and a list asked without one answers 401. Its 786 boards stop then
       unless Recruitee gives a reader like this one a way in: worth asking Recruitee before February.
