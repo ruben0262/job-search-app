@@ -195,6 +195,26 @@ def test_a_snippet_saves_the_description_fetch(ctx):
     assert texts(s, [job["_id"]])[job["_id"]] == "A real description. " * 30, "the snippet is its text"
 
 
+def test_a_job_stored_without_its_text_is_given_it_when_its_board_lists_it_with_it(ctx):
+    """Workable's jobs were stored with their titles alone until its list was asked for their texts
+    (2026-12-13). A run that lists one of them with its text gives it to the copy stored without, which is
+    then shown; asked for only by its page, it never would be."""
+    from dataclasses import replace
+
+    from libs.corpus.repository import CorpusRepository
+    from libs.corpus.texts import texts
+    from services.harvester.cycle import CycleReport, _ingest
+
+    corpus, bare = CorpusRepository(ctx), _link(snippet="")
+    assert _ingest(corpus, [bare], CycleReport()) == 1
+
+    assert _ingest(corpus, [replace(bare, snippet="A real description. " * 30)], CycleReport()) == 0
+
+    job = ctx[CorpusJob.COLLECTION].find_one({"url": bare.url})
+    assert job["described_at"] is not None
+    assert texts(ctx, [job["_id"]])[job["_id"]] == "A real description. " * 30
+
+
 # ── who is in the fold ────────────────────────────────────────────────────────────────────────
 
 def test_only_active_accounts_countries_keep_jobs(ctx):

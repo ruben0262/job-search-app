@@ -128,6 +128,13 @@ class CorpusRepository:
             found |= {row["url"], by_canon.get(row.get("canonical_url"), row["url"])}
         return found & set(asked)
 
+    def textless(self, urls: Iterable[str]) -> dict[str, int]:
+        """Which of these addresses a job is stored under without its whole text, with its id."""
+        if not (asked := list(dict.fromkeys(urls))):
+            return {}
+        return {row["url"]: row["_id"] for row in self._corpus.find(
+            {"url": {"$in": asked}, "described_at": None}, {"url": 1})}
+
     def find_duplicate(self, url: str, title: str = "", company: str = "", location: str = "",
                        application_url: str | None = None) -> DuplicateMatch | None:
         """The four-layer check, narrowing, in the order the harvest loop applies it."""

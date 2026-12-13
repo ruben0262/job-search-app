@@ -504,9 +504,12 @@ def fetch_personio(token: str, etag: str | None = None,
 
 def fetch_workable(token: str, etag: str | None = None,
                    within: float | None = None) -> tuple[list[JobLink] | None, str | None]:
-    """v1 widget JSON — public, verified 2026-07-08 (the v3 path that 404'd before is POST-only)."""
+    """v1 widget JSON — public, verified 2026-07-08 (the v3 path that 404'd before is POST-only). Each job with
+    its whole text (`details=true`), which its page never gives: the page is a script that draws the job, and
+    held its title alone for every Workable job stored before (2026-12-13). As fast as without it: 0.16 s
+    against 0.26, about five times the bytes, 0.35 MB for a board of 78 jobs."""
     r, new_etag, status = _conditional_get(
-        f"https://apply.workable.com/api/v1/widget/accounts/{token}", etag)
+        f"https://apply.workable.com/api/v1/widget/accounts/{token}?details=true", etag)
     if status != "ok":
         return (None if status == "304" else GONE), new_etag
     d = r.json()
@@ -521,7 +524,7 @@ def fetch_workable(token: str, etag: str | None = None,
         out.append(JobLink(url=url, title=(j.get("title") or "").strip(), company=company,
                            location=loc, source="workable", date_posted=date,
                            employment=j.get("employment_type") or "",
-                           snippet=" · ".join(x for x in [j.get("title"), j.get("department")] if x),
+                           snippet=strip_html(j.get("description") or ""),
                            is_remote=(True if (j.get("telecommuting") or "remote" in loc.lower())
                                       else None)))
     return out, new_etag

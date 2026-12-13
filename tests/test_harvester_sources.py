@@ -1322,6 +1322,26 @@ def test_an_ashby_jobs_lists_are_lists_not_a_paragraph_each(monkeypatch):
     assert link.snippet == "About the role\n\n• Ship it\n• Own it"
 
 
+def test_a_workable_jobs_text_comes_with_its_boards_list(monkeypatch):
+    """Workable's job pages are a script that draws the job, holding its title alone, so every Workable job
+    was stored without its text and shown to nobody: all 9 of the dev copy's (2026-12-13). Its list sends each
+    job's whole text, description, requirements and benefits, when asked (`details=true`), as fast as
+    without."""
+    from libs.corpus.repository import MIN_DESCRIPTION
+    from services.harvester.sources import ats
+
+    def answer(request):
+        job = {"url": "https://apply.workable.com/j/ABC123", "title": "Engineer", "department": "R&D"}
+        if request.url.params.get("details") == "true":
+            job["description"] = "<p>We build bridges.</p>" + "<p>You will plan and build them.</p>" * 10
+        return httpx.Response(200, json={"name": "Acme", "jobs": [job]})
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(answer)))
+
+    (link,), _etag = ats.fetch_workable("acme")
+
+    assert link.snippet.startswith("We build bridges.") and len(link.snippet) >= MIN_DESCRIPTION
+
+
 @pytest.mark.parametrize(("fetch", "answer", "kinds"), [
     # The fields a company adds to its jobs, by their names; Workday's words, as several companies sync them.
     ("fetch_greenhouse", {"jobs": [{"absolute_url": "https://acme.example/1", "title": "Engineer",

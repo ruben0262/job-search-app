@@ -21,7 +21,7 @@ from libs.corpus.ats_urls import tokens_from_urls
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
 from libs.corpus.geo import allows, posting_country
 from libs.corpus.keys import content_key
-from libs.corpus.repository import TYPED, CorpusRepository
+from libs.corpus.repository import MIN_DESCRIPTION, TYPED, CorpusRepository
 from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE
 from libs.db import lease
 from libs.db.models import CorpusJob, SweptPlace
@@ -310,6 +310,10 @@ def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRep
     new_jobs = 0
     links = list(links)
     stored = corpus.stored_urls(link.url for link in links)
+    # A job stored without its text, which its board now sends with its list: Workable's, stored with their
+    # titles alone until its list was asked for their texts (2026-12-13).
+    textless = corpus.textless(link.url for link in links
+                               if link.url in stored and len(link.snippet) >= MIN_DESCRIPTION)
     for link in links:
         if not link.url:
             continue
@@ -324,6 +328,8 @@ def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRep
         if link.url in stored:
             # What `find_duplicate` would answer first, without asking again for each.
             report.duplicates["url"] = report.duplicates.get("url", 0) + 1
+            if link.url in textless:
+                corpus.set_description(textless[link.url], link.snippet)
             continue
         duplicate = corpus.find_duplicate(
             link.url, link.title, link.company, link.location,

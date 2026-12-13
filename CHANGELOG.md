@@ -14,6 +14,25 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, evening — Workable's jobs come with their texts
+
+**No Workable job had ever been shown.** Its job page (`apply.workable.com/j/<code>`) is a script that draws the job,
+and the page itself holds the title alone: the text reader read 33 to 83 characters from each of nine jobs on three
+boards, and every Workable job in the dev copy (9 of 9) was stored without its text, given up after two reads. A job is
+shown only once it has its text (`MIN_DESCRIPTION`), so the 444 Workable jobs a run now finds from the crawl's boards
+were stored and shown to nobody.
+
+- **Its list sends every job's whole text when asked** (`?details=true`): one field more, `description`, which holds
+  the description, requirements and benefits its per-job API keeps apart (compared on eight jobs of four boards). As
+  fast as without it: 0.16 s against 0.26 for one board; about five times the bytes, 0.35 MB and 2.1 MB parsed for a
+  board of 78 jobs, the largest of seventeen tried. A Workable job is now stored with its text and asks for no page.
+- **A job stored without its text is given it by the next run that lists it with it** (`_ingest`,
+  `CorpusRepository.textless`): Workable's stored so far, while their boards still list them in the 72-hour window. One
+  question for all of a board's stored links that bring a text, none when none do.
+
+Tests: a Workable board's job has its text, from an answer that holds it only when `details=true` is asked; a job stored
+without its text has it after a run lists it with it. Both fail on bb5263e.
+
 ## 2026-12-13, with the new boards — Every family's workers fit the turns
 
 The first runs with the crawl's boards (the owner's log, 13:24 and 13:39):
