@@ -4537,11 +4537,13 @@ work, or opening and closing sessions faster, would help):
       `grep -h "harvest: by source" logs/harvester.log | tail -1` (listed/new per board), and
       `grep -hE "adzuna|web3career" logs/harvester.log | tail -20`. Or each key in its own file in the laptop's
       `certificates/`, to try them here.
-    - **Workable has 11 live boards in production** (2026-12-13), of the 3,664 the crawl found (Workday 44 of
-      2,748), every one asked each run; Personio's 657 are asked each run and stored 381 jobs in a week. Every real
-      Workable company tried from the laptop answers the reader, so where the rest went (marked gone, and when, or
-      never stored) is in production's `ats_tokens`; `seed-ats --common-crawl --ats workable` stores them again
-      if they were never stored.
+    - **Run the crawl seed on the server: it has never run there** (production, 2026-12-13). No family's boards
+      were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
+      Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists
+      (Workable 3,664, Workday 2,748, Personio 2,005, Greenhouse 3,037, ...) are not read. The commands are in item
+      56 ("2026-11-23, midnight"): its dry run first, and it reads the newest crawl by itself. Every board stored
+      is asked each run now (all ten families in the last hour), and those marked gone are gone: eight of
+      Greenhouse's 29 asked, each 404; Workday's 21 are the tenant-only kind learned before 2026-11-23.
     - **More of Europe's jobs** (owner, 2026-12-12 afternoon: "other sources in europe that can get us more jobs per
       country because they have popular sites and a lot of jobs we miss"). Surveyed that day, nothing built:
       - *With a credential:* **VDAB** (Flanders' public employment service): an API of every vacancy and what

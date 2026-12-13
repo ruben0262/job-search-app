@@ -24,8 +24,10 @@ Production, read once on the owner's leave (2026-12-13, 13:00 UTC), counts only:
   morning. Greenhouse stored 17 that Sunday from 2,227 boards, Lever 4, Breezy 1.
 - **Workable has 11 live boards**, where the crawl of 2026-11-23 found 3,664 (Workday 44 of 2,748, Personio 658 of
   2,005, Greenhouse 2,227 of 3,037): 28 jobs stored ever. Every real Workable company tried from the laptop (ten,
-  from postings' links and the dev copy) answers the reader with its jobs, so it does not give live boards up; where the others went
-  is in production's `ats_tokens` (ROADMAP 71).
+  from postings' links and the dev copy) answers the reader with its jobs, so it does not give live boards up.
+  **The crawl's boards were never stored in production**: a second read found no Workable board ever marked gone,
+  the 11 all stored by 2026-11-09, and no family stored in bulk on any day. The seed (`seed-ats --common-crawl`) is
+  a step on the server, ROADMAP 71. The boards marked gone are gone: eight of Greenhouse's 29 asked, each 404.
 - **web3.career, Adzuna and Helplavoro had stored no job ever.** Helplavoro is the entry below. Adzuna says why
   since `e6b7bf9`. web3.career's reads ended well every run: a token it does not take is a redirect to its sign-up
   page, which stops the read, so its answers were JSON, and with them nothing. Its documentation (docs.bondex.app)
