@@ -4541,7 +4541,9 @@ work, or opening and closing sessions faster, would help):
       were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
       Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists
       (Workable 3,664, Workday 2,748, Personio 2,005, Greenhouse 3,037, ...) are not read. The commands are in item
-      56 ("2026-11-23, midnight"): its dry run first, and it reads the newest crawl by itself. Every board stored
+      56 ("2026-11-23, midnight"): its dry run first, and it reads the newest crawl by itself. Its first try
+      (2026-12-13) stopped at Common Crawl's first 503, "busy"; it now asks again, up to about eight minutes for
+      one file, so run it again after the next deploy. Every board stored
       is asked each run now (all ten families in the last hour), and those marked gone are gone: eight of
       Greenhouse's 29 asked, each 404; Workday's 21 are the tenant-only kind learned before 2026-11-23.
     - **More of Europe's jobs** (owner, 2026-12-12 afternoon: "other sources in europe that can get us more jobs per

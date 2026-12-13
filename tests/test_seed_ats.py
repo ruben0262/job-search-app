@@ -71,3 +71,49 @@ def test_every_board_a_web_crawl_saw_is_stored_from_its_addresses_with_no_word_a
     assert repo.live_tokens("greenhouse") == ["acmecorp"], "a board once, however many of its pages were seen"
     assert repo.live_tokens("ashby") == ["openai"]
     assert repo.live_tokens("workday") == ["acme:wd3:careers"], "Workday's board as its reader needs it"
+
+
+def test_the_crawl_is_read_when_common_crawl_says_it_is_busy(monkeypatch):
+    """Common Crawl answers 503, "slow down", while it is busy, and asks for the request again after a pause:
+    the seed stopped at its first 503 on the server, twice, each time at another of its files (2026-12-13)."""
+    import gzip
+    import time
+    import types
+
+    import httpx
+
+    seed = _seed()
+    crawl = "CC-MAIN-2026-47"
+    files = f"cc-index/table/cc-main/warc/crawl={crawl}/subset=warc/part-00004.parquet\n"
+
+    def get(url, **_):
+        body = gzip.compress(files.encode()) if url.endswith(".gz") else b'[{"id": "%s"}]' % crawl.encode()
+        return httpx.Response(200, content=body, request=httpx.Request("GET", url))
+
+    class Connection:
+        busy, asked = 2, ""
+
+        def execute(self, sql, params=()):
+            if params and self.busy:
+                self.busy -= 1
+                raise RuntimeError(f"HTTP GET error on '{params[0]}' (HTTP 503 Service Unavailable)")
+            self.asked = sql
+            return self
+
+        def fetchone(self):
+            return "a", "z"
+
+        def fetchall(self):
+            found = "read_parquet" in self.asked
+            return [("https://job-boards.greenhouse.io/acmecorp/jobs/4001",)] if found else []
+
+    slept: list[float] = []
+    monkeypatch.setattr(seed.httpx, "get", get)
+    monkeypatch.setitem(sys.modules, "duckdb", types.SimpleNamespace(connect=Connection))
+    monkeypatch.setattr(time, "sleep", slept.append)
+
+    name, addresses = seed.crawled_addresses()
+
+    assert name == crawl
+    assert "https://job-boards.greenhouse.io/acmecorp/jobs/4001" in addresses
+    assert len(slept) == 2 and slept[0] < slept[1], "asked again, each pause longer"

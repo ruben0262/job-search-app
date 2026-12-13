@@ -14,6 +14,23 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, night — The crawl seed asks Common Crawl again while it is busy
+
+The owner ran the crawl seed on the server (`seed-ats --common-crawl`, its dry run first, as ROADMAP 71 asked): both
+stopped at Common Crawl's first 503, "Service Unavailable", each at another of the newest crawl's files
+(CC-MAIN-2026-47, parts 00204 and 00004). Its file server says that while it is busy, and asks for the request again
+after a pause that grows; the seed had DuckDB's own three tries in about two seconds, then gave up.
+
+- **Each ask of Common Crawl is asked again after 5, 15, 45, 120 and 300 seconds** while it says it is busy (a 429,
+  or a 502, 503 or 504, as DuckDB or httpx says it), said in the seed's log each time (`patiently`). Anything else
+  stops the seed as before.
+- **Not changed, checked:** each board system's "unchanged" is true. Lever's, SmartRecruiters' and Breezy's tags are
+  the answer's length and a hash of it, Personio's the answer's MD5, Ashby's and Greenhouse's their own version marks,
+  and each answers 304 only to the copy it describes: Ashby's 1,538 and Personio's 658 boards unchanged in one run
+  (the server's log) were unchanged.
+
+Test (fails on `eb642ee`): Common Crawl busy twice, the seed reads the crawl, each pause longer than the one before.
+
 ## 2026-12-13, evening — web3.career says why it stores nothing; production's boards counted
 
 Production, read once on the owner's leave (2026-12-13, 13:00 UTC), counts only:

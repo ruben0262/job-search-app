@@ -40,7 +40,9 @@ from __future__ import annotations
 import argparse
 import gzip
 import logging
+import re
 import sys
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -64,6 +66,9 @@ COMPANIES = Path(__file__).with_name("ats_companies.txt")
 FETCHERS = ats.FETCHERS
 
 CRAWL = "https://data.commoncrawl.org/"
+# Common Crawl answers 503, "slow down", while it is busy, and asks for the request again after a pause
+# that grows: the seed stopped at its first 503 on the server, twice, each at another file (2026-12-13).
+CRAWL_PAUSES = (5, 15, 45, 120, 300)
 # Each ATS's board addresses as the crawl's index keys them (the host backwards, then the path after ")").
 CRAWLED_HOSTS = ("com,ashbyhq,jobs)", "io,greenhouse,boards)", "io,greenhouse,job-boards)",
                  "com,workable,apply)", "com,smartrecruiters,jobs)", "com,teamtailor,", "com,recruitee,",
@@ -95,31 +100,46 @@ def probe(board: str, token: str) -> tuple[str, str, int, int, str | None]:
     return board, token, len(jobs), sum(1 for job in jobs if is_within_hours(job.date_posted, window)), None
 
 
+def patiently(ask):
+    """What `ask()` answers, asked again after each of `CRAWL_PAUSES` while Common Crawl says it is busy
+    (a 429, or a 502, 503 or 504), as DuckDB or httpx says it."""
+    for pause in (*CRAWL_PAUSES, None):
+        try:
+            return ask()
+        except Exception as exc:  # duckdb's own error: a module this mode alone imports
+            if pause is None or not re.search(r"\b(?:429|50[234])\b", str(exc)):
+                raise
+            logger.warning("Common Crawl is busy (%s): asked again in %d s", str(exc)[-50:], pause)
+            time.sleep(pause)
+
+
 def crawled_addresses() -> tuple[str, list[str]]:
     """The latest crawl's name, and every address it fetched on the boards' hosts. Each of the index's 300
     files holds one stretch of it, which its footer gives (38 s for all 300), so only the stretches holding
     those hosts are read: 152,880 addresses in 86 s, 2026-11-23."""
     import duckdb  # this mode's alone, so nothing else that imports this file needs it
 
-    crawls = httpx.get("https://index.commoncrawl.org/collinfo.json", timeout=60).raise_for_status().json()
-    latest = crawls[0]["id"]
-    listing = httpx.get(f"{CRAWL}crawl-data/{latest}/cc-index-table.paths.gz", timeout=60).raise_for_status()
+    def get(url: str) -> httpx.Response:
+        return patiently(lambda: httpx.get(url, timeout=60).raise_for_status())
+
+    latest = get("https://index.commoncrawl.org/collinfo.json").json()[0]["id"]
+    listing = get(f"{CRAWL}crawl-data/{latest}/cc-index-table.paths.gz")
     files = [CRAWL + path for path in gzip.decompress(listing.content).decode().split()
              if "/subset=warc/" in path]
     con = duckdb.connect()
     con.execute("INSTALL httpfs; LOAD httpfs")
-    stretches = {name: con.execute(
+    stretches = {name: patiently(lambda name=name: con.execute(
         "SELECT min(stats_min_value), max(stats_max_value) FROM parquet_metadata(?) "
-        "WHERE path_in_schema = 'url_surtkey'", [name]).fetchone() for name in files}
+        "WHERE path_in_schema = 'url_surtkey'", [name]).fetchone()) for name in files}
     addresses: list[str] = []
     for start in CRAWLED_HOSTS:
         end = start[:-1] + chr(ord(start[-1]) + 1)
         for name, (low, high) in stretches.items():
             if low < end and high >= start:
-                addresses += [row[0] for row in con.execute(
+                addresses += [row[0] for row in patiently(lambda name=name, start=start, end=end: con.execute(
                     "SELECT url FROM read_parquet(?) "
                     "WHERE url_surtkey >= ? AND url_surtkey < ? AND fetch_status = 200",
-                    [name, start, end]).fetchall()]
+                    [name, start, end]).fetchall())]
     return latest, addresses
 
 
