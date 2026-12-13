@@ -4,8 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from pymongo import DESCENDING, TEXT, IndexModel
+from pymongo import DESCENDING, IndexModel
 
+from libs.corpus import titles
 from libs.db import Document, now
 
 # How a posting is worked, and the switches My search offers for it. `None` on a posting is unknown.
@@ -97,13 +98,9 @@ class CorpusJob(Document):
                # first too, so the two halves of a match merge in order.
                IndexModel([("terms_at", 1), ("first_seen_at", DESCENDING), ("_id", DESCENDING)],
                           name="terms_at_newest"),
-               # The words of every title, case and accents aside, each in its forms ("nurses" is "nurse"):
-               # what the map's search finds a job by (`services.api.map_routes.titled`), where a pattern
-               # read each of 2.1 million titles, 8.3 s a search (2026-12-12). By English's rules for every
-               # title: a posting's own `language` names some the database has none for ("pl", "hr"), and
-               # it would refuse to store one, so the index reads its language from a field nothing writes.
-               IndexModel([("title", TEXT)], name="title_words", default_language="english",
-                          language_override="search_language"))
+               # An open job's title, as the map's search finds it (`libs.corpus.titles`), where a pattern
+               # read each of 2.1 million titles, 8.3 s a search (2026-12-12).
+               IndexModel("title_keys", partialFilterExpression={"closed_at": None}, name="title_keys"))
 
     id: int | None = None
     url: str
@@ -113,6 +110,9 @@ class CorpusJob(Document):
     application_canonical_url: str | None = None
     source: str
     title: str
+    # Its title as the map's search finds it (`libs.corpus.titles.keys`), made from it whenever it is written
+    # (`to_doc`). One stored before is given them by `libs.corpus.repository.read_titles`.
+    title_keys: list[str] | None = None
     company: str | None = None
     location: str | None = None
     country: str | None = None
@@ -161,6 +161,7 @@ class CorpusJob(Document):
         data = super().to_doc()
         data.pop("description")
         data.pop("fit")
+        data["title_keys"] = titles.keys(self.title)
         return data
 
     def beside(self) -> list[Document]:

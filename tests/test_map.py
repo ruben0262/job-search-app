@@ -10,7 +10,7 @@ from datetime import timedelta
 import pytest
 
 from libs import fit
-from libs.corpus import worldmap
+from libs.corpus import mapcount, titles, worldmap
 from libs.corpus.geo import CITIES, PLACES_FILE
 from libs.db import insert, now
 from libs.db.models import BuiltDocument, CorpusJob, CountedMap, FitScore, User, UserConfig, Word
@@ -123,6 +123,47 @@ def test_a_search_for_a_job_finds_its_jobs_and_offers_no_town(running, db, jobs)
     assert towns("Bécs") == ([("AT", "Vienna")], "")
     assert ("DE", "Berlin") in towns("Berl")[0]
     assert ("DE", "Munich") in towns("Mun")[0], "as many jobs in Munich as titles with the word"
+
+
+def test_a_job_is_found_in_its_forms_and_at_the_end_of_a_compound(running, db, jobs):
+    """Owner, 2026-12-12: "search for the jobs themselves in proper language". A word finds the word it is the
+    plural of, and the compound that names it last, as German, Dutch, Hungarian and the Nordic languages
+    name a job, accents aside; but no word it only starts: "nurse" is no Nursery. Found by its letters as
+    typed, "nurses" found none of these nurses' jobs, and "entwickler" no Softwareentwickler (2026-12-12)."""
+    _job(db, "Softwareentwickler (m/w/d)", "DE", "Munich")
+    _job(db, "Áruházvezető", "HU", "Budapest")
+    _job(db, "Nursery Practitioner", "FR", "Paris")
+    running.cookies.clear()
+
+    assert _map(running, q="nurses")["countries"] == {"DE": 3, "FR": 1}
+    assert _map(running, q="nurse")["countries"] == {"DE": 3, "FR": 1}
+    assert _map(running, q="entwickler")["countries"] == {"DE": 1}
+    assert _map(running, q="vezeto")["countries"] == {"HU": 1}
+    assert _map(running, q="practitioners nursery")["countries"] == {"FR": 1}
+
+
+def test_a_search_reads_the_keys_of_its_words_and_no_others(db, jobs):
+    """Asked with a pattern the database cannot bound by its start, as Python's own is, flagged Unicode, a
+    search read every key of every title, and "nurse" took 75 s and more at 2.1 million jobs (2026-12-12)."""
+    for n in range(200):
+        _job(db, f"Welder {n}", "PL", None)
+    where = {"$and": mapcount.shown(db, [titles.asked("nurses entwickler")])}
+    plan = db.command("explain", {"find": CorpusJob.COLLECTION, "filter": where}, verbosity="executionStats",
+                      codec_options=db.codec_options)["executionStats"]
+    assert plan["totalKeysExamined"] < 50, f"read {plan['totalKeysExamined']} keys for two words"
+
+
+def test_a_job_written_before_its_title_was_kept_for_the_search_is_found_after_the_deploy(running, db, jobs):
+    """A posting is given its title's keys as it is written (`CorpusJob.title_keys`); one written by the code
+    before is given them by the deploy's database step (`read_titles`), or a search never finds it."""
+    from libs.corpus.repository import read_titles
+
+    before = _job(db, "Plumber", "ES", "Madrid")
+    db[CorpusJob.COLLECTION].update_one({"_id": before.id}, {"$unset": {"title_keys": ""}})
+    running.cookies.clear()
+    assert _map(running, q="plumber")["total"] == 0
+    assert read_titles(db) == 1
+    assert _map(running, q="plumber")["countries"] == {"ES": 1}
 
 
 def test_the_map_page_asks_for_the_outlines_and_gets_them(running):

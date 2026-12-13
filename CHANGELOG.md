@@ -14,6 +14,74 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-12, midnight — The map's search: a job's words in their forms, and at the end of a compound
+
+The owner: "fix the map words next". Two things the entry below left: a word inside a compound was not found
+("entwickler" no "Softwareentwickler"), and a broad word was slow. And one thing it said that was not so: the
+text index did not find "nurse" for "nurses". It found a word by its English stem and then kept only the titles
+with the letters as typed, so "nurses" found 101 of the copy's 5,615 nurses' jobs, and a compound none.
+
+**What a word finds now** (`libs.corpus.titles`). An open job's title is kept as its words, case and accents
+aside, and its words of 8 letters or more also backwards, whole and without each short ending they have
+(`title_keys`, written with the job, in an index over open jobs alone). A word typed finds:
+
+- itself with a short ending or none, typed with one or not: a plural, a woman's form, Hungarian's plural.
+  "nurse" and "nurses" find the same 5,615 jobs, "entwickler" finds "Entwicklerin", "vezető" "vezetők";
+- a long word that ends with it, which is where German, Dutch, Hungarian and the Nordic languages name the job:
+  "entwickler" finds "Softwareentwickler", "vezető" "Áruházvezető", "manager" "Projektmanager";
+- not a word it only starts: "nurse" is no "Nursery", "care" no "Career". Nor its stem's other words, which the
+  text index found: "manager" is no "Management", "developer" no "Development" (37,069 jobs for 19,963).
+
+A word of one or two letters is that word alone ("IT", "HR"). What it cannot do: a word half typed finds nothing
+("nur"), as a search is sent whole; a word at the start of a compound is not found ("pflege" is no
+"Pflegefachkraft"); and in a language with no compounds, an end can mislead: "porter" finds "Supporter",
+"Reporter" and "Transporter".
+
+| On the copy of 2.1 million jobs | the text index (entry below) | now |
+|---|---|---|
+| "nurse" | 5,562 jobs, 141 ms | 5,615 jobs, 88 ms |
+| "nurses" | 101 jobs | 5,615 jobs, 82 ms |
+| "entwickler" | 36 titles, no compound | 2,315 jobs, 48 ms |
+| "vezető" | no compound | 2,621 jobs, 52 ms |
+| "developer" (19,963 jobs) | 614 ms | 294 ms |
+| "software developer" (1,585) | 1.06 s | 456 ms |
+| "manager" (146,880) | 2.9 s | 2.0-2.7 s |
+| A place offered, or none for a job | 14-61 ms | 10-49 ms |
+| The jobs since the last look, with a search | | 15-16 ms |
+
+Each the median of two runs after a first, in-process, with the scores' keeping left out (it runs after the
+answer). Now's were measured on battery, the column before earlier the same night on the same copy. Its job
+counts are the dev copy's titles repeated, so only the times and the titles found mean something: "leiter",
+466,388 jobs here with every "-begleiter", took 5.4 s.
+
+**A broad word is still about 2 s** ("manager", 146,880 jobs here): every job with it is read to count it by
+place, about 14 µs each, and reading them is most of it (1.2 s), the conditions every map count has 0.24 s, and
+gathering the towns and the newest in one read 0.55-0.7 s. Not taken: reading the newest apart (6 ms for
+"manager", but one-word searches share a plan, and "entwickler" then walked the newest-first index, 281 ms), each
+town's newest in the same read (1.98 s), fewer fields (2.06 s). Counts kept for each word would answer at once,
+as a second way of counting the map, which the owner has not asked for. The map says it is searching meanwhile.
+
+**Found on the way.** Python's own pattern carries a Unicode flag, and the database cannot bound a flagged
+pattern by its start: the first version read every key of the index for each word, and a search for "nurse" was
+still running after 77 s. The patterns are now sent unflagged: a test of the keys a search reads read 207 for
+two words with Python's, fewer than 50 now. And a pattern for each ending of each word, 22 for "software", cost
+about 55 µs a job where the database checked a search's second word on each job of its first (1.2 s for
+"software developer"). A long word is now kept without its endings as well, so it is one pattern a word, and
+the same titles are found (83 words over 3,000 of the dev copy's titles: none differs).
+
+**The deploy.** The database step gives every stored posting its keys before it changes the indexes
+(`read_titles`: 236 s on the copy when every one of 2.1 million is written, as production's are the first time;
+157 s on battery when 875,022 changed). It then builds the index (52 s; 104 MB, where the text index was 81 MB)
+and drops the text index. The old site keeps searching through the text index while the keys are written; from
+the drop to the restart a few seconds later, its map search answers with an error. A job the old code writes in
+that minute has no keys, and a search does not find it until the next deploy gives it them (under 10 ms when
+there are none to give). A change to `libs/corpus/titles.py` writes every posting's keys again, as a new reader
+of places or hours does.
+
+**Checked.** `test_map`: a job found in its forms and at the end of a compound, and not by a word it only starts
+("nurses" found nothing on dce9bb4); a job written before the deploy found after it (no `read_titles` on
+dce9bb4); a search reads the keys of its words and no others.
+
 ## 2026-12-12, late night — A list of many words in many countries, and the scores kept for a list
 
 The two the entry below left for next (ROADMAP 72), on the same copy of 2.1 million jobs. The owner: "fix the kept

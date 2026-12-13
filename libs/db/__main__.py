@@ -18,9 +18,11 @@ given up before a failed poll was told from a missing board is asked again, once
 (`libs.corpus.ats.revive_all_once`), and Teamtailor's stored validators, which its boards are no longer
 asked with, are removed, once ever (`libs.corpus.ats.forget_teamtailor_tags_once`). And every stored posting's
 country and town is read again, once for each reader of places (`libs.corpus.repository.read_places`), and its
-hours and term, once for each version of their reader (`libs.corpus.repository.read_employment`). And every
-stored Profession.hu and Reed posting's canonical address made its number, once ever
-(`libs.corpus.repository.canonical_once`). And with `--prune`, the stored rows of settings removed since
+hours and term, once for each version of their reader (`libs.corpus.repository.read_employment`), and its
+title's keys for the map's search, once for each version of their maker
+(`libs.corpus.repository.read_titles`), before the schema step indexes them. And every stored Profession.hu
+and Reed posting's canonical address made its number, once ever (`libs.corpus.repository.canonical_once`).
+And with `--prune`, the stored rows of settings removed since
 (`libs.settings.drop_removed`).
 """
 from __future__ import annotations
@@ -29,7 +31,7 @@ import sys
 
 from libs.alerts import alerts_for_existing, paused_for_existing, reshaped
 from libs.corpus.ats import forget_teamtailor_tags_once, revive_all_once
-from libs.corpus.repository import canonical_once, read_employment, read_places
+from libs.corpus.repository import canonical_once, read_employment, read_places, read_titles
 from libs.db import database, ensure_schema
 from libs.db.models import MODELS
 from libs.llm.accounts import settle
@@ -41,26 +43,21 @@ from libs.settings import drop_removed
 def main() -> int:
     db = database()
     settle(db)
-    if split := split_by_source(db):
-        print(f"country_counts: {split} count(s) kept before sources were, split by source")
-    if freed := free_for_existing(db):
-        print(f"users: {freed} account(s) from before memberships given free access")
-    if alerted := alerts_for_existing(db):
-        print(f"alerts: {alerted} account(s) given their My search alert")
-    if paused := paused_for_existing(db):
-        print(f"alerts: every alert switched off for {paused} account(s) that had paused them")
-    if alerts := reshaped(db):
-        print(f"alerts: {alerts} alert(s) given the filters a list has")
-    if revived := revive_all_once(db):
-        print(f"ats_tokens: {revived} board(s) given up before 2026-11-20 are asked again")
-    if forgotten := forget_teamtailor_tags_once(db):
-        print(f"ats_etags: {forgotten} Teamtailor validator(s) removed, its boards being read whole")
-    if placed := read_places(db):
-        print(f"corpus: {placed} posting(s) given another town or country by a new reader of places")
-    if kinds := read_employment(db):
-        print(f"corpus: {kinds} posting(s) read again as full-time, part-time or a contract")
-    if canonical := canonical_once(db):
-        print(f"corpus: {canonical} Profession.hu and Reed posting(s) known by their number")
+    for step, said in (
+            (split_by_source, "country_counts: {} count(s) kept before sources were, split by source"),
+            (free_for_existing, "users: {} account(s) from before memberships given free access"),
+            (alerts_for_existing, "alerts: {} account(s) given their My search alert"),
+            (paused_for_existing, "alerts: every alert switched off for {} account(s) that had paused them"),
+            (reshaped, "alerts: {} alert(s) given the filters a list has"),
+            (revive_all_once, "ats_tokens: {} board(s) given up before 2026-11-20 are asked again"),
+            (forget_teamtailor_tags_once,
+             "ats_etags: {} Teamtailor validator(s) removed, its boards being read whole"),
+            (read_places, "corpus: {} posting(s) given another town or country by a new reader of places"),
+            (read_employment, "corpus: {} posting(s) read again as full-time, part-time or a contract"),
+            (read_titles, "corpus: {} posting(s) given their title's keys for the map's search"),
+            (canonical_once, "corpus: {} Profession.hu and Reed posting(s) known by their number")):
+        if done := step(db):
+            print(said.format(done))
     prune = "--prune" in sys.argv[1:]
     ensure_schema(db, prune=prune)
     if prune and (gone := drop_removed(db)):

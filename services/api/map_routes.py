@@ -6,7 +6,6 @@ title and city"). The list beside the map is a signed-in person's, and follows t
 does (owner: "titles 7 days late")."""
 from __future__ import annotations
 
-import re
 import uuid as _uuid
 from collections.abc import Sequence
 from datetime import datetime
@@ -18,7 +17,7 @@ from pydantic import BaseModel
 from pymongo.database import Database
 
 from libs import fit, languages
-from libs.corpus import mapcount, worldmap
+from libs.corpus import mapcount, titles, worldmap
 from libs.corpus.boards import apply_on, board_name
 from libs.corpus.geo import CONTINENTS, continent_of, countries_in, search_of, towns_named
 from libs.corpus.words import norm
@@ -134,15 +133,15 @@ def narrowed(request: Request, background: BackgroundTasks, *, q: str | None = Q
     """What the map is narrowed to, each a condition, none by default: every job coming in (owner, 2026-12-07:
     "by default it just shows the corpus without the users filters so they can see all the jobs incoming");
     and the filters a Jobs page has, where they mean something for every open job (owner, 2026-12-08): a
-    search, every one of its job's words in a title (`searched`, `titled`); remote only, from the job sites
-    picked, from the employers named (`libs.matching.narrowing`); one of the person's own words (`mine`) or
-    each of those picked (`libs.matching.with_words`); and a match score, which the jobs of their list alone
-    have (`libs.fit.kept_at_least`), kept after this answer when none is (`libs.fit.fill`), as the Jobs page
-    does."""
+    search, every one of its job's words in a title (`searched`, `libs.corpus.titles.asked`); remote only,
+    from the job sites picked, from the employers named (`libs.matching.narrowing`); one of the person's own
+    words (`mine`) or each of those picked (`libs.matching.with_words`); and a match score, which the jobs of
+    their list alone have (`libs.fit.kept_at_least`), kept after this answer when none is (`libs.fit.fill`),
+    as the Jobs page does."""
     words = searched(db, q)[0] if q else []
     user_id = current_user(request, db) if mine or min_fit else None
     theirs = green_words(TenantRepository(db).get_config(user_id)) if mine else None
-    return [*([titled(words)] if words else []),
+    return [*([titles.asked(" ".join(words))] if words else []),
             *narrowing(remote=True if remote else None, source=source, company=company),
             *([with_words(db, theirs)] if theirs is not None else []),
             *(with_words(db, [norm(each)]) for each in word),
@@ -162,25 +161,6 @@ def searched(db: Database, q: str) -> tuple[list[str], list[tuple[str, str]]]:
 
     words, places = search_of(q, here)
     return words[:SEARCH_WORDS], places
-
-
-def titled(words: list[str], *, recent: bool = False) -> dict:
-    """A condition: every one of these words in a job's title, each as it is typed, anywhere in it, case and
-    accents aside. Over every open job, found through the titles' words (`title_words`), where a pattern read
-    each of two million titles, 8.3 s a search (2026-12-12); the index finds a word in its forms ("nurses" is
-    "nurse"), and the words are then read as they are typed. Over the jobs since the last look (`recent`), a
-    handful the newest-first index has found already, a pattern each, as the index would read every job with
-    the words again for every look."""
-    if recent:
-        return {"$and": [{"title": {"$regex": re.escape(each), "$options": "i"}} for each in words]}
-    return {"$text": {"$search": " ".join('"' + each.replace('"', "") + '"' for each in words)}}
-
-
-def narrowed_since(q: str | None = Query(None, max_length=100), narrow: list[dict] = Depends(narrowed),
-                   db: Database = Depends(get_db)) -> list[dict]:
-    """`narrowed`, for the jobs since the last look: its search read by pattern (`titled`)."""
-    words = searched(db, q)[0] if q else []
-    return [titled(words, recent=True) if "$text" in each else each for each in narrow]
 
 
 def _fits(db: Database, user_id: _uuid.UUID, shown: int, background: BackgroundTasks) -> dict:
@@ -256,7 +236,7 @@ def live_map(narrow: list[dict] = Depends(narrowed), db: Database = Depends(get_
 
 
 @router.get("/map/pings", response_model=Pings)
-def pings(since: datetime, narrow: list[dict] = Depends(narrowed_since),
+def pings(since: datetime, narrow: list[dict] = Depends(narrowed),
           db: Database = Depends(get_db)) -> Pings:
     """The jobs read since the last look, the newest `PINGS` of them, oldest first."""
     as_of = now()
@@ -282,7 +262,7 @@ def towns(q: str = Query(min_length=2, max_length=60), db: Database = Depends(ge
     jobs = {(country, town): n for country, held in counts.items() for town, n in held}
     if words and not named:
         busiest = max((jobs.get(place, 0) for place in found), default=0)
-        titled_so = {"$and": mapcount.shown(db, [titled(words)])}
+        titled_so = {"$and": mapcount.shown(db, [titles.asked(" ".join(words))])}
         if db[CorpusJob.COLLECTION].count_documents(titled_so, limit=busiest + 1) > busiest:
             return MapTowns(towns=[], words=q)
     countries = counted(db).countries if any(not town for _, town in found) else {}

@@ -4572,9 +4572,13 @@ work, or opening and closing sessions faster, would help):
       read runs in, whatever it finds; the ways tried and refuted are in the CHANGELOG.
     - **For the owner to know: the map's score filter shows the jobs of their list as it is now.** Before, it also
       showed jobs that had left the list in the three weeks before, while their scores were kept.
-    - **A broad word on the map** ("manager", 139,866 jobs) is 2.9 s: every job with it is counted by place. Counts
-      kept by word would answer at once, as a second way of counting: not built.
-    - **A word inside a compound** is not found by the map's search ("entwickler" in "Softwareentwickler").
+    - **Done: the map's search finds a word in its forms and at the end of a compound** ("nurses": "Nurse";
+      "entwickler": "Softwareentwickler"; "vezető": "Áruházvezető"), and no word it only starts ("nurse" is no
+      "Nursery"). "software developer" 1.06 s to 456 ms on the copy (CHANGELOG 2026-12-12, midnight). The text
+      index it replaces found "nurses" in 101 of 5,615 nurses' jobs.
+    - **For the owner: a broad word on the map** ("manager", 146,880 jobs on the copy) is still about 2 s: every
+      job with it is read to count it by place, while the map says it is searching. Counts kept by word would
+      answer at once, as a second way of counting the map: not built.
     - **No open job waits for its words** in production (`terms_at` empty: 0, 2026-12-12, the owner's go-ahead).
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)

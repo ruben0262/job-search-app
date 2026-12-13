@@ -13,7 +13,7 @@ from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
 from libs import fit
-from libs.corpus import employment, geo, langfilter, pay, workfilter
+from libs.corpus import employment, geo, langfilter, pay, titles, workfilter
 from libs.corpus.freshness import DATE_ONLY, PlatformWindows, showable
 from libs.corpus.geo import PLACES_FILE, posting_place
 from libs.corpus.keys import canonical_url, content_key
@@ -437,6 +437,25 @@ def read_employment(db: Database) -> int:
         writes = [UpdateOne({"_id": row["_id"]}, {"$set": {"employment": kinds}}) for row in batch
                   if (kinds := employment.read(row.get("employment_stated"), row.get("title") or "",
                                                written.get(row["_id"]))) != row.get("employment")]
+        if writes:
+            changed += corpus.bulk_write(writes, ordered=False).modified_count
+    return changed
+
+
+def read_titles(db: Database) -> int:
+    """Every stored posting's title keys (`libs.corpus.titles.keys`) made again, once for each version of
+    their maker (a counter of `next_ids` for each), and how many changed: a posting is given them as it is
+    written, so a new maker would reach only the postings written after it. And every time, the open postings
+    with none: written by the code before, which runs until the deploy restarts it, and found by the keys'
+    own index. 2,100,000 postings in 236 s on a production-size copy (2026-12-12)."""
+    maker = sha256(Path(titles.__file__).read_bytes()).hexdigest()[:16]
+    every = next_ids(db, f"corpus.read_titles.{maker}")[0] == 1
+    corpus, changed = db[CorpusJob.COLLECTION], 0
+    rows = corpus.find({} if every else {"title_keys": None, "closed_at": None},
+                       {"title": 1, "title_keys": 1}).batch_size(1_000)
+    while batch := [row for _, row in zip(range(1_000), rows, strict=False)]:
+        writes = [UpdateOne({"_id": row["_id"]}, {"$set": {"title_keys": made}}) for row in batch
+                  if (made := titles.keys(row.get("title"))) != row.get("title_keys")]
         if writes:
             changed += corpus.bulk_write(writes, ordered=False).modified_count
     return changed
