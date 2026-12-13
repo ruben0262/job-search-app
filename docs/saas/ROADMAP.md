@@ -4529,6 +4529,13 @@ work, or opening and closing sessions faster, would help):
     - **Jobbird: ask it to allow the server's address.** Its CloudFront blocked us after the first run's 30,443
       pages (2026-12-13), the laptop too. It is now read one page every two seconds; whether the block lifts by
       itself is Jobbird's, and with its consent it can allow the address or give a feed.
+    - **Greenhouse and Recruitee refuse what a run asks past their allowance** (429; the server's log,
+      2026-12-13: Greenhouse 857 to 1,147 of 2,227 boards a run, Recruitee 159 to 174 of 786). A refused board is
+      now the first the next run asks (CHANGELOG); after the deploy, `grep -h "refused us" logs/harvester.log |
+      tail -8` says how many a run, and whether fewer boards at once is worth measuring.
+    - **Recruitee's job lists need a token from 2027-02-10** (docs.recruitee.com, authentication): each company
+      makes its own (`X-Careers-Sites-Token`), and a list asked without one answers 401. Its 786 boards stop then
+      unless Recruitee gives a reader like this one a way in: worth asking Recruitee before February.
     - **HZZ's job board (burzarada.hzz.hr) is down** from every network tried since 2026-12-10, its main site up.
       Nothing to change here; worth a line to HZZ if it stays down.
     - **web3.career and Adzuna store nothing with their keys set** (2026-12-13; none ever, in production). Since

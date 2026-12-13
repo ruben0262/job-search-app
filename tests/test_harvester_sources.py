@@ -2461,6 +2461,43 @@ def test_a_run_asks_the_longest_unasked_boards_first_and_the_next_begins_where_i
     assert len(unasked) == 2 and unasked <= set(second), "the boards one run did not reach, first in the next"
 
 
+
+@needs_db
+def test_a_board_refused_is_the_first_the_next_run_asks_and_is_not_asked_again_at_once(db, caplog):
+    """Greenhouse refuses (429) what a run asks past its allowance: 857 to 1,147 of its 2,227 boards a run
+    since 2026-12-12 (the server's log). Asked again at once, each was refused again, and was marked asked
+    like the rest, so every run asked in the same order and refused the same boards, those found last: their
+    new jobs were never read. A refused board is left for the next run, which asks it first."""
+    from datetime import UTC, datetime
+
+    from libs.corpus.ats import AtsRepository
+    from services.harvester.sources.ats import gather_ats
+
+    repo = AtsRepository(db)
+    repo.add_tokens([("greenhouse", f"board{n}") for n in range(6)])
+    asked: list[str] = []
+
+    def fetch(token, _etag, within=None):
+        asked.append(token)
+        if len(asked) > 3:  # the run's allowance: three asks
+            raise RuntimeError("HTTP 429")
+        return [JobLink(url=f"https://example.com/{token}", title="Nurse",
+                        date_posted=datetime.now(UTC).isoformat())], None
+
+    def run() -> set[str]:
+        asked.clear()
+        links = _read(gather_ats({"concurrency": 1}, logging.getLogger("test"), ats="greenhouse", repo=repo,
+                                 fetch_company=fetch))
+        return {link.url.rsplit("/", 1)[1] for link in links}
+
+    with caplog.at_level(logging.WARNING):
+        first = run()
+    assert len(asked) == 6, "a refused board is not asked again in the run that was refused"
+    second = run()
+
+    assert first | second == {f"board{n}" for n in range(6)}, "every board read within two runs"
+    assert any("429" in record.getMessage() for record in caplog.records), "the refusals are said"
+
 def test_an_answer_past_the_ceiling_is_not_read_and_a_board_under_it_is(monkeypatch):
     """One Recruitee board answered 89.5 MB on each first read, its parse alone most of the harvester's 1 GB,
     while the largest any board needed was 17.9 MB, Ashby's (2026-11-23). An answer past the ceiling is left

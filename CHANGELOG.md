@@ -14,6 +14,29 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-13, late night — A board its system refuses is the first the next run asks
+
+The server's log, from the owner: every Greenhouse board that "did not answer twice" was refused, `HTTP 429`, 857 to
+1,147 of its 2,227 a run since 2026-12-12 (210 to 470 a run on 2026-12-10 and 11), and Recruitee's 159 to 174 of 786
+the same way. About the first 1,100 to 2,000 asks of a run pass, unchanged boards and changed alike, and the rest are
+refused: an allowance of Greenhouse's, which its documentation names without numbers ("Requests may be rate limited
+for security and traffic reasons"). Since 2026-12-12 not one board asked again at once got through, and a run found
+about 20 new Greenhouse jobs where it had found 230 to 2,750.
+
+- **Why the same boards were lost every run.** A refused board was asked again at once, refused again, and marked
+  asked like the rest. With every board marked at the same moment, the next run asked them in the order they were
+  found, so the boards past the allowance, those found last, were refused every run and never read.
+- **Now a board refused (429) is left for the next run, and is the first it asks**, not asked again in the run that
+  was refused; one line says how many (`refused us (429)`). A board that does not answer for another reason is asked
+  again once, as before. Every board is read at least every second run while the allowance holds.
+- **Not changed:** how many boards are asked at once. Whether fewer at once would be refused less is measured by the
+  next runs' `refused us (429)` lines.
+- **Recruitee's job lists need a token from 2027-02-10**, its documentation says: one each company makes in its own
+  account (`X-Careers-Sites-Token`), and without it a 401. ROADMAP 71.
+
+Test (fails on `56a34f5`: nine asks for six boards, and the same three boards read in both runs): a system that allows
+three asks a run, six boards, every board read within two runs, none asked twice in one.
+
 ## 2026-12-13, night — The crawl seed asks Common Crawl again while it is busy
 
 The owner ran the crawl seed on the server (`seed-ats --common-crawl`, its dry run first, as ROADMAP 71 asked): both

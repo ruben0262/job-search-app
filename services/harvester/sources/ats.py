@@ -100,7 +100,10 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
 
     The boards asked longest ago go first, and none is started after `cfg["until"]`, the company boards' share
     of the run (`cycle.run_cycle`): the rest are the first the next run asks. Every board a crawl lists
-    (14,294, 2026-11-23) is more than one run can ask, Workable's 3,664 at two at a time above all."""
+    (14,294, 2026-11-23) is more than one run can ask, Workable's 3,664 at two at a time above all. A board its ATS
+    refuses (429) is the next run's too, and not asked again in this one: Greenhouse refused 857 to 1,147 of its
+    2,227 a run past its allowance (2026-12-12/13), each again when asked again at once, and every run then asked
+    in the same order, so the same boards, those found last, were refused every run and never read."""
     seed = [str(t).strip().lower() for t in (cfg.get("companies") or []) if str(t).strip()]
     companies = list(dict.fromkeys(
         seed + (load_harvested(repo, ats) if cfg.get("use_harvested", True) else [])))
@@ -123,7 +126,8 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
             return token, jobs, etag, ""
         except Exception as exc:
             # Why, without the board's own address, so the boards that failed alike are counted together.
-            return token, _FAILED, None, re.sub(r"https?://\S+", "<url>", f"{type(exc).__name__}: {exc}")[:90]
+            why = re.sub(r"https?://\S+", "<url>", f"{type(exc).__name__}: {exc}")[:90]
+            return token, _LATER if re.search(r"\b429\b", why) else _FAILED, None, why
 
     tally, seen = _Tally(), set()
     # Per-ATS worker cap: some boards (Recruitee) answer 429 to a burst, so `concurrency` goes lower.
@@ -145,6 +149,9 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
     repo.record_asked(ats, tally.asked)
     if use_cond:
         repo.record_polls(ats, tally.outcomes)
+    if tally.refused:
+        logger.warning("%s: %d of %d boards refused us (429), the first the next run asks", ats, tally.refused,
+                       len(companies))
     if tally.unanswered:
         logger.warning("%s: %d of %d boards did not answer twice, and are asked next run: %s", ats,
                        sum(tally.unanswered.values()), len(companies), dict(tally.unanswered.most_common(3)))
@@ -161,13 +168,15 @@ class _Tally:
     later: list[str] = field(default_factory=list)
     again: list[str] = field(default_factory=list)
     unchanged: int = 0
+    refused: int = 0
     outcomes: list[tuple[str, str | None, bool]] = field(default_factory=list)
     unanswered: Counter[str] = field(default_factory=Counter)
 
     def answered(self, token: str, jobs: Any, etag: str | None, why: str, *, first: bool) -> list[JobLink]:
         """The jobs one board's answer gives, the board noted for the repository and the log."""
-        if jobs is _LATER:
+        if jobs is _LATER:                        # not begun in the run's share, or refused (429)
             self.later.append(token)
+            self.refused += bool(why)
         elif jobs is _FAILED and first:
             self.again.append(token)
         elif jobs is _FAILED:                     # no answer, twice: nothing learnt about the board
