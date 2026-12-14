@@ -4611,7 +4611,11 @@ work, or opening and closing sessions faster, would help):
       its date reading. Adzuna asked nobody on the new code too (`0/0 in 0.1s` at 17:15): most likely
       `ADZUNA_APP_KEY` is not in server.env, its reader stopping before asking and Admin asking only for the ID;
       Admin names the missing key since 2026-12-14 evening (CHANGELOG). **The owner: check
-      `grep -c '^ADZUNA_APP_KEY=.' certificates/server.env`** (1 = set).
+      `grep -c '^ADZUNA_APP_KEY=.' certificates/server.env`** (1 = set). It printed 0 (2026-12-14 night): **the
+      owner adds `ADZUNA_APP_KEY` to server.env** (developer.adzuna.com, beside the ID). web3.career's warning
+      that night: 100 jobs, all older than its day's window, the newest 37 hours old, while its site showed
+      four from 4 to 18 hours: its API runs a day or more behind. Window three days since (CHANGELOG
+      2026-12-14 night); after the deploy, Admin's sources should show jobs found under it.
     - **Run the crawl seed on the server: it has never run there** (production, 2026-12-13). No family's boards
       were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
       Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists

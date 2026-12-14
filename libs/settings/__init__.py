@@ -27,8 +27,10 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     "justjoinit": 12,
     "workingnomads": 24,
     "jobicy": 24,
-    # Its 100 newest, which hold days of its jobs: a day.
-    "web3career": 24,
+    # Its 100 newest in one ask, which its API gives a day or more after the site lists them: at 18:45 UTC on
+    # 2026-12-14 its newest was 37 hours old, while the site showed four from 4 to 18 hours old. A day's
+    # window kept none from 2026-12-12 on; three days, as Remote OK's.
+    "web3career": 72,
     # Newest first by when a posting went up or was renewed: everything renewed in the last hour is on its
     # first four pages, and a run walks until a page has nothing inside the window (measured 2026-11-04).
     "nofluffjobs": 2,

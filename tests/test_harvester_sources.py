@@ -1495,6 +1495,31 @@ def test_web3career_says_which_rule_took_every_job_of_an_answer_it_keeps_none_of
     assert all(part in said[0] for part in (" 2 older", "2026-11-02T09:00", "2026-11-01T09:00:00Z"))
 
 
+def test_web3career_keeps_the_jobs_its_api_gives_a_day_and_a_half_late(monkeypatch):
+    """Its API gives a job a day or more after the site lists it: the newest of its 100 was 37 hours old at
+    18:45 UTC on 2026-12-14, while the site showed four from 4 to 18 hours old. The window the platform gave
+    it, a day, kept none of them on any run since it was added (production, 2026-12-12 to 12-14)."""
+    from datetime import UTC, datetime, timedelta
+
+    from libs.settings import Snapshot, freshness_hours
+    from services.harvester.source_config import build_source_configs
+    from services.harvester.sources import http_apis
+
+    now = datetime.now(UTC)
+    jobs = [{"title": "Analyst", "location": "Remote", "apply_url": f"https://web3.career/a/{hours}",
+             "date_epoch": int((now - timedelta(hours=hours)).timestamp())} for hours in (37, 50, 100)]
+    monkeypatch.setenv("WEB3CAREER_TOKEN", "t0ken")
+    monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=["Web3 Jobs API", "", jobs]))))
+    # Its window as the harvester asks it (`source_configs_for`), nothing set in Admin, as in production.
+    window = {"web3career": freshness_hours(Snapshot(), "web3career")}
+    cfg = build_source_configs({uuid.uuid4(): {"sections": [{"locations": ["london"]}]}}, freshness=window)
+
+    links = _read(http_apis.gather_web3career(cfg["web3career"], logging.getLogger("test")))
+
+    assert [link.url for link in links] == ["https://web3.career/a/37", "https://web3.career/a/50"]
+
+
 # ── one set of headers (2026-11-03) ───────────────────────────────────────────────────────────
 
 def test_an_adapter_adds_to_the_page_headers_rather_than_replacing_them():

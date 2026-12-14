@@ -14,6 +14,25 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-14, night — web3.career's jobs kept: its API gives them a day or more late
+
+The owner pushed 2089d6a and 762f8a4 and pasted the server's new warning: `web3career: none of its 100 jobs kept:
+100 older than 24 h, the newest of them 2026-12-13T05:10:12+00:00, ... 0 without a link` (18:45 UTC). Its dates
+are read right (`date_epoch` and `date` agree), so it is the window. Its site's front page that evening listed four
+jobs from 4 to 18 hours old, none of them in the API's 100: the API gives a job a day or more after the site does.
+Its documentation (docs.bondex.app) says nothing of a delay, and has no paging, no offset and no date to ask from.
+
+- **Its window is three days, not one** (`DEFAULT_SOURCE_FRESHNESS_HOURS["web3career"]`, nothing stored over it
+  in production). The one day was set from its documentation when it was added (2026-12-12, "its 100 newest,
+  which hold days of its jobs"), never measured, and kept no job on any run since. Three days, as Remote OK's, a
+  board of the same shape that was found the same way (2026-11-22): the whole list in one ask, so a wider window
+  costs no call, and a job already held is not stored again. The warning stays for the day it keeps none again.
+- **Adzuna's key is not on the server** (the owner: `grep -c '^ADZUNA_APP_KEY=.' certificates/server.env` printed
+  0). Admin has said so since 762f8a4; the key is the owner's to add.
+
+Test, failing on 762f8a4 (`[] == [...]`): web3.career's answer with jobs 37, 50 and 100 hours old, read with the
+window the harvester gives it with nothing set in Admin, keeps the first two.
+
 ## 2026-12-14, evening — Admin says what a quiet board's last read did; web3.career says which rule took its jobs
 
 The owner, on the offer: "yes add the listed-but-none-kept line to Admin", with the server's line of that
