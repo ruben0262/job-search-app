@@ -489,13 +489,19 @@ PROFESSION = "https://www.profession.hu"
 
 
 def profession_job(url: str, posting: dict, posted: str | None) -> JobLink:
-    """A Profession.hu ad as a job. Remote only on a remote word in its title; hybrid tags its place."""
+    """A Profession.hu ad as a job, in the country its page gives, Hungary where it gives none: it lists jobs
+    abroad too, their places in Hungarian ("Svájc", "Bratislava-Staré Mesto, Szlovákia"), and every one was in
+    Hungary until 2026-12-14 (64 stored). Its place read in that country, as a board's own word (`within`): a
+    list of Hungary's counties and its neighbours is Hungary's. Remote only on a remote word in its title;
+    hybrid tags its place."""
     title, low = posting["title"], posting["title"].lower()
-    location = f"{posting['location']}, Hungary" if posting["location"] else "Hungary"
+    code = posting.get("country", "").upper()
+    code = code if len(code) == 2 else "HU"
+    location = ", ".join(part for part in (posting["location"], country_name(code)) if part)
     if "hibrid" in low or "hybrid" in low:
         location += " (Hybrid)"
-    return JobLink(url=url, title=title, company=posting["company"], location=location, source="profession",
-                   date_posted=posted, snippet=posting["description"], employment=posting.get("employment") or "",
+    return JobLink(url=url, title=title, company=posting["company"], location=location, within=code,
+                   source="profession", date_posted=posted, snippet=posting["description"], employment=posting.get("employment") or "",
                    is_remote=True if ("remote" in low or "távmunka" in low) else None)
 
 

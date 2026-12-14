@@ -4577,7 +4577,9 @@ work, or opening and closing sessions faster, would help):
         Sant'Elpidio (FM), Italy" read right: 3,617 of production's postings change country on the deploy, 2,861
         out of Europe. After it, check the run's line ("put in their company's one country") and how many Workday
         jobs in no country are left; the companies listing several countries are not placed, and each job's
-        details may still say its country (not seen).
+        details may still say its country (not seen). Profession's jobs abroad (74, "Svájc, Hungary") were in
+        Hungary too, its reader adding Hungary to every place: in the country their page gives since 2026-12-14,
+        night, last, and the stored ones moved by the deploy (CHANGELOG).
       - **lxml** builds the pages' trees since 2026-12-13 late (owner: "add lxml"): a page's text 31 ms of
         processor to 2.3, the same text on 411 pages; 24 readers fill 0.55 of a core where they filled 0.9. Not
         compared on LinkedIn's live pages (it refused the laptop); after the deploy LinkedIn's texts were read as fast

@@ -1818,6 +1818,28 @@ def test_helplavoro_is_offered_the_one_cipher_its_server_takes(monkeypatch):
     assert "AES256-GCM-SHA384" not in offered("https://www.karriere.at/jobs/1"), "another board got it"
 
 
+def test_a_profession_ad_abroad_is_in_the_country_its_page_gives():
+    """Profession.hu lists jobs abroad, their places in Hungarian, and its reader put every one in Hungary: 64
+    of the 66 stored that named another country (2026-12-14). A page that gives no country is in Hungary, and
+    one listing Hungary's counties and its neighbours, in Hungary as its page says."""
+    from libs.corpus.geo import posting_place
+    from services.harvester.sources.http_apis import profession_job, profession_page
+
+    url = "https://www.profession.hu/allas/epitesvezeto-3061690"
+
+    def country(address: str) -> str | None:
+        page = PROFESSION_AD.replace('"addressLocality": "Nyírtelek"', address)
+        job = profession_job(url, profession_page(httpx.Response(200, text=page, request=httpx.Request(
+            "GET", url))), None)
+        return posting_place(job.location, within=job.within)[0]
+
+    assert country('"addressLocality": "Bratislava", "addressCountry": "SK"') == "SK"
+    assert country('"addressRegion": "Svájc", "addressCountry": "CH"') == "CH"
+    assert country('"addressLocality": "Nyírtelek"') == "HU"
+    listed = '"addressLocality": "Budapest, Pest megye, Szerbia, Szlovákia", "addressCountry": "HU"'
+    assert country(listed) == "HU"
+
+
 def test_a_profession_ad_is_one_ad_whatever_its_address_says_before_its_number():
     """Its address is rewritten when the ad is edited, and was read with "/sponsored" while promoted: 160 of
     the 6,314 live ads held were under another address than their sitemap's (2026-12-01). Its number is the

@@ -79,18 +79,21 @@ def test_a_board_finds_the_tags_it_kept_for_its_files_on_the_next_run(ctx):
 
 def test_a_board_keeps_only_jobs_in_a_country_somebody_picked_and_any_it_cannot_place(ctx):
     """Nobody's search shows a job in a country nobody picked, so it is not stored (owner, 2026-11-04).
-    One whose country cannot be told, "Remote", is kept, as the jobs page keeps it."""
+    One whose country cannot be told, "Remote", is kept, as the jobs page keeps it. Its country is read as
+    it is stored, in the country its board says (`within`): Boston alone is American, and one listed in the
+    United Kingdom is in Lincolnshire."""
     s = ctx
     _active_user(s)  # the United Kingdom
     found = [JobLink(url=f"https://boards.greenhouse.io/acme/jobs/{n}", title="Nurse", company=f"Acme {n}",
-                     location=where, source="greenhouse")
-             for n, where in enumerate(["London", "Berlin, Germany", "Austin, TX", "Remote"])]
+                     location=where, source="greenhouse", within=board)
+             for n, (where, board) in enumerate([("London", None), ("Berlin, Germany", None),
+                                                 ("Austin, TX", None), ("Remote", None), ("Boston", "GB")])]
 
     report = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [list(found)],
                           describe=False)
 
-    assert sorted(s[CorpusJob.COLLECTION].distinct("location")) == ["London", "Remote"]
-    assert (report.new_jobs, report.elsewhere) == (2, 2)
+    assert sorted(s[CorpusJob.COLLECTION].distinct("location")) == ["Boston", "London", "Remote"]
+    assert (report.new_jobs, report.elsewhere) == (3, 2)
 
 
 def test_jobs_outside_europe_are_read_by_no_board_until_admin_says_every_country(ctx, monkeypatch):

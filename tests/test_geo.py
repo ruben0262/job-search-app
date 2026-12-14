@@ -357,7 +357,8 @@ def test_a_place_is_read_before_the_title_and_as_a_board_shortens_or_wraps_it(lo
 
 @pytest.mark.parametrize(("location", "country"), [
     ("Polska", "PL"), ("Spanien", "ES"), ("Deutschlandweit", "DE"), ("Texas - Remote", "US"),
-    ("New Jersey", "US"), ("Atlanta, Georgia", "US"), ("Maine-et-Loire, France", "FR"),
+    ("New Jersey", "US"), ("Atlanta, Georgia", "US"), ("Maine-et-Loire, France", "FR"), ("Svájc", "CH"),
+    ("Bratislava-Staré Mesto, Szlovákia", "SK"),
 ])
 def test_a_country_in_its_own_language_or_a_us_state_is_read_as_its_country(location, country):
     """Just Join IT's "Polska", Platsbanken's "Spanien", Lever's "Texas": read as no country, each job passed
@@ -494,10 +495,12 @@ def test_a_state_or_the_one_country_a_place_ends_with_outranks_the_country_it_wa
 @pytest.mark.parametrize(("location", "country"), [
     ("Porto Sant'Elpidio (FM), Italy", "IT"), ("Porto Mantovano, Lombardy, Italy", "IT"),
     ("Sydney, Nova Scotia, Canada", "CA"), ("Jordan, MN", "US"),
+    ("Birmingham, Alabama, US", "US"),
 ])
 def test_the_one_country_a_place_ends_with_outranks_a_longer_name_in_it(location, country):
     """Helplavoro's Porto Sant'Elpidio was in Portugal, its "Porto" the longer name (2026-12-14). A country's
-    name a town is called is not that country."""
+    name a town is called is not that country, and a state and its country are one country (Birmingham was
+    England's)."""
     assert posting_place(location)[0] == country
 
 

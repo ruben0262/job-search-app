@@ -229,6 +229,9 @@ _COUNTRY_NAMES: dict[str, str] = {
     "zypern": "CY", "lëtzebuerg": "LU", "luxemburg": "LU", "ungarn": "HU", "ungern": "HU", "tyskland": "DE",
     "frankrike": "FR", "frankreich": "FR", "storbritannien": "GB", "großbritannien": "GB",
     "grossbritannien": "GB", "deutschlandweit": "DE",
+    # Profession.hu's, in Hungarian (2026-12-14: "Svájc" 40 jobs, "Németország" 13).
+    "svájc": "CH", "németország": "DE", "ausztria": "AT", "hollandia": "NL", "románia": "RO",
+    "szlovákia": "SK", "szerbia": "RS", "csehország": "CZ", "lengyelország": "PL",
     # The United States' states, which a board writes for the country ("Texas - Remote", "New Jersey"):
     # unread, their jobs passed every country filter too. Not Georgia, a country of its own, nor Maine, which
     # "Maine-et-Loire" in France would match.
@@ -401,10 +404,10 @@ def _country_part(location: str | None) -> str | None:
     """The one country a place names, where it ends with it: "Porto Sant'Elpidio (FM), Italy" is in Italy,
     where its town's "Porto", the longer name found, put it in Portugal (Helplavoro, 2026-12-14). Not a
     country's name inside another ("Jersey City"), one a town of somewhere else is called ("Jordan, MN"), or
-    one of a list."""
+    one of a list. Named twice is once ("Birmingham, Alabama, US", "Svájc, Switzerland")."""
     pieces = [piece.strip().casefold() for piece in _PLACE_PARTS.split(location or "") if piece.strip()]
-    named = {piece for piece in pieces if piece in _COUNTRY_NAMES}
-    return _COUNTRY_NAMES[pieces[-1]] if named and named == {pieces[-1]} else None
+    named = {_COUNTRY_NAMES[piece] for piece in pieces if piece in _COUNTRY_NAMES}
+    return named.pop() if len(named) == 1 and pieces[-1] in _COUNTRY_NAMES else None
 
 
 def _trailing_code(location: str | None) -> str | None:

@@ -371,6 +371,32 @@ def test_each_croatian_employment_service_ad_is_its_own_job_though_all_share_one
     assert corpus.stored_urls([f"{page}168557479", f"{page}168557480"]) == {f"{page}168557479"}
 
 
+def test_a_stored_profession_posting_abroad_is_put_in_its_country_once_ever(repo):
+    """Profession.hu's reader added Hungary to every place until 2026-12-14, so its jobs abroad were in
+    Hungary: "Svájc, Hungary", Wien's offices. Read again without it, one naming another country and nowhere
+    in Hungary is put there; one in Hungary, or naming it, and another board's place, are left as they
+    were."""
+    from libs.corpus.repository import profession_abroad_once
+    from libs.db.models import CorpusJob
+
+    corpus, session = repo
+    places = {"Svájc, Hungary": "CH", "1130 Wien, Hietzinger Kai 131., Hungary (Hybrid)": "AT",
+              "Čulenova 5, 811 09 Bratislava-Staré Mesto, Szlovákia, Hungary": "SK",
+              "Kecskemét, Hungary": "HU", "Budapest, Pest megye, Szerbia, Szlovákia, Hungary": "HU"}
+    stored = {place: corpus.add(url=f"https://www.profession.hu/allas/job-{n}", source="profession",
+                                title="Job", location=place) for n, place in enumerate(places)}
+    other = corpus.add(url="https://example.com/job", source="arbeitnow", title="Job",
+                       location="Svájc, Hungary")
+    session[CorpusJob.COLLECTION].update_many({}, {"$set": {"country": "HU"}})  # as its reader stored them
+
+    assert profession_abroad_once(session) == 3 and profession_abroad_once(session) == 0
+    rows = {row["_id"]: row for row in session[CorpusJob.COLLECTION].find()}
+    assert {place: rows[job]["country"] for place, job in stored.items()} == places
+    assert rows[stored["1130 Wien, Hietzinger Kai 131., Hungary (Hybrid)"]]["location"] == (
+        "1130 Wien, Hietzinger Kai 131. (Hybrid)")
+    assert rows[other]["country"] == "HU", "another board's place says what that board wrote"
+
+
 def test_a_stored_number_board_posting_is_known_by_its_number_once_ever(repo):
     """Postings stored before 2026-12-01 kept the words of their address in their canonical one."""
     from libs.corpus.repository import canonical_once

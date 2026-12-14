@@ -19,7 +19,7 @@ from libs.corpus.archive import DEFAULT_ARCHIVE_DIR, archive_expired
 from libs.corpus.ats import AtsRepository
 from libs.corpus.ats_urls import tokens_from_urls
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
-from libs.corpus.geo import allows, posting_country
+from libs.corpus.geo import allows, posting_place
 from libs.corpus.keys import content_key
 from libs.corpus.repository import MIN_DESCRIPTION, TYPED, CorpusRepository
 from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE, TEXT_SITES_AT_ONCE
@@ -332,7 +332,7 @@ def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRep
                 corpus.mark_closed(found.job_id)
                 report.closed += 1
             continue
-        if not allows(posting_country(link.location, title=link.title), wanted):
+        if not allows(posting_place(link.location, title=link.title, within=link.within)[0], wanted):
             report.elsewhere += 1
             continue
         if link.url in stored:

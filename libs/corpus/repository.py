@@ -16,7 +16,7 @@ from pymongo.errors import DuplicateKeyError
 from libs import fit
 from libs.corpus import employment, geo, langfilter, pay, titles, workfilter
 from libs.corpus.freshness import DATE_ONLY, PlatformWindows, showable
-from libs.corpus.geo import PLACES_FILE, posting_place
+from libs.corpus.geo import PLACES_FILE, posting_place, read_country
 from libs.corpus.keys import canonical_url, content_key
 from libs.corpus.texts import store, texts, with_texts
 from libs.corpus.words import terms_of
@@ -426,6 +426,30 @@ def canonical_once(db: Database) -> int:
             changed += corpus.bulk_write(writes, ordered=False).modified_count
             writes = []
     return changed + (corpus.bulk_write(writes, ordered=False).modified_count if writes else 0)
+
+
+# The country Profession.hu's reader added to every place before 2026-12-14, whatever its page said.
+_ADDED_HUNGARY = re.compile(r", Hungary(?=(?: \(Hybrid\))?$)")
+
+
+def profession_abroad_once(db: Database) -> int:
+    """Every stored Profession.hu posting abroad put in its country, once ever, and how many: its reader added
+    Hungary to every place until 2026-12-14, so "Svájc, Hungary" and "1130 Wien, Hietzinger Kai 131.,
+    Hungary" were in Hungary, 74 of them on server_db that day. Its page is not kept, so its place is read
+    again without that "Hungary", and kept so where it names another country and nowhere in Hungary (148,
+    the rest of them in their country already, Zürich's offices most)."""
+    if next_ids(db, "corpus.profession_abroad_once")[0] != 1:
+        return 0
+    corpus, writes = db[CorpusJob.COLLECTION], []
+    for row in corpus.find({"source": "profession"}, {"location": 1}):
+        location = _ADDED_HUNGARY.sub("", row.get("location") or "")
+        if location == row.get("location") or read_country(location) in (None, "HU"):
+            continue
+        country, city = posting_place(location, within="HU")
+        if country not in (None, "HU"):
+            writes.append(UpdateOne({"_id": row["_id"]},
+                                    {"$set": {"location": location, "country": country, "city": city}}))
+    return corpus.bulk_write(writes, ordered=False).modified_count if writes else 0
 
 
 def read_places(db: Database) -> int:

@@ -14,6 +14,37 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-14, night, last — Profession's jobs abroad in their country, not Hungary
+
+The owner: "fix the Bratislava job reading as Hungary, if the job is supposed to be hungary instead". It is not:
+its text says the company is in Budaörs and the work in Pozsony (Bratislava), and its page says `"addressCountry":
+"SK"`. The new reader of places (7cf1b19) read it as Hungary, the ", Hungary" Profession's reader adds to every
+place being the one country it read. And the same addition had put every Profession job abroad in Hungary, shown
+to people who picked Hungary: 74 on server_db, "Svájc, Hungary" (40), "Németország, Hungary" (12), Zürich's,
+Basel's and Wien's offices.
+
+- **Profession's reader puts a job in the country its page gives** (`http_apis.profession_job`), Hungary only where
+  the page gives none, and passes it as the board's word (`within`): "Svájc, Switzerland", "…, Szlovákia,
+  Slovakia". A job abroad nobody picked the country of is no longer stored, as no board's is.
+- **The harvest's filter reads a job's country as storing it does**, with its board's word (`cycle._ingest`): it
+  read the place alone, so a list of Hungary's counties and its neighbours, Hungary's by its page, would have
+  been dropped as Czech, and a board's "Boston" listed in the United Kingdom as American.
+- **The reader knows the names Profession writes countries by** ("Svájc", "Németország", "Szlovákia", nine), and
+  a place naming one country twice is that country: "Birmingham, Alabama, US" was England's (6 Workday jobs).
+- **Profession's stored jobs abroad are put in their country once** (`repository.profession_abroad_once`, a
+  deploy step): their place read again without the added "Hungary", and moved where it names another country and
+  nowhere in Hungary. Dry run on server_db: 148 places, 74 moving country (50 to Switzerland, 12 Germany, 7
+  Austria, 3 the Netherlands, 1 Romania, and "Németország, Lengyelország" to Poland), 74 in their country already
+  and given their place without "Hungary", the Bratislava job among them. A list naming Budapest stays.
+
+Measured over all 108,485 distinct places on server_db against 7cf1b19's reader: 13 jobs change on the deploy's
+re-read, each right (the Bratislava job stays Slovakia's; "Birmingham, Alabama, US" and "Dublin, Ohio, US" are
+American), and the step moves the rest.
+
+Tests, each failing on 18c798b: a Profession page abroad is read in its country, and a list naming Budapest in
+Hungary; stored ones abroad are moved once, one in Hungary or another board's left; a board's "Boston" listed in
+the United Kingdom is kept for someone who picked it; "Svájc" and "Birmingham, Alabama, US" read right.
+
 ## 2026-12-14, night, later — Admin storage's test no longer fails one run in a few
 
 The owner: "fix the flaky storage test too". `test_the_database_files_are_said_part_by_part_and_the_parts_are_the_whole`
