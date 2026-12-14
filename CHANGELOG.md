@@ -14,6 +14,42 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-14 — Workday's unread jobs in no country deleted; a control character no longer stops a page
+
+The owner (2026-12-14), of the 9,069 texts Admin showed waiting: "they are probably us jobs though, so we could
+discard them for now", and of the hours in Where the time goes: "lets make sure that doesn't happen".
+
+- **What waited** (server_db, read only): 8,986 of 8,987, all Workday's, 7,349 in no country. 7,338 of those were
+  stored in one hour, 13:00 UTC on 12-13, when its boards were still read whole, from employers in the United
+  States (Northwell, MultiCare, Memorial Healthcare, DaVita, Dollar Tree, Home Depot). Workday answers a job's text
+  only in the session its list opened, so each waited for its board to be asked again: 900 to 3,000 of its texts
+  an hour while those boards were asked, about 100 since. They were the whole queue and its hours. LinkedIn's texts
+  were read as fast as its jobs were found, every hour, and every other board's kept up.
+- **Since Workday was asked by country** (its first job placed by its ask at 19:45 UTC on 12-13), about 20 of its
+  jobs an hour are stored, 3 or 4 of them in no country, and most have their text in 1 to 5 minutes.
+- **Deleted on the next deploy, once** (`archive.workday_elsewhere_once`, in `python -m libs.db`): Workday's jobs
+  in no country, without their text, stored before 19:45 UTC on 12-13, 7,541 on server_db today (192 closed).
+  Not archived: the deploy's step cannot write the archive, and none was ever shown, so nobody held one. One in a
+  picked country is stored again while its country's ask lists it (72 hours). It deletes as the archive does
+  (`_remove`, taken out of `archive_expired`), so what goes with a job is said once.
+- **Not deleted, the owner's call** (ROADMAP): 11,151 from the same hour have their text, so everyone is shown them
+  (a job in no country is); 6,742 alerts went out for them and nobody holds one otherwise. Most are American
+  (AdventHealth, Parsons, Spectrum Health), some European (Mango, MBDA). Telling them apart by whether a company
+  has a job placed in Europe does not work: US towns read as European ones (MUSC has 248 "in Europe").
+- **netempregos stored nothing since lxml** (Admin: "ValueError: All strings must be XML compatible"). Laying a page
+  out wrote its own text back into the tree beside each break, and a tree takes no control character: one offer of
+  the feed's 1,000 held `&amp;#2;`, which its unescape and lxml made `\x02`, and the whole list failed every run.
+  The breaks go in as elements of their own (`_mark`), so a page's text is never written back: the same text on
+  all 411 saved pages and 125 JSON-LD descriptions, and on the live feed's other 999 offers, the 1,000th read.
+  Half a millisecond a page more (4.1 against 3.5 ms, on battery), where cleaning every page first cost 3 ms. On a
+  company's page the same error was counted as the site refusing us (`_fetch_board` takes any error for one),
+  and on LinkedIn's it would have lost the describer's round; LinkedIn's hours show none did.
+- **Helplavoro is read on the server** since the cipher (2026-12-13): 953 jobs, 951 with their text, 343 and 323
+  in this morning's two busiest hours. Its "returned nothing" lines are runs with nothing new since the last.
+
+Tests: both control characters (as typed, and written out) fail on 7f63a6a with the production error; the deletion's
+test cannot import on 7f63a6a, and fails with any one of its four conditions taken out.
+
 ## 2026-12-13, late — Pages made into trees by lxml, a fifteenth of the processor a page
 
 The owner (2026-12-13): "add lxml". Once a page's JSON-LD was found by its pattern (the night's entry below), making

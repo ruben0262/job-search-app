@@ -144,26 +144,29 @@ def strip_html(text: str, selector_class: str | None = None) -> str:
 
 
 def _laid_out(node) -> str:
-    """`node`'s text as `strip_html` lays it out: its scripts and styles left out, as a browser shows none."""
+    """`node`'s text as `strip_html` lays it out: its scripts and styles left out, as a browser shows none.
+    Each break goes in as an element of its own, so the page's own text is never written back: a tree takes
+    no control character, and a page's text may hold one (netempregos' list, every run, 2026-12-14)."""
     etree.strip_elements(node, "script", "style", "template", with_tail=False)
-    for each in node.iterdescendants("br", "li", *_BLOCKS):
+    for each in list(node.iterdescendants("br", "li", *_BLOCKS)):
         if each.tag == "br":
-            each.tail = _BREAK + (each.tail or "")
+            _mark(each, _BREAK)
         elif each.tag == "li":
-            _before(each, _BREAK + "• ")
+            _mark(each, _BREAK + "• ", before=True)
         elif next(each.iterancestors("li"), None) is None:    # inside a list item, part of its line
-            _before(each, _BREAK * 2)
-            each.tail = _BREAK * 2 + (each.tail or "")
+            _mark(each, _BREAK * 2, before=True)
+            _mark(each, _BREAK * 2)
     return _layout("".join(node.itertext()).split(_BREAK))
 
 
-def _before(element, text: str) -> None:
-    """`text` put just before `element`: the end of the text before it, its sibling's or its parent's."""
-    if (previous := element.getprevious()) is not None:
-        previous.tail = (previous.tail or "") + text
+def _mark(element, text: str, *, before: bool = False) -> None:
+    """`text` put just before `element`, or at the end of what it says, as an element of its own."""
+    mark = element.makeelement("mark")
+    mark.text = text
+    if before:
+        element.addprevious(mark)
     else:
-        parent = element.getparent()
-        parent.text = (parent.text or "") + text
+        element.append(mark)
 
 
 def _layout(lines: list[str]) -> str:

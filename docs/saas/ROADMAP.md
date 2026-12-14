@@ -4553,13 +4553,23 @@ work, or opening and closing sessions faster, would help):
       - **Most of the waiting texts were jobs outside Europe, shown to everyone**: 21,317 of 22,475 were Workday's
         (production, 2026-12-13), in places the run cannot read ("2 Locations"). Since 2026-12-13 late its lists
         are asked for the countries people picked, each job in its country (owner: "yes ask workday per
-        country"; CHANGELOG). To check after the deploy: Workday's waiting count in Admin falls, and its
-        "refused us (429)" line in the log does not rise; the placing asks a board once more for each picked country that holds a
-        job named "2 Locations", 2.5 times a whole read's asks on the dev copy's mostly European boards.
+        country"; CHANGELOG). Checked after the deploy (server_db, 2026-12-14): about 20 Workday jobs an hour
+        stored since, 3 or 4 in no country, most read in 1 to 5 minutes. The 8,986 still waiting were one hour of
+        12-13 (13:00 UTC, read whole): the next deploy deletes the 7,541 in no country never read (owner: "discard
+        them for now"; CHANGELOG 2026-12-14). Not yet looked at: whether the "refused us (429)" line rose; the
+        placing asks a board once more for each picked country that holds a job named "2 Locations".
+      - **For the owner: 11,151 Workday jobs in no country from that same hour have their text**, so everyone is
+        shown them, and 6,742 alerts were sent for them: AdventHealth, Parsons, Spectrum Health, Northwell, and
+        some European employers' (Mango, MBDA). Nobody holds one otherwise (no bookmark, application, skip or
+        document). Delete them as the unread ones, or leave them to age out? Whether a company has a job placed in
+        Europe does not tell the two apart: US towns read as European ones (MUSC has 248 "in Europe").
       - **lxml** builds the pages' trees since 2026-12-13 late (owner: "add lxml"): a page's text 31 ms of
         processor to 2.3, the same text on 411 pages; 24 readers fill 0.55 of a core where they filled 0.9. Not
-        compared on LinkedIn's live pages (it refused the laptop): after the deploy, the describer's line ("describer: N text(s)
-        read of M tried") should read as large a share of LinkedIn's as before.
+        compared on LinkedIn's live pages (it refused the laptop); after the deploy LinkedIn's texts were read as fast
+        as its jobs were found, every hour (server_db, 2026-12-14). A page holding a control character raised
+        instead (netempregos' list, every run): fixed 2026-12-14 (CHANGELOG). Not built, a proposal: a page the
+        describer cannot read fails that page alone. Now it loses the round, and LinkedIn's newest page first
+        would fail every round after it.
     - **Recruitee's job lists need a token from 2027-02-10** (docs.recruitee.com, authentication): each company
       makes its own (`X-Careers-Sites-Token`), and a list asked without one answers 401. Its 786 boards stop then
       unless Recruitee gives a reader like this one a way in: worth asking Recruitee before February.

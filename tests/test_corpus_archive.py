@@ -12,7 +12,14 @@ from datetime import timedelta
 
 import pytest
 
-from libs.corpus.archive import MARKED, archive_expired, forget_stale_state, read_archive
+from libs.corpus.archive import (
+    MARKED,
+    WORKDAY_BY_COUNTRY,
+    archive_expired,
+    forget_stale_state,
+    read_archive,
+    workday_elsewhere_once,
+)
 from libs.corpus.repository import CorpusRepository
 from libs.db import find_one, get, insert, now
 from libs.db.models import CorpusJob, User, UserJobState
@@ -156,6 +163,32 @@ def test_the_archive_keeps_every_field(ctx, tmp_path):
 
     archived = read_archive(result.path)[0]
     assert declared <= set(archived), f"these fields are not archived: {sorted(declared - set(archived))}"
+
+
+def test_workdays_jobs_in_no_country_never_read_from_its_whole_lists_are_deleted_once(ctx):
+    """One hour of 2026-12-13 stored 7,338 Workday jobs in no country from employers in the United States, the
+    whole queue of texts (owner, 2026-12-14: "discard them for now"). One read, one placed in a country, one
+    stored after Workday was asked by country and another board's all stay."""
+    r, s = ctx
+
+    def stored(source, location, *, at=WORKDAY_BY_COUNTRY - timedelta(hours=6), text=None):
+        job_id = r.add(url=f"https://acme.wd1.myworkdayjobs.com/External/job/{uuid.uuid4().hex}",
+                       source=source, title="Registered Nurse", company="Acme Health", location=location)
+        if text:
+            r.set_description(job_id, text)
+        s[CorpusJob.COLLECTION].update_one({"_id": job_id}, {"$set": {"first_seen_at": at}})
+        return job_id
+
+    gone = stored("workday", "2 Locations")
+    kept = [stored("workday", "2 Locations", text="Care for patients on a busy ward. " * 20),
+            stored("workday", "London, United Kingdom"),
+            stored("workday", "2 Locations", at=WORKDAY_BY_COUNTRY + timedelta(hours=1)),
+            stored("greenhouse", "2 Locations")]
+
+    assert workday_elsewhere_once(s) == 1
+    assert get(s, CorpusJob, gone) is None
+    assert all(get(s, CorpusJob, job) is not None for job in kept)
+    assert workday_elsewhere_once(s) == 0, "once ever"
 
 
 # ── what never leaves ─────────────────────────────────────────────────────────────────────────

@@ -234,6 +234,9 @@ def test_a_description_keeps_its_paragraphs_and_its_list_items():
     ("<p>Shown<script>var hidden = 1;</script><style>p { color: red }</style></p>", "Shown"),
     # What a page puts after its `</html>`, a browser shows; lxml alone leaves it out.
     ("<html><body><p>One</p></body></html><p>Two</p>", "One\n\nTwo"),
+    # A control character a page holds, as typed or written out: Word's line break, a vertical tab.
+    ("<p>One</p>two\vthree<p>Four</p>", "One\n\ntwo three\n\nFour"),
+    ("<p>One</p>two&#11;three<p>Four</p>", "One\n\ntwo three\n\nFour"),
 ])
 def test_every_kind_of_description_reads_as_lines(given, laid_out):
     assert postings.strip_html(given) == laid_out

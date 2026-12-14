@@ -33,7 +33,7 @@ from pymongo.database import Database
 
 from libs import fit
 from libs.corpus.texts import forget, texts
-from libs.db import now
+from libs.db import next_ids, now
 from libs.db.models import CorpusJob, UserJobState
 from libs.settings import archive_batch, corpus_retention_days
 
@@ -102,10 +102,7 @@ def archive_expired(db: Database, *, retention_days: int | None = None,
                               for row in rows], directory)
         # Nobody applied to these postings, so every state row for them goes with them: a skip too,
         # since there is nothing left to show.
-        states = db[UserJobState.COLLECTION].delete_many({"job_id": {"$in": ids}}).deleted_count
-        db[CorpusJob.COLLECTION].delete_many({"_id": {"$in": ids}})
-        forget(db, ids)
-        fit.forget(db, ids)
+        states = _remove(db, ids)
 
     states += forget_stale_state(db, cutoff=cutoff, kept=kept, limit=limit)
     if ids or states:
@@ -113,6 +110,41 @@ def archive_expired(db: Database, *, retention_days: int | None = None,
                     len(ids), states, retention_days,
                     f", archived to {path.name}" if path else "")
     return ArchiveResult(len(ids), states, path)
+
+
+def _remove(db: Database, ids: list[int]) -> int:
+    """These postings deleted, with their texts, their features and every state row held against them; how
+    many state rows."""
+    states = db[UserJobState.COLLECTION].delete_many({"job_id": {"$in": ids}}).deleted_count
+    db[CorpusJob.COLLECTION].delete_many({"_id": {"$in": ids}})
+    forget(db, ids)
+    fit.forget(db, ids)
+    return states
+
+
+# When Workday's lists began to be asked for the countries people picked (`sources.ats.fetch_workday`) on the
+# server: its first job placed by the country it was asked in (server_db).
+WORKDAY_BY_COUNTRY = datetime(2026, 12, 13, 19, 45, tzinfo=UTC)
+
+
+def workday_elsewhere_once(db: Database) -> int:
+    """Workday's jobs in no country and without their text, stored from its whole lists before they were
+    asked by country, deleted once ever; how many. Deleted, not archived: the deploy that runs this cannot
+    write the archive, and none was ever shown, so nobody holds one.
+
+    One hour of 2026-12-13 stored 8,835 Workday jobs, 7,338 of them in no country, from employers in the
+    United States (Northwell, MultiCare, Memorial Healthcare, Dollar Tree). They were the whole queue of texts
+    and its hours: 8,986 waiting, the oldest 18 hours, each read only when its board was asked again, and
+    shown to everyone once read (server_db, 2026-12-14). The owner: "discard them for now". Asked by country,
+    none would be stored, and one in a picked country is stored again while its ask still lists it."""
+    if next_ids(db, "corpus.workday_elsewhere_once")[0] != 1:
+        return 0
+    ids = db[CorpusJob.COLLECTION].distinct("_id", {
+        "source": "workday", "country": None, "described_at": None,
+        "first_seen_at": {"$lt": WORKDAY_BY_COUNTRY}})
+    if ids:
+        _remove(db, ids)
+    return len(ids)
 
 
 def _due(cutoff: datetime, kept: list[int]) -> dict:

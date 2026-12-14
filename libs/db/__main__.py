@@ -22,6 +22,8 @@ hours and term, once for each version of their reader (`libs.corpus.repository.r
 title's keys for the map's search, once for each version of their maker
 (`libs.corpus.repository.read_titles`), before the schema step indexes them. And every stored Profession.hu
 and Reed posting's canonical address made its number, once ever (`libs.corpus.repository.canonical_once`).
+And Workday's jobs in no country never read, stored from its whole lists before they were asked by country,
+deleted once ever (`libs.corpus.archive.workday_elsewhere_once`).
 And with `--prune`, the stored rows of settings removed since
 (`libs.settings.drop_removed`).
 """
@@ -30,6 +32,7 @@ from __future__ import annotations
 import sys
 
 from libs.alerts import alerts_for_existing, paused_for_existing, reshaped
+from libs.corpus.archive import workday_elsewhere_once
 from libs.corpus.ats import forget_teamtailor_tags_once, revive_all_once
 from libs.corpus.repository import canonical_once, read_employment, read_places, read_titles
 from libs.db import database, ensure_schema
@@ -55,7 +58,10 @@ def main() -> int:
             (read_places, "corpus: {} posting(s) given another town or country by a new reader of places"),
             (read_employment, "corpus: {} posting(s) read again as full-time, part-time or a contract"),
             (read_titles, "corpus: {} posting(s) given their title's keys for the map's search"),
-            (canonical_once, "corpus: {} Profession.hu and Reed posting(s) known by their number")):
+            (canonical_once, "corpus: {} Profession.hu and Reed posting(s) known by their number"),
+            (workday_elsewhere_once,
+             "corpus: {} Workday posting(s) in no country, never read, from before its lists were asked by "
+             "country, deleted")):
         if done := step(db):
             print(said.format(done))
     prune = "--prune" in sys.argv[1:]
