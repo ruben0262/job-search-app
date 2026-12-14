@@ -639,8 +639,10 @@ def _fetch_board(url: str, *, client: httpx.Client, snippet: str, title: str,
                     return out
             tally(f"generic_http_{response.status_code}")
             out["throttled"] = _no_answer(response.status_code)
-    except Exception:
-        # A timeout, a refused connection, a name the resolver gave up on: the same.
+    except httpx.HTTPError:
+        # A timeout, a refused connection, a name the resolver gave up on: the same. Only these: a page that
+        # answered and could not be read is the reader's fault, said by the describer, where it was taken for
+        # the site refusing us, unsaid, and the site's other jobs left for the pass (2026-12-14).
         tally("generic_error")
         out["throttled"] = True
     tally("thin")
@@ -678,7 +680,9 @@ def _from_api(board: str, address: str, read, *, client: httpx.Client, snippet: 
             # A 403 from a board's API is its limit, not the posting: 158 of a run's Reed jobs, each read
             # whole when asked again an hour later (2026-12-01).
             out["throttled"] = _no_answer(response.status_code) or response.status_code == 403
-    except Exception:
+    except (httpx.HTTPError, json.JSONDecodeError):
+        # No answer, or one that is not the API's (a wall's page): the board's, said by the describer when
+        # `read` cannot read what the API did answer, as `_fetch_board` leaves a page to it.
         tally(f"{board}_error")
         out["throttled"] = True
     out["description"] = snippet or title

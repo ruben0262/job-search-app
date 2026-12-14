@@ -419,6 +419,86 @@ def test_one_company_refusing_does_not_end_the_pass_for_the_other_companies_of_i
     assert all(get(session, CorpusJob, i).describe_failures == 0 for i in walled)
 
 
+def _unreadable_where(monkeypatch, marks: set[str]) -> type[FakeClient]:
+    """A client whose pages for the jobs numbered in `marks` the reader cannot read, as one with a control
+    character could not (netempregos, 2026-12-14); every other page a real description."""
+    real = postings.strip_html
+
+    def strip_html(text, *args):
+        if "UNREADABLE" in text:
+            raise ValueError("All strings must be XML compatible")
+        return real(text, *args)
+
+    monkeypatch.setattr(postings, "strip_html", strip_html)
+
+    class Client(FakeClient):
+        def get(self, url, **kwargs):
+            self.requested.append(url)
+            return FakeResponse(JD + ("UNREADABLE" if any(mark in url for mark in marks) else ""), 200)
+
+    return Client
+
+
+@pytest.mark.parametrize("add, linkedin", [(_linkedin, True), (_board, False)], ids=["linkedin", "board"])
+def test_a_page_that_cannot_be_read_fails_alone_and_waits(repo, monkeypatch, caplog, add, linkedin):
+    """A page the reader raised on lost the pass: every page read after it was thrown away, and LinkedIn's
+    newest page, read first, would have failed every round after it (2026-12-14). It fails alone, said once a
+    pass, and waits: counted against its job only a day after it was found, as no answer is."""
+    from datetime import timedelta
+
+    from libs.db import now
+
+    corpus, session = repo
+    read = [add(corpus) for _ in range(3)]
+    old, broken = add(corpus), add(corpus)
+    found = now() - timedelta(days=2)
+    session[CorpusJob.COLLECTION].update_one({"_id": old}, {"$set": {"first_seen_at": found}})
+    client = _unreadable_where(monkeypatch, {get(session, CorpusJob, i).url.rsplit("/", 1)[1]
+                                             for i in (old, broken)})
+
+    report = describe_pending(corpus, client(), linkedin=linkedin)
+
+    assert report.described == 3 and all("A real description." in _text(session, i) for i in read)
+    assert report.outcomes["unreadable"] == 2
+    assert [r.message for r in caplog.records if "could not be read" in r.message] == [
+        f"describe: {get(session, CorpusJob, broken).url} could not be read, left for the next pass"]
+    assert broken in [job.id for job in corpus.awaiting_description(linkedin=linkedin)]
+    assert get(session, CorpusJob, broken).describe_failures == 0
+    assert get(session, CorpusJob, old).describe_failures == 1, "a day on, a failed read"
+
+
+def test_a_company_page_that_cannot_be_read_is_not_the_site_refusing_us(repo, monkeypatch):
+    """Any error reading a company's page or its API's answer was taken for the site refusing us, unsaid: its
+    other jobs were left for the pass, and every one given up a day on (2026-12-14)."""
+    import json
+
+    corpus, session = repo
+    page_site = [_board(corpus) for _ in range(3)]
+    broken_page = _board(corpus)
+    api_site = [corpus.add(url=f"https://bolt.wd3.myworkdayjobs.com/careers/job/Oslo/Driver_R{n}",
+                           source="workday", title="Driver", company="Bolt") for n in range(3)]
+    broken_api = corpus.add(url="https://bolt.wd3.myworkdayjobs.com/careers/job/Oslo/Driver_R9",
+                            source="workday", title="Driver", company="Bolt")
+    details = json.dumps({"jobPostingInfo": {"jobDescription": "<p>Drive the van, keep its log.</p>" * 10}})
+    Page = _unreadable_where(monkeypatch, {get(session, CorpusJob, broken_page).url.rsplit("/", 1)[1]})
+
+    class Client(Page):
+        def get(self, url, **kwargs):
+            if "myworkdayjobs" not in url:
+                return super().get(url, **kwargs)
+            self.requested.append(url)
+            # The broken one's answer is not an object, which Workday's reader cannot read.
+            return FakeResponse("[]" if url.endswith("Driver_R9") else details, 200)
+
+    report = describe_pending(corpus, Client(), linkedin=False)
+
+    assert report.described == 6, "every other job of both sites read"
+    assert all(_text(session, i) for i in [*page_site, *api_site])
+    assert report.outcomes["unreadable"] == 2 and report.throttled == 0
+    waiting = sorted(job.id for job in corpus.awaiting_description(linkedin=False))
+    assert waiting == sorted([broken_page, broken_api])
+
+
 def test_pages_are_fetched_several_at_a_time_and_every_one_is_stored(repo):
     """Each page is a second or more through the proxy, so four go at once."""
     import threading

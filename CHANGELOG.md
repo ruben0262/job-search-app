@@ -14,6 +14,27 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-14, later — A page the describer cannot read fails alone; a company's page error is not a refusal
+
+The owner (2026-12-14): "when a describer runs into a page it cant read on linkedin or any other sources we should not
+just let the whole round go", and "lets fix the company sites issue as well".
+
+- **A page that raises is that page's failure** (`describe._unreadable`). Raised out of the pool it lost the pass:
+  every page read after it was thrown away, and LinkedIn's newest page, read first, would have failed every round
+  after it. Now the rest of the pass is stored, the page is counted in the outcomes (`unreadable`, in the
+  describer's line a tick and the run's), the first of a pass is logged with its traceback, and the job waits.
+  It is counted against its job only a day after the job was found, as no answer is: the fault is the reader's,
+  and counted at once, one fault in the reader would give up every job it met in two passes.
+- **A company's page, or a board API's answer, that cannot be read is no longer taken for the site refusing us.**
+  `_fetch_board` counted any error as no answer, unsaid: the site was left alone for the pass and the job given up
+  a day on. It counts a failed request alone now (`httpx.HTTPError`), and `_from_api` a failed request or an
+  answer that is not JSON (a wall's page); what the reader cannot read goes to the describer, above.
+
+Tests: a page that cannot be read, LinkedIn's and a board's, fails alone and waits, a day-old one counted (on
+bce4356 LinkedIn's raised out of the pass and a board's stored none of the three others); a company page and a
+Workday answer that cannot be read leave their sites' other jobs read (none of the six on bce4356). With only the
+describer's half, the company sites' tests still fail.
+
 ## 2026-12-14 — Workday's unread jobs in no country deleted; a control character no longer stops a page
 
 The owner (2026-12-14), of the 9,069 texts Admin showed waiting: "they are probably us jobs though, so we could

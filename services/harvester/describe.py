@@ -120,7 +120,7 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
 
     skipped = 0
     with ThreadPoolExecutor(max_workers=max(workers, 1)) as pool:
-        for job, fetched in zip(jobs, pool.map(fetch, jobs), strict=True):
+        for job, fetched in zip(jobs, pool.map(_alone(fetch), jobs), strict=True):
             if fetched is None:
                 if site(job) in refusing and job.first_seen_at < now() - UNANSWERED_FOR:
                     _store(corpus, job, Posting(throttled=True), report)
@@ -169,8 +169,23 @@ def _sites_in_turn(jobs: list[CorpusJob]) -> list[CorpusJob]:
     return [job for turn in zip_longest(*by_site.values()) for job in turn if job is not None]
 
 
+def _alone(read):
+    """`read`, a page it raises on handed back as that page's failure (`_unreadable`), not raised out of the
+    pool: raised, it lost every page read after it in the pass, and LinkedIn's newest page, read first, would
+    have failed every round after it (2026-12-14)."""
+    def reading(job: CorpusJob):
+        try:
+            return read(job)
+        except Exception as exc:  # noqa: BLE001 - one page's failure, said by `_unreadable`
+            return Posting(unreadable=exc), {}
+    return reading
+
+
 def _store(corpus: CorpusRepository, job: CorpusJob, posting: Posting, report: DescribeReport) -> None:
     """What one page said, written to the shared corpus."""
+    if (exc := posting.get("unreadable")) is not None:
+        _unreadable(corpus, job, exc, report)
+        return
     if posting.get("accepting") is False:
         # The one fetch we were always going to make is also the one that can tell us the
         # posting is dead — so this costs nothing and stops every later stage paying for it.
@@ -210,6 +225,17 @@ def _store(corpus: CorpusRepository, job: CorpusJob, posting: Posting, report: D
     # describer with no memory asks the same dead posting again every pass, forever.
     report.still_thin += 1
     _failed(corpus, job, report)
+
+
+def _unreadable(corpus: CorpusRepository, job: CorpusJob, exc: Exception, report: DescribeReport) -> None:
+    """A page this could not read: counted in the outcomes, the first of a pass said with its traceback, and
+    counted against its job only a day after it was found, as no answer is. The fault is the reader's, not the
+    posting's: counted at once, one fault in the reader would give up every job it met in two passes."""
+    report.outcomes["unreadable"] = report.outcomes.get("unreadable", 0) + 1
+    if report.outcomes["unreadable"] == 1:
+        logger.warning("describe: %s could not be read, left for the next pass", job.url, exc_info=exc)
+    if job.first_seen_at < now() - UNANSWERED_FOR:
+        _failed(corpus, job, report)
 
 
 def _failed(corpus: CorpusRepository, job: CorpusJob, report: DescribeReport) -> None:
