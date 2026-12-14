@@ -1057,6 +1057,47 @@ def test_a_workday_list_is_asked_for_the_countries_people_picked_and_each_job_is
     assert "hk" in ids, "a name that does not read is asked, placed by its jobs'"
 
 
+def test_the_jobs_of_a_workday_company_that_lists_one_country_are_put_there(ctx, monkeypatch):
+    """Workday's own list of a company's countries says where its jobs are where their places do not: a
+    hospital ("ADVENTHEALTH LAKE WALES"), or a town another country has (MUSC's "Florence", read as Italy).
+    Read whole before Workday was asked by country, 7,338 of its jobs in no country were shown to everyone and
+    445 of 13 American employers' were placed in Europe (server_db, 2026-12-14; owner: "find out in another
+    way which country its from"). Those stored are put there, and those found now; another company's stay."""
+    import httpx
+
+    from libs.corpus.repository import CorpusRepository
+    from services.harvester.sources import ats
+
+    _active_user(ctx)  # the United Kingdom
+    corpus = CorpusRepository(ctx)
+    american = [corpus.add(url=f"https://musc.wd1.myworkdayjobs.com/musc/job/{n}/Nurse_R{n}",
+                           source="workday", title="Nurse", company="Musc", location=place)
+                for n, place in enumerate(["2 Locations", "Florence", "ADVENTHEALTH LAKE WALES"])]
+    elsewhere = corpus.add(url="https://mango.wd3.myworkdayjobs.com/mango/job/Florence/Seller_R1",
+                           source="workday", title="Seller", company="Mango", location="Florence")
+    only = {"musc": ("United States of America", []),
+            "kent": ("United Kingdom", [{"title": "Porter", "externalPath": "/job/Florence/Porter_R1",
+                                         "postedOn": "Posted Today", "locationsText": "Florence"}])}
+
+    def workday(request: httpx.Request) -> httpx.Response:
+        name, postings = only[request.url.host.split(".")[0]]
+        facets = [{"facetParameter": "locationCountry",
+                   "values": [{"descriptor": name, "id": "x", "count": 1}]}]
+        return httpx.Response(200, json={"total": len(postings), "facets": facets, "jobPostings": postings})
+
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(workday)))
+
+    report = run_cycle(ctx, describe=False, source_configs=_sources(
+        workday={"companies": ["musc:wd1:musc", "kent:wd3:careers"], "use_harvested": False}))
+
+    country = {row["_id"]: row.get("country")
+               for row in ctx[CorpusJob.COLLECTION].find({"source": "workday"})}
+    assert [country[job] for job in american] == ["US", "US", "US"] and report.placed == 3
+    assert country[elsewhere] == "IT", "a company not asked is left as it was read"
+    found = ctx[CorpusJob.COLLECTION].find_one({"title": "Porter"})
+    assert (found["country"], found["location"]) == ("GB", "Florence, United Kingdom")
+
+
 def test_links_the_last_run_stored_are_found_in_one_question_not_one_each(db):
     """**A relationship, not a stopwatch.** Most of a run's links are ones the run before stored (824 of 972
     in the log), and each was asked about on its own: 744 ms for a thousand against 12 for all of them at

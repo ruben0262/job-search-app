@@ -339,7 +339,10 @@ def _place_in(haystack: str) -> str | None:
 
 
 def read_country(location: str | None, *, title: str | None = None) -> str | None:
-    """The ISO country code a posting is in, by the names and codes above, or `None` when it does not say."""
+    """The ISO country code a posting is in, by the names and codes above, or `None` when it does not say:
+    first by what its place ends with, a US state (`_us_state`) or a country (`_country_part`)."""
+    if (said := _us_state(location) or _country_part(location)) is not None:
+        return said
     for text in (location, title):
         haystack = (text or "").casefold()
         if not haystack:
@@ -350,6 +353,58 @@ def read_country(location: str | None, *, title: str | None = None) -> str | Non
 
     # Only after every name has failed.
     return _trailing_code(location)
+
+
+# Every state's name, for "Dublin, Ohio". Beside a town the United States has, a state's name or code says
+# the United States before that town elsewhere does: "Paris, TX" was France, "Dublin, Ohio" Ireland, "VA -
+# Alexandria" Romania, and 445 jobs of 13 American employers were placed in Europe (server_db, 2026-12-14).
+_US_STATE_NAMES = frozenset({
+    "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware",
+    "district of columbia", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas",
+    "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi",
+    "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york",
+    "north carolina", "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island",
+    "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington",
+    "west virginia", "wisconsin", "wyoming",
+})
+# A state written first, as some companies list their places: "CT - Hartford".
+_STATE_FIRST = re.compile(r"^\s*([A-Z]{2})\s+[-\u2013\u2014]\s+(.+)$")
+# A state that is somewhere else's name too, besides the codes that are a country's (`_AMBIGUOUS_CODES`).
+_STATE_ALSO = {"georgia": "GE", "wa": "AU"}
+
+
+def _us_state(location: str | None, within: str | None = None) -> str | None:
+    """Where a place that ends with a US state, or starts with one, is: "Paris, TX", "Dublin, Ohio", "CT -
+    Hartford". The United States for a town it has, or for one that is no town ("ADVENTHEALTH MANCHESTER,
+    FL"); for a state that is somewhere else's name too, there where the town is ("Berlin, DE", "Tbilisi,
+    Georgia"), and where both have it, the board's country (`within`) if it is one of them, else the first of
+    `places.tsv.gz` ("Perth, WA" is Australia's, "Pasadena, CA" and "Bellevue, WA" the United States').
+    `None` otherwise, for the rest of the reader: a town only elsewhere ("Milano, MI", the province of Milan),
+    or no state."""
+    text = location or ""
+    if first := _STATE_FIRST.match(text):
+        state, town = first.group(1), first.group(2)
+    elif len(parts := [part.strip() for part in text.split(",")]) > 1:
+        state, town = parts[-1], parts[-2]
+    else:
+        return None
+    if state not in _US_STATES and state.casefold() not in _US_STATE_NAMES:
+        return None
+    also = state if state in _AMBIGUOUS_CODES else _STATE_ALSO.get(state.casefold())
+    towns = [code for part in _parts(town)[:1] for code, _ in _named(part)]
+    if within in towns and within in ("US", also):
+        return within
+    return next((code for code in towns if code in ("US", also)), None if also or towns else "US")
+
+
+def _country_part(location: str | None) -> str | None:
+    """The one country a place names, where it ends with it: "Porto Sant'Elpidio (FM), Italy" is in Italy,
+    where its town's "Porto", the longer name found, put it in Portugal (Helplavoro, 2026-12-14). Not a
+    country's name inside another ("Jersey City"), one a town of somewhere else is called ("Jordan, MN"), or
+    one of a list."""
+    pieces = [piece.strip().casefold() for piece in _PLACE_PARTS.split(location or "") if piece.strip()]
+    named = {piece for piece in pieces if piece in _COUNTRY_NAMES}
+    return _COUNTRY_NAMES[pieces[-1]] if named and named == {pieces[-1]} else None
 
 
 def _trailing_code(location: str | None) -> str | None:
@@ -535,10 +590,14 @@ def posting_place(location: str | None, *, title: str | None = None,
     (LinkedIn's sweep of one): the job is there wherever its place names somewhere in it, a name it shares
     with another country's town or a village that shares a country's name. In Serbia's list "Nis Metropolitan
     Area" is Niš, not Nice; in Russia's, "Kosovo, Tver', Russia" is in Russia (2026-11-24). A place that names
-    nowhere in it ("European Union", "Remote") is not put there."""
-    country = posting_country(location, title=title)
+    nowhere in it ("European Union", "Remote") is not put there, nor one that ends with a US state or its one
+    country: read again in the country it was stored in, "Dublin, OH" stayed in Ireland and "Birmingham, AL"
+    in England (2026-12-14)."""
+    said = _us_state(location, within) or _country_part(location)
+    country = said or posting_country(location, title=title)
     parts = _parts(location)
-    if within and country != within and any(code == within for part in parts for code, _ in _named(part)):
+    if within and not said and country != within and any(code == within for part in parts
+                                                          for code, _ in _named(part)):
         country = within
     for index, part in enumerate(parts):
         # A country's own name as written, not as unwrapped: "Vatican City" is a town as well as "Vatican".

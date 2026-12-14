@@ -1,6 +1,7 @@
 """The shared corpus repository — the storage half of the `store.py` port."""
 from __future__ import annotations
 
+import re
 import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -193,6 +194,22 @@ class CorpusRepository:
             "application_canonical_url": canonical_url(application_url)}})
 
     # ── ingest ───────────────────────────────────────────────────────────────────────────────
+
+    def place_board(self, address: str, country: str, name: str) -> int:
+        """Every stored job of the board at `address` that is not in `country`, the one country the board
+        lists jobs in, put there; how many. `name`, the country's, is added to its place, as a job of the
+        board is stored with it (`sources.ats.fetch_workday`): read again by a later reader, a place naming
+        nowhere ("2 Locations") or somewhere else ("ADVENTHEALTH LAKE WALES") would leave it again. 3 to 8 ms
+        for each of server_db's three largest Workday companies, the largest 3,355 jobs (2026-12-14)."""
+        writes = []
+        where = {"url": {"$regex": f"^{re.escape(address)}/"}, "country": {"$ne": country}}
+        for row in self._corpus.find(where, {"location": 1, "title": 1}):
+            location = f"{row['location']}, {name}" if row.get("location") else name
+            found, city = posting_place(location, title=row.get("title"), within=country)
+            if found == country:
+                writes.append(UpdateOne({"_id": row["_id"]},
+                                        {"$set": {"location": location, "country": country, "city": city}}))
+        return self._corpus.bulk_write(writes, ordered=False).modified_count if writes else 0
 
     def add(self, *, url: str, source: str, title: str, company: str = "", location: str = "",
             is_remote: bool | None = None, posted_at: datetime | None = None,

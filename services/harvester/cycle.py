@@ -63,6 +63,8 @@ class CycleReport:
     elsewhere: int = 0
     # Stored jobs their board said were withdrawn, closed (NAV's terms ask that they leave at once).
     closed: int = 0
+    # Stored jobs put in the one country their company lists jobs in (`CorpusRepository.place_board`).
+    placed: int = 0
     # Rows whose thin snippet was replaced by the posting's own text.
     described: int = 0
     describe_outcomes: dict[str, int] = field(default_factory=dict)
@@ -171,8 +173,8 @@ def run_cycle(
 
     logger.info(
         "harvest: %d links, %d duplicates, %d in no country read, %d new, %d withdrawn and closed, "
-        "%d described", report.links_found, report.duplicates_total, report.elsewhere, report.new_jobs,
-        report.closed, report.described)
+        "%d put in their company's one country, %d described", report.links_found, report.duplicates_total,
+        report.elsewhere, report.new_jobs, report.closed, report.placed, report.described)
     report_timings(report.timings, event="harvest.timing", log=logger,
                    links=report.links_found, new=report.new_jobs)
 
@@ -262,11 +264,16 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
     marks = {row["_id"]: row.get("swept_at") for row in notes.find({"_id": {"$in": [s.key for s in shared]}})}
     storing = threading.Lock()
 
+    def place(address: str, country: str, name: str) -> None:
+        moved = corpus.place_board(address, country, name)
+        with storing:
+            report.placed += moved
+
     def read(source: Source) -> None:
         # A board's own validators for the files it reads, the company boards' store by its name: Czechia's
         # day files, Croatia's county feeds, each asked with the ETag of the copy last read.
         cfg = {**source_configs[source.key], "until": until, "stored": corpus.stored_urls,
-               "countries": wanted,
+               "countries": wanted, "place": place,
                "validators": (partial(ats.etags, source.key), partial(ats.record_polls, source.key))}
         marked = source.key not in ATS_SOURCES
         if marked:

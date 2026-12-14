@@ -450,8 +450,8 @@ def test_a_code_that_means_two_things_is_refused_rather_than_guessed():
     assert read_country("Nowheresville, DE") is None
     assert read_country("Nowheresville, IN") is None
 
-    # The cost of that refusal, stated rather than hidden.
-    assert read_country("Reutlingen, DE") is None
+    # A town that is only in one of the two settles it, however small (it was refused until 2026-12-14).
+    assert read_country("Reutlingen, DE") == "DE"
 
     # A code that belongs to only one of the two resolves normally, in both directions.
     assert read_country("Nowheresville, PA") == "US"     # Pennsylvania; no country uses PA here
@@ -465,6 +465,40 @@ def test_a_known_city_settles_an_ambiguous_code():
     assert read_country("Atlanta, GA") == "US"
     assert read_country("Philadelphia, PA") == "US"
     assert read_country("San Francisco, CA") == "US"
+
+
+@pytest.mark.parametrize(("location", "country"), [
+    ("Paris, TX", "US"), ("Manchester, NH", "US"), ("Dublin, Ohio", "US"), ("CT - Hartford", "US"),
+    ("VA - Alexandria", "US"), ("Birmingham, AL", "US"), ("Malta, NY", "US"), ("Pasadena, CA", "US"),
+    ("Bellevue, WA", "US"), ("Atlanta, Georgia", "US"),
+    ("Milano, MI", "IT"), ("Berlin, DE", "DE"), ("Toronto, CA", "CA"), ("Tbilisi, Georgia", "GE"),
+    ("Perth, WA", "AU"),
+])
+def test_a_us_state_beside_a_town_places_it_before_a_town_of_that_name_elsewhere(location, country):
+    """American employers' places read as Europe's towns: 445 jobs of 13 companies, "Paris, TX" in France and
+    "CT - Hartford" in England (server_db, 2026-12-14). A state that is somewhere else's name too ("CA",
+    "Georgia", "WA") is that place where the town is only there."""
+    assert posting_place(location)[0] == country
+
+
+def test_a_state_or_the_one_country_a_place_ends_with_outranks_the_country_it_was_stored_in():
+    """The deploy reads every stored posting again in the country it was stored in, so a misread kept itself:
+    "Dublin, OH" stayed in Ireland. Where a state is two places' name, the board's country decides."""
+    assert posting_place("Dublin, OH", within="IE")[0] == "US"
+    assert posting_place("CT - Hartford", within="GB")[0] == "US"
+    assert posting_place("London, Ontario, Canada", within="GB")[0] == "CA"
+    assert posting_place("Salem, IN", within="US")[0] == "US"
+    assert posting_place("Salem, IN", within="IN")[0] == "IN"
+
+
+@pytest.mark.parametrize(("location", "country"), [
+    ("Porto Sant'Elpidio (FM), Italy", "IT"), ("Porto Mantovano, Lombardy, Italy", "IT"),
+    ("Sydney, Nova Scotia, Canada", "CA"), ("Jordan, MN", "US"),
+])
+def test_the_one_country_a_place_ends_with_outranks_a_longer_name_in_it(location, country):
+    """Helplavoro's Porto Sant'Elpidio was in Portugal, its "Porto" the longer name (2026-12-14). A country's
+    name a town is called is not that country."""
+    assert posting_place(location)[0] == country
 
 
 def test_the_longest_place_name_wins_not_the_earliest():

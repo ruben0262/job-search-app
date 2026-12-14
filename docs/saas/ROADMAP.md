@@ -4570,10 +4570,14 @@ work, or opening and closing sessions faster, would help):
           all "in Europe", MUSC's 248: "Florence", "Lancaster").
         What does tell it is Workday's own: each company's list of countries, read with its first page on every
         run since 2026-12-13 late (a company listing only the United States has every job there), and maybe each
-        job's details, read for its text (not seen: Workday refuses the laptop). Proposal, not built: a company
-        whose list holds one country has its stored jobs placed there as its board is asked. And the reader:
-        "CT - Hartford", "Dublin, Ohio", "Paris, TX", "Manchester, NH" read as Europe, and Helplavoro's "Porto
-        Recanati" as Portugal.
+        job's details, read for its text (not seen: Workday refuses the laptop). Built 2026-12-14, night (owner:
+        "yes build it, and fix the place reader too"; CHANGELOG): a company whose list holds one country has its
+        jobs there, stored ones moved as its board is asked; and the reader reads a US state and the one country
+        a place ends with first, so "CT - Hartford", "Dublin, Ohio", "Paris, TX" and Helplavoro's "Porto
+        Sant'Elpidio (FM), Italy" read right: 3,617 of production's postings change country on the deploy, 2,861
+        out of Europe. After it, check the run's line ("put in their company's one country") and how many Workday
+        jobs in no country are left; the companies listing several countries are not placed, and each job's
+        details may still say its country (not seen).
       - **lxml** builds the pages' trees since 2026-12-13 late (owner: "add lxml"): a page's text 31 ms of
         processor to 2.3, the same text on 411 pages; 24 readers fill 0.55 of a core where they filled 0.9. Not
         compared on LinkedIn's live pages (it refused the laptop); after the deploy LinkedIn's texts were read as fast

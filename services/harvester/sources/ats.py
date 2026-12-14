@@ -428,7 +428,8 @@ def _wd_date(posted_on: str | None) -> str | None:
 
 
 def fetch_workday(token: str, etag: str | None = None, within: float | None = None,
-                  countries: frozenset[str] | None = None) -> tuple[list[JobLink] | None, str | None]:
+                  countries: frozenset[str] | None = None,
+                  place: Callable[[str, str, str], None] | None = None) -> tuple[list[JobLink] | None, str | None]:
     """token = 'tenant:wdN:site' (all three live in every myworkdayjobs.com job URL). Its list is newest first
     as near as Workday keeps it, 20 a page, by the day each went up, and is read to the first page reaching
     past the window: five pages a board were a run's most until 2026-12-01, when Circle K listed 630 jobs in
@@ -440,7 +441,14 @@ def fetch_workday(token: str, etag: str | None = None, within: float | None = No
     2026-12-13). A job whose place names no country is put in the first of them, most jobs first, whose own
     list holds it. 17 boards (2026-12-13): read whole, 39 asks and 425 jobs kept, 306 in no country; by
     country, 96 asks and 173 kept, 4 in no country. A board listing none of them, or with nothing new on its
-    first page, is asked nothing more; one with no countries to ask by is read whole."""
+    first page, is asked nothing more; one with no countries to ask by is read whole.
+
+    A company whose list holds one country has every job there (owner, 2026-12-14: "find out in another way
+    which country its from"), its place as often a hospital ("ADVENTHEALTH LAKE WALES") or a town another
+    country has ("Florence", MUSC's, read as Italy). Its jobs found now are put there, and the ones stored
+    before (`place`, `CorpusRepository.place_board`): read whole before it was asked by country, 7,338 Workday
+    jobs in no country were shown to everyone, and 445 of 13 American employers' were placed in Europe
+    (server_db, 2026-12-14)."""
     try:
         tenant, wd, site = token.split(":", 2)
     except ValueError:
@@ -450,7 +458,11 @@ def fetch_workday(token: str, etag: str | None = None, within: float | None = No
     first = _wd_page(api, {}, 0)
     if first is None:
         return GONE, None
-    asks = _wd_asks(first.get("facets"), countries)
+    listed_in = _wd_countries(first.get("facets"))
+    _, only, only_name = listed_in[1][0] if listed_in and len(listed_in[1]) == 1 else (None, None, None)
+    if only and place:
+        place(base, only, only_name)
+    asks = _wd_asks(listed_in, countries)
     placed: dict[str, tuple[str, str]] = {}
     if asks is None:
         listed = list(_wd_listed(api, {}, within, first=first))
@@ -472,14 +484,14 @@ def fetch_workday(token: str, etag: str | None = None, within: float | None = No
     for j, date in listed:
         path = (j.get("externalPath") or "").strip()
         title = (j.get("title") or "").strip()
-        place = (j.get("locationsText") or "").strip()
+        location = (j.get("locationsText") or "").strip()
         if not path or not title:
             continue
-        code, name = placed.get(path, (None, None))
-        if code:
-            place = f"{place}, {name}" if place else name
+        code, name = placed.get(path, (only, only_name))
+        if code and posting_country(location) != code:
+            location = f"{location}, {name}" if location else name
         out.append(JobLink(url=base + path, title=title, company=tenant.replace("-", " ").title(),
-                           location=place, within=code, source="workday", date_posted=date, snippet=title))
+                           location=location, within=code, source="workday", date_posted=date, snippet=title))
     return out, None
 
 
@@ -514,23 +526,31 @@ def _wd_listed(api: str, applied: dict, within: float | None,
             return
 
 
-def _wd_asks(facets: list | None, countries: frozenset[str] | None
-             ) -> tuple[str, list[tuple[str, str, str]], list[str]] | None:
-    """What a Workday list is asked by for `countries`: its facet's name; the id, code and name of each of
-    them it lists jobs in, most jobs first; and the ids of the countries whose names do not read ("Hong Kong",
-    one written in French), asked too so no job is lost to a name. `None`, read it whole: no countries to ask
-    by, or no facet of countries. Its ids are the same at every company (Airbus, Kyndryl, Sandvik), under a
-    name of its own ("locationCountry", "Country"), sometimes inside another (2026-12-13)."""
-    if countries is None:
-        return None
+def _wd_countries(facets: list | None) -> tuple[str, list[tuple[str, str | None, str]]] | None:
+    """A Workday list's facet of countries: its name, and the id, code and name of each country the company
+    lists jobs in, most jobs first, the code `None` where its name does not read ("Hong Kong", one written in
+    French). `None` for a list with no facet of countries. Its ids are the same at every company (Airbus,
+    Kyndryl, Sandvik), under a name of its own ("locationCountry", "Country"), sometimes inside another
+    (2026-12-13)."""
     facet = next((each for each in _wd_facets(facets)
                   if "country" in str(each.get("facetParameter")).lower()), None)
     if facet is None:
         return None
     values = sorted(facet["values"], key=lambda value: -int(value.get("count") or 0))
-    read = [(value.get("id"), read_country(value.get("descriptor")), value.get("descriptor")) for value in values]
-    return (facet["facetParameter"], [each for each in read if each[1] in countries],
-            [each for each, code, _ in read if code is None])
+    return facet["facetParameter"], [(value.get("id"), read_country(value.get("descriptor")),
+                                      value.get("descriptor")) for value in values]
+
+
+def _wd_asks(listed_in: tuple[str, list[tuple[str, str | None, str]]] | None, countries: frozenset[str] | None
+             ) -> tuple[str, list[tuple[str, str, str]], list[str]] | None:
+    """What a Workday list is asked by for `countries`: its facet's name; the id, code and name of each of
+    them it lists jobs in, most jobs first; and the ids of the countries whose names do not read, asked too so
+    no job is lost to a name. `None`, read it whole: no countries to ask by, or no facet of countries
+    (`_wd_countries`)."""
+    if countries is None or listed_in is None:
+        return None
+    key, read = listed_in
+    return key, [each for each in read if each[1] in countries], [each for each, code, _ in read if code is None]
 
 
 def _wd_facets(facets: list | None) -> Iterator[dict]:
@@ -702,7 +722,7 @@ def gather_breezy(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[
 
 def gather_workday(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
     return gather_ats(cfg, logger, repo=repo, ats="workday",
-                      fetch_company=partial(fetch_workday, countries=cfg.get("countries")))
+                      fetch_company=partial(fetch_workday, countries=cfg.get("countries"), place=cfg.get("place")))
 
 
 def gather_personio(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:

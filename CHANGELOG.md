@@ -14,6 +14,49 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-14, night — A Workday company that lists one country has its jobs there; the place reader reads a US state
+
+The owner (2026-12-14), of the Workday jobs in no country and the American towns read as Europe's: "can we not try to
+find out in another way which country its from", and, on the proposal, "yes build it, and fix the place reader too".
+
+- **A company whose Workday list holds one country has every job there** (`ats.fetch_workday`,
+  `CorpusRepository.place_board`). Its list of countries comes with its first page on every run. Its jobs found
+  now are stored in that country, and its stored jobs that are not there are moved there as its board is asked,
+  the country's name added to the place (so a reader to come keeps them there: "2 Locations, United States").
+  Nothing in a job told it before: its text says "City, ST" or American terms for 30% of them and for 1.5 to 2.3%
+  of jobs known to be in Europe, its address names a hospital, and its company's other placed jobs are the misread
+  ones (ROADMAP 56). 3 to 8 ms a company on server_db's three largest. How many it moves shows after the deploy,
+  in the run's line ("put in their company's one country"); a company listing several countries (Mango, MBDA) is
+  left as it reads.
+- **A place that ends with a US state, or starts with one, is read by the state first** (`geo._us_state`): "Paris,
+  TX" was France, "CT - Hartford" and "Birmingham, AL" England, "Dublin, OH" Ireland, "Malta, NY" Malta. A state
+  that is somewhere else's name too is that place where the town is only there ("Berlin, DE", "Tbilisi, Georgia",
+  "Perth, WA", which was the United States), and where both have the town, the board's country if it is one of
+  them, else the larger ("Pasadena, CA" and "Bellevue, WA" are American). "Reutlingen, DE", refused before, is
+  Germany.
+- **A place that ends with the one country it names is in it** (`geo._country_part`): Helplavoro's "Porto
+  Sant'Elpidio (FM), Italy" was Portugal, its "Porto" the longer name. Not a list of countries, which reads as
+  before.
+- **Either outranks the country a posting was stored in.** The deploy reads every stored posting again in its
+  stored country, and that country won wherever any part named a town in it, so a misread kept itself.
+
+Measured over server_db's 2,198,649 postings, read as the deploy reads them, old reader against new (2026-12-14):
+3,617 change country. 2,861 leave Europe (2,479 for the United States, 450 of them Workday's; "London, Ontario,
+Canada" was England's), 702 move between countries outside it ("San Mateo, CA" was the Philippines', "Vancouver,
+WA" Canada's), 98 had none and are American ("TX - Work from home"), 49 move within Europe ("Königstein/Sächsische
+Schweiz, Germany" was Switzerland; one wrongly, a Bratislava address Profession closes with ", Hungary"), and 5
+come into it, Spanish and French places that were American ("San Antonio Abad, Balearic Islands, Spain"). Of the
+jobs that were American, 20 change, each to where its place ends ("Huntsville, Ontario, Canada", "Mexico City,
+Mexico", "Bassendean, WA"); two name both countries ("United States or Ontario, Canada") and are Canada's now.
+Over the dev copy's 60,877 none change. The new reader is no slower: 19 µs a place where the old took 21, over
+production's own places. Changing `geo.py` makes the deploy read every posting's place again (`read_places`):
+at this size, estimated at under a minute (2.2 million places at 19 µs, and one pass over the corpus).
+
+Tests: the states, both ways and with the board's country, and the country a place ends with fail on b1be66f
+(13 cases); a Workday company listing one country has its stored "2 Locations", "Florence" and "ADVENTHEALTH LAKE
+WALES" put in the United States, a new "Florence" stored in the United Kingdom, and another company's left in
+Italy (on b1be66f: `[None, 'IT', 'GB']`).
+
 ## 2026-12-14, later — A page the describer cannot read fails alone; a company's page error is not a refusal
 
 The owner (2026-12-14): "when a describer runs into a page it cant read on linkedin or any other sources we should not
