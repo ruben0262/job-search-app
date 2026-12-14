@@ -762,7 +762,7 @@ def test_the_boards_a_run_reads_are_the_boards_admin_lists():
     from services.harvester.source_config import KEY_GATED, build_source_configs
 
     # Every board's key set, from the one map of them: two named here left Reed out when it came (2026-11-23).
-    built = build_source_configs({}, env=dict.fromkeys(KEY_GATED.values(), "x"))
+    built = build_source_configs({}, env=dict.fromkeys(KEY_GATED, "x"))
 
     assert list(built) == [name for name in HARVEST_SOURCES if name != "linkedin"]
 

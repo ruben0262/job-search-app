@@ -29,10 +29,17 @@ afternoon: `'web3career': '0/0 in 52.0s'`, `'workingnomads': '0/0'`, `'arbeitnow
   says which in a warning, with its newest job's date and the first one's as written, so the server's log tells
   a board whose newest are old from a date read wrong: `grep -h "web3career: none" logs/harvester.log | tail -1`.
   Not seen here: no token on the laptop.
+- **Adzuna still asked nobody after 9c6b948 went live** (its 17:15 run: `0/0 in 0.1s`, on the new code since the
+  12:30 run, by Profession's and Net-Empregos' jobs abroad in `country_counts`; two countries are two calls, and
+  a refused key now says so). Its reader stops before asking when `ADZUNA_APP_KEY` is not set, saying so only at
+  INFO, and the list of boards' keys (`source_config.KEY_GATED`) asked only for `ADZUNA_APP_ID`: two checks of one
+  thing, disagreeing, and Admin silent. The list now holds every key a board needs, so Admin says "not read: its
+  key, ADZUNA_APP_KEY, is not set", and the reader's own check is gone. Likely, not seen: the server's settings
+  are the owner's (`grep -c '^ADZUNA_APP_KEY=.' certificates/server.env` says whether it is there).
 
 Tests, each failing on 9c6b948: a run's board that listed three, one held already and two in the United States,
 and one that listed none, are said so by Admin's sources; web3.career's answer of two old jobs is warned of with
-the count and both dates.
+the count and both dates; Adzuna with its ID and not its key is said to be missing its key (failing on 2089d6a).
 
 ## 2026-12-14, after midnight — Adzuna asks its countries again; Net-Empregos' jobs abroad in their country
 

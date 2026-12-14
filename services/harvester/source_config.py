@@ -33,14 +33,17 @@ ATS_SOURCES: frozenset[str] = frozenset(name for name, source in REGISTRY.items(
 # How far back to ask a source, when no user has asked for a window and the operator has set none.
 DEFAULT_HARVEST_WINDOW_HOURS = 72
 
-# Sources gated on a credential.
+# Every key a board needs, with its board: one is read only with all of its keys. Adzuna's reader needs two,
+# and only its ID was asked for here, so Admin said nothing while its reader, without its key, asked no
+# country and said so only in the log (2026-12-14).
 KEY_GATED = {
-    "findwork": "FINDWORK_API_KEY",
-    "adzuna": "ADZUNA_APP_ID",
-    "reed": REED_KEY,
-    "nav": NAV_KEY,
-    "apprenticeships": APPRENTICESHIPS_KEY,
-    "web3career": WEB3CAREER_KEY,
+    "FINDWORK_API_KEY": "findwork",
+    "ADZUNA_APP_ID": "adzuna",
+    "ADZUNA_APP_KEY": "adzuna",
+    REED_KEY: "reed",
+    NAV_KEY: "nav",
+    APPRENTICESHIPS_KEY: "apprenticeships",
+    WEB3CAREER_KEY: "web3career",
 }
 
 
@@ -58,7 +61,7 @@ def unread(wanted: frozenset[str] | None, env: Mapping[str, str] | None = None) 
     nobody having picked a country it reads. A board not read kept the last thing said of it: Helplavoro and
     HZZ showed a connection's failure days old while nobody picked Italy or Croatia (2026-12-13)."""
     env = env if env is not None else os.environ
-    out = {source: f"its key, {name}, is not set" for source, name in KEY_GATED.items() if not env.get(name)}
+    out = {source: f"its key, {name}, is not set" for name, source in KEY_GATED.items() if not env.get(name)}
     for source, code in ONE_COUNTRY.items():
         if not allows(code, wanted):
             out.setdefault(source, f"nobody has picked {country_name(code)}")

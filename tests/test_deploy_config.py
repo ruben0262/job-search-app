@@ -35,7 +35,7 @@ def test_every_key_a_board_runs_on_reaches_the_harvester():
 
     services = yaml.safe_load((DEPLOY / "compose.yml").read_text(encoding="utf-8"))["services"]
     given = set(services["harvester"]["environment"])
-    assert sorted(set(KEY_GATED.values()) - given) == []
+    assert sorted(set(KEY_GATED) - given) == []
 
 
 def test_every_compose_command_goes_through_the_wrapper():

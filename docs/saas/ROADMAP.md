@@ -4608,7 +4608,10 @@ work, or opening and closing sessions faster, would help):
       a link; since 2026-12-14 evening it warns which, with its newest date (`grep -h "web3career: none"
       logs/harvester.log | tail -1`), and Admin says what every quiet board's last read did (owner: "yes add the
       listed-but-none-kept line to Admin"; CHANGELOG). After the deploy: read that line, then fix its window or
-      its date reading.
+      its date reading. Adzuna asked nobody on the new code too (`0/0 in 0.1s` at 17:15): most likely
+      `ADZUNA_APP_KEY` is not in server.env, its reader stopping before asking and Admin asking only for the ID;
+      Admin names the missing key since 2026-12-14 evening (CHANGELOG). **The owner: check
+      `grep -c '^ADZUNA_APP_KEY=.' certificates/server.env`** (1 = set).
     - **Run the crawl seed on the server: it has never run there** (production, 2026-12-13). No family's boards
       were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
       Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists

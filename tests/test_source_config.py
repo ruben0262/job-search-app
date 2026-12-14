@@ -28,6 +28,9 @@ def test_adzuna_asks_the_countries_the_users_named():
     # cycle, and Admin says why: it read nothing and said nothing (2026-12-13).
     assert countries("budapest") == (False, [])
     assert unread(frozenset({"HU"}), env=keys)["adzuna"] == "nobody has picked a country it serves"
+    # Its reader needs its key as well as its ID, which alone was asked for: without its key it asked nobody,
+    # Admin saying nothing (2026-12-14).
+    assert "ADZUNA_APP_KEY" in unread(frozenset({"GB"}), env={"ADZUNA_APP_ID": "x"})["adzuna"]
 
 
 def test_adzuna_is_not_asked_for_remote_work_on_everybody_s_behalf():

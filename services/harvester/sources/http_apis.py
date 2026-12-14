@@ -441,7 +441,7 @@ def adzuna_countries(wanted) -> list[str]:
 
 def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Adzuna aggregator API — broad EU coverage, native recency (max_days_old). Requires FREE
-    credentials: set ADZUNA_APP_ID and ADZUNA_APP_KEY in .env. Disabled when either is absent.
+    credentials: ADZUNA_APP_ID and ADZUNA_APP_KEY, without either of which it is not read (`KEY_GATED`).
 
     One GET per country somebody picked, with no word: its newest `results_per_page` jobs. The free
     tier allows ~250 calls a day against a run every fifteen minutes, so `max_queries` countries are
@@ -451,9 +451,6 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     decides."""
     app_id = os.environ.get("ADZUNA_APP_ID") or cfg.get("app_id") or ""
     app_key = os.environ.get("ADZUNA_APP_KEY") or cfg.get("app_key") or ""
-    if not (app_id and app_key):
-        logger.info("adzuna: ADZUNA_APP_ID/ADZUNA_APP_KEY not set — skipping (free key at developer.adzuna.com)")
-        return
     max_age = cfg.get("max_age_hours", 24)
     per_page = int(cfg.get("results_per_page", 50))
     countries = adzuna_countries(cfg.get("countries"))
