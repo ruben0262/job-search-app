@@ -3855,6 +3855,18 @@ export interface components {
          * @enum {string}
          */
         Language: "en" | "de" | "fr" | "es" | "nl" | "hu" | "pl" | "pt" | "it" | "sv" | "da" | "sq" | "be" | "bs" | "bg" | "ca" | "hr" | "cs" | "et" | "fi" | "gl" | "el" | "is" | "lv" | "lt" | "lb" | "mk" | "no" | "ro" | "ru" | "sr" | "sk" | "sl" | "tr" | "uk" | "cy";
+        /**
+         * LastRead
+         * @description What a board's last read did: jobs listed, how many were new, how many in no country picked.
+         */
+        LastRead: {
+            /** Elsewhere */
+            elsewhere: number;
+            /** Listed */
+            listed: number;
+            /** New */
+            new: number;
+        };
         /** LatencyReport */
         LatencyReport: {
             /** Stages */
@@ -4898,12 +4910,13 @@ export interface components {
         };
         /**
          * SourceFound
-         * @description One source's window: found, with text, still waiting for text, its newest, and why its last read
-         *     stopped, if it did.
+         * @description One source's window: found, with text, still waiting for text, its newest, why its last read
+         *     stopped, if it did, and what that read did.
          */
         SourceFound: {
             /** Found */
             found: number;
+            last_read?: components["schemas"]["LastRead"] | null;
             /** Newest */
             newest: string | null;
             /** Source */

@@ -1060,6 +1060,7 @@ function PipelineTab() {
                   <td>
                     <strong>{row.source}</strong>
                     {row.stopped && <div className="behind">{row.stopped}</div>}
+                    {!row.found && !row.stopped && row.last_read && <div className="behind">{lastRead(row.last_read)}</div>}
                   </td>
                   <td className="num">{row.found ? row.found.toLocaleString() : <span className="behind">nothing</span>}</td>
                   <td className="num">{row.found ? `${row.with_text.toLocaleString()} (${Math.round((100 * row.with_text) / row.found)}%)` : "—"}</td>
@@ -1457,6 +1458,15 @@ function Caret({ open }: { open: boolean }) {
   return (
     <span className={open ? "caret-icon open" : "caret-icon"} aria-hidden="true">›</span>
   );
+}
+
+/** What a board's last read did, said where it found nothing in a day and gave no reason: one listing none, or
+ * listing jobs held already or in countries nobody picked, said "nothing" alike (web3.career, 2026-12-14). */
+function lastRead({ listed, new: fresh, elsewhere }: Schema<"LastRead">): string {
+  if (!listed) return "its last read listed nothing in its window";
+  const held = listed - fresh - elsewhere;
+  return `its last read listed ${listed}: ${[fresh && `${fresh} new`, elsewhere && `${elsewhere} in countries nobody picked`,
+    held && `${held} held already`].filter(Boolean).join(", ")}`;
 }
 
 /** Minutes, in the unit a person would say them in. */

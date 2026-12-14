@@ -1041,15 +1041,23 @@ def pipeline_shape(db: Database = Depends(get_db), admin: User = Depends(require
     return pipeline(db, hours=max(1, min(hours, 168)))
 
 
+class LastRead(BaseModel):
+    """What a board's last read did: jobs listed, how many were new, how many in no country picked."""
+    listed: int
+    new: int
+    elsewhere: int
+
+
 class SourceFound(BaseModel):
-    """One source's window: found, with text, still waiting for text, its newest, and why its last read
-    stopped, if it did."""
+    """One source's window: found, with text, still waiting for text, its newest, why its last read
+    stopped, if it did, and what that read did."""
     source: str
     found: int
     with_text: int
     waiting: int
     newest: datetime | None
     stopped: str | None = None
+    last_read: LastRead | None = None
 
 
 class SourcesFound(BaseModel):

@@ -608,6 +608,30 @@ def test_the_counts_by_source_read_the_index_and_not_the_postings(api):
     assert [op["docsExamined"] for op in counts] == [0, 0], "it read the postings to count them"
 
 
+def test_a_board_that_lists_jobs_and_keeps_none_says_so_in_admin(api):
+    """Admin's sources said "nothing" alike of a board that listed none and of one whose jobs were all held
+    already or in countries nobody picked: web3.career and Adzuna for days (2026-12-14). What each board's
+    last read did is kept beside its mark and said."""
+    from libs.tenant.repository import TenantRepository
+    from services.harvester.cycle import run_cycle
+    from services.harvester.sources import JobLink
+
+    http, db, operator, _ordinary, sign_in = api
+    TenantRepository(db).save_config(operator.id, {"keywords": ["nurse"], "locations": ["london"]})
+    listed = {"himalayas": [JobLink(url=f"https://himalayas.app/jobs/{n}", title="Nurse", company="Acme",
+                                    location=where, source="himalayas")
+                            for n, where in enumerate(["London", "Austin, TX", "Denver, CO"])],
+              "jobicy": []}
+    for _ in range(2):  # the second time London's job is held already
+        run_cycle(db, source_configs={key: {"enabled": True} for key in listed},
+                  run_source=lambda source, cfg, ats: [listed[source.key]], describe=False)
+
+    sign_in(http, operator)
+    said = {row["source"]: row["last_read"] for row in http.get("/admin/pipeline/sources").json()["sources"]}
+    assert said["himalayas"] == {"listed": 3, "new": 0, "elsewhere": 2}
+    assert said["jobicy"] == {"listed": 0, "new": 0, "elsewhere": 0}
+
+
 def test_the_corpus_browser_lists_the_newest_first_and_says_which_have_their_text(api):
     """A job has its text when the platform says so (`described_at`), the one rule its Jobs pages go by. The
     browser had a rule of its own, 400 characters, so a job on people's lists read as waiting for its text."""

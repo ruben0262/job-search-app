@@ -217,7 +217,9 @@ class SweptPlace(Document):
     """When a list was last read to its end, so the next read of it reaches back to there: a place's new
     jobs by the LinkedIn pass (`services.harvester.linkedin`), a board's by the harvest (`cycle._gather`).
     And why a board's last read stopped, until it is read to its end again: what Admin says beside a board
-    that found nothing, where before only the server's log said it (Reed, eleven days from 2026-12-01)."""
+    that found nothing, where before only the server's log said it (Reed, eleven days from 2026-12-01). And
+    what its last read did, which Admin says beside one that found nothing and gave no reason: web3.career
+    and Adzuna said "nothing" for days, listing none or listing jobs nobody had picked the country of."""
 
     COLLECTION = "swept_places"
     OWNER = None
@@ -226,6 +228,8 @@ class SweptPlace(Document):
     id: str  # LinkedIn's name for the place, or a board's key
     swept_at: datetime | None = None
     stopped: str | None = None
+    # A board's last read: how many jobs it listed, how many were new, and how many in no country picked.
+    last_read: dict[str, int] | None = None
 
 
 @dataclass(kw_only=True)

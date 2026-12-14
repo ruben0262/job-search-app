@@ -14,6 +14,26 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-14, evening — Admin says what a quiet board's last read did; web3.career says which rule took its jobs
+
+The owner, on the offer: "yes add the listed-but-none-kept line to Admin", with the server's line of that
+afternoon: `'web3career': '0/0 in 52.0s'`, `'workingnomads': '0/0'`, `'arbeitnow': '418/0'`, `'jobicy': '100/0'`.
+
+- **Each board's last read is kept beside its mark** (`SweptPlace.last_read`, written by `cycle._gather`): jobs
+  listed, how many were new, how many in no country picked. Admin → Pipeline's sources say it under a board that
+  found nothing in the day and gave no reason: "its last read listed 100: 100 in countries nobody picked", "…
+  listed 418: 418 held already", or "listed nothing in its window". A company board, read whole each time it
+  changes, still has no row of its own.
+- **web3.career listed none on every run, its answer holding jobs**: so its own reader dropped every one, older
+  than its window or without a link, which was guessed wrong the night before (countries nobody picked). It now
+  says which in a warning, with its newest job's date and the first one's as written, so the server's log tells
+  a board whose newest are old from a date read wrong: `grep -h "web3career: none" logs/harvester.log | tail -1`.
+  Not seen here: no token on the laptop.
+
+Tests, each failing on 9c6b948: a run's board that listed three, one held already and two in the United States,
+and one that listed none, are said so by Admin's sources; web3.career's answer of two old jobs is warned of with
+the count and both dates.
+
 ## 2026-12-14, after midnight — Adzuna asks its countries again; Net-Empregos' jobs abroad in their country
 
 The owner, of Admin's sources showing seven boards with nothing: "check other boards for the same default-country

@@ -3992,6 +3992,30 @@
         "title": "Language",
         "type": "string"
       },
+      "LastRead": {
+        "description": "What a board's last read did: jobs listed, how many were new, how many in no country picked.",
+        "properties": {
+          "elsewhere": {
+            "title": "Elsewhere",
+            "type": "integer"
+          },
+          "listed": {
+            "title": "Listed",
+            "type": "integer"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "listed",
+          "new",
+          "elsewhere"
+        ],
+        "title": "LastRead",
+        "type": "object"
+      },
       "LatencyReport": {
         "properties": {
           "stages": {
@@ -6919,11 +6943,21 @@
         "type": "object"
       },
       "SourceFound": {
-        "description": "One source's window: found, with text, still waiting for text, its newest, and why its last read\nstopped, if it did.",
+        "description": "One source's window: found, with text, still waiting for text, its newest, why its last read\nstopped, if it did, and what that read did.",
         "properties": {
           "found": {
             "title": "Found",
             "type": "integer"
+          },
+          "last_read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "newest": {
             "anyOf": [

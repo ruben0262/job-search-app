@@ -1475,6 +1475,26 @@ def test_web3career_stops_with_what_its_answer_said_when_it_holds_no_jobs(monkey
         _read(http_apis.gather_web3career({"max_age_hours": 24}, logging.getLogger("test")))
     assert answer[1] in str(stopped.value), "Admin says what its answer said"
 
+def test_web3career_says_which_rule_took_every_job_of_an_answer_it_keeps_none_of(monkeypatch, caplog):
+    """web3.career listed none on every run, its answer holding jobs and nothing saying why (production,
+    2026-12-14). Its warning says how many were older than its window, its newest, and a date as it wrote it,
+    so the server's log tells a slow board from a date read wrong."""
+    import httpx
+
+    from services.harvester.sources import http_apis
+
+    jobs = [{"title": "Analyst", "apply_url": f"https://web3.career/a/{n}",
+             "postedAt": f"2026-11-0{n}T09:00:00Z"} for n in (1, 2)]
+    monkeypatch.setenv("WEB3CAREER_TOKEN", "t0ken")
+    monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=["Web3 Jobs API", "", jobs]))))
+
+    assert _read(http_apis.gather_web3career({"max_age_hours": 24}, logging.getLogger("test"))) == []
+    said = [record.getMessage() for record in caplog.records if record.levelname == "WARNING"]
+    assert len(said) == 1
+    assert all(part in said[0] for part in (" 2 older", "2026-11-02T09:00", "2026-11-01T09:00:00Z"))
+
+
 # ── one set of headers (2026-11-03) ───────────────────────────────────────────────────────────
 
 def test_an_adapter_adds_to_the_page_headers_rather_than_replacing_them():

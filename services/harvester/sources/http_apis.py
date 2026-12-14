@@ -354,11 +354,20 @@ def gather_web3career(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     if len(jobs) >= WEB3CAREER_MOST and all(is_since(_web3_posted(j), since) for j in jobs):
         logger.warning("web3career: its %d newest all went up after the last full read at %s, so jobs between may be "
                        "missing", len(jobs), f"{since:%Y-%m-%d %H:%M} UTC")
-    yield [JobLink(url=j.get("apply_url") or j["url"], title=(j.get("title") or "").strip(),
-                   company=(j.get("company") or "").strip(), location=(j.get("location") or "").strip() or "Remote",
-                   source="web3career", date_posted=_web3_posted(j), snippet=_striptags(j.get("description")),
-                   is_remote=True if j.get("remote") else None)
-           for j in jobs if (j.get("apply_url") or j.get("url")) and is_within_hours(_web3_posted(j), max_age)]
+    kept = [JobLink(url=j.get("apply_url") or j["url"], title=(j.get("title") or "").strip(),
+                    company=(j.get("company") or "").strip(), location=(j.get("location") or "").strip() or "Remote",
+                    source="web3career", date_posted=_web3_posted(j), snippet=_striptags(j.get("description")),
+                    is_remote=True if j.get("remote") else None)
+            for j in jobs if (j.get("apply_url") or j.get("url")) and is_within_hours(_web3_posted(j), max_age)]
+    if not kept:
+        # It listed none on every run, its answer holding jobs (production, 2026-12-14): which rule took them.
+        old = sum(not is_within_hours(_web3_posted(j), max_age) for j in jobs)
+        logger.warning("web3career: none of its %d jobs kept: %d older than %.0f h, the newest of them %s, the "
+                       "first's date as it wrote it %s; %d without a link", len(jobs), old, max_age,
+                       max(filter(None, map(_web3_posted, jobs)), default="undated"),
+                       {field: jobs[0][field] for field in ("date_epoch", "postedAt", "posted_at", "date")
+                        if field in jobs[0]}, sum(not (j.get("apply_url") or j.get("url")) for j in jobs))
+    yield kept
 
 
 def _web3_posted(job: dict) -> str | None:

@@ -280,22 +280,25 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
             most = float(cfg.get("max_age_hours") or DEFAULT_HARVEST_WINDOW_HOURS)
             since = read_since(marks.get(source.key), now=now, most=most, oldest=oldest)
             cfg.update(since=since, max_age_hours=max(most, (now - since).total_seconds() / 3600))
-        begun, listed, new = monotonic(), 0, 0
+        begun, listed, new, elsewhere = monotonic(), 0, 0, 0
         try:
             for batch in run_source(source, cfg, ats):
                 listed += len(batch)
                 with storing:
+                    before = report.elsewhere
                     new += _ingest(corpus, batch, report, wanted=wanted)
+                    elsewhere += report.elsewhere - before
         except Exception as exc:                                    # noqa: BLE001
             why = _said(exc)
             logger.warning("source %s stopped after %d listed, %d new, and is read back past this run next "
                            "time: %s", source.key, listed, new, why)
             report.source_failures[source.key] = why
-            notes.update_one({"_id": source.key}, {"$set": {"stopped": why}}, upsert=True)
+            notes.update_one({"_id": source.key}, {"$set": {"stopped": why, "last_read": {
+                "listed": listed, "new": new, "elsewhere": elsewhere}}}, upsert=True)
         else:
-            notes.update_one({"_id": source.key}, {"$unset": {"stopped": ""},
-                                                   **({"$set": {"swept_at": now}} if marked else {})},
-                             upsert=marked)
+            notes.update_one({"_id": source.key}, {"$unset": {"stopped": ""}, "$set": {
+                "last_read": {"listed": listed, "new": new, "elsewhere": elsewhere},
+                **({"swept_at": now} if marked else {})}}, upsert=marked)
             if not listed:
                 logger.warning("source %s returned nothing: down, or nothing in its window", source.key)
         with storing:
