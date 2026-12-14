@@ -14,6 +14,48 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-14, after midnight — Adzuna asks its countries again; Net-Empregos' jobs abroad in their country
+
+The owner, of Admin's sources showing seven boards with nothing: "check other boards for the same default-country
+problem, also lets make sure that all the other sources that we have connected too actually work otherwise they are
+useless".
+
+- **Adzuna asked no country on any run since 2026-12-13, 19:45 UTC** (2e54ff1). Its countries were put in its
+  settings in lower case ("gb"), and the run then gives every board its countries in capitals ("GB",
+  `cycle._gather`), replacing them: it asked none, read nothing and said nothing. Its reader now takes the run's
+  countries (`http_apis.adzuna_countries`), and the list built beside them is gone (`source_config`). It stored
+  nothing before that either, so whether its key is good shows only after the deploy: a refused key now stops
+  its read with the refusal, in Admin.
+- **Net-Empregos put every job in Portugal**, its zones abroad too ("Outros Locais - Estrangeiro", "Estrangeiro -
+  Angola"): 545 on server_db, shown to people who picked Portugal, "Operador de Produção - Holanda" among them.
+  A job in a zone abroad is now in the country its zone or title names (`geo.net_empregos_place`), Portugal
+  where it names none (116: Coimbra's and Caldas da Rainha's jobs a recruiter filed abroad, "Europa várias
+  localizações", "Estofadores"). The reader knows the names Portuguese gives countries ("Holanda", "Bélgica",
+  "Brasil", 29) and Amsterdam ("Amesterdão"). The stored ones are moved once on the deploy
+  (`repository.net_empregos_abroad_once`), measured on server_db: 429, 167 to the Netherlands, 83 Belgium, 55
+  France, 34 Germany, 26 Angola, 22 Spain, 9 Ireland, 9 Brazil, 7 Mozambique, 7 Norway, 6 Greece, 2
+  Guinea-Bissau, 1 Gambia, 1 Sweden.
+- **The other boards that put their jobs in their own country were checked on server_db**: Feina Activa, the
+  Czech labour office, HZZ and France Travail list their own country's jobs alone, and each stored one is there;
+  Platsbanken, the Arbeitsagentur, Just Join IT, eJobs and karriere already read the country each job gives.
+- **The source check reads a job's country as the harvest does** (`cycle.picked`, which `check_sources.py`
+  now calls): it read the place alone, without the board's word.
+
+Measured over all 125,111 distinct places on server_db against adc368c's reader: 19 jobs change country on the
+deploy's re-read, each right ("Brasil" 13 to Brazil, "Vitória, Espírito Santo, Brasil" from Spain, "Afungi, MZ"
+to Mozambique).
+
+The other quiet boards, each checked (nothing to change here): Working Nomads works, and lists 37 jobs, its
+newest on 2026-12-10, the newest stored; the Czech labour office works, its day files of the weekend holding no
+new job; HZZ's job board times out from every network (its main site is up); NAV and the apprenticeships service
+wait for their keys; web3.career has its token and stores nothing with no reason given, so its answer holds jobs
+and none are kept: in no country picked, or past the window, which the server's log says (ROADMAP).
+
+Tests, each failing on adc368c: a cycle with a person who picked the United Kingdom asks Adzuna "gb", and with
+every country "ca", "gb" and "us"; Adzuna asked in the run's capitals; a Net-Empregos job abroad whose title names
+the Netherlands is there; stored ones moved once, one naming no country or in Portugal left; "Serra, Espírito
+Santo, Brasil" read as Brazil.
+
 ## 2026-12-14, night, last — Profession's jobs abroad in their country, not Hungary
 
 The owner: "fix the Bratislava job reading as Hungary, if the job is supposed to be hungary instead". It is not:

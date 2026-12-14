@@ -10,7 +10,7 @@ from libs.contracts.config import migrate_config
 from libs.corpus.geo import allows, continent_of, country_name, wanted_countries
 from services.harvester.fetch import NAV_KEY, REED_KEY
 from services.harvester.sources import REGISTRY
-from services.harvester.sources.http_apis import APPRENTICESHIPS_KEY, WEB3CAREER_KEY
+from services.harvester.sources.http_apis import APPRENTICESHIPS_KEY, WEB3CAREER_KEY, adzuna_countries
 
 # Removed 2026-08-04, with the measurement that removed them. Arbeitnow and Remote OK came back as feeds on
 # 2026-11-22, no board being asked a word since 2026-11-04. The Muse went on 2026-11-23: its public API
@@ -162,12 +162,10 @@ def build_source_configs(
         depth = (results or {}).get(source)
         if depth and source in RESULT_KEYS:
             cfg[RESULT_KEYS[source]] = int(depth)
-        if source == "adzuna":
-            cfg["countries"] = adzuna_countries(wanted)
-            # `queries_per_cycle`, not `results_per_query`: this is how many calls the source may make,
-            # which is what the free tier meters.
-            if max_queries := (queries or {}).get("adzuna"):
-                cfg["max_queries"] = int(max_queries)
+        # Adzuna's `queries_per_cycle`, not `results_per_query`: this is how many calls the source may make,
+        # which is what the free tier meters.
+        if source == "adzuna" and (max_queries := (queries or {}).get("adzuna")):
+            cfg["max_queries"] = int(max_queries)
         out[source] = cfg
     return out
 
@@ -179,14 +177,3 @@ def _apply_window(cfg: dict, window: int) -> None:
     if "posted_within_hours" in cfg:
         cfg["posted_within_hours"] = window
 
-
-def adzuna_countries(wanted: frozenset[str] | None) -> list[str]:
-    """The Adzuna country codes of the countries read (`kept_countries`).
-
-    `libs.corpus.geo` is the one place that turns a place into countries, and it is reused here
-    rather than restated: a second mapping is the defect this project ships most often. Adzuna
-    serves a subset, so the result is intersected with what the vendor answers for.
-    """
-    from services.harvester.sources.http_apis import ADZUNA_COUNTRIES  # noqa: PLC0415
-
-    return sorted({code.lower() for code in wanted or ()} & ADZUNA_COUNTRIES)

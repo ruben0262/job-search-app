@@ -358,7 +358,7 @@ def test_a_place_is_read_before_the_title_and_as_a_board_shortens_or_wraps_it(lo
 @pytest.mark.parametrize(("location", "country"), [
     ("Polska", "PL"), ("Spanien", "ES"), ("Deutschlandweit", "DE"), ("Texas - Remote", "US"),
     ("New Jersey", "US"), ("Atlanta, Georgia", "US"), ("Maine-et-Loire, France", "FR"), ("Svájc", "CH"),
-    ("Bratislava-Staré Mesto, Szlovákia", "SK"),
+    ("Bratislava-Staré Mesto, Szlovákia", "SK"), ("Serra, Espírito Santo, Brasil", "BR"),
 ])
 def test_a_country_in_its_own_language_or_a_us_state_is_read_as_its_country(location, country):
     """Just Join IT's "Polska", Platsbanken's "Spanien", Lever's "Texas": read as no country, each job passed

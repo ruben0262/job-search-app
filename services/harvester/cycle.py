@@ -312,11 +312,16 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
         for key in sorted(report.links_by_source)})
 
 
+def picked(link: JobLink, wanted: frozenset[str] | None) -> bool:
+    """Whether a posting is in a country somebody picked (`wanted`), its place read as storing reads it. One
+    whose country cannot be told, "Remote" for one, is, as the jobs page keeps it (`geo.allows`)."""
+    return allows(posting_place(link.location, title=link.title, within=link.within)[0], wanted)
+
+
 def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleReport, *,
             wanted: frozenset[str] | None = None) -> int:
     """Dedup each candidate against the corpus, then upsert the survivors. A posting in a country nobody
-    picked (`wanted`, everybody's countries) is not stored: nobody's search would show it. One whose
-    country cannot be told, "Remote" for one, is kept, as the jobs page keeps it (`geo.allows`)."""
+    picked (`wanted`, everybody's countries) is not stored: nobody's search would show it (`picked`)."""
     new_jobs = 0
     links = list(links)
     stored = corpus.stored_urls(link.url for link in links)
@@ -332,7 +337,7 @@ def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRep
                 corpus.mark_closed(found.job_id)
                 report.closed += 1
             continue
-        if not allows(posting_place(link.location, title=link.title, within=link.within)[0], wanted):
+        if not picked(link, wanted):
             report.elsewhere += 1
             continue
         if link.url in stored:

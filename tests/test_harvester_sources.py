@@ -975,7 +975,8 @@ def test_net_empregos_is_read_from_its_feed_alone_each_job_in_its_window_not_hel
     """Net-Empregos' feed holds its 1,000 newest jobs, each with its company, zone and the start of its offer:
     the whole feed is read each run, and each job in the window not held is passed on with that text, and its
     page is never asked, as after about seventy pages it shows a sign-in instead (2026-12-02). One held
-    already, one too short to be shown and one past the window are not."""
+    already, one too short to be shown and one past the window are not. One in a zone abroad is in the
+    country its title names, not in Portugal (2026-12-14)."""
     from datetime import UTC, datetime, timedelta
     from email.utils import format_datetime
 
@@ -984,17 +985,19 @@ def test_net_empregos_is_read_from_its_feed_alone_each_job_in_its_window_not_hel
     now = datetime.now(UTC)
     offer = "Recepcionista de SPA, a part-time ou a tempo inteiro. Simpatia e responsabilidade contam. " * 3
 
-    def item(number: int, when: datetime, words: str = offer) -> str:
-        return (f"<item><title>Recepção de SPA</title><dc:creator>Confidencial</dc:creator>"
+    def item(number: int, when: datetime, words: str = offer, zone="Porto", title="Recepção de SPA") -> str:
+        return (f"<item><title>{title}</title><dc:creator>Confidencial</dc:creator>"
                 f"<link>https://www.net-empregos.com/{number}/recepcao/</link>"
                 "<description>&lt;b&gt;Empresa: &lt;/b&gt;Confidencial&lt;br&gt;"
-                f"&lt;b&gt;Zona: &lt;/b&gt;Porto&lt;br&gt;&lt;b&gt;Descrição: &lt;/b&gt;{words}</description>"
+                f"&lt;b&gt;Zona: &lt;/b&gt;{zone}&lt;br&gt;&lt;b&gt;Descrição: &lt;/b&gt;{words}"
+                "</description>"
                 f"<pubDate>{format_datetime(when, usegmt=True)}</pubDate></item>")
 
     feed = ('<rss xmlns:dc="http://purl.org/dc/elements/1.1/"><channel>'
             f"{item(1, now - timedelta(minutes=20))}{item(2, now - timedelta(hours=5))}"
             f"{item(3, now - timedelta(minutes=10), words='Part-time.')}{item(4, now - timedelta(hours=1))}"
-            f"{item(5, now - timedelta(days=3))}</channel></rss>")
+            f"{item(5, now - timedelta(days=3))}"
+            f"{item(6, now, zone='Outros Locais - Estrangeiro', title='Soldador - Holanda')}</channel></rss>")
     asked: list[str] = []
 
     def site(request: httpx.Request) -> httpx.Response:
@@ -1008,9 +1011,10 @@ def test_net_empregos_is_read_from_its_feed_alone_each_job_in_its_window_not_hel
     jobs = _read(http_apis.gather_netempregos(cfg, logging.getLogger("test")))
 
     assert asked == ["/rss.asp"], "its feed alone"
-    assert [job.url.split("/")[3] for job in jobs] == ["1", "2"], "the whole window, not the last read's"
+    assert [job.url.split("/")[3] for job in jobs] == ["1", "2", "6"], "the whole window, not the last read's"
     one = jobs[0]
     assert (one.title, one.company, one.location) == ("Recepção de SPA", "Confidencial", "Porto, Portugal")
+    assert jobs[2].location == "Netherlands"
     assert offer.strip() in one.snippet and "Zona: Porto" in one.snippet
 
 
@@ -2276,7 +2280,6 @@ def test_adzuna_is_asked_each_countrys_newest_with_no_word_two_countries_a_run(m
     from datetime import UTC, datetime
 
     from libs.settings import PLATFORM_TICK_MIN
-    from services.harvester.source_config import build_source_configs
     from services.harvester.sources import base, http_apis
 
     monkeypatch.setenv("ADZUNA_APP_ID", "id")
@@ -2293,10 +2296,7 @@ def test_adzuna_is_asked_each_countrys_newest_with_no_word_two_countries_a_run(m
 
     monkeypatch.setattr(http_apis, "make_shared_client", lambda **_: httpx.Client(
         transport=httpx.MockTransport(answer)))
-    cfg = build_source_configs(
-        {uuid.uuid4(): {"sections": [{"keywords": ["nurse", "welder"],
-                                      "locations": ["germany", "france", "spain"]}]}},
-        env={"ADZUNA_APP_ID": "id"})["adzuna"]
+    cfg = {"countries": frozenset({"DE", "FR", "ES"})}   # as the run gives every board its countries
     found = []
     for run in range(2):
         monkeypatch.setattr(base.time, "time", lambda run=run: run * PLATFORM_TICK_MIN * 60.0)

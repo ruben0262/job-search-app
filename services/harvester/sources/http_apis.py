@@ -67,7 +67,7 @@ import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party f
 import httpx
 
 from libs.corpus.filters import epoch_to_iso, is_within_hours, parse_date
-from libs.corpus.geo import country_name
+from libs.corpus.geo import country_name, net_empregos_place
 from libs.corpus.postings import jsonld_posting, reed_employment, strip_html
 from libs.corpus.repository import MIN_DESCRIPTION
 from libs.corpus.site_limits import (
@@ -418,6 +418,13 @@ ADZUNA_COUNTRIES: frozenset[str] = frozenset({
     "mx", "nl", "nz", "pl", "sg", "us", "za",
 })
 
+
+def adzuna_countries(wanted) -> list[str]:
+    """Adzuna's editions of the countries a run reads (`kept_countries`, as the run gives them to every board).
+    Its own list, built beside the run's, was replaced by the run's on every run from 2026-12-13: it asked
+    none, read nothing and said nothing."""
+    return sorted({code.lower() for code in wanted or ()} & ADZUNA_COUNTRIES)
+
 # The ceiling comes from `libs.settings`, which is where the operator's value lives too. A constant
 # here as well would be the defect this project ships most often: the panel showing one number
 # while the code reads another, with nothing erroring.
@@ -440,7 +447,7 @@ def gather_adzuna(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
         return
     max_age = cfg.get("max_age_hours", 24)
     per_page = int(cfg.get("results_per_page", 50))
-    countries: list[str] = [c for c in cfg.get("countries") or [] if c in ADZUNA_COUNTRIES]
+    countries = adzuna_countries(cfg.get("countries"))
     budget = int(cfg.get("max_queries") or DEFAULT_SOURCE_QUERIES_PER_CYCLE["adzuna"])
     asked = [countries[index] for index in turn(len(countries), budget)]
 
@@ -1400,10 +1407,10 @@ def gather_netempregos(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
         if len(text.strip()) < MIN_DESCRIPTION:
             short += 1
             continue
-        zone = re.search(r"Zona:\s*([^\n]+)", text)
-        out.append(JobLink(url=url, title=(item.findtext("title") or "").strip(),
+        zone, title = re.search(r"Zona:\s*([^\n]+)", text), (item.findtext("title") or "").strip()
+        out.append(JobLink(url=url, title=title,
                            company=(item.findtext("{http://purl.org/dc/elements/1.1/}creator") or "").strip(),
-                           location=f"{zone.group(1).strip() if zone else ''}, Portugal".lstrip(", "),
+                           location=net_empregos_place(zone.group(1).strip() if zone else "", title),
                            source="netempregos", date_posted=posted, snippet=text.strip()))
     if short:
         logger.info("netempregos: %d jobs passed over, under %d characters", short, MIN_DESCRIPTION)

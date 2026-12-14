@@ -100,9 +100,12 @@ def test_jobs_outside_europe_are_read_by_no_board_until_admin_says_every_country
     """The owner, 2026-12-09: "give up on the us and canada jobs for now and focus only on europe ... limit
     the company boards also from the us and canada and leave it as an option to turn on in admin". One switch
     for LinkedIn and every board: a job in a country picked outside Europe is not kept, nor are its countries
-    asked of Adzuna, until Admin says every country."""
+    asked of Adzuna, until Admin says every country. What Adzuna is asked is what the run gives every board: a
+    list of its own, built beside it, was replaced by the run's, and from 2026-12-13 it asked none."""
+    import httpx
+
     from libs.settings import put
-    from services.harvester.__main__ import source_configs_for
+    from services.harvester.sources import http_apis
 
     s = ctx
     _active_user(s)  # the United Kingdom
@@ -114,12 +117,23 @@ def test_jobs_outside_europe_are_read_by_no_board_until_admin_says_every_country
              for n, where in enumerate(["London", "Austin, TX", "Toronto, Canada"])]
     monkeypatch.setenv("ADZUNA_APP_ID", "x")
     monkeypatch.setenv("ADZUNA_APP_KEY", "y")
+    asked: list[str] = []
+
+    def adzuna(request):
+        asked.append(request.url.path.split("/")[4])
+        return httpx.Response(200, json={"results": []})
+
+    monkeypatch.setattr(http_apis, "make_shared_client",
+                        lambda **_: httpx.Client(transport=httpx.MockTransport(adzuna)))
+
+    def board(source, cfg, ats):
+        return cycle._run_source(source, cfg, ats) if source.key == "adzuna" else [list(found)]
 
     def run():
-        run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [list(found)],
+        asked.clear()
+        run_cycle(s, source_configs=_sources(himalayas={}, adzuna={"max_queries": 9}), run_source=board,
                   describe=False)
-        kept = sorted(s[CorpusJob.COLLECTION].distinct("location"))
-        return kept, source_configs_for(s)["adzuna"]["countries"]
+        return sorted(s[CorpusJob.COLLECTION].distinct("location")), sorted(asked)
 
     assert run() == (["London"], ["gb"])
     put(s, "read_everywhere", 1)

@@ -4579,7 +4579,10 @@ work, or opening and closing sessions faster, would help):
         jobs in no country are left; the companies listing several countries are not placed, and each job's
         details may still say its country (not seen). Profession's jobs abroad (74, "Svájc, Hungary") were in
         Hungary too, its reader adding Hungary to every place: in the country their page gives since 2026-12-14,
-        night, last, and the stored ones moved by the deploy (CHANGELOG).
+        night, last, and the stored ones moved by the deploy (CHANGELOG). Net-Empregos' jobs abroad (545,
+        "Outros Locais - Estrangeiro") were in Portugal: since 2026-12-14 after midnight in the country their
+        zone or title names, 429 of them, the stored ones moved by the deploy (CHANGELOG). 7cf1b19's re-read ran
+        on production (its counter, `corpus.read_places.b2acadda858fdc35`).
       - **lxml** builds the pages' trees since 2026-12-13 late (owner: "add lxml"): a page's text 31 ms of
         processor to 2.3, the same text on 411 pages; 24 readers fill 0.55 of a core where they filled 0.9. Not
         compared on LinkedIn's live pages (it refused the laptop); after the deploy LinkedIn's texts were read as fast
@@ -4596,7 +4599,12 @@ work, or opening and closing sessions faster, would help):
       in it. The server's log says it now:
       `grep -h "harvest: by source" logs/harvester.log | tail -1` (listed/new per board), and
       `grep -hE "adzuna|web3career" logs/harvester.log | tail -20`. Or each key in its own file in the laptop's
-      `certificates/`, to try them here.
+      `certificates/`, to try them here. Adzuna asked no country at all from 2026-12-13 19:45 UTC, its own list
+      replaced by the run's: fixed 2026-12-14 after midnight (CHANGELOG), so its key is tried on the next deploy.
+      web3.career gave no reason in Admin on 2026-12-14, so its answer holds jobs and none are kept: in countries
+      nobody picked (its newest 100, anywhere) or past the window; the log's "harvest: by source" line tells
+      which (listed, against new). Not seen here: no token on the laptop. Worth Admin saying it of every board
+      that lists jobs and keeps none ("listed 100, none in a country picked"): not built, the owner's call.
     - **Run the crawl seed on the server: it has never run there** (production, 2026-12-13). No family's boards
       were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
       Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists

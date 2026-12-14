@@ -24,7 +24,8 @@ title's keys for the map's search, once for each version of their maker
 and Reed posting's canonical address made its number, once ever (`libs.corpus.repository.canonical_once`).
 And Workday's jobs in no country never read, stored from its whole lists before they were asked by country,
 deleted once ever (`libs.corpus.archive.workday_elsewhere_once`). And every stored Profession.hu posting
-abroad put in its country, once ever (`libs.corpus.repository.profession_abroad_once`).
+abroad put in its country, once ever (`libs.corpus.repository.profession_abroad_once`), and every Net-Empregos
+one (`libs.corpus.repository.net_empregos_abroad_once`).
 And with `--prune`, the stored rows of settings removed since
 (`libs.settings.drop_removed`).
 """
@@ -37,6 +38,7 @@ from libs.corpus.archive import workday_elsewhere_once
 from libs.corpus.ats import forget_teamtailor_tags_once, revive_all_once
 from libs.corpus.repository import (
     canonical_once,
+    net_empregos_abroad_once,
     profession_abroad_once,
     read_employment,
     read_places,
@@ -71,6 +73,9 @@ def main() -> int:
              "country, deleted"),
             (profession_abroad_once,
              "corpus: {} Profession.hu posting(s) abroad, put in Hungary by its reader before, put in their "
+             "country"),
+            (net_empregos_abroad_once,
+             "corpus: {} Net-Empregos posting(s) abroad, put in Portugal by its reader before, put in their "
              "country")):
         if done := step(db):
             print(said.format(done))

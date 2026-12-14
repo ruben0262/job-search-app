@@ -397,6 +397,27 @@ def test_a_stored_profession_posting_abroad_is_put_in_its_country_once_ever(repo
     assert rows[other]["country"] == "HU", "another board's place says what that board wrote"
 
 
+def test_a_stored_net_empregos_job_abroad_is_put_in_its_country_once_ever(repo):
+    """Net-Empregos' reader put every job in Portugal until 2026-12-14, its zones abroad too: one whose zone
+    or title names another country is put there; one naming none, or in Portugal, is left as it was."""
+    from libs.corpus.repository import net_empregos_abroad_once
+    from libs.db.models import CorpusJob
+
+    corpus, session = repo
+    jobs = {("Outros Locais - Estrangeiro, Portugal", "Soldadores - Holanda"): ("Netherlands", "NL"),
+            ("Estrangeiro - Angola, Portugal", "Contabilista"): ("Angola", "AO"),
+            ("Outros Locais - Estrangeiro, Portugal", "Diretor de Obra - Coimbra"): None,
+            ("Outros Locais - Estrangeiro, Portugal", "Estofadores"): None,
+            ("Porto, Portugal", "Motorista - França"): None}
+    stored = {job: corpus.add(url=f"https://www.net-empregos.com/{n}/job/", source="netempregos",
+                              title=job[1], location=job[0]) for n, job in enumerate(jobs)}
+
+    assert net_empregos_abroad_once(session) == 2 and net_empregos_abroad_once(session) == 0
+    rows = {row["_id"]: row for row in session[CorpusJob.COLLECTION].find()}
+    assert {job: (rows[stored[job]]["location"], rows[stored[job]]["country"]) for job in jobs} == {
+        job: placed or (job[0], "PT") for job, placed in jobs.items()}
+
+
 def test_a_stored_number_board_posting_is_known_by_its_number_once_ever(repo):
     """Postings stored before 2026-12-01 kept the words of their address in their canonical one."""
     from libs.corpus.repository import canonical_once

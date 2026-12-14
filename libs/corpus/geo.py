@@ -232,6 +232,15 @@ _COUNTRY_NAMES: dict[str, str] = {
     # Profession.hu's, in Hungarian (2026-12-14: "Svájc" 40 jobs, "Németország" 13).
     "svájc": "CH", "németország": "DE", "ausztria": "AT", "hollandia": "NL", "románia": "RO",
     "szlovákia": "SK", "szerbia": "RS", "csehország": "CZ", "lengyelország": "PL",
+    # Net-Empregos', in Portuguese, its jobs abroad named in their zone or title (2026-12-14: "Holanda" 153).
+    # Not "franca", a town in Brazil and Barcelona's "Zona Franca".
+    "holanda": "NL", "países baixos": "NL", "paises baixos": "NL", "bélgica": "BE", "belgica": "BE",
+    "frança": "FR", "alemanha": "DE", "espanha": "ES", "irlanda": "IE", "noruega": "NO", "suécia": "SE",
+    "suíça": "CH", "luxemburgo": "LU",
+    "reino unido": "GB", "inglaterra": "GB", "itália": "IT", "áustria": "AT", "dinamarca": "DK",
+    "polónia": "PL", "angola": "AO", "brasil": "BR", "moçambique": "MZ", "mocambique": "MZ",
+    "guiné-bissau": "GW", "guine-bissau": "GW", "guiné bissau": "GW", "guine bissau": "GW", "gâmbia": "GM",
+    "gambia": "GM",
     # The United States' states, which a board writes for the country ("Texas - Remote", "New Jersey"):
     # unread, their jobs passed every country filter too. Not Georgia, a country of its own, nor Maine, which
     # "Maine-et-Loire" in France would match.
@@ -268,7 +277,8 @@ _EXTRA_CITIES: dict[str, str] = {
     "lisboa": "PT", "porto": "PT", "madrid": "ES", "sevilla": "ES", "malaga": "ES",
     "zagreb": "HR", "ljubljana": "SI", "tallinn": "EE", "vilnius": "LT", "riga": "LV",
     "kyiv": "UA", "kiev": "UA", "belgrade": "RS", "istanbul": "TR",
-    "amsterdam": "NL", "the hague": "NL", "noordwijk": "NL", "antwerp": "BE", "ghent": "BE",
+    "amsterdam": "NL", "amesterdão": "NL", "the hague": "NL", "noordwijk": "NL", "antwerp": "BE",
+    "ghent": "BE",
     "zurich": "CH", "geneva": "CH", "basel": "CH", "bern": "CH",
     "gothenburg": "SE", "malmö": "SE", "malmo": "SE", "aarhus": "DK", "tampere": "FI",
     # US cities: LinkedIn's "City, ST" strings, the largest block of unresolved rows before this.
@@ -609,6 +619,18 @@ def posting_place(location: str | None, *, title: str | None = None,
         if town := next((town for code, town in _named(part) if town and code == country), None):
             return country, town
     return country, None
+
+
+def net_empregos_place(zone: str, title: str) -> str:
+    """Where a Net-Empregos job is, by its zone: in Portugal, the board's country, unless its zone is abroad
+    ("Outros Locais - Estrangeiro", "Estrangeiro - Angola") and it, or the job's title ("Operador de
+    Produção - Holanda"), names another country, which it is then in. Every one was in Portugal until
+    2026-12-14, 545 on server_db that day; one abroad that names no country is still, where the board's
+    readers are."""
+    abroad = "estrangeiro" in zone.casefold()
+    if abroad and (code := read_country(zone) or read_country(title)) not in (None, "PT"):
+        return country_name(code)
+    return f"{zone}, Portugal".lstrip(", ")
 
 
 def allows(country: str | None, wanted: frozenset[str] | None) -> bool:

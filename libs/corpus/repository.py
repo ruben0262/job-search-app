@@ -16,7 +16,7 @@ from pymongo.errors import DuplicateKeyError
 from libs import fit
 from libs.corpus import employment, geo, langfilter, pay, titles, workfilter
 from libs.corpus.freshness import DATE_ONLY, PlatformWindows, showable
-from libs.corpus.geo import PLACES_FILE, posting_place, read_country
+from libs.corpus.geo import PLACES_FILE, net_empregos_place, posting_place, read_country
 from libs.corpus.keys import canonical_url, content_key
 from libs.corpus.texts import store, texts, with_texts
 from libs.corpus.words import terms_of
@@ -447,6 +447,24 @@ def profession_abroad_once(db: Database) -> int:
             continue
         country, city = posting_place(location, within="HU")
         if country not in (None, "HU"):
+            writes.append(UpdateOne({"_id": row["_id"]},
+                                    {"$set": {"location": location, "country": country, "city": city}}))
+    return corpus.bulk_write(writes, ordered=False).modified_count if writes else 0
+
+
+def net_empregos_abroad_once(db: Database) -> int:
+    """Every stored Net-Empregos job abroad put in the country its zone or title names (`net_empregos_place`),
+    once ever, and how many: its reader put every job in Portugal until 2026-12-14, "Outros Locais -
+    Estrangeiro" with "Operador de Produção - Holanda" too. 429 of 545 abroad on server_db that day, 167 of
+    them in the Netherlands; the other 116 name no other country."""
+    if next_ids(db, "corpus.net_empregos_abroad_once")[0] != 1:
+        return 0
+    corpus, writes = db[CorpusJob.COLLECTION], []
+    for row in corpus.find({"source": "netempregos", "location": {"$regex": "Estrangeiro"}},
+                           {"location": 1, "title": 1}):
+        location = net_empregos_place(row["location"].removesuffix(", Portugal"), row.get("title") or "")
+        if location != row["location"]:
+            country, city = posting_place(location)
             writes.append(UpdateOne({"_id": row["_id"]},
                                     {"$set": {"location": location, "country": country, "city": city}}))
     return corpus.bulk_write(writes, ordered=False).modified_count if writes else 0

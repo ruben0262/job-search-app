@@ -22,7 +22,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from libs.corpus.geo import allows, posting_country
 from libs.corpus.repository import CorpusRepository
 from libs.db import database, ensure_schema
 from libs.obs import configure
@@ -32,7 +31,7 @@ from libs.tenant.repository import TenantRepository
 from services.harvester import linkedin
 from services.harvester.__main__ import source_configs_for
 from services.harvester.coverage import coverage
-from services.harvester.cycle import _run_source, run_cycle
+from services.harvester.cycle import _run_source, picked, run_cycle
 from services.harvester.source_config import ATS_SOURCES, kept_countries, union_locations
 
 
@@ -57,8 +56,8 @@ def _stored(corpus: CorpusRepository, links) -> int:
 
 
 def _elsewhere(links, wanted) -> int:
-    """Listed in no country anybody picked: not kept, by design (`cycle._ingest`)."""
-    return sum(1 for link in links if not allows(posting_country(link.location, title=link.title), wanted))
+    """Listed in no country anybody picked: not kept, by design (`cycle.picked`)."""
+    return sum(1 for link in links if not picked(link, wanted))
 
 
 def main(argv: list[str] | None = None) -> int:
