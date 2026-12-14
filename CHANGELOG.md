@@ -14,6 +14,14 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-14, night, later — Admin storage's test no longer fails one run in a few
+
+The owner: "fix the flaky storage test too". `test_the_database_files_are_said_part_by_part_and_the_parts_are_the_whole`
+compares Admin → Storage's parts with MongoDB's own total (`dbStats`), read a moment later. The files grow at
+MongoDB's checkpoint, once a minute, so one landing between the two readings failed it (one gate run of two that
+day). The test writes the database out first (`fsync`), and nothing is left for a checkpoint to grow. Its body run
+again and again for 130 s: 2 of 1,214 runs failed before, 0 of 930 after; about 30 ms more a run.
+
 ## 2026-12-14, night — A Workday company that lists one country has its jobs there; the place reader reads a US state
 
 The owner (2026-12-14), of the Workday jobs in no country and the American towns read as Europe's: "can we not try to

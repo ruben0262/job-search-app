@@ -98,6 +98,9 @@ def test_the_database_files_are_said_part_by_part_and_the_parts_are_the_whole(ap
     insert(db, CorpusJob(url="https://example.com/job", source="test", title="Job", first_seen_at=now()))
     db[CorpusText.COLLECTION].insert_one({"_id": db[CorpusJob.COLLECTION].find_one()["_id"],
                                           "description": "words " * 2000})
+    # The files grow at MongoDB's checkpoint, once a minute: one landing between the page's reading and this
+    # test's failed one run in a few (2026-12-14). Written out first, nothing is left for it to grow them by.
+    db.client.admin.command("fsync")
 
     parts = {row["part"]: row["bytes"] for row in http.get("/admin/storage").json()["now"]["parts"]}
 
