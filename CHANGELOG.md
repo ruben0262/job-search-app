@@ -89,6 +89,16 @@ Test, failing on 7a2ca97 (`workday_http_429`), and on its country without the de
 waiting from an earlier run, its company's list not asked by this one, is read, and put in the United Kingdom
 its details name, where its place said "2 Locations" and its address nowhere.
 
+**Measured after the deploy** (pushed 09:22 UTC; server_db, read only). Texts read a run: 3 to 24 before, then
+1,380 (the 09:45 run), 308 and 113; Workday's texts waiting: 331, then none at 10:24. Of the 1,058 jobs the
+09:45 run stored, 464 were in no country; once read, 38 were, 411 put in the United States by their details
+("Rogers County, United States"), so the details' country is read in the form Workday gives it. The ones left
+name nothing readable ("OCONUS-Iraq", "Taiwan Hsinchu", "Beni Sub-Office, DRC"). And the runs asked far more
+companies' lists: 230 in the run before 08:00, then 1,558, 1,144 and 1,636. Nothing in this change asks a list
+but the one a company with a text waiting is asked; what it stopped is about ninety detail requests a run, each
+refused. That those refusals slowed the run's lists is a guess, not shown. Open Workday jobs in no country:
+10,150, read before their details placed a job; they leave with the shelf life.
+
 ## 2026-12-15, morning — Workday's jobs in no country put where their address says; what the quiet boards were
 
 The owner, with Admin's sources: "there are still issues with reading jobs, why is this?" (351 texts waiting, 349

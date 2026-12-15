@@ -4631,8 +4631,9 @@ work, or opening and closing sessions faster, would help):
       "High-Point-University"). Each new one is placed by its details' country as its text is read, since
       2026-12-15 (owner: "build the workday details country reader too"; CHANGELOG); the form of that field
       was not seen here, so both are read. The ones already read stay as they were: a details read each, at
-      Workday's 429s. **After the deploy, from the server's log:** `grep -h "sessions opened\|describe:"
-      logs/harvester.log | tail -12`: the 429s a run (`workday_http_429`, 84 to 89 before) should fall.
+      Workday's 429s. After the deploy (2026-12-15) no Workday text waited and the runs read 1,380, 308 and
+      113 (CHANGELOG). The 10,150 open ones read before stay in no country until they leave with the shelf
+      life; a details read each would place them sooner, if wanted.
     - **Run the crawl seed on the server: it has never run there** (production, 2026-12-13). No family's boards
       were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
       Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists
