@@ -14,6 +14,45 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-15, morning — Workday's jobs in no country put where their address says; what the quiet boards were
+
+The owner, with Admin's sources: "there are still issues with reading jobs, why is this?" (351 texts waiting, 349
+of them Workday's), "lets do a full analysis on web3careers", and "lets work out all the other problems".
+
+- **Why Workday's texts wait.** They are read in what is left of each 15-minute run, in the session its lists
+  opened (`IN_ITS_LISTS_SESSION`), and a company's site that turns a read away is left until the next run. From
+  17:00 to 04:00 UTC each hour read 30 to 50 fewer than it found, so 349 waited by morning, the oldest 14 hours,
+  none failed, and most of their 89 companies had a text read within the last two hours. Not time: the 12:00 run
+  on 2026-12-14 read 6,052 in an hour. Which reads were turned away is in the server's log only (`grep -h
+  "describe:" logs/harvester.log | tail -20`). **309 of the 349 were in no country**, American employers' "2
+  Locations", "Headquarters", "Busch Gardens Williamsburg".
+- **A job in no country is shown to everyone who picked countries** (`candidate_conditions`), and 18,830 open
+  Workday jobs were, from companies whose lists cannot be asked by country: P&G's "CAIRO BUSINESS OFFICE" and
+  "BOX ELDER PLANT", GE Vernova's and Hitachi's "2 Locations". Workday's address names a job's first place
+  (`/job/Arnstadt-Thringen-Germany/`, `/job/Tokyo-Tokyo-Japan/`). Read with its separators as written
+  ("Cambridge-MA" as "Cambridge, MA", "AL---Athens" as "AL - Athens"), it names the same country as the job's
+  list 10,386 times in 10,622 where both name one, the rest mostly a US town with a European name and its
+  state, where the address is often the one right (`Store-…-Manchester-TN` stored in Britain). So a job whose
+  list's place names no country is put in the one its address names (`geo.workday_country`): stored there, or
+  not at all in a country nobody picked, and not read. Those stored, once ever
+  (`repository.workday_addresses_once`): 8,855 of 19,154 placed on server_db (read there, nothing written),
+  none read differently than its address said; of the open ones, 7,563 leave everyone's list (6,678 in the
+  United States) and 1,290 go to their country. The other 10,299 name no country in their address either,
+  mostly American hospitals and campuses: left as they were (ROADMAP).
+- **The quiet boards, asked from here as the run asks them** (nothing changed for them): No Fluff Jobs had its
+  Polish night, 9 stored at 08:00; Net-Empregos' and NHS Jobs' own newest were 20:33 and 01:03, as held;
+  Findwork's 504 passed, its next read fine; HZZ's job host (burzarada.hzz.hr) has not connected for five days,
+  from here too, both ports closed, its main site up and linking to it; Working Nomads listed one job in twelve
+  hours, in the United States; Remote OK's API, like web3.career's, a day behind (9 jobs in three days).
+- **web3.career** (nothing changed): its site adds 8 to 11 jobs a day, every sector; its free API already covers
+  every sector and has no fresher form; its `sitemap4.xml` lists every job page within minutes, each with a
+  JobPosting, robots.txt allowing it; its terms are behind a check for programs, so the owner reads them first
+  (ROADMAP).
+
+Tests, each failing on be1749a: a company read whole, its "2 Locations" job at `/job/London/` stored in the United
+Kingdom and its "Headquarters" at `/job/Cambridge-MA/` not stored, one naming nowhere kept as before; and the step
+placing the stored ones, once.
+
 ## 2026-12-14, night — web3.career's jobs kept: its API gives them a day or more late
 
 The owner pushed 2089d6a and 762f8a4 and pasted the server's new warning: `web3career: none of its 100 jobs kept:

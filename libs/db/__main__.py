@@ -25,7 +25,8 @@ and Reed posting's canonical address made its number, once ever (`libs.corpus.re
 And Workday's jobs in no country never read, stored from its whole lists before they were asked by country,
 deleted once ever (`libs.corpus.archive.workday_elsewhere_once`). And every stored Profession.hu posting
 abroad put in its country, once ever (`libs.corpus.repository.profession_abroad_once`), and every Net-Empregos
-one (`libs.corpus.repository.net_empregos_abroad_once`).
+one (`libs.corpus.repository.net_empregos_abroad_once`), and every Workday job in no country put in the one
+its address names (`libs.corpus.repository.workday_addresses_once`).
 And with `--prune`, the stored rows of settings removed since
 (`libs.settings.drop_removed`).
 """
@@ -43,6 +44,7 @@ from libs.corpus.repository import (
     read_employment,
     read_places,
     read_titles,
+    workday_addresses_once,
 )
 from libs.db import database, ensure_schema
 from libs.db.models import MODELS
@@ -76,7 +78,9 @@ def main() -> int:
              "country"),
             (net_empregos_abroad_once,
              "corpus: {} Net-Empregos posting(s) abroad, put in Portugal by its reader before, put in their "
-             "country")):
+             "country"),
+            (workday_addresses_once,
+             "corpus: {} Workday posting(s) in no country put in the one their address names")):
         if done := step(db):
             print(said.format(done))
     prune = "--prune" in sys.argv[1:]

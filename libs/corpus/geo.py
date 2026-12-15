@@ -633,6 +633,21 @@ def net_empregos_place(zone: str, title: str) -> str:
     return f"{zone}, Portugal".lstrip(", ")
 
 
+def workday_country(address: str) -> str | None:
+    """The country a Workday job's address names: its first place, which its list hides as "2 Locations", a
+    building or a hospital ("/job/Arnstadt-Thringen-Germany/", "/job/Budapest/"), read with its separators as
+    the address writes them, "Cambridge-MA" as "Cambridge, MA" and "AL---Athens" as "AL - Athens". Where both
+    name one, the same as its list's 10,386 times in 10,622, the others mostly a US town's state its list's
+    place left out (server_db, 2026-12-15). `None` where it names none ("/job/Main-Campus/")."""
+    if (found := _WORKDAY_PLACE.search(address or "")) is None:
+        return None
+    place = re.sub(r"-([A-Z]{2})$", r", \1", found.group(1).replace("---", " - ").replace("--", ", "))
+    return posting_country(place.replace("-", " "))
+
+
+_WORKDAY_PLACE = re.compile(r"/job/([^/?#]+)/")
+
+
 def allows(country: str | None, wanted: frozenset[str] | None) -> bool:
     """Whether a posting in `country` may be shown to somebody who asked for `wanted`."""
     if wanted is None:

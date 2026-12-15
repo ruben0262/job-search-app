@@ -16,7 +16,14 @@ from pymongo.errors import DuplicateKeyError
 from libs import fit
 from libs.corpus import employment, geo, langfilter, pay, titles, workfilter
 from libs.corpus.freshness import DATE_ONLY, PlatformWindows, showable
-from libs.corpus.geo import PLACES_FILE, net_empregos_place, posting_place, read_country
+from libs.corpus.geo import (
+    PLACES_FILE,
+    country_name,
+    net_empregos_place,
+    posting_place,
+    read_country,
+    workday_country,
+)
 from libs.corpus.keys import canonical_url, content_key
 from libs.corpus.texts import store, texts, with_texts
 from libs.corpus.words import terms_of
@@ -465,6 +472,23 @@ def net_empregos_abroad_once(db: Database) -> int:
         location = net_empregos_place(row["location"].removesuffix(", Portugal"), row.get("title") or "")
         if location != row["location"]:
             country, city = posting_place(location)
+            writes.append(UpdateOne({"_id": row["_id"]},
+                                    {"$set": {"location": location, "country": country, "city": city}}))
+    return corpus.bulk_write(writes, ordered=False).modified_count if writes else 0
+
+
+def workday_addresses_once(db: Database) -> int:
+    """Every stored Workday job in no country put in the one its address names (`geo.workday_country`), once
+    ever, and how many. 18,830 open ones were in none, shown to everyone, from companies whose lists cannot be
+    asked by country: the address placed 8,853 of them, 1,290 in a country somebody picked and 7,563
+    elsewhere, 6,677 in the United States (server_db, 2026-12-15)."""
+    if next_ids(db, "corpus.workday_addresses_once")[0] != 1:
+        return 0
+    corpus, writes = db[CorpusJob.COLLECTION], []
+    for row in corpus.find({"source": "workday", "country": None}, {"url": 1, "location": 1, "title": 1}):
+        if code := workday_country(row["url"]):
+            location = ", ".join(part for part in (row.get("location"), country_name(code)) if part)
+            country, city = posting_place(location, title=row.get("title"), within=code)
             writes.append(UpdateOne({"_id": row["_id"]},
                                     {"$set": {"location": location, "country": country, "city": city}}))
     return corpus.bulk_write(writes, ordered=False).modified_count if writes else 0

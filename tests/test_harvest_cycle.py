@@ -1115,6 +1115,34 @@ def test_the_jobs_of_a_workday_company_that_lists_one_country_are_put_there(ctx,
     assert (found["country"], found["location"]) == ("GB", "Florence, United Kingdom")
 
 
+def test_a_workday_job_whose_list_names_no_country_is_put_in_the_one_its_address_names(ctx, monkeypatch):
+    """A company whose list cannot be asked by country is read whole, and a place its list gives as "2
+    Locations", a building or a hospital names no country: 18,830 of Workday's open jobs were in none, so
+    shown to everyone, P&G's "CAIRO BUSINESS OFFICE" and "BOX ELDER PLANT" among them (server_db,
+    2026-12-15). Its address names its first place ("/job/Arnstadt-Thringen-Germany/"): where both name one,
+    the same 10,386 times in 10,622 there. One in a country nobody picked is not stored; one whose address
+    names none is kept as before."""
+    import httpx
+
+    from services.harvester.sources import ats
+
+    _active_user(ctx)  # the United Kingdom
+    postings = [{"title": title, "externalPath": path, "postedOn": "Posted Today", "locationsText": place}
+                for title, path, place in [("Picker", "/job/London/Picker_R1", "2 Locations"),
+                                           ("Scientist", "/job/Cambridge-MA/Scientist_R2", "Headquarters"),
+                                           ("Porter", "/job/Main-Campus/Porter_R3", "Main Campus")]]
+    listed = {"total": len(postings), "facets": [], "jobPostings": postings}
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=listed))))
+
+    run_cycle(ctx, describe=False,
+              source_configs=_sources(workday={"companies": ["acme:wd3:careers"], "use_harvested": False}))
+
+    rows = {row["title"]: (row.get("country"), row["location"])
+            for row in ctx[CorpusJob.COLLECTION].find({"source": "workday"})}
+    assert rows == {"Picker": ("GB", "2 Locations, United Kingdom"), "Porter": (None, "Main Campus")}
+
+
 def test_links_the_last_run_stored_are_found_in_one_question_not_one_each(db):
     """**A relationship, not a stopwatch.** Most of a run's links are ones the run before stored (824 of 972
     in the log), and each was asked about on its own: 744 ms for a thousand against 12 for all of them at

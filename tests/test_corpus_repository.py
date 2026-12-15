@@ -418,6 +418,25 @@ def test_a_stored_net_empregos_job_abroad_is_put_in_its_country_once_ever(repo):
         job: placed or (job[0], "PT") for job, placed in jobs.items()}
 
 
+def test_a_stored_workday_job_in_no_country_is_put_in_the_one_its_address_names_once_ever(repo):
+    """18,830 of Workday's open jobs were in no country and shown to everyone (server_db, 2026-12-15): each is
+    put in the one its address names, and one in a country, or naming none, is left as it was."""
+    from libs.corpus.repository import workday_addresses_once
+    from libs.db.models import CorpusJob
+
+    corpus, session = repo
+    jobs = {("/job/Budapest/Analyst_R1", "2 Locations"): ("2 Locations, Hungary", "HU"),
+            ("/job/Cambridge-MA/Scientist_R2", "Headquarters"): ("Headquarters, United States", "US"),
+            ("/job/Main-Campus/Porter_R3", "Main Campus"): ("Main Campus", None),
+            ("/job/Madrid/Seller_R4", "Barcelona, Spain"): ("Barcelona, Spain", "ES")}
+    stored = {job: corpus.add(url=f"https://acme.wd3.myworkdayjobs.com/careers{job[0]}", source="workday",
+                              title="Job", location=job[1]) for job in jobs}
+
+    assert workday_addresses_once(session) == 2 and workday_addresses_once(session) == 0
+    rows = {row["_id"]: row for row in session[CorpusJob.COLLECTION].find()}
+    assert {job: (rows[stored[job]]["location"], rows[stored[job]].get("country")) for job in jobs} == jobs
+
+
 def test_a_stored_number_board_posting_is_known_by_its_number_once_ever(repo):
     """Postings stored before 2026-12-01 kept the words of their address in their canonical one."""
     from libs.corpus.repository import canonical_once

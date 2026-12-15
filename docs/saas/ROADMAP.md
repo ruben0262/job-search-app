@@ -4615,7 +4615,21 @@ work, or opening and closing sessions faster, would help):
       owner adds `ADZUNA_APP_KEY` to server.env** (developer.adzuna.com, beside the ID). web3.career's warning
       that night: 100 jobs, all older than its day's window, the newest 37 hours old, while its site showed
       four from 4 to 18 hours: its API runs a day or more behind. Window three days since (CHANGELOG
-      2026-12-14 night); after the deploy, Admin's sources should show jobs found under it.
+      2026-12-14 night); after the deploy, Admin's sources should show jobs found under it. It did: 2 the next
+      morning, its last read listing 4 inside three days, 3 of them in countries nobody picked.
+    - **web3.career at the hour a job goes up: waits for the owner's reading of its terms** (2026-12-15). The site
+      adds 8 to 11 jobs a day, every sector (its sitemap: 11 dated in the last day, 71 in a week; the API's
+      "103,974" is everything it ever listed). The free API already covers every sector (its `tag` only narrows)
+      and has no fresher form, no paging and no date to ask from (docs.bondex.app). `sitemap4.xml` lists every
+      job page with its date, the newest minutes old, and robots.txt allows it; each page carries a JobPosting
+      (title, company, place, pay, date by the day, its whole text). Its terms (`web3.career/legal`) are behind a
+      Cloudflare check for any reader but a browser, so not read here. **The owner: read web3.career/legal in a
+      browser** and say whether its pages may be read by a program; if so, its sitemap read like karriere's, a
+      day sooner and every job, and the API's link rule (`apply_url`) no longer applies.
+    - **Workday's jobs whose address names no country either** (2026-12-15): 10,299 open, shown to everyone,
+      mostly American hospitals and campuses ("ADVENTHEALTH-OCALA", "Memorial-Regional-Hospital",
+      "High-Point-University"). Workday's details answer, read for each job's text, likely names its country
+      (`jobPostingInfo.country`, not seen here): read with the text, it would place each new one. Not built.
     - **Run the crawl seed on the server: it has never run there** (production, 2026-12-13). No family's boards
       were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
       Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists

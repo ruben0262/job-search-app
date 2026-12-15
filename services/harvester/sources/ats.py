@@ -23,7 +23,7 @@ import httpx
 
 from libs.corpus.filters import epoch_to_iso, is_within_hours
 from libs.corpus.ats import AtsRepository
-from libs.corpus.geo import posting_country, read_country
+from libs.corpus.geo import country_name, posting_country, read_country, workday_country
 from libs.corpus.postings import strip_html
 from libs.corpus.site_limits import (
     ATS_AT_ONCE,
@@ -448,7 +448,8 @@ def fetch_workday(token: str, etag: str | None = None, within: float | None = No
     country has ("Florence", MUSC's, read as Italy). Its jobs found now are put there, and the ones stored
     before (`place`, `CorpusRepository.place_board`): read whole before it was asked by country, 7,338 Workday
     jobs in no country were shown to everyone, and 445 of 13 American employers' were placed in Europe
-    (server_db, 2026-12-14)."""
+    (server_db, 2026-12-14). Any other job whose place names no country is put in the one its address names
+    (`geo.workday_country`): 18,830 open jobs of companies asked whole were in none (server_db, 2026-12-15)."""
     try:
         tenant, wd, site = token.split(":", 2)
     except ValueError:
@@ -488,6 +489,8 @@ def fetch_workday(token: str, etag: str | None = None, within: float | None = No
         if not path or not title:
             continue
         code, name = placed.get(path, (only, only_name))
+        if not code and posting_country(location) is None and (code := workday_country(path)):
+            name = country_name(code)
         if code and posting_country(location) != code:
             location = f"{location}, {name}" if location else name
         out.append(JobLink(url=base + path, title=title, company=tenant.replace("-", " ").title(),
