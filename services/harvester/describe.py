@@ -208,7 +208,7 @@ def _store(corpus: CorpusRepository, job: CorpusJob, posting: Posting, report: D
             applicants_caption=posting.get("applicants_caption"),
             reposted=posting["reposted"],
             workplace=posting["workplace"], posted_at=posting["posted_at"],
-            employment_stated=posting.get("employment")):
+            employment_stated=posting.get("employment"), country=posting.get("country")):
         report.metadata_written += 1
 
     if posting["application_url"] and not job.application_url:

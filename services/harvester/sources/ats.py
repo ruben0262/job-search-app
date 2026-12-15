@@ -11,7 +11,7 @@ import unicodedata
 from dataclasses import dataclass, field
 import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party feeds
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -24,7 +24,7 @@ import httpx
 from libs.corpus.filters import epoch_to_iso, is_within_hours
 from libs.corpus.ats import AtsRepository
 from libs.corpus.geo import country_name, posting_country, read_country, workday_country
-from libs.corpus.postings import strip_html
+from libs.corpus.postings import WORKDAY_JOB, strip_html
 from libs.corpus.site_limits import (
     ATS_AT_ONCE,
     ATS_FAMILY_AT_ONCE,
@@ -33,6 +33,7 @@ from libs.corpus.site_limits import (
     LEVER_TIMEOUT,
     TEAMTAILOR_PAGE,
     TEAMTAILOR_PAGES,
+    TEXT_SITES_AT_ONCE,
 )
 from services.harvester.fetch import make_shared_client
 from services.harvester.sources.base import JobLink
@@ -62,6 +63,26 @@ def session() -> httpx.Cookies:
     of 24 details of four companies were refused, and none of 538 of 17 companies once the company's list was
     asked on the same client, 60 of them in a row with no pause (2026-12-09)."""
     return _http().cookies
+
+
+def open_sessions(client: httpx.Client, addresses: Iterable[str]) -> Counter:
+    """Each Workday company of `addresses` asked for its list's first job on `client`, which opens the session
+    its jobs' details are answered in (`session`), and what each answered. A run asks about a quarter of the
+    companies' lists (230 of 1,714 in fifteen minutes), so a job still waiting for its text from an earlier run
+    was asked on a client with no session of its company's, refused (429), and its company's other jobs with
+    it: 84 to 89 companies every run, 349 texts waiting (the server's log, 2026-12-15)."""
+    companies = {found.groups()[:3] for address in addresses if (found := WORKDAY_JOB.match(address))}
+
+    def ask(company: tuple[str, ...]) -> int | str:
+        tenant, wd, site = company
+        try:
+            return client.post(f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs",
+                               json={"appliedFacets": {}, "limit": 1, "offset": 0, "searchText": ""}).status_code
+        except httpx.HTTPError as exc:
+            return type(exc).__name__
+
+    with ThreadPoolExecutor(max_workers=TEXT_SITES_AT_ONCE) as pool:
+        return Counter(pool.map(ask, companies))
 
 
 # ── token harvesting ─────────────────────────────────────────────────────

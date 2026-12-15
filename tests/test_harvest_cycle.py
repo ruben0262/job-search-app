@@ -1030,6 +1030,40 @@ def test_a_workday_jobs_text_is_asked_for_in_the_session_its_companys_list_opene
     assert ctx[CorpusJob.COLLECTION].find_one({"source": "workday"})["described_at"] is not None
 
 
+def test_a_workday_job_waiting_from_an_earlier_run_is_read_in_its_session_and_placed(ctx, monkeypatch):
+    """A run asks a quarter of Workday's companies' lists (230 of 1,714 in fifteen minutes), and a job waiting
+    for its text from an earlier run was asked with no session, refused (429), and its company with it: 84 to
+    89 companies every run, 349 texts waiting (the server's log and server_db, 2026-12-15). Its company's list
+    is asked first. Its details name its country where its place and address do not: 10,299 of Workday's open
+    jobs were in none, shown to everyone."""
+    import httpx
+
+    from libs.corpus.repository import CorpusRepository
+
+    _active_user(ctx)  # the United Kingdom
+    job = CorpusRepository(ctx).add(url="https://acme.wd3.myworkdayjobs.com/careers/job/Main-Campus/Porter_R1",
+                                    source="workday", title="Porter", company="Acme", location="2 Locations")
+
+    def workday(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, headers={"set-cookie": "session=opened; Path=/"},
+                                  json={"jobPostings": []})
+        if "session=opened" not in request.headers.get("cookie", ""):
+            return httpx.Response(429, text="<html>Just a moment...</html>")
+        return httpx.Response(200, json={"jobPostingInfo": {
+            "jobDescription": "<p>Keep the wards clean and the patients moving.</p>" * 10,
+            "country": {"descriptor": "United Kingdom", "id": "29247e57dbaf46fb855b224e03170bc7"}}})
+
+    monkeypatch.setattr(cycle, "make_shared_client", lambda **kept: httpx.Client(
+        transport=httpx.MockTransport(workday), **kept))
+
+    report = run_cycle(ctx, source_configs={}, run_source=lambda *_args: [])
+
+    row = ctx[CorpusJob.COLLECTION].find_one({"_id": job})
+    assert report.described == 1, report.describe_outcomes
+    assert (row["country"], row["location"]) == ("GB", "2 Locations, United Kingdom")
+
+
 def test_a_workday_list_is_asked_for_the_countries_people_picked_and_each_job_is_in_its_own(ctx, monkeypatch):
     """Workday names a place the run cannot read ("2 Locations", "Store 4707062 Eliot ME": two in three of the
     dev copy's), and a job in no readable country is kept and shown to everyone: of the 22,475 jobs waiting

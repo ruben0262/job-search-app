@@ -4628,8 +4628,11 @@ work, or opening and closing sessions faster, would help):
       day sooner and every job, and the API's link rule (`apply_url`) no longer applies.
     - **Workday's jobs whose address names no country either** (2026-12-15): 10,299 open, shown to everyone,
       mostly American hospitals and campuses ("ADVENTHEALTH-OCALA", "Memorial-Regional-Hospital",
-      "High-Point-University"). Workday's details answer, read for each job's text, likely names its country
-      (`jobPostingInfo.country`, not seen here): read with the text, it would place each new one. Not built.
+      "High-Point-University"). Each new one is placed by its details' country as its text is read, since
+      2026-12-15 (owner: "build the workday details country reader too"; CHANGELOG); the form of that field
+      was not seen here, so both are read. The ones already read stay as they were: a details read each, at
+      Workday's 429s. **After the deploy, from the server's log:** `grep -h "sessions opened\|describe:"
+      logs/harvester.log | tail -12`: the 429s a run (`workday_http_429`, 84 to 89 before) should fall.
     - **Run the crawl seed on the server: it has never run there** (production, 2026-12-13). No family's boards
       were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
       Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists

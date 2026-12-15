@@ -38,10 +38,16 @@ class FakeClient:
     def __init__(self, text: str = JD, status_code: int = 200):
         self.text, self.status_code = text, status_code
         self.requested: list[str] = []
+        self.posted: list[str] = []
 
     def get(self, url: str, **_: object) -> FakeResponse:
         self.requested.append(url)
         return FakeResponse(self.text, self.status_code)
+
+    def post(self, url: str, **_: object) -> FakeResponse:
+        """A list asked for, which opens a Workday company's session (`ats.open_sessions`)."""
+        self.posted.append(url)
+        return FakeResponse("{}")
 
 
 def _linkedin(repo: CorpusRepository, **kwargs) -> int:

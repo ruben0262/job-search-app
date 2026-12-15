@@ -47,7 +47,7 @@ from services.harvester.source_config import (
     unread,
 )
 from services.harvester.sources import REGISTRY, JobLink, Source
-from services.harvester.sources.ats import FETCHERS, session, spellings
+from services.harvester.sources.ats import FETCHERS, open_sessions, session, spellings
 
 logger = logging.getLogger(__name__)
 
@@ -147,10 +147,17 @@ def run_cycle(
                 # its own, none of the 635 Workday jobs found in a day had its text read (2026-12-09).
                 # In what is left of the run, and a job not reached waits for the next one. It had no bound
                 # of its own: two hundred pages at their 25 s each is 83 minutes, past the 14 the run is
-                # killed at, with every stage after this one never run (2026-11-20).
+                # killed at, with every stage after this one never run (2026-11-20). A job waiting from an
+                # earlier run, its company's list not asked in this one, is asked in a session opened for it.
+                windows = platform_windows(db)
+                if started + HARVEST_CYCLE_BUDGET_SECONDS > monotonic() and (answered := open_sessions(
+                        client, (job.url for job in corpus.awaiting_description(
+                            limit=0, linkedin=False, in_session=True, windows=windows)))):
+                    logger.info("harvest: %d Workday companies' sessions opened for their waiting texts: %s",
+                                answered.total(), dict(answered))
                 described = describe_pending(
                     corpus, client, linkedin=False, in_session=True, limit=describe_limit,
-                    windows=platform_windows(db), workers=TEXT_SITES_AT_ONCE,
+                    windows=windows, workers=TEXT_SITES_AT_ONCE,
                     budget_seconds=max(0.0, started + HARVEST_CYCLE_BUDGET_SECONDS - monotonic()))
             report.described = described.described
             report.describe_outcomes = described.outcomes

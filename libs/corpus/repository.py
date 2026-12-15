@@ -385,12 +385,16 @@ class CorpusRepository:
                              easy_apply: bool | None = None, reposted: bool | None = None,
                              workplace: str | None = None,
                              posted_at: datetime | None = None,
-                             employment_stated: str | None = None) -> bool:
-        """Record what the posting's own page said. True if that changed anything stored."""
+                             employment_stated: str | None = None, country: str | None = None) -> bool:
+        """Record what the posting's own page said. True if that changed anything stored. Its `country` puts
+        a posting stored in none there: Workday's details name it where its list and address do not."""
         values = {name: value for name, value in (
             ("applicants", applicants), ("applicants_caption", applicants_caption),
             ("easy_apply", easy_apply), ("reposted", reposted),
             ("workplace", workplace)) if value is not None}
+        unplaced = {"_id": job_id, "country": None}
+        if country and (row := self._corpus.find_one(unplaced, {"location": 1, "title": 1})):
+            values |= in_country(row, country)
         if employment_stated and (row := self._corpus.find_one({"_id": job_id}, {"title": 1})):
             # What the page says of its hours and term decides what it says of them, over its title and text.
             values["employment_stated"] = employment_stated
@@ -487,11 +491,16 @@ def workday_addresses_once(db: Database) -> int:
     corpus, writes = db[CorpusJob.COLLECTION], []
     for row in corpus.find({"source": "workday", "country": None}, {"url": 1, "location": 1, "title": 1}):
         if code := workday_country(row["url"]):
-            location = ", ".join(part for part in (row.get("location"), country_name(code)) if part)
-            country, city = posting_place(location, title=row.get("title"), within=code)
-            writes.append(UpdateOne({"_id": row["_id"]},
-                                    {"$set": {"location": location, "country": country, "city": city}}))
+            writes.append(UpdateOne({"_id": row["_id"]}, {"$set": in_country(row, code)}))
     return corpus.bulk_write(writes, ordered=False).modified_count if writes else 0
+
+
+def in_country(row: dict, code: str) -> dict:
+    """A stored posting's place, country and town once put in `code`'s country: its name added to its place,
+    as a job is stored with the country its board listed it in, read as storing reads it (`posting_place`)."""
+    location = ", ".join(part for part in (row.get("location"), country_name(code)) if part)
+    country, city = posting_place(location, title=row.get("title"), within=code)
+    return {"location": location, "country": country, "city": city}
 
 
 def read_places(db: Database) -> int:

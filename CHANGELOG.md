@@ -14,6 +14,32 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-15, midday — Workday's waiting texts asked in their company's session; its details place a job
+
+The owner pushed 7a2ca97: "build the workday details country reader too", with the server's describe lines from
+06:44 to 08:19 UTC: each run 89 to 97 texts tried, 84 to 89 companies refusing the first (`workday_http_429`), 0
+to 24 read, about 350 waiting.
+
+- **Why they refused.** Workday answers a job's details only in the session its company's list opened, and a
+  run asks a quarter of the lists (230 of 1,714 companies in fifteen minutes on server_db). The companies of the
+  waiting jobs had their lists asked a median of 6 hours before (90% inside 10), in another run: each was asked
+  with no session, refused, and left for the next run, which did the same. Now each company with a text waiting
+  has its list's first job asked on the run's client before its texts are (`ats.open_sessions`), one ask each,
+  24 at once, said in one line (`harvest: N Workday companies' sessions opened ...`). Asked so, none of 538
+  details of 17 companies were refused (2026-12-09). Not measured here this time: asked from the laptop, two
+  companies' lists and details were refused alike within a minute and one answered without a session, so the
+  laptop is no measure of the server's; the server's next lines are.
+- **Its details place a job in no country.** They carry its `country` (named by every scraper's documentation
+  read; its form not seen here, so a name and one inside an object, `descriptor`, are both read), put where
+  the job's list and address named none (`CorpusRepository.set_posting_metadata`, its place given the
+  country's name as a job listed in it is). For the 10,299 open ones whose address named none either, as their
+  texts are read; those already read stay as they were.
+- `in_country`, one way a stored job is put in a country, for the step of the morning and this.
+
+Test, failing on 7a2ca97 (`workday_http_429`), and on its country without the details' reader: a Workday job
+waiting from an earlier run, its company's list not asked by this one, is read, and put in the United Kingdom
+its details name, where its place said "2 Locations" and its address nowhere.
+
 ## 2026-12-15, morning — Workday's jobs in no country put where their address says; what the quiet boards were
 
 The owner, with Admin's sources: "there are still issues with reading jobs, why is this?" (351 texts waiting, 349
