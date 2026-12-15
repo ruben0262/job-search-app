@@ -5,14 +5,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 
 import { AlertsOffer } from "../alerts";
-import { api, request, type Ready, type Schema } from "../api";
+import { DASHBOARD, api, request, type Ready, type Schema } from "../api";
 import { useBuild } from "../documents";
 import { CompaniesSection, FilterSheet, Finder, FiltersOn, MoreFilters, type Offers, PLUS, ScoreSection, SitesSection,
          SLIDERS, WhereSection, WIDE, folded, narrowed, narrowing, showing } from "../finder";
 import { nameOf, said, t } from "../i18n";
 import { textsAhead } from "../jobtext";
 import { JobView } from "../jobview";
-import { keep, peek, useKept } from "../kept";
+import { keep, keepOnDevice, peek, useKept } from "../kept";
 import { type Mark, bookmark, bookmarked, mark as record, send, unsent } from "../marks";
 import { Waiting } from "../membership";
 import { POLL_MS } from "../notifications";
@@ -191,9 +191,11 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   const [marked, setMarked] = useState<Map<number, Mark>>(new Map());
   const [gone, setGone] = useState<Set<number>>(new Set());
   // How many jobs reached the list since it was read and how long the list is now, and when the one
-  // before it was read: what the "new jobs" button says, and which cards it marks new.
+  // before it was read: what the "new jobs" button says, and which cards it marks new. The one drawn at once
+  // from what was kept, on this device since the site last opened among them: what came in since is marked
+  // new as the fresh list takes its place.
   const [news, setNews] = useState(0);
-  const [seenUntil, setSeenUntil] = useState<string | null>(null);
+  const [seenUntil, setSeenUntil] = useState<string | null>(cached?.as_of ?? null);
   const shown = (id: number) => !gone.has(id);
   // Their plan has match scores and they have documents to compare with: the filter by it is offered.
   const scoring = feed?.match_scores ?? false;
@@ -259,6 +261,9 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       setGone(unsent());
       setNews(0);
       setFailed(false);
+      // On this device too, with their account and these filters, while they are still the ones kept (another
+      // device's take their place as the site opens: `App.tsx`): what the site opens with next time.
+      if (peek(FILTERS) === filters) keepOnDevice([DASHBOARD, FILTERS, `/feed?${asked(filters)}`]);
     }).catch(() => {
       if (mine === newest.current) setFailed(true);
     }).finally(() => {
@@ -327,6 +332,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
     const before = peek<Feed>(path);
     if (on && before?.jobs.some((each) => each.id === job.id)) {
       keep(path, { ...before, total: before.total - 1, jobs: before.jobs.filter((each) => each.id !== job.id) });
+      keepOnDevice([DASHBOARD, FILTERS, path]);
     }
     const leave = () => setGone((now) => new Set([...now, job.id]));
     if (on) leaving.current.set(job.id, window.setTimeout(leave, UNDO_MS));
@@ -371,10 +377,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
           is brought in from here, the button beside the count (2026-12-04: it was the third of three tabs), on a
           phone a + at the end of the search's row (owner, 2026-12-12). */}
       <div className="page-head">
-        <h1>
-          {feed === null ? t.jobs.finding : t.jobs.heading(`${total}${feed.cut ? "+" : ""}`, total === 1 && !feed.cut,
-                                                            filtered)}
-        </h1>
+        <h1>{feed === null ? t.jobs.finding : <Counted total={total} cut={feed.cut} filtered={filtered} />}</h1>
         <div className="row">
           {/* On a plan that waits, how many of their jobs a member sees now, the way to the plans: asked once the
               list has its answer, as it costs a read of their list. */}
@@ -450,6 +453,34 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       <Error>{more.error}</Error>
     </>
   );
+}
+
+/** How long the count in the heading takes to reach the list's length. */
+const COUNT_MS = 700;
+
+/** How many jobs their list has, counted up to fast as the page opens, and to the new number as it changes (owner,
+ * 2026-12-15: "an increase of numbers from 0 all the way to however many jobs people have on their page fast"): the
+ * list drawn at once from what was kept is read again behind it meanwhile. A part of its own, so each count draws
+ * the heading again and none of the cards. At once for somebody who asked for less motion. */
+function Counted({ total, cut, filtered }: { total: number; cut: boolean; filtered: boolean }) {
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [shown, setShown] = useState(() => (calm() ? total : 0));
+  const now = useRef(shown);
+  useEffect(() => {
+    const from = now.current;
+    const start = performance.now();
+    let frame = 0;
+    const step = (at: number) => {
+      const done = calm() ? 1 : Math.min((at - start) / COUNT_MS, 1);
+      // Quick at first, settling on the number.
+      now.current = Math.round(from + (total - from) * (1 - (1 - done) ** 3));
+      setShown(now.current);
+      if (done < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [total]);
+  return t.jobs.heading(`${shown}${cut ? "+" : ""}`, shown === 1 && !cut, filtered);
 }
 
 /** The Jobs page's filters, over the page: how well a job fits and where it is; folded under "More filters",

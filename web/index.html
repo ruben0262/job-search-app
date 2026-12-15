@@ -26,6 +26,18 @@
     <meta name="msvalidate.01" content="F13C55FDC1EF26BEF5BA80972F4753AF" />
   </head>
   <body>
+    <!-- The installed app's opening screen, drawn with the page's first paint, before any of its code has
+         run: the purple wheel turning on the dark the phone's own launch screen is in, the name under it
+         (owner, 2026-12-15). Over the page until there is one under it (`src/App.tsx`); a browser's tab never
+         shows it (`src/styles.css`). The wheel is `src/wheel.tsx`'s Mark; the name is the stylesheet's, so what
+         a crawler reads of this file is still no words at all. -->
+    <div id="boot" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9.6" />
+        <circle cx="12" cy="12" r="2.7" />
+        <path d="M12 2.4v6.9M12 14.7v6.9M2.4 12h6.9M14.7 12h6.9M5.2 5.2l4.9 4.9M13.9 13.9l4.9 4.9M18.8 5.2l-4.9 4.9M10.1 13.9l-4.9 4.9" />
+      </svg>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -156,6 +156,10 @@ STORED = (
            purpose="That this browser is signed in, and since when, so the site opens on the right page at "
                    "once and your other tabs follow when you sign in or out.",
            kept="Until you sign out or clear it"),
+    Stored(name="opened-with", kind="Browser storage", by="Mahoraga",
+           purpose="Your account's settings and the first page of your Jobs list as you last saw them, so "
+                   "the site opens on them at once while it fetches them fresh.",
+           kept="Until you sign out or clear it"),
     Stored(name="cv-photo", kind="Browser storage", by="Mahoraga",
            purpose="Only if you add one: the photo that goes on your CVs. It stays in this browser and is "
                    "never sent to us.",

@@ -137,6 +137,8 @@ export const api = {
 export type Schema<K extends keyof components["schemas"]> = components["schemas"][K];
 
 export type Dashboard = Schema<"PlanDashboard"> | Schema<"OnboardingDashboard"> | Schema<"ReadyDashboard">;
+/** Where it is read, and kept under (`kept.ts`): what every signed-in page opens with. */
+export const DASHBOARD = "/dashboard";
 export type Membership = Schema<"Membership">;
 export type Plan = Schema<"Plan">;
 export type Ready = Schema<"ReadyDashboard">;

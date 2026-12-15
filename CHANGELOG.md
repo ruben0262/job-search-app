@@ -14,6 +14,55 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-15, afternoon: Jobs drawn from the device at once; the installed app opens on a turning wheel
+
+The owner: "make the first jobs load instantly, and then the rest can load in the background or when users want
+to see more jobs", and for the installed app "the same dark screen in the background but a purple wheel spinning
+faster as the app loads in, and underneath it says mahoraga ... Ideally there is no loading screen".
+
+- **Where the wait was.** Not in how many jobs come: the page already takes 25 and "Show more" the next. Opening
+  the site asked for the account (`/dashboard`; refused when the 15-minute access cookie had run out, renewed,
+  asked again), and only then mounted Jobs, which asked for its list, built whole by the server before it answers
+  (about 0.8 s for a filtered list at production's 2.1M jobs, CHANGELOG 2026-12-12). The in-tab copy of each
+  answer (`kept.ts`) died with the tab, so every opening of the app waited for all of it.
+- **Now the account and the first page of Jobs are kept on the device too** (`kept.keepOnDevice`, browser key
+  `opened-with`): written when the list answers and when a job is skipped or applied to, read as the code starts,
+  so the page is drawn before the server is asked, and the fresh answers take its place when they come. Only the
+  build that wrote it reads it (its script's own address), so no deploy draws an old shape. Forgotten with
+  everything else kept on sign-out. Filters changed on another device since are taken from the server's first
+  answer and the list read again with them (owner, 2026-11-07: "here or on another device"). Jobs that arrived
+  since are marked New as the fresh list comes in. The server's answer is unchanged: it still answers whole, as
+  the owner chose on 2026-11-21.
+- **Measured** in headless Chromium against the built site (390 px, CPU 4x slower, 100 ms on every request, the
+  access cookie gone as in the morning, on battery), 7 openings each, alternated: first job card at 982 ms
+  median (964-1,092) before; 531 ms (459-551) with the device copy, against 1,036 (929-1,112) with it removed from
+  the same build. A second run: 435 ms (430-476) against 1,021. Of the 435 ms, the page arrives at about 105 ms
+  and its script by 130 ms; the rest is the script running on the slowed CPU. The test database answers at once,
+  so production also loses the server's own time from the wait.
+- **The installed app's opening screen** (`#boot`, `index.html` and `styles.css`): drawn with the page's first
+  paint, before the code runs: the wheel (`wheel.tsx`'s Mark) in the purple, turning once every 0.8 s, on
+  `#0f1013`, the manifest's `background_color`, whatever the theme, where the phone's launch screen had its icon,
+  with "Mahoraga" under it, drawn by the stylesheet so a crawler still reads the file as no words at all
+  (`test_a_crawler_reads_each_public_page_as_a_visitor_sees_it` caught it as text). Only in the installed app (`display-mode: standalone`): a browser's tab and the
+  landing page are as they were. It fades as soon as App has a page (`App.tsx`, `drawn`), at once with a device
+  copy, and lets taps through from that moment. With less motion asked for, the wheel stands still.
+- **The heading counts up to the list's length** (owner: "an increase of numbers from 0 all the way to however
+  many jobs people have on their page fast ... gives time to scan all the jobs"): 0 to the number in 0.7 s
+  (`COUNT_MS`), quick at first and settling, then to the fresh list's number when it comes. Its own part of the
+  page (`Counted`), so each count draws the heading and none of the cards. At once with less motion asked for,
+  which every browser test is opened with. Watched with motion on: "0 jobs", "1 job matches", "2 jobs match".
+  No test of its own: it is how the number looks, not what it is.
+- **What a site cannot change**: the phone's own launch screen before the page (Android draws it from the
+  manifest's icon and background; it cannot turn), and a browser's badge on an app added as a shortcut rather
+  than installed. Both are in ROADMAP item 73 for the owner, with an offline copy of the site, not built.
+- **Told**: the Cookie Policy names `opened-with` (`libs.legal.disclosure`). `LEGAL_VERSION` not moved, the
+  owner's call.
+- Test: `test_the_app_opens_on_their_jobs_from_this_device_before_the_server_answers` holds the server's answers
+  and finds the opening screen up until the account answers on a first opening, then their jobs drawn with the
+  server not yet heard from on the next, the opening screen gone and a card's title tappable, and a search saved
+  on another device read once the server answers. It fails on the code before (no opening screen; 0 cards while
+  the server is held), and with the other device's filters not taken (2 cards where 1 is searched for).
+
 ## 2026-12-15, midday — Workday's waiting texts asked in their company's session; its details place a job
 
 The owner pushed 7a2ca97: "build the workday details country reader too", with the server's describe lines from

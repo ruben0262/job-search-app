@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { flushSync } from "react-dom";
 
 import { needsMore } from "./about";
-import { ApiError, api, type Dashboard } from "./api";
+import { ApiError, DASHBOARD, api, type Dashboard } from "./api";
 import { sayBackFromDiscord } from "./discord";
 import { AskForMissing, Making, forgetBuilds, resumeBuilds } from "./documents";
 import { HelpPage } from "./help";
@@ -11,14 +11,14 @@ import { t } from "./i18n";
 import { InstallSheet, useAsked } from "./install";
 import { forgetMarks } from "./marks";
 import { MEMBERSHIP, backFromStripe } from "./membership";
-import { forgetKept, readAhead } from "./kept";
+import { forgetKept, keep, peek, readAhead } from "./kept";
 import { forgetPhoto } from "./photo";
 import { ADDED, AddJobPage } from "./pages/AddJobPage";
 import { ALERTS, AlertsPage } from "./pages/AlertsPage";
 import { BOOKMARKED, BookmarksPage } from "./pages/BookmarksPage";
 import { APPLIED, AppliedPage } from "./pages/AppliedPage";
 import { DOCUMENTS, DocumentsPage, HISTORY, IDENTITY, SAVED } from "./pages/DocumentsPage";
-import { JobsPage } from "./pages/JobsPage";
+import { FILTERS, JobsPage } from "./pages/JobsPage";
 import { Onboarding } from "./pages/Onboarding";
 import { PlanPage } from "./pages/PlanPage";
 import { LEGAL_PAGES, LegalPage } from "./pages/LegalPage";
@@ -84,7 +84,16 @@ export function App() {
   const route = useRoute();
   // A browser nobody was signed in on is a visitor's: the landing page at once, and the server asked behind
   // it. It was drawn only after two answers in a row, the page and then the sign-in refused (`session.ts`).
-  const [session, setSession] = useState<Session>(() => (wasSignedIn() ? { state: "loading" } : { state: "out" }));
+  // Somebody's, with their account kept on this device (`kept.ts`): their pages at once, and the server asked
+  // behind them. They waited for the account's answer, and Jobs then for its list's, a second each (2026-12-15).
+  const [session, setSession] = useState<Session>(() => {
+    const opened = peek<Dashboard>(DASHBOARD);
+    return !wasSignedIn() ? { state: "out" } : opened ? { state: "in", dashboard: opened } : { state: "loading" };
+  });
+  // The Jobs filters this device opened with: set otherwise on another device since, those are taken when the
+  // server first answers, and the list drawn again with them (owner, 2026-11-07: "here or on another device").
+  const openedWith = useRef(peek<Record<string, unknown>>(FILTERS));
+  const [filtersFrom, setFiltersFrom] = useState(0);
   // The Jobs list has its first answer: what the other tabs read ahead waits for it.
   const [fed, setFed] = useState(false);
   const onFed = useCallback(() => setFed(true), []);
@@ -97,9 +106,17 @@ export function App() {
       // not when its webhook arrives.
       if (backFromStripe()) await api.post("/billing/refresh").catch(() => undefined);
       sayBackFromDiscord();
-      const dashboard = await api.get<Dashboard>("/dashboard");
+      const dashboard = await api.get<Dashboard>(DASHBOARD);
       answered.current = true;
       markSignedIn();
+      keep(DASHBOARD, dashboard);
+      const canon = (filters: object) => JSON.stringify(Object.entries(filters).sort());
+      if (openedWith.current && dashboard.stage === "ready"
+          && canon(openedWith.current) !== canon(dashboard.job_filters)) {
+        keep(FILTERS, dashboard.job_filters);
+        setFiltersFrom((times) => times + 1);
+      }
+      openedWith.current = null;
       setSession({ state: "in", dashboard });
     } catch (error) {
       // 401 is the ordinary signed-out case — `request` has already tried a refresh.
@@ -124,6 +141,13 @@ export function App() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  // The installed app's opening screen (`index.html`) gives way to the page under it: at once on a device that
+  // kept what the site opens with, otherwise when the server has said who this is.
+  const drawn = session.state !== "loading";
+  useEffect(() => {
+    if (drawn) document.getElementById("boot")?.classList.add("gone");
+  }, [drawn]);
 
   // A session that begins here, by signing in or by a confirmation link: whatever this tab kept was somebody
   // else's, and the other tabs are told. A link opened where another account was signed in drew that account's
@@ -297,7 +321,7 @@ export function App() {
               )}
             </Suspense>
           ) : (
-            <JobsPage dashboard={dashboard} focus={focus} onChanged={reload} onRead={onFed} />
+            <JobsPage key={filtersFrom} dashboard={dashboard} focus={focus} onChanged={reload} onRead={onFed} />
           )}
         </main>
       </div>

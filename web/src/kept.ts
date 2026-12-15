@@ -1,7 +1,7 @@
-/** What each page last read from the server, kept while the site is open: a page comes back drawn at
- * once, as it was, and is brought up to date behind that. Without it every tab drew empty and filled a
- * moment later (owner, 2026-11-03). The one cache in the site, keyed by address, and forgotten on
- * sign-out, or the next account would see this one's. */
+/** What each page last read from the server, kept while the site is open, and what it opens with kept on the
+ * device: a page comes back drawn at once, as it was, and is brought up to date behind that. Without it every
+ * tab drew empty and filled a moment later (owner, 2026-11-03). The one cache in the site, keyed by address,
+ * and forgotten on sign-out, or the next account would see this one's. */
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "./api";
@@ -17,6 +17,19 @@ const asking = new Map<string, Promise<unknown>>();
 // How many times a page changed each address's answer itself (`set`): an answer asked for before a change is
 // older than the change, and is dropped when it comes.
 const changes = new Map<string, number>();
+
+// What the site opens with, kept on this device too (`keepOnDevice`): their account and the first page of their
+// Jobs list, drawn as the site's code starts, before the server has said anything, and brought up to date behind
+// that (owner, 2026-12-15: "make the first jobs load instantly"). Only the build that wrote it reads it: another
+// may read the same answers differently, and a page drawn wrong would stay drawn wrong.
+const DEVICE = "opened-with";
+const BUILD = import.meta.url;
+try {
+  const opened = JSON.parse(localStorage.getItem(DEVICE) ?? "null") as { build: string; answers: object } | null;
+  if (opened?.build === BUILD) for (const [path, answer] of Object.entries(opened.answers)) kept.set(path, answer);
+} catch {
+  // Refused, or unreadable: the site asks the server first, as it did before.
+}
 
 function ask<T>(path: string): Promise<T> {
   const underWay = asking.get(path) as Promise<T> | undefined;
@@ -82,7 +95,22 @@ export function readAhead(paths: string[]): void {
   }
 }
 
+/** These addresses' answers kept on this device as well, for the next time the site opens, in place of the last. */
+export function keepOnDevice(paths: string[]): void {
+  try {
+    localStorage.setItem(DEVICE, JSON.stringify({ build: BUILD,
+                                                  answers: Object.fromEntries(paths.map((path) => [path, kept.get(path)])) }));
+  } catch {
+    // Full, or refused: the next opening asks the server first.
+  }
+}
+
 export function forgetKept(): void {
   kept.clear();
   changes.clear();
+  try {
+    localStorage.removeItem(DEVICE);
+  } catch {
+    // Refused: nothing was kept there either.
+  }
 }

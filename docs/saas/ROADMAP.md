@@ -4701,6 +4701,30 @@ work, or opening and closing sessions faster, would help):
       answer at once, as a second way of counting the map: not built.
     - **No open job waits for its words** in production (`terms_at` empty: 0, 2026-12-12, the owner's go-ahead).
 
+73. **Jobs at once, and the installed app's opening** (owner, 2026-12-15: "make the first jobs load instantly";
+    "a purple wheel spinning faster as the app loads in, and underneath it says mahoraga"). Built: CHANGELOG
+    2026-12-15, afternoon. For the owner:
+    - **Done: Jobs drawn from the device**, their account and the first page of their list, the fresh ones in their
+      place a moment later, new jobs marked New. A first card at 435-531 ms against about 1,000 on a slowed phone,
+      before the server's own time, which the wait no longer includes.
+    - **For the owner to know: the list can change within a second of opening**, as the fresh one replaces the one
+      kept from last time. The page already did this within a visit; from one visit to the next more has changed.
+    - **Done: the count in the heading runs up from 0** to the list's length in 0.7 s as Jobs opens.
+    - **Done: the opening screen**, dark, the purple wheel turning, "Mahoraga" under it, in the installed app only.
+    - **For the owner: the phone's own launch screen** comes before any page and shows the app's icon, the purple
+      square with the white wheel; it cannot turn. It would match the opening screen with the brand kit's dark icon
+      (`app-icon-dark`: the purple wheel on graphite, which is the launch screen's background) as the manifest's
+      icon, but Android uses the same icon on the home screen, so the app's icon would change there too. Phones
+      already installed take a new icon when Chrome next updates the app. Not done: a brand choice.
+    - **For the owner: a browser's badge** (Brave's, Chrome's) on the icon and at launch comes from a browser that
+      adds the site as a shortcut instead of installing it. Only an app in the Play Store (a Trusted Web Activity)
+      removes it there; App Store and Play were deferred (2026-12-08).
+    - **For the owner: an offline copy of the site** (the service worker keeping the page and its script) would
+      take the page's own fetch off each opening, about a tenth of a second on Wi-Fi and more on a phone network,
+      and let the app open with no connection. Its cost: after each deploy, the app opens once more on the old
+      version, and a page that loads its file later (the map, Admin) needs handling when that file is gone. Not
+      built.
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

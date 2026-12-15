@@ -269,6 +269,56 @@ body {
   color: var(--muted);
 }
 
+/* The installed app's opening screen (`index.html`): the dark of the phone's own launch screen
+   (`manifest.webmanifest`) whatever the theme, the wheel where that screen's icon was, turning fast, and the
+   name under it (owner, 2026-12-15). A browser's tab never shows it. It fades as the page under it is drawn
+   (`App.tsx`), and lets every tap through from that moment. */
+#boot {
+  display: none;
+}
+
+@media (display-mode: standalone) {
+  #boot {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: grid;
+    place-items: center;
+    background: #0f1013;
+    color: #8b3dff;
+    transition: opacity var(--fade) var(--ease), visibility 0s linear var(--fade);
+  }
+}
+
+#boot svg {
+  width: calc(var(--control) * 2);
+  animation: boot-turn 0.8s linear infinite;
+}
+
+#boot::after {
+  content: "Mahoraga";
+  position: absolute;
+  top: calc(50% + var(--control) + var(--gap));
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #f5f6f8;
+  font: 700 var(--text-xl) / 1 var(--font-body);
+  letter-spacing: 0.02em;
+}
+
+#boot.gone {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@keyframes boot-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 /* Route content rises in once, the way the landing page's sections do. */
 .page-in {
   animation: page-in 0.6s var(--out) both;

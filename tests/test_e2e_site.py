@@ -1797,6 +1797,93 @@ def test_job_cards_carry_none_of_the_description_and_sit_two_to_a_row_on_a_lapto
         browser.close()
 
 
+def _as_an_installed_app(page) -> None:
+    """The stylesheet's rules for the installed app made the page's own: headless Chromium is never one, and
+    cannot be told it is (`display-mode` is not among the media it emulates)."""
+    page.evaluate("""() => {
+      for (const sheet of document.styleSheets) for (const rule of [...sheet.cssRules]) {
+        if (rule instanceof CSSMediaRule && rule.conditionText.includes("display-mode: standalone")) {
+          for (const inner of rule.cssRules) sheet.insertRule(inner.cssText, sheet.cssRules.length);
+        }
+      }
+    }""")
+
+
+def _opened(context, base: str, *, kept: bool):
+    """A new page of the installed app, with what this device kept or without it, its account and its list
+    held until `answer` is called."""
+    held, answered = [], []
+
+    def hold(route) -> None:
+        if answered:
+            route.continue_()
+        else:
+            held.append(route)
+
+    def answer() -> None:
+        answered.append(True)
+        for route in held:
+            route.continue_()
+
+    page = context.new_page()
+    if not kept:
+        page.add_init_script("localStorage.removeItem('opened-with')")
+    page.route(re.compile(r"/(dashboard|feed)(\?|$)"), hold)
+    page.goto(f"{base}/jobs")
+    _as_an_installed_app(page)
+    return page, answer
+
+
+def test_the_app_opens_on_their_jobs_from_this_device_before_the_server_answers(site, capsys):
+    """Opened again, their jobs are drawn from what this device kept as the site's code starts, and the
+    server's list takes their place when it answers (owner, 2026-12-15: "make the first jobs load
+    instantly"): they waited for their account and then their list, one answer after the other, a second on
+    a phone (2026-12-15). Filters changed on another device meanwhile are the ones the list is read again
+    with. The installed app's opening screen stands until there is a page under it, then lets taps through."""
+    from libs.db import database
+    from services.api.dashboard_routes import JobFilters
+
+    base, email, _ = site
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
+        context = browser.new_context(**STILL, viewport={"width": 390, "height": 844})
+        page = context.new_page()
+        _sign_up(page, base, email, capsys)
+        _onboard(page)
+        expect(page.locator(".jobs .job-card")).to_have_count(2)
+        expect(page.locator(".jobs[aria-busy]")).to_have_count(0)
+        page.close()
+
+        # The first opening on a device: the opening screen until the server says who this is.
+        page, answer = _opened(context, base, kept=False)
+        expect(page.locator("#boot")).to_be_visible()
+        answer()
+        expect(page.locator(".jobs .job-card")).to_have_count(2)
+        expect(page.locator("#boot")).to_be_hidden()
+        page.locator(".jobs .job-card .title").first.click(trial=True)
+        page.close()
+
+        # Every opening after it: their jobs with the server not yet heard from.
+        page, answer = _opened(context, base, kept=True)
+        expect(page.locator(".jobs .job-card")).to_have_count(2)
+        expect(page.locator("#boot")).to_be_hidden()
+        page.locator(".jobs .job-card .title").first.click(trial=True)
+        answer()
+        expect(page.locator(".jobs[aria-busy]")).to_have_count(0)
+        expect(page.locator(".jobs .job-card")).to_have_count(2)
+        page.close()
+
+        # A search saved on another device since: the list is read again with it once the server says so.
+        database().users.update_one({"email": email},
+                                    {"$set": {"job_filters": JobFilters(q="Senior").model_dump()}})
+        page, answer = _opened(context, base, kept=True)
+        expect(page.locator(".jobs .job-card")).to_have_count(2)
+        answer()
+        expect(page.locator(".jobs .job-card")).to_have_count(1)
+        expect(page.locator(".jobs .job-card .title")).to_have_text(TITLES[1])
+        browser.close()
+
+
 def test_a_made_cv_is_still_there_after_a_refresh_in_applied_and_in_my_documents(site, capsys):
     """Made once, there again: the card says a CV was made and opens it, Applied offers it, and My documents
     lists it with the room it takes until its bin is answered. This one was made before pages were kept
