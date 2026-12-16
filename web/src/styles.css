@@ -119,9 +119,11 @@
   color-scheme: light;
 }
 
-/* The theme button's circle (`theme.tsx`): the new page is cut in as it grows, not faded. */
-::view-transition-old(root),
-::view-transition-new(root) {
+/* The theme button's circle (`theme.tsx`): the new page is cut in as it grows, not faded. And a page swiped to the
+   next tab (`drag.ts`): it and the next go across side by side, and the bar beside them is simply the new one. */
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
   animation: none;
   mix-blend-mode: normal;
 }
@@ -638,6 +640,12 @@ body {
    familiar"). The page's own title is at its top, under the phone's clock, with the bell at the top right beside its
    first line, going up with the page. The places on the bar are swiped between (`useSwipe`). */
 @media (max-width: 599px) and (min-height: 500px) {
+  /* A page swiped right is past the screen's right side, and the phone laid the whole page out again as wide as
+     that at every move of the finger: 610px on a 390px screen, its cards wider under it (2026-12-16). */
+  .app {
+    overflow-x: clip;
+  }
+
   .app > main {
     --swipe: 1;
     padding-top: calc(1rem + env(safe-area-inset-top));
@@ -2589,9 +2597,9 @@ button.main {
   transition: opacity 0.2s var(--out);
 }
 
-/* A read that takes a while, a week of jobs: the list fades until the answer comes. After a pause, so a
-   quick one does not flicker. */
-.jobs[aria-busy="true"] {
+/* Another filter's list that takes a while to read, a week of jobs: the list it replaces fades until the answer
+   comes. After a pause, so a quick one does not flicker. Not the list read again (`JobsPage.tsx`). */
+.jobs.changing {
   opacity: 0.5;
   transition-delay: 0.3s;
 }

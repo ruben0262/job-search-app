@@ -1686,14 +1686,26 @@ def _between_the_tabs(page, base: str) -> None:
     """A tab's page swiped sideways opens the tab beside it (owner, 2026-12-12: "a swipe to the side just
     like instagram or tiktok"), but never from the map's board, which a finger moves. A tab opened again, by
     the bar or by a swipe, is where it was left (owner, the same day: "build the scroll memory too"), and the
-    tab open, tapped again, goes back to its top, as a phone's own apps do."""
+    tab open, tapped again, goes back to its top, as a phone's own apps do. With motion on, a page the finger
+    draws right goes past the screen's right side, and the phone laid the whole page out again that wide at
+    every move, cards and all: 610px on a 390px screen (2026-12-16)."""
     bar = page.locator(".menu")
     bar.get_by_role("link", name="Jobs").click()
     expect(page.locator("article.job-card").first).to_be_visible()
     _swipe(page, 330, 60)
     expect(page).to_have_url(f"{base}/bookmarks")
-    _swipe(page, 60, 330)
+    page.emulate_media(reduced_motion="no-preference")
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": 60, "y": 500}]})
+    for step in range(1, 11):
+        cdp.send("Input.dispatchTouchEvent",
+                 {"type": "touchMove", "touchPoints": [{"x": 60 + 20 * step, "y": 500}]})
+    page.wait_for_function("() => document.querySelector('main').getBoundingClientRect().left > 100")
+    assert page.evaluate("innerWidth") == 390, "the page was laid out again wider under the finger"
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    cdp.detach()
     expect(page).to_have_url(f"{base}/jobs")
+    page.emulate_media(reduced_motion="reduce")
 
     page.set_viewport_size({"width": 390, "height": 560})
     page.evaluate("scrollTo(0, 300)")
@@ -1838,8 +1850,10 @@ def test_the_app_opens_on_their_jobs_from_this_device_before_the_server_answers(
     """Opened again, their jobs are drawn from what this device kept as the site's code starts, and the
     server's list takes their place when it answers (owner, 2026-12-15: "make the first jobs load
     instantly"): they waited for their account and then their list, one answer after the other, a second on
-    a phone (2026-12-15). Filters changed on another device meanwhile are the ones the list is read again
-    with. The installed app's opening screen stands until there is a page under it, then lets taps through."""
+    a phone (2026-12-15). Read again, the list is not drawn as one loading: it faded until the server's had
+    come, after the heading had counted to it (owner, 2026-12-16). Filters changed on another device meanwhile
+    are the ones the list is read again with. The installed app's opening screen stands until there is a page
+    under it, then lets taps through."""
     from libs.db import database
     from services.api.dashboard_routes import JobFilters
 
@@ -1868,6 +1882,8 @@ def test_the_app_opens_on_their_jobs_from_this_device_before_the_server_answers(
         expect(page.locator(".jobs .job-card")).to_have_count(2)
         expect(page.locator("#boot")).to_be_hidden()
         page.locator(".jobs .job-card .title").first.click(trial=True)
+        expect(page.locator(".jobs[aria-busy]")).to_have_count(1)
+        expect(page.locator(".jobs")).to_have_css("opacity", "1")
         answer()
         expect(page.locator(".jobs[aria-busy]")).to_have_count(0)
         expect(page.locator(".jobs .job-card")).to_have_count(2)
@@ -3091,6 +3107,9 @@ def test_a_job_opens_whole_and_skipping_survives_a_lost_connection_and_new_jobs_
         page.reload()
         expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
         expect(card(TITLES[1])).to_have_count(0)
+        # Drawn at once from what this device kept, and read again: a job added before that answer is in it,
+        # not one that came since (a run under load, 2026-12-16).
+        expect(page.locator(".jobs[aria-busy]")).to_have_count(0)
 
         # One arrives as one leaves, past its shelf life: the button counts the one that came, and not the one
         # that went (owner, 2026-12-05), and the list it brings is the one with it.

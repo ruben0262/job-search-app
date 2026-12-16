@@ -4776,6 +4776,11 @@ work, or opening and closing sessions faster, would help):
       and let the app open with no connection. Its cost: after each deploy, the app opens once more on the old
       version, and a page that loads its file later (the map, Admin) needs handling when that file is gone. Not
       built.
+    - **Done (2026-12-16): the list opened on is not faded as loading** while it is read again, and **tabs swiped
+      side by side**, 0.21-0.31 s from the finger lifting to the page still, against 0.32-0.39 (CHANGELOG
+      2026-12-16, afternoon). Still to see on a real phone.
+    - **For the owner: the count runs up from 0 each time Jobs opens**, coming back to it from another tab too. Kept
+      as built; once a visit is a small change if wanted.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

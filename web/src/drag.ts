@@ -340,12 +340,12 @@ function taken(target: Element, page: Element): boolean {
 
 /** A page swiped sideways to the tab beside it, as a phone's own apps do (owner, 2026-12-12: "switching from tab to
  * tab a swipe to the side just like instagram or tiktok"): drawn left, the next tab; right, the one before. The page
- * follows the finger, and let go past `TURN` of the screen, or flicked, goes on out that way and the next tab's page
- * comes in from the other side; else it glides back. `next(way)` opens the tab that way at once, or is null at
- * either end, where the page only gives a little. Left to the page: a finger going more down than across (a
- * scroll), at the screen's sides (the phone's own Back), or on what takes it (`taken`). With less motion asked for,
- * the page does not move: let go far enough, the next tab is simply there. `element` is the page's frame, given as
- * it is drawn: the app draws it only once somebody is signed in. */
+ * follows the finger, and let go past `TURN` of the screen, or flicked, goes on out that way at the finger's speed
+ * with the next tab's page beside it, coming in (`turnTo`); else it glides back. `next(way)` opens the tab that way
+ * at once, or is null at either end, where the page only gives a little. Left to the page: a finger going more down
+ * than across (a scroll), at the screen's sides (the phone's own Back), or on what takes it (`taken`). With less
+ * motion asked for, the page does not move: let go far enough, the next tab is simply there. `element` is the page's
+ * frame, given as it is drawn: the app draws it only once somebody is signed in. */
 export function useSwipe(element: HTMLElement | null, next: (way: 1 | -1) => (() => void) | null): void {
   const latest = useRef(next);
   useEffect(() => {
@@ -400,28 +400,17 @@ export function useSwipe(element: HTMLElement | null, next: (way: 1 | -1) => (()
       const way = dx < 0 ? 1 : -1;
       const open = event.type === "touchend" ? latest.current(way) : null;
       const left = shown;
-      put(0);
       if (!open || !(Math.abs(dx) > innerWidth * TURN || speed * -way > FLICK)) {
+        put(0);
         if (left) {
           element.animate([{ translate: `${left}px 0` }, { translate: "0 0" }], { duration: 200, easing: "ease-out" });
         }
         return;
       }
-      if (still.matches) {
+      turnTo(element, () => {
+        put(0);
         open();
-        return;
-      }
-      // Out the way it went, at the speed it was going, then the next page in from the other side.
-      const width = element.offsetWidth;
-      const out = element.animate([{ translate: `${left}px 0` }, { translate: `${-way * width}px 0`, opacity: 0 }],
-        { duration: Math.min(180, (width - Math.abs(left)) / Math.max(Math.abs(speed), 1.5)), easing: "ease-in",
-          fill: "forwards" });
-      void out.finished.then(() => {
-        open();
-        out.cancel();
-        element.animate([{ translate: `${way * width * 0.3}px 0`, opacity: 0 }, { translate: "0 0", opacity: 1 }],
-          { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
-      }, () => undefined);
+      }, left, way, speed, !still.matches);
     };
     element.addEventListener("touchstart", start, { passive: true });
     element.addEventListener("touchmove", move, { passive: false });
@@ -434,4 +423,35 @@ export function useSwipe(element: HTMLElement | null, next: (way: 1 | -1) => (()
       element.removeEventListener("touchcancel", end);
     };
   }, [element]);
+}
+
+/** `page`, let go `left` px across, turned to the next tab by `open`: both on the screen at once, side by side, the
+ * one let go carrying on out the way the finger went (`way`, 1 to the left) at its speed, the next coming in beside
+ * it. Each as the screen shows it (`startViewTransition`): the next is drawn under the picture of the one let go,
+ * and nothing went blank between them, as it did when one went out and then the other came in (owner, 2026-12-16:
+ * "make the swiping to a new page faster ... a lot smoother"; 2026-11-03: no fade between places). What is fixed to
+ * the screen beside it, the bar of places, stays where it is. Without `moving`, or a browser without the pictures,
+ * the next is simply there. */
+function turnTo(page: HTMLElement, open: () => void, left: number, way: 1 | -1, speed: number, moving: boolean) {
+  if (!moving || !document.startViewTransition) {
+    open();
+    return;
+  }
+  const fixed = [...page.parentElement!.children].filter((each): each is HTMLElement =>
+    each !== page && each instanceof HTMLElement && getComputedStyle(each).position === "fixed");
+  fixed.forEach((each, n) => each.style.setProperty("view-transition-name", `fixed-${n}`));
+  const turning = document.startViewTransition(open);
+  const width = innerWidth;
+  const glide = { duration: Math.min(220, Math.max(150, (width - Math.abs(left)) / Math.max(Math.abs(speed), 1))),
+                  easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+  const root = document.documentElement;
+  void turning.ready.then(() => {
+    // The picture of the one let go has it where the finger left it.
+    root.animate({ translate: ["0 0", `${-way * width - left}px 0`] },
+                 { ...glide, pseudoElement: "::view-transition-old(root)" });
+    root.animate({ translate: [`${left + way * width}px 0`, "0 0"] },
+                 { ...glide, pseudoElement: "::view-transition-new(root)" });
+  }, () => undefined);
+  const done = () => fixed.forEach((each) => each.style.removeProperty("view-transition-name"));
+  void turning.finished.then(done, done);
 }

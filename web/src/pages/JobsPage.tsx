@@ -180,6 +180,10 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   const [offers, setOffers] = useState<Offers>(cached ? offersOf(cached) : NO_OFFERS);
   const [words, setWords] = useState<Feed["words"]>(cached?.words ?? []);
   const [feed, setFeed] = useState<Feed | null>(cached);
+  // The filters the list drawn answers. It fades while another's is read, a filter changed, and not while its own
+  // is read again: opened on the one kept, it showed as loading until the counting heading had stopped (owner,
+  // 2026-12-16: "i can still see the page loading until the counter is finished").
+  const [drawnFor, setDrawnFor] = useState(cached ? `${asked(filters)}` : "");
   const [failed, setFailed] = useState(false);
   // A read under way: a week of jobs takes longer than a day's, so the list says it is coming. From the first
   // drawing, as a read starts when the page opens (`reload`, after the list kept from the last visit is drawn):
@@ -257,6 +261,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       setOffers(offersOf(body));
       setWords(body.words);
       setFeed(body);
+      setDrawnFor(`${asked(filters)}`);
       setMarked(new Map());
       setGone(unsent());
       setNews(0);
@@ -442,7 +447,8 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
           )}
         </p>
       ) : null}
-      <div className="jobs" aria-busy={busy || undefined}>
+      <div className={busy && drawnFor !== `${asked(filters)}` ? "jobs changing" : "jobs"}
+           aria-busy={busy || undefined}>
         {feed?.jobs.filter((job) => job.id !== focus && shown(job.id)).map((job) => card(job))}
       </div>
       {feed && feed.jobs.length < feed.total ? (

@@ -14,6 +14,61 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-16, afternoon — Jobs not shown as loading as it opens; tabs swiped side by side
+
+The owner, of d80389b live: "i can still see the page loading until the counter is finished ... we need to load the
+page instantly", and "make the swiping to a new page faster on mobile as well, so its a lot smoother".
+
+**The list drawn at once was faded as loading.** Jobs opens on the list kept on the device and reads it again behind
+it; the list faded to half after 0.3 s of any read (`.jobs[aria-busy]`), so the kept list went dim until the server's
+answer, at about the moment the heading stopped counting. It fades now only while it shows another filter's list (a
+filter changed, the new list not here yet), not while its own is read again: on opening, and on coming back to Jobs
+by a tab or a swipe, which faded the same way. `aria-busy` still says a read is under way.
+
+**A tab swiped to went out, went blank, then came in.** Let go, the page slid out fading to nothing (up to 180 ms),
+the next tab was drawn, and it came in from nothing over 220 ms: a blank screen at the turn, the fade between places
+the owner turned down on 2026-11-03. Now both are on the screen at once, side by side, the one let go carrying on out
+the way the finger went and the next coming in beside it, over 150 to 220 ms by the finger's speed: the browser's
+pictures of the page before and after (`startViewTransition`, as the theme button's circle), the bar of places
+staying where it is and simply lit on the new tab. No motion asked for, or a browser without them: the next tab is
+there at once, as before. The old out-and-in is deleted.
+
+**A page drawn right was laid out again wider at every move.** Past the screen's right side, a phone widened the
+whole page for it: 610 px on a 390 px screen, its cards wider and moving under the finger, at every move of a swipe
+to the tab before; and the pictures of a swipe that way were refused for it ("Viewport size changed"). The phone's
+frame clips across (`overflow-x: clip` on `.app`, upright phone only); `body`'s `overflow-x: hidden` did not stop it.
+
+Measured (scratch harness on the browser tests' site: 390 px phone, touch, CPU 4x, motion on, 30 jobs and 10 saved,
+a finger drawn 270 px in about 150 ms; the builds alternated, three runs of the new and two of the old, each tab
+reached three to eight times a run; from the finger lifting to the new page still):
+
+| To | Before | After |
+|---|---|---|
+| Saved | 340-375 ms | 225-308 ms |
+| Applied | 324-343 ms | 208-256 ms |
+| Jobs (25 cards) | 359-392 ms | 258-276 ms |
+| Map, first time | 341-342 ms | 208-241 ms |
+
+What did not move, or moved the wrong way:
+
+- **The page holds still as the finger lifts** for 40-75 ms at 4x before it slides, while the next tab is drawn
+  under the picture; before, it kept moving out and the screen was blank while the next was drawn. One frame in a
+  swipe was late in both (worst 50-100 ms after, 33-67 before).
+- **The map** draws for 160-200 ms of script at 4x whichever way it is opened, in both; the slide ends inside that
+  time, so the screen's next frame came 0.46-0.48 s after the finger lifted against 0.36 s before. Its first opening
+  slides in empty and the map comes after, in both.
+- **A real phone has not been tried.** Headless Chromium draws in software; a phone's compositor runs the slide off
+  the page's own thread.
+
+The count in the heading still runs up from 0 each time Jobs is opened, a tab away and back as well.
+
+Test: the device-copy opening walk asserts the kept list is drawn full while its read is held (0.5 before), and the
+tab walk drags a page right with motion on and holds it: the page stays 390 px wide (470 before), and let go, the tab
+turns. Both shown failing on 6ebc7dc in a scratch worktree.
+The walk of a job opened whole waits for Jobs' fresh list after its reload before a job arrives: since d80389b the
+kept list satisfies the heading it waited on, and under the suite's load the late job came inside that read instead of
+after it (1 failed of 373 on the staged tree alone; it passed three runs out of three by itself).
+
 ## 2026-12-16, afternoon — a board waits for another only to insert; Jobbird read again
 
 The owner, after d4a5454 went live: "check the stuck jobs now", and "we also have some interesting limits or issues
