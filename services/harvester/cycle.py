@@ -19,10 +19,9 @@ from libs.corpus.archive import DEFAULT_ARCHIVE_DIR, archive_expired
 from libs.corpus.ats import AtsRepository
 from libs.corpus.ats_urls import tokens_from_urls
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
-from libs.corpus.geo import allows, posting_place
 from libs.corpus.keys import content_key
 from libs.corpus.repository import MIN_DESCRIPTION, TYPED, CorpusRepository
-from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE, TEXT_SITES_AT_ONCE
+from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE
 from libs.db import lease
 from libs.db.models import CorpusJob, SweptPlace
 from libs.obs import Timings, audit, report_timings, timed
@@ -37,8 +36,6 @@ from libs.settings import (
     read_everywhere,
 )
 from libs.tenant.repository import TenantRepository
-from services.harvester.describe import describe_pending
-from services.harvester.fetch import make_shared_client
 from services.harvester.source_config import (
     ATS_SOURCES,
     DEFAULT_HARVEST_WINDOW_HOURS,
@@ -47,7 +44,7 @@ from services.harvester.source_config import (
     unread,
 )
 from services.harvester.sources import REGISTRY, JobLink, Source
-from services.harvester.sources.ats import FETCHERS, open_sessions, session, spellings
+from services.harvester.sources.ats import FETCHERS, spellings
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +62,8 @@ class CycleReport:
     closed: int = 0
     # Stored jobs put in the one country their company lists jobs in (`CorpusRepository.place_board`).
     placed: int = 0
-    # Rows whose thin snippet was replaced by the posting's own text.
+    # Jobs given their whole text with their list: stored with it, or stored before without it.
     described: int = 0
-    describe_outcomes: dict[str, int] = field(default_factory=dict)
     # Per source, so "the cycle found 200 links" cannot hide "and four of six sources found none".
     links_by_source: dict[str, int] = field(default_factory=dict)
     new_by_source: dict[str, int] = field(default_factory=dict)
@@ -105,9 +101,7 @@ def run_cycle(
     db: Database,
     *,
     source_configs: dict[str, dict] | None = None,
-    describe_limit: int | None = None,
     run_source: Callable[[Source, dict, AtsRepository], Iterable[list[JobLink]]] = _run_source,
-    describe: bool = True,
 ) -> CycleReport:
     """Run one shared harvest cycle: every enabled board read whole for its window, what is new stored, the
     thin texts read, company boards learned, old jobs archived. No board is asked for a word (owner,
@@ -138,29 +132,6 @@ def run_cycle(
             _gather(db, corpus, source_configs, ats, run_source=run_source, report=report,
                     wanted=kept_countries(union_locations(configs), everywhere=read_everywhere(db)),
                     until=started + HARVEST_CYCLE_BUDGET_SECONDS * BOARDS_SHARE_OF_RUN)
-
-        # 5b. Workday's jobs' texts, which it answers only in the session its lists opened: every other
-        # board's are read all the time by the describer (`IN_ITS_LISTS_SESSION`).
-        if describe:
-            with timed("describe", report.timings), make_shared_client(cookies=session()) as client:
-                # In the session the company boards' lists were read in (`ats.session`): with a client of
-                # its own, none of the 635 Workday jobs found in a day had its text read (2026-12-09).
-                # In what is left of the run, and a job not reached waits for the next one. It had no bound
-                # of its own: two hundred pages at their 25 s each is 83 minutes, past the 14 the run is
-                # killed at, with every stage after this one never run (2026-11-20). A job waiting from an
-                # earlier run, its company's list not asked in this one, is asked in a session opened for it.
-                windows = platform_windows(db)
-                if started + HARVEST_CYCLE_BUDGET_SECONDS > monotonic() and (answered := open_sessions(
-                        client, (job.url for job in corpus.awaiting_description(
-                            limit=0, linkedin=False, in_session=True, windows=windows)))):
-                    logger.info("harvest: %d Workday companies' sessions opened for their waiting texts: %s",
-                                answered.total(), dict(answered))
-                described = describe_pending(
-                    corpus, client, linkedin=False, in_session=True, limit=describe_limit,
-                    windows=windows, workers=TEXT_SITES_AT_ONCE,
-                    budget_seconds=max(0.0, started + HARVEST_CYCLE_BUDGET_SECONDS - monotonic()))
-            report.described = described.described
-            report.describe_outcomes = described.outcomes
 
         # 5d. Learn which company boards to poll, from the URLs already stored.
         with timed("ats_discovery", report.timings):
@@ -278,8 +249,11 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
 
     def read(source: Source) -> None:
         # A board's own validators for the files it reads, the company boards' store by its name: Czechia's
-        # day files, Croatia's county feeds, each asked with the ETag of the copy last read.
+        # day files, Croatia's county feeds, each asked with the ETag of the copy last read. Of a list's
+        # addresses, the ones not stored with their whole text (`untexted`): Workday's, whose texts are read
+        # with its lists (`ats.fetch_workday`).
         cfg = {**source_configs[source.key], "until": until, "stored": corpus.stored_urls,
+               "untexted": lambda urls: set(urls) - corpus.stored_urls(urls) | set(corpus.textless(urls)),
                "countries": wanted, "place": place,
                "validators": (partial(ats.etags, source.key), partial(ats.record_polls, source.key))}
         marked = source.key not in ATS_SOURCES
@@ -322,16 +296,11 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
         for key in sorted(report.links_by_source)})
 
 
-def picked(link: JobLink, wanted: frozenset[str] | None) -> bool:
-    """Whether a posting is in a country somebody picked (`wanted`), its place read as storing reads it. One
-    whose country cannot be told, "Remote" for one, is, as the jobs page keeps it (`geo.allows`)."""
-    return allows(posting_place(link.location, title=link.title, within=link.within)[0], wanted)
-
-
 def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleReport, *,
             wanted: frozenset[str] | None = None) -> int:
     """Dedup each candidate against the corpus, then upsert the survivors. A posting in a country nobody
-    picked (`wanted`, everybody's countries) is not stored: nobody's search would show it (`picked`)."""
+    picked (`wanted`, everybody's countries) is not stored: nobody's search would show it
+    (`JobLink.picked`)."""
     new_jobs = 0
     links = list(links)
     stored = corpus.stored_urls(link.url for link in links)
@@ -347,7 +316,7 @@ def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRep
                 corpus.mark_closed(found.job_id)
                 report.closed += 1
             continue
-        if not picked(link, wanted):
+        if not link.picked(wanted):
             report.elsewhere += 1
             continue
         if link.url in stored:
@@ -355,6 +324,9 @@ def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRep
             report.duplicates["url"] = report.duplicates.get("url", 0) + 1
             if link.url in textless:
                 corpus.set_description(textless[link.url], link.snippet)
+                corpus.set_posting_metadata(textless[link.url], employment_stated=link.employment or None,
+                                            country=link.page_country)
+                report.described += 1
             continue
         duplicate = corpus.find_duplicate(
             link.url, link.title, link.company, link.location,
@@ -373,6 +345,9 @@ def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRep
         if link.snippet:
             # Sources supplying a usable snippet save a whole fetch per job, and proxy bandwidth with it.
             corpus.set_description(job_id, link.snippet)
+            report.described += len(link.snippet) >= MIN_DESCRIPTION
+        if link.page_country:
+            corpus.set_posting_metadata(job_id, country=link.page_country)
         if link.application_url:
             corpus.set_application_url(job_id, link.application_url)
     return new_jobs

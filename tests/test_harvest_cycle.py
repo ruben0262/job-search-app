@@ -71,7 +71,7 @@ def test_a_board_finds_the_tags_it_kept_for_its_files_on_the_next_run(ctx):
         return []
 
     for _ in range(2):
-        run_cycle(s, source_configs=_sources(himalayas={}, remoteok={}), run_source=board, describe=False)
+        run_cycle(s, source_configs=_sources(himalayas={}, remoteok={}), run_source=board)
 
     assert seen[:2] == [{}, {}], "nothing kept before"
     assert seen[2:] == [{"2026-12-04": '"a"'}] * 2, "each board its own, the next run"
@@ -89,8 +89,7 @@ def test_a_board_keeps_only_jobs_in_a_country_somebody_picked_and_any_it_cannot_
              for n, (where, board) in enumerate([("London", None), ("Berlin, Germany", None),
                                                  ("Austin, TX", None), ("Remote", None), ("Boston", "GB")])]
 
-    report = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [list(found)],
-                          describe=False)
+    report = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [list(found)])
 
     assert sorted(s[CorpusJob.COLLECTION].distinct("location")) == ["Boston", "London", "Remote"]
     assert (report.new_jobs, report.elsewhere) == (3, 2)
@@ -131,8 +130,7 @@ def test_jobs_outside_europe_are_read_by_no_board_until_admin_says_every_country
 
     def run():
         asked.clear()
-        run_cycle(s, source_configs=_sources(himalayas={}, adzuna={"max_queries": 9}), run_source=board,
-                  describe=False)
+        run_cycle(s, source_configs=_sources(himalayas={}, adzuna={"max_queries": 9}), run_source=board)
         return sorted(s[CorpusJob.COLLECTION].distinct("location")), sorted(asked)
 
     assert run() == (["London"], ["gb"])
@@ -177,7 +175,7 @@ def test_every_board_stops_at_the_boards_share_of_the_run(ctx):
         return []
 
     before = monotonic()
-    run_cycle(ctx, source_configs=_sources(himalayas={}, greenhouse={}), run_source=remember, describe=False)
+    run_cycle(ctx, source_configs=_sources(himalayas={}, greenhouse={}), run_source=remember)
     after = monotonic()
 
     share = HARVEST_CYCLE_BUDGET_SECONDS * BOARDS_SHARE_OF_RUN
@@ -246,8 +244,7 @@ def test_only_active_accounts_countries_keep_jobs(ctx):
                      location=where, source="greenhouse")
              for n, where in enumerate(["London", "Berlin, Germany"])]
 
-    report = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [list(found)],
-                       describe=False)
+    report = run_cycle(s, source_configs=_sources(himalayas={}), run_source=lambda *a: [list(found)])
 
     assert s[CorpusJob.COLLECTION].distinct("location") == ["London"]
     assert report.elsewhere == 1
@@ -290,8 +287,7 @@ def test_every_board_is_read_at_the_same_time_however_many_there_are(ctx):
         together.wait()
         return []
 
-    report = run_cycle(ctx, source_configs=_sources(**{key: {} for key in names}), run_source=board,
-                       describe=False)
+    report = run_cycle(ctx, source_configs=_sources(**{key: {} for key in names}), run_source=board)
 
     assert len(names) == 12 and not report.source_failures
 
@@ -308,7 +304,7 @@ def test_a_boards_jobs_are_stored_as_it_reads_them(ctx):
         stored_first.append(ctx[CorpusJob.COLLECTION].find_one({"url": first.url}) is not None)
         yield [second]
 
-    report = run_cycle(ctx, source_configs=_sources(himalayas={}), run_source=board, describe=False)
+    report = run_cycle(ctx, source_configs=_sources(himalayas={}), run_source=board)
 
     assert stored_first == [True], "the first page was in the corpus before the second was read"
     assert report.new_jobs == 2 and report.new_by_source == {"himalayas": 2}
@@ -337,7 +333,7 @@ def test_a_board_is_read_back_to_its_last_full_read_and_a_failed_read_is_read_ba
 
     def run() -> None:
         run_cycle(ctx, source_configs=_sources(himalayas={"max_age_hours": 12}, greenhouse={}),
-                  run_source=board, describe=False)
+                  run_source=board)
 
     def mark() -> datetime:
         return ctx[SweptPlace.COLLECTION].find_one({"_id": "himalayas"})["swept_at"].replace(tzinfo=UTC)
@@ -390,7 +386,7 @@ def test_why_a_boards_read_stopped_is_kept_for_admin_until_it_is_read_to_its_end
         return []
 
     def said() -> dict:
-        run_cycle(ctx, source_configs=_sources(himalayas={}, greenhouse={}), run_source=board, describe=False)
+        run_cycle(ctx, source_configs=_sources(himalayas={}, greenhouse={}), run_source=board)
         return {row["source"]: row["stopped"] for row in sources(ctx)}
 
     first = said()
@@ -874,8 +870,7 @@ def test_the_company_boards_of_different_sites_are_read_at_the_same_time(ctx):
         together.wait()
         return []
 
-    report = run_cycle(ctx, source_configs=_sources(greenhouse={}, lever={}), run_source=board,
-                       describe=False)
+    report = run_cycle(ctx, source_configs=_sources(greenhouse={}, lever={}), run_source=board)
 
     assert set(report.links_by_source) | set(report.source_failures) == {"greenhouse", "lever"}, "both asked"
     assert not report.source_failures
@@ -898,7 +893,7 @@ def test_with_no_site_proxy_every_board_but_linkedin_is_harvested(ctx, monkeypat
         return [[_link(title="Welder")]] if source.key == "himalayas" else []
 
     report = run_cycle(s, source_configs=_sources(**{key: {} for key in shared}),
-                       run_source=board, describe=False)
+                       run_source=board)
 
     assert asked == shared, "every shared board was asked"
     assert report.new_jobs == 1
@@ -910,70 +905,65 @@ def test_with_no_site_proxy_every_board_but_linkedin_is_harvested(ctx, monkeypat
     assert (passed.swept_places, passed.swept) == (0, 0)
 
 
-# ── the run's time (2026-11-20) ───────────────────────────────────────────────────────────────
+# ── Workday's texts, read with its lists (2026-12-16) ────────────────────────────────────────────
 
-def test_the_text_pass_reads_no_page_once_the_runs_time_is_spent(db, monkeypatch):
-    """The boards' texts were read one page after another with no bound of their own: two hundred at their
-    25 s each is 83 minutes, and the run is killed at 14, with every stage after this one never reached. A
-    job not read in what is left of the run waits for the next one. Workday's, the run's since 2026-12-13."""
-    import json
-
-    from libs.corpus.repository import CorpusRepository
-    from tests.test_describe import FakeClient
-
-    class Pages(FakeClient):
-        def __init__(self):
-            super().__init__(json.dumps({"jobPostingInfo": {"jobDescription": "<p>Pick and pack.</p>" * 20}}))
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_failure):
-            return False
-
-    def thin_job() -> int:
-        return CorpusRepository(db).add(
-            url=f"https://acme.wd3.myworkdayjobs.com/careers/job/Oslo/Picker_R{uuid.uuid4().hex}",
-            source="workday", title="Picker", company="Acme")
-
-    def run(pages: Pages):
-        monkeypatch.setattr(cycle, "make_shared_client", lambda **_session: pages)
-        return run_cycle(db, source_configs={}, run_source=lambda *_args: [])
-
-    first = thin_job()
-    in_time = Pages()
-    assert run(in_time).described == 1, "the premise: with time left it is read"
-    assert len(in_time.requested) == 1
-    assert db[CorpusJob.COLLECTION].find_one({"_id": first})["described_at"] is not None
-
-    thin_job()
-    began = iter([1000.0])  # the run begins, and gathering took all the time it has
-    monkeypatch.setattr(cycle, "monotonic",
-                        lambda: next(began, 1000.0 + cycle.HARVEST_CYCLE_BUDGET_SECONDS + 1))
-    too_late = Pages()
-
-    assert run(too_late).described == 0
-    assert too_late.requested == []
+def _acme() -> dict:
+    """The run's sources: Workday alone, with one company to read, Acme's."""
+    return _sources(workday={"companies": ["acme:wd3:careers"], "use_harvested": False})
 
 
-def test_the_run_reads_workdays_texts_and_the_describer_every_other_boards(db, monkeypatch):
-    """Workday answers a job's text only in the session its list opened, which the run opens; every other
-    board's texts are read all the time by the describer, beside the run (owner, 2026-12-13: "we should
-    start it as soon as possible, without limits"). Neither reads the other's; LinkedIn's are its own."""
-    import json
+def _workday(lists, **details):
+    """A Workday server for the run's company boards (`ats._CLIENT`): `lists` answers a list, which is asked
+    for by a POST, and a job's details, asked for by a GET, are a text, with `details` beside it."""
+    import httpx
 
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return lists(request)
+        return httpx.Response(200, json={"jobPostingInfo": {
+            "jobDescription": "<p>Pick the orders, pack them and see them out.</p>" * 10, **details}})
+
+    return httpx.Client(transport=httpx.MockTransport(answer))
+
+
+def test_no_workday_text_is_asked_for_once_the_runs_share_is_spent(monkeypatch):
+    """A company's jobs' texts are read in the run's share for the company boards, and not after it: read with
+    no bound of their own, two hundred at their 25 s each were 83 minutes, past the 14 the run is killed at,
+    with every stage after them never run (2026-11-20). The company is the next run's first."""
+    import httpx
+
+    from services.harvester.sources import ats
+    from services.harvester.sources.base import Unfinished
+
+    asked = []
+
+    def workday(request: httpx.Request) -> httpx.Response:
+        asked.append(request.method)
+        return httpx.Response(200, json={"total": 1, "facets": [], "jobPostings": [
+            {"title": "Picker", "externalPath": "/job/Oslo/Picker_R1", "postedOn": "Posted Today"}]})
+
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(workday)))
+
+    with pytest.raises(Unfinished, match="time"):
+        ats.fetch_workday("acme:wd3:careers", until=0.0, untexted=set)
+
+    assert asked == ["POST"], "the list, and no job's text"
+
+
+def test_the_describer_reads_every_boards_texts_but_workdays(db, monkeypatch):
+    """Workday answers a job's details only in the session its list opened, and so its jobs' texts are read
+    with its lists; every other board's are read all the time by the describer, beside the run (owner,
+    2026-12-13: "we should start it as soon as possible, without limits"), which asking Workday would only
+    have refused."""
     from libs.corpus.repository import CorpusRepository
     from services.harvester import describer
-    from tests.test_describe import JD, FakeClient, FakeResponse
+    from tests.test_describe import JD, FakeClient
 
     corpus = CorpusRepository(db)
     corpus.add(url="https://acme.wd3.myworkdayjobs.com/careers/job/Oslo/Picker_R1", source="workday",
                title="Picker", company="Acme")
     corpus.add(url="https://boards.greenhouse.io/bolt/jobs/1", source="greenhouse", title="Engineer",
                company="Bolt")
-    corpus.add(url="https://www.linkedin.com/jobs/view/123456", source="linkedin", title="Engineer",
-               company="Cobalt")
-    details = json.dumps({"jobPostingInfo": {"jobDescription": "<p>Pick the orders, pack them.</p>" * 10}})
 
     class Pages(FakeClient):
         def __enter__(self):
@@ -982,18 +972,10 @@ def test_the_run_reads_workdays_texts_and_the_describer_every_other_boards(db, m
         def __exit__(self, *_failure):
             return False
 
-        def get(self, url, **kwargs):
-            self.requested.append(url)
-            return FakeResponse(details if "myworkdayjobs" in url else JD)
-
-    run, boards = Pages(), Pages()
-    monkeypatch.setattr(cycle, "make_shared_client", lambda **_session: run)
+    boards = Pages(JD)
     monkeypatch.setattr(describer, "make_shared_client", lambda **_session: boards)
 
-    assert run_cycle(db, source_configs={}, run_source=lambda *_args: []).described == 1
     assert describer.read_boards(db, set()).described == 1
-
-    assert [url.split("/")[2] for url in run.requested] == ["acme.wd3.myworkdayjobs.com"]
     assert [url.split("/")[2] for url in boards.requested] == ["boards.greenhouse.io"]
 
 
@@ -1020,47 +1002,71 @@ def test_a_workday_jobs_text_is_asked_for_in_the_session_its_companys_list_opene
             "jobDescription": "<p>Run the store, its stock and its people.</p>" * 10}})
 
     monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(workday)))
-    monkeypatch.setattr(cycle, "make_shared_client", lambda **kept: httpx.Client(
-        transport=httpx.MockTransport(workday), **kept))
 
-    report = run_cycle(ctx, source_configs=_sources(workday={"companies": ["acme:wd3:careers"],
-                                                              "use_harvested": False}))
+    report = run_cycle(ctx, source_configs=_acme())
 
-    assert (report.new_jobs, report.described) == (1, 1), report.describe_outcomes
+    assert (report.new_jobs, report.described) == (1, 1)
     assert ctx[CorpusJob.COLLECTION].find_one({"source": "workday"})["described_at"] is not None
 
 
-def test_a_workday_job_waiting_from_an_earlier_run_is_read_in_its_session_and_placed(ctx, monkeypatch):
-    """A run asks a quarter of Workday's companies' lists (230 of 1,714 in fifteen minutes), and a job waiting
-    for its text from an earlier run was asked with no session, refused (429), and its company with it: 84 to
-    89 companies every run, 349 texts waiting (the server's log and server_db, 2026-12-15). Its company's list
-    is asked first. Its details name its country where its place and address do not: 10,299 of Workday's open
-    jobs were in none, shown to everyone."""
+def test_a_workday_job_is_stored_with_its_text_or_not_at_all(ctx, monkeypatch):
+    """A job whose text Workday would not give was stored without it, and asked for in a later run, in a
+    session opened again for it, which Workday refused as well: 85 jobs waited two to ten hours, every text on
+    the platform waiting past the hour, all of them Workday's (server_db, 2026-12-16; owner: "make sure all
+    jobs get their text read, and if its impossible to read the text then we can just leave that out"). Now
+    one that does not come is left out, and its company is the first the next run asks, to read it then."""
+    import httpx
+
+    from libs.corpus.ats import AtsRepository
+    from libs.db.models import AtsToken
+    from services.harvester.sources import ats
+
+    _active_user(ctx)  # the United Kingdom
+    AtsRepository(ctx).add_tokens([("workday", "acme:wd3:careers")])
+    listed = [{"title": title, "externalPath": f"/job/London/{title}", "postedOn": "Posted Today",
+               "locationsText": "London"} for title in ("Picker_R1", "Porter_R2")]
+
+    def workday(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"total": 2, "facets": [], "jobPostings": listed})
+        if request.url.path.endswith("Porter_R2"):
+            return httpx.Response(429, text="<html>Just a moment...</html>")
+        return httpx.Response(200, json={"jobPostingInfo": {
+            "jobDescription": "<p>Pick the orders, pack them and see them out.</p>" * 10}})
+
+    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(workday)))
+
+    run_cycle(ctx, source_configs=_sources(workday={}))
+
+    stored = {row["title"]: row.get("described_at") is not None
+              for row in ctx[CorpusJob.COLLECTION].find({"source": "workday"})}
+    assert stored == {"Picker_R1": True}
+    assert ctx[AtsToken.COLLECTION].find_one({"token": "acme:wd3:careers"}).get("polled_at") is None
+
+
+def test_a_stored_workday_job_without_text_is_given_it_and_placed_on_its_companys_next_read(ctx, monkeypatch):
+    """A job stored before its text was read with its list waits for it, and is given it the next time its
+    company's list is read. Its details name its country where its place and address do not: 10,299 of
+    Workday's open jobs were in none, shown to everyone (server_db, 2026-12-15)."""
     import httpx
 
     from libs.corpus.repository import CorpusRepository
+    from services.harvester.sources import ats
 
     _active_user(ctx)  # the United Kingdom
     job = CorpusRepository(ctx).add(url="https://acme.wd3.myworkdayjobs.com/careers/job/Main-Campus/Porter_R1",
                                     source="workday", title="Porter", company="Acme", location="2 Locations")
+    listed = {"total": 1, "facets": [], "jobPostings": [
+        {"title": "Porter", "externalPath": "/job/Main-Campus/Porter_R1", "postedOn": "Posted Today",
+         "locationsText": "2 Locations"}]}
+    monkeypatch.setattr(ats, "_CLIENT", _workday(
+        lambda _request: httpx.Response(200, json=listed),
+        country={"descriptor": "United Kingdom", "id": "29247e57dbaf46fb855b224e03170bc7"}))
 
-    def workday(request: httpx.Request) -> httpx.Response:
-        if request.method == "POST":
-            return httpx.Response(200, headers={"set-cookie": "session=opened; Path=/"},
-                                  json={"jobPostings": []})
-        if "session=opened" not in request.headers.get("cookie", ""):
-            return httpx.Response(429, text="<html>Just a moment...</html>")
-        return httpx.Response(200, json={"jobPostingInfo": {
-            "jobDescription": "<p>Keep the wards clean and the patients moving.</p>" * 10,
-            "country": {"descriptor": "United Kingdom", "id": "29247e57dbaf46fb855b224e03170bc7"}}})
-
-    monkeypatch.setattr(cycle, "make_shared_client", lambda **kept: httpx.Client(
-        transport=httpx.MockTransport(workday), **kept))
-
-    report = run_cycle(ctx, source_configs={}, run_source=lambda *_args: [])
+    report = run_cycle(ctx, source_configs=_acme())
 
     row = ctx[CorpusJob.COLLECTION].find_one({"_id": job})
-    assert report.described == 1, report.describe_outcomes
+    assert report.described == 1 and row["described_at"] is not None
     assert (row["country"], row["location"]) == ("GB", "2 Locations, United Kingdom")
 
 
@@ -1096,10 +1102,9 @@ def test_a_workday_list_is_asked_for_the_countries_people_picked_and_each_job_is
                      "locationsText": place} for each in ids for place, path in [by_country[each]]]
         return httpx.Response(200, json={"total": len(postings), "facets": facets, "jobPostings": postings})
 
-    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(workday)))
+    monkeypatch.setattr(ats, "_CLIENT", _workday(workday))
 
-    run_cycle(ctx, describe=False,
-              source_configs=_sources(workday={"companies": ["acme:wd3:careers"], "use_harvested": False}))
+    run_cycle(ctx, source_configs=_acme())
 
     rows = ctx[CorpusJob.COLLECTION].find({"source": "workday"})
     assert {row["title"]: row.get("country") for row in rows} == {"Picker_R1": "GB"}
@@ -1136,9 +1141,9 @@ def test_the_jobs_of_a_workday_company_that_lists_one_country_are_put_there(ctx,
                    "values": [{"descriptor": name, "id": "x", "count": 1}]}]
         return httpx.Response(200, json={"total": len(postings), "facets": facets, "jobPostings": postings})
 
-    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(workday)))
+    monkeypatch.setattr(ats, "_CLIENT", _workday(workday))
 
-    report = run_cycle(ctx, describe=False, source_configs=_sources(
+    report = run_cycle(ctx, source_configs=_sources(
         workday={"companies": ["musc:wd1:musc", "kent:wd3:careers"], "use_harvested": False}))
 
     country = {row["_id"]: row.get("country")
@@ -1166,11 +1171,9 @@ def test_a_workday_job_whose_list_names_no_country_is_put_in_the_one_its_address
                                            ("Scientist", "/job/Cambridge-MA/Scientist_R2", "Headquarters"),
                                            ("Porter", "/job/Main-Campus/Porter_R3", "Main Campus")]]
     listed = {"total": len(postings), "facets": [], "jobPostings": postings}
-    monkeypatch.setattr(ats, "_CLIENT", httpx.Client(transport=httpx.MockTransport(
-        lambda request: httpx.Response(200, json=listed))))
+    monkeypatch.setattr(ats, "_CLIENT", _workday(lambda _request: httpx.Response(200, json=listed)))
 
-    run_cycle(ctx, describe=False,
-              source_configs=_sources(workday={"companies": ["acme:wd3:careers"], "use_harvested": False}))
+    run_cycle(ctx, source_configs=_acme())
 
     rows = {row["title"]: (row.get("country"), row["location"])
             for row in ctx[CorpusJob.COLLECTION].find({"source": "workday"})}

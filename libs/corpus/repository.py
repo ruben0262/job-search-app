@@ -91,22 +91,19 @@ def awaiting_description_conditions(windows: PlatformWindows | None = None) -> l
     return conditions
 
 
-# The boards whose jobs' texts are answered only in the session their list opened, and so are read by the run
-# that read their lists (`services.harvester.cycle`), every other board's by the describer: Workday's
-# (`services.harvester.sources.ats.session`).
+# The boards whose jobs' texts are answered only in the session their list opened, and so are read with their
+# lists (`services.harvester.sources.ats.fetch_workday`), never by the describer: Workday's.
 IN_ITS_LISTS_SESSION = ("workday",)
 
 
-def _awaiting(linkedin: bool | None, windows: PlatformWindows | None, in_session: bool | None = None) -> dict:
+def _awaiting(linkedin: bool | None, windows: PlatformWindows | None) -> dict:
     """`awaiting_description`'s question, which its count asks too: LinkedIn's postings, the others', or
-    both; of those, the boards read in their list's session (`IN_ITS_LISTS_SESSION`), the others, or both."""
-    where = awaiting_description_conditions(windows)
+    both, none of a board whose texts come with its list (`IN_ITS_LISTS_SESSION`)."""
+    where = [*awaiting_description_conditions(windows), {"source": {"$nin": list(IN_ITS_LISTS_SESSION)}}]
     if linkedin is True:
         where.append({"url": {"$regex": "/jobs/view/"}})
     elif linkedin is False:
         where.append({"url": {"$not": {"$regex": "/jobs/view/"}}})
-    if in_session is not None:
-        where.append({"source": {"$in" if in_session else "$nin": list(IN_ITS_LISTS_SESSION)}})
     return {"$and": where}
 
 
@@ -343,12 +340,11 @@ class CorpusRepository:
     # for 25 hours reading as a stuck pipeline, and nothing was stuck.
 
     def awaiting_description(self, *, limit: int = 200, linkedin: bool | None = None,
-                             in_session: bool | None = None,
                              windows: PlatformWindows | None = None) -> list[CorpusJob]:
         """Jobs whose stored text is too thin to match words against: the ones an admin asked to be read next
         first (`libs.ops.pipeline.read_next`), the longest asked first, then the newest. A `limit` of 0 is
         every one of them."""
-        where = _awaiting(linkedin, windows, in_session)
+        where = _awaiting(linkedin, windows)
         first = self._corpus.find({"$and": [where, {"read_next_at": {"$type": "date"}}]},
                                   sort=[("read_next_at", 1)], limit=limit)
         asked = [CorpusJob.from_doc(row) for row in first]
@@ -358,11 +354,11 @@ class CorpusRepository:
         return with_texts(self._db, [*asked, *(CorpusJob.from_doc(row) for row in self._corpus.find(
             rest, sort=[("first_seen_at", -1)], limit=limit - len(asked) if limit else 0))])
 
-    def count_awaiting_description(self, *, linkedin: bool | None = None, in_session: bool | None = None,
+    def count_awaiting_description(self, *, linkedin: bool | None = None,
                                    windows: PlatformWindows | None = None) -> int:
         """How many `awaiting_description` would return with no limit: a backlog that grows run after run
         is a pass that cannot keep up."""
-        return self._corpus.count_documents(_awaiting(linkedin, windows, in_session))
+        return self._corpus.count_documents(_awaiting(linkedin, windows))
 
     def record_describe_failure(self, job_id: int) -> int:
         """One more failed read. Returns the new count, so the caller can log the abandonment."""

@@ -38,16 +38,10 @@ class FakeClient:
     def __init__(self, text: str = JD, status_code: int = 200):
         self.text, self.status_code = text, status_code
         self.requested: list[str] = []
-        self.posted: list[str] = []
 
     def get(self, url: str, **_: object) -> FakeResponse:
         self.requested.append(url)
         return FakeResponse(self.text, self.status_code)
-
-    def post(self, url: str, **_: object) -> FakeResponse:
-        """A list asked for, which opens a Workday company's session (`ats.open_sessions`)."""
-        self.posted.append(url)
-        return FakeResponse("{}")
 
 
 def _linkedin(repo: CorpusRepository, **kwargs) -> int:
@@ -370,22 +364,22 @@ def test_the_pass_stops_when_a_whole_round_of_readers_is_refused(repo):
 
 
 def test_a_board_that_refuses_is_asked_once_a_pass_and_the_others_are_all_read(repo):
-    """Workday's wall refused every waiting Workday job every run, each in turn (2026-12-07). A board that
-    refuses a page is not asked for its others in the pass; another board's jobs are all read."""
+    """A board's wall refused every waiting job of it every run, each in turn: Workday's (2026-12-07). A board
+    that refuses a page is not asked for its others in the pass; another board's jobs are all read."""
     corpus, session = repo
-    walled = [corpus.add(url=f"https://acme.wd3.myworkdayjobs.com/careers/job/Oslo/Picker_R{n}",
-                         source="workday", title="Picker", company="Acme") for n in range(5)]
+    walled = [corpus.add(url=f"https://acme.recruitee.com/o/picker-{n}", source="recruitee", title="Picker",
+                         company="Acme") for n in range(5)]
     read = [_board(corpus) for _ in range(3)]
 
     class Walled(FakeClient):
         def get(self, url, **kwargs):
             self.requested.append(url)
-            return FakeResponse("", 429) if "myworkdayjobs" in url else FakeResponse(JD, 200)
+            return FakeResponse("", 429) if "recruitee" in url else FakeResponse(JD, 200)
 
     client = Walled()
     report = describe_pending(corpus, client, linkedin=False)
 
-    assert sum("myworkdayjobs" in url for url in client.requested) == 1, "asked once, refused, left"
+    assert sum("recruitee" in url for url in client.requested) == 1, "asked once, refused, left"
     assert report.described == 3 and all("A real description." in _text(session, i) for i in read)
     waiting = [job.id for job in corpus.awaiting_description(linkedin=False)]
     assert sorted(waiting) == sorted(walled), "the walled ones wait for the next pass, nothing counted"
@@ -393,33 +387,32 @@ def test_a_board_that_refuses_is_asked_once_a_pass_and_the_others_are_all_read(r
 
 
 def test_one_company_refusing_does_not_end_the_pass_for_the_other_companies_of_its_ats(repo):
-    """Every Workday company has a site and a wall of its own. Taken as one board, the first to refuse ended
-    the pass for every other, the ones answering among them: 44 of the 692 Workday jobs found in a day had
-    their text read and 458 were given up, where 371 of 390 were read before (server_db, 2026-12-09)."""
-    import json
+    """Every company of an ATS that gives each its own site has a wall of its own. Taken as one board, the
+    first to refuse ended the pass for every other, the ones answering among them: 44 of the 692 Workday jobs
+    found in a day had their text read and 458 were given up, where 371 of 390 were read before (server_db,
+    2026-12-09)."""
     from datetime import timedelta
 
     from libs.db import now
 
     corpus, session = repo
-    answering = [corpus.add(url=f"https://bolt.wd3.myworkdayjobs.com/careers/job/Oslo/Driver_R{n}",
-                            source="workday", title="Driver", company="Bolt") for n in range(3)]
+    answering = [corpus.add(url=f"https://bolt.recruitee.com/o/driver-{n}", source="recruitee",
+                            title="Driver", company="Bolt") for n in range(3)]
     # Found before the walled company's, so asked after them: newest first.
     session[CorpusJob.COLLECTION].update_many({"_id": {"$in": answering}},
                                               {"$set": {"first_seen_at": now() - timedelta(hours=1)}})
-    walled = [corpus.add(url=f"https://acme.wd1.myworkdayjobs.com/careers/job/Oslo/Picker_R{n}",
-                         source="workday", title="Picker", company="Acme") for n in range(3)]
-    details = json.dumps({"jobPostingInfo": {"jobDescription": "<p>Drive the van, keep its log.</p>" * 10}})
+    walled = [corpus.add(url=f"https://acme.recruitee.com/o/picker-{n}", source="recruitee", title="Picker",
+                         company="Acme") for n in range(3)]
 
     class OneWalled(FakeClient):
         def get(self, url, **kwargs):
             self.requested.append(url)
-            return FakeResponse("", 429) if "//acme." in url else FakeResponse(details, 200)
+            return FakeResponse("", 429) if "//acme." in url else FakeResponse(JD, 200)
 
     client = OneWalled()
     report = describe_pending(corpus, client, linkedin=False)
 
-    assert report.described == 3 and all("Drive the van" in _text(session, i) for i in answering)
+    assert report.described == 3 and all("A real description." in _text(session, i) for i in answering)
     assert sum("//acme." in url for url in client.requested) == 1, "the one refusing: asked once, and left"
     assert sorted(job.id for job in corpus.awaiting_description(linkedin=False)) == sorted(walled)
     assert all(get(session, CorpusJob, i).describe_failures == 0 for i in walled)
@@ -481,20 +474,20 @@ def test_a_company_page_that_cannot_be_read_is_not_the_site_refusing_us(repo, mo
     corpus, session = repo
     page_site = [_board(corpus) for _ in range(3)]
     broken_page = _board(corpus)
-    api_site = [corpus.add(url=f"https://bolt.wd3.myworkdayjobs.com/careers/job/Oslo/Driver_R{n}",
-                           source="workday", title="Driver", company="Bolt") for n in range(3)]
-    broken_api = corpus.add(url="https://bolt.wd3.myworkdayjobs.com/careers/job/Oslo/Driver_R9",
-                            source="workday", title="Driver", company="Bolt")
-    details = json.dumps({"jobPostingInfo": {"jobDescription": "<p>Drive the van, keep its log.</p>" * 10}})
+    api_site = [corpus.add(url=f"https://nofluffjobs.com/job/driver-bolt-warszawa-{n}", source="nofluff",
+                           title="Driver", company="Bolt") for n in range(3)]
+    broken_api = corpus.add(url="https://nofluffjobs.com/job/driver-bolt-warszawa-9", source="nofluff",
+                            title="Driver", company="Bolt")
+    details = json.dumps({"details": {"description": "<p>Drive the van, keep its log.</p>" * 10}})
     Page = _unreadable_where(monkeypatch, {get(session, CorpusJob, broken_page).url.rsplit("/", 1)[1]})
 
     class Client(Page):
         def get(self, url, **kwargs):
-            if "myworkdayjobs" not in url:
+            if "nofluffjobs" not in url:
                 return super().get(url, **kwargs)
             self.requested.append(url)
-            # The broken one's answer is not an object, which Workday's reader cannot read.
-            return FakeResponse("[]" if url.endswith("Driver_R9") else details, 200)
+            # The broken one's answer is not an object, which No Fluff Jobs' reader cannot read.
+            return FakeResponse("[]" if url.endswith("warszawa-9") else details, 200)
 
     report = describe_pending(corpus, Client(), linkedin=False)
 

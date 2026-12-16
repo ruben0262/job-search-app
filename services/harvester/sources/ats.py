@@ -11,7 +11,7 @@ import unicodedata
 from dataclasses import dataclass, field
 import defusedxml.ElementTree as ET   # not stdlib ET: these parse third-party feeds
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -24,7 +24,8 @@ import httpx
 from libs.corpus.filters import epoch_to_iso, is_within_hours
 from libs.corpus.ats import AtsRepository
 from libs.corpus.geo import country_name, posting_country, read_country, workday_country
-from libs.corpus.postings import WORKDAY_JOB, strip_html
+from libs.corpus.postings import fetch_job, strip_html
+from libs.corpus.repository import MIN_DESCRIPTION
 from libs.corpus.site_limits import (
     ATS_AT_ONCE,
     ATS_FAMILY_AT_ONCE,
@@ -33,10 +34,9 @@ from libs.corpus.site_limits import (
     LEVER_TIMEOUT,
     TEAMTAILOR_PAGE,
     TEAMTAILOR_PAGES,
-    TEXT_SITES_AT_ONCE,
 )
 from services.harvester.fetch import make_shared_client
-from services.harvester.sources.base import JobLink
+from services.harvester.sources.base import JobLink, Unfinished
 
 _BOARD_TURNS = threading.BoundedSemaphore(ATS_AT_ONCE)
 
@@ -54,35 +54,6 @@ def _http() -> httpx.Client:
                     timeout=ATS_TIMEOUT, follow_redirects=True,
                     limits=httpx.Limits(max_connections=ATS_AT_ONCE, max_keepalive_connections=ATS_AT_ONCE // 2))
     return _CLIENT
-
-
-def session() -> httpx.Cookies:
-    """The cookies the boards answered their lists with this run, which the run asks for their jobs' texts with
-    (`cycle.run_cycle`). Workday answers a job's details to the session its list opened and a Cloudflare
-    challenge (429) to a client with none, which also spoils that client for the company: asked with none, 23
-    of 24 details of four companies were refused, and none of 538 of 17 companies once the company's list was
-    asked on the same client, 60 of them in a row with no pause (2026-12-09)."""
-    return _http().cookies
-
-
-def open_sessions(client: httpx.Client, addresses: Iterable[str]) -> Counter:
-    """Each Workday company of `addresses` asked for its list's first job on `client`, which opens the session
-    its jobs' details are answered in (`session`), and what each answered. A run asks about a quarter of the
-    companies' lists (230 of 1,714 in fifteen minutes), so a job still waiting for its text from an earlier run
-    was asked on a client with no session of its company's, refused (429), and its company's other jobs with
-    it: 84 to 89 companies every run, 349 texts waiting (the server's log, 2026-12-15)."""
-    companies = {found.groups()[:3] for address in addresses if (found := WORKDAY_JOB.match(address))}
-
-    def ask(company: tuple[str, ...]) -> int | str:
-        tenant, wd, site = company
-        try:
-            return client.post(f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs",
-                               json={"appliedFacets": {}, "limit": 1, "offset": 0, "searchText": ""}).status_code
-        except httpx.HTTPError as exc:
-            return type(exc).__name__
-
-    with ThreadPoolExecutor(max_workers=TEXT_SITES_AT_ONCE) as pool:
-        return Counter(pool.map(ask, companies))
 
 
 # ── token harvesting ─────────────────────────────────────────────────────
@@ -149,6 +120,10 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
             with _BOARD_TURNS:
                 jobs, etag = fetch_company(token, etags.get(token) if use_cond else None, within=max_age)
             return token, jobs, etag, ""
+        except Unfinished as stop:
+            # Its jobs read in part, the rest not answered or past the run's share (`fetch_workday`): the ones
+            # read are kept, and the board is the next run's first.
+            return token, stop, None, str(stop)
         except Exception as exc:
             # Why, without the board's own address, so the boards that failed alike are counted together.
             return token, _FAILED, None, re.sub(r"https?://\S+", "<url>", f"{type(exc).__name__}: {exc}")[:90]
@@ -176,6 +151,9 @@ def gather_ats(cfg: dict[str, Any], logger, *, ats: str, repo: AtsRepository,
     if tally.refused:
         logger.warning("%s: %d of %d boards refused us (429), the first the next run asks", ats, tally.refused,
                        len(companies))
+    if tally.unfinished:
+        logger.warning("%s: %d of %d boards read in part, the first the next run asks: %s", ats,
+                       tally.unfinished.total(), len(companies), dict(tally.unfinished))
     if tally.unanswered:
         logger.warning("%s: %d of %d boards did not answer twice, and are asked next run: %s", ats,
                        sum(tally.unanswered.values()), len(companies), dict(tally.unanswered.most_common(3)))
@@ -195,11 +173,16 @@ class _Tally:
     refused: int = 0
     outcomes: list[tuple[str, str | None, bool]] = field(default_factory=list)
     unanswered: Counter[str] = field(default_factory=Counter)
+    unfinished: Counter[str] = field(default_factory=Counter)
 
     def answered(self, token: str, jobs: Any, etag: str | None, why: str, *, first: bool) -> list[JobLink]:
         """The jobs one board's answer gives, the board noted for the repository and the log."""
         if jobs is _LATER:
             self.later.append(token)
+        elif isinstance(jobs, Unfinished):
+            self.later.append(token)
+            self.unfinished[why] += 1
+            return jobs.jobs
         elif jobs is _FAILED and first:
             self.again.append(token)
         elif jobs is _FAILED and re.search(r"\b429\b", why):   # refused twice: the next run asks it first
@@ -450,7 +433,9 @@ def _wd_date(posted_on: str | None) -> str | None:
 
 def fetch_workday(token: str, etag: str | None = None, within: float | None = None,
                   countries: frozenset[str] | None = None,
-                  place: Callable[[str, str, str], None] | None = None) -> tuple[list[JobLink] | None, str | None]:
+                  place: Callable[[str, str, str], None] | None = None, until: float | None = None,
+                  untexted: Callable[[list[str]], set[str]] | None = None,
+                  texts: Counter | None = None) -> tuple[list[JobLink] | None, str | None]:
     """token = 'tenant:wdN:site' (all three live in every myworkdayjobs.com job URL). Its list is newest first
     as near as Workday keeps it, 20 a page, by the day each went up, and is read to the first page reaching
     past the window: five pages a board were a run's most until 2026-12-01, when Circle K listed 630 jobs in
@@ -470,7 +455,9 @@ def fetch_workday(token: str, etag: str | None = None, within: float | None = No
     before (`place`, `CorpusRepository.place_board`): read whole before it was asked by country, 7,338 Workday
     jobs in no country were shown to everyone, and 445 of 13 American employers' were placed in Europe
     (server_db, 2026-12-14). Any other job whose place names no country is put in the one its address names
-    (`geo.workday_country`): 18,830 open jobs of companies asked whole were in none (server_db, 2026-12-15)."""
+    (`geo.workday_country`): 18,830 open jobs of companies asked whole were in none (server_db, 2026-12-15).
+
+    Each job of it `untexted` names is given its text before it is stored (`_wd_texts`)."""
     try:
         tenant, wd, site = token.split(":", 2)
     except ValueError:
@@ -516,7 +503,54 @@ def fetch_workday(token: str, etag: str | None = None, within: float | None = No
             location = f"{location}, {name}" if location else name
         out.append(JobLink(url=base + path, title=title, company=tenant.replace("-", " ").title(),
                            location=location, within=code, source="workday", date_posted=date, snippet=title))
-    return out, None
+    return _wd_texts(out, countries=countries, until=until, untexted=untexted, texts=texts), None
+
+
+# The companies' readers add up what their jobs' details answered, one at a time.
+_TEXTS_LOCK = threading.Lock()
+
+
+def _wd_texts(links: list[JobLink], *, countries: frozenset[str] | None, until: float | None,
+              untexted: Callable[[list[str]], set[str]] | None, texts: Counter | None) -> list[JobLink]:
+    """A company's jobs, each one somebody's country could hold and not stored with its whole text (`untexted`)
+    given it now, in the session its list has just opened: Workday answers a job's details there alone. Read in
+    a later run, in a session opened again for it, a job waited: 85 for two to ten hours, every text on the
+    platform waiting past the hour, all of them Workday's (server_db, 2026-12-16). Now a job is stored with its
+    text or not at all, and one left out is read on its company's next read.
+
+    One whose text is too short to show is left out, and one Workday says has gone is closed. The country its
+    details name puts it there once stored, where its list and address name none (`JobLink.page_country`).
+    When Workday stops answering, or the run's share is spent (`until`), the jobs read are kept and the company
+    is the next run's first (`Unfinished`). What each detail answered is added to `texts`, for the log."""
+    if untexted is None or not links:
+        return links
+    waiting = untexted([link.url for link in links])
+    kept: list[JobLink] = []
+    outcomes: dict[str, int] = {}
+    try:
+        for link in links:
+            if link.url not in waiting or not link.picked(countries):
+                kept.append(link)
+                continue
+            if until is not None and monotonic() >= until:
+                raise Unfinished("the run's time ran out before every job's text was read", kept)
+            posting = fetch_job(link.url, client=_http(), title=link.title, stats=outcomes)
+            if posting.get("throttled"):
+                raise Unfinished("Workday did not answer a job's text", kept)
+            if posting.get("accepting") is False:
+                link.closed = True
+            elif len(posting.description) < MIN_DESCRIPTION:
+                outcomes["workday_too_short"] = outcomes.get("workday_too_short", 0) + 1
+                continue
+            else:
+                link.snippet, link.page_country = posting.description, posting.get("country")
+                link.employment = posting.get("employment") or ""
+            kept.append(link)
+    finally:
+        if texts is not None:
+            with _TEXTS_LOCK:
+                texts.update(outcomes)
+    return kept
 
 
 def _wd_page(api: str, applied: dict, page: int) -> dict | None:
@@ -745,8 +779,12 @@ def gather_breezy(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[
 
 
 def gather_workday(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:
-    return gather_ats(cfg, logger, repo=repo, ats="workday",
-                      fetch_company=partial(fetch_workday, countries=cfg.get("countries"), place=cfg.get("place")))
+    texts: Counter[str] = Counter()
+    yield from gather_ats(cfg, logger, repo=repo, ats="workday", fetch_company=partial(
+        fetch_workday, countries=cfg.get("countries"), place=cfg.get("place"), until=cfg.get("until"),
+        untexted=cfg.get("untexted"), texts=texts))
+    if texts:
+        logger.info("workday: its jobs' texts, read with their lists: %s", dict(texts))
 
 
 def gather_personio(cfg: dict[str, Any], logger, repo: AtsRepository) -> Iterator[list[JobLink]]:

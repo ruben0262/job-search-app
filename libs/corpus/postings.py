@@ -64,7 +64,7 @@ _NOFLUFF_SLUG = re.compile(r"^https?://(?:www\.)?nofluffjobs\.com/(?:[a-z]{2}/)?
 _PLATSBANKEN_ID = re.compile(r"^https?://(?:www\.)?arbetsformedlingen\.se/platsbanken/annonser/(\d+)")
 _REED_ID = re.compile(r"^https?://(?:www\.)?reed\.co\.uk/jobs/[^/?#]+/(\d+)")
 # A Workday job: its company, its server, its site and its path, as its own job-board API names them.
-WORKDAY_JOB = re.compile(
+_WORKDAY_JOB = re.compile(
     r"^https://([^./]+)\.(wd\d+)\.myworkdayjobs\.com/(?:[a-z]{2}-[A-Z]{2}/)?([^/?#]+)(/job/[^?#]+)")
 # A NAV ad's id, which its feed's entry answers for.
 _NAV_ID = re.compile(r"^https?://arbeidsplassen\.nav\.no/stillinger/stilling/([0-9a-f-]{36})")
@@ -730,7 +730,7 @@ def reed_employment(job: dict) -> str:
 def _workday_job(answer: dict, out: Posting) -> str | None:
     """A job from Workday's own job-board API, the one its list is read from: `None` for one it no longer
     has. Its hours as the company says them ("Full time"), and its country, a name or one inside an object
-    ("descriptor"), where its list's place and address name none (`CorpusRepository.set_posting_metadata`)."""
+    ("descriptor"), where its list's place and address name none (`JobLink.page_country`)."""
     info = answer.get("jobPostingInfo") or {}
     out["employment"] = info.get("timeType") or None
     country = info.get("country")
@@ -775,8 +775,8 @@ _FROM_API = (
     ("nav", _NAV_ID, "https://pam-stilling-feed.nav.no/api/v1/feedentry/{}", _nav_ad),
     # Its job page is a whole site for one text, and Workday's Cloudflare refused it (429) to 37 jobs every
     # run (2026-12-07): its details, the JSON its own pages read, are the text alone. Answered to the session
-    # the company's list opened, which a run asks with (`services.harvester.sources.ats.session`).
-    ("workday", WORKDAY_JOB, "https://{0}.{1}.myworkdayjobs.com/wday/cxs/{0}/{2}{3}", _workday_job),
+    # the company's list opened, so asked the moment it is read (`services.harvester.sources.ats._wd_texts`).
+    ("workday", _WORKDAY_JOB, "https://{0}.{1}.myworkdayjobs.com/wday/cxs/{0}/{2}{3}", _workday_job),
 )
 
 

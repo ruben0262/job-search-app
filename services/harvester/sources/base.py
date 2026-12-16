@@ -16,12 +16,18 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from libs.corpus.filters import parse_date
+from libs.corpus.geo import allows, posting_place
 from libs.corpus.workfilter import classify
 from libs.settings import PLATFORM_TICK_MIN
 
 
 class Unfinished(Exception):
-    """A list not read to its end this run: out of time, or a page the board sent twice."""
+    """A list not read to its end this run: out of time, or a page the board sent twice. `jobs`, the ones a
+    company board gave before it stopped answering, which are kept (`ats.gather_ats`)."""
+
+    def __init__(self, why: str, jobs: list | None = None):
+        super().__init__(why)
+        self.jobs = jobs or []
 
 
 def since_of(cfg: dict) -> datetime:
@@ -105,6 +111,14 @@ class JobLink:
     # What the board says of its hours and term, in its own words or its codes made words ("Part-time",
     # "Teilzeit, befristet"): what `libs.corpus.employment` trusts first.
     employment: str = ""
+    # The country the job's own page names where its list and address name none (Workday's details): put on it
+    # once stored, so a job kept as one in no country is not then shown to everyone.
+    page_country: str | None = None
+
+    def picked(self, wanted: frozenset[str] | None) -> bool:
+        """Whether it is in a country somebody picked (`wanted`, everybody's), its place read as storing reads
+        it. One whose country cannot be told, "Remote" for one, is, as the jobs page keeps it (`geo.allows`)."""
+        return allows(posting_place(self.location, title=self.title, within=self.within)[0], wanted)
 
     def as_corpus_row(self) -> dict[str, Any]:
         """Keyword arguments for `CorpusRepository.add()`."""

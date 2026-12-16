@@ -4634,6 +4634,16 @@ work, or opening and closing sessions faster, would help):
       Workday's 429s. After the deploy (2026-12-15) no Workday text waited and the runs read 1,380, 308 and
       113 (CHANGELOG). The 10,150 open ones read before stay in no country until they leave with the shelf
       life; a details read each would place them sooner, if wanted.
+    - **Workday's jobs are stored with their text or not at all** (2026-12-16; owner: "can we not just
+      permanently fix it"; CHANGELOG): read the moment the company's list answers, in its session, so none
+      waits for a later run to open one again. From 21:00 UTC on 2026-12-15 85 had waited two to ten hours,
+      every text on the platform past the hour, while the runs reached 20 to 100 of Workday's 2,783 companies
+      instead of 1,100 to 1,600. **After the deploy:** the text step's row in Admin should hold no Workday job
+      past the hour; check server_db the next morning (`stuck`, and Workday's found per hour beside 2026-12-15's).
+      **Open: why Workday stopped answering at 20:30 UTC.** The server's log has it, the database does not:
+      `journalctl -u harvester --since "2026-12-15 20:00" | grep "workday:"` on the server (each run's `N of M
+      boards refused us (429)`) would say whether Workday refuses the server's address, from what number of
+      asks, and for how long, and so whether the run should ask it more slowly.
     - **Run the crawl seed on the server: it has never run there** (production, 2026-12-13). No family's boards
       were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
       Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists

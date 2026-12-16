@@ -624,7 +624,7 @@ def test_a_board_that_lists_jobs_and_keeps_none_says_so_in_admin(api):
               "jobicy": []}
     for _ in range(2):  # the second time London's job is held already
         run_cycle(db, source_configs={key: {"enabled": True} for key in listed},
-                  run_source=lambda source, cfg, ats: [listed[source.key]], describe=False)
+                  run_source=lambda source, cfg, ats: [listed[source.key]])
 
     sign_in(http, operator)
     said = {row["source"]: row["last_read"] for row in http.get("/admin/pipeline/sources").json()["sources"]}

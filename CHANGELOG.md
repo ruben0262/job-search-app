@@ -14,6 +14,57 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-16, morning — Workday's jobs stored with their text or not at all
+
+The owner: "please check why we are still getting jobs stuck over 60m ... can we not just permanently fix it, and
+make sure all jobs get their text read, and if its impossible to read the text then we can just leave that out".
+
+- **What was stuck** (server_db, read only, 08:10 UTC): 85 jobs past the text step's hour, every one Workday's, of
+  44 companies, found 2.4 to 10.4 hours before, none with a failed read counted (a refusal counts only after a
+  day), all asked to be read next at 08:05. The whole text queue was 89 jobs, all Workday's; no other board had
+  one waiting.
+- **When it began**: Workday's texts were read within the hour from 08:00 to 20:00 UTC on 2026-12-15 (1,075 of
+  the 1,081 found at 09:00). From 21:00 a quarter or more of what was found waited (01:00: 23 of 61 not read).
+  At the same hour the runs stopped reaching Workday's lists: from 1,100 to 1,600 companies a run to 20 to 100,
+  and 536 of its 2,783 were not asked again for 11 hours, while every board of the nine other families was
+  asked within the hour. A company refused twice is not marked asked, so it is the next run's first again.
+  What Workday answered is in the server's log, not in the database, and was not read here: Workday refusing the
+  server's address is the likely reason, not a shown one.
+- **Why it kept coming back.** Workday answers a job's details only in the session its company's list opened. A
+  job whose text was not read in the run that found it waited for a later run to open a session again (dd90f85),
+  which is when Workday was refusing, and one refusal left its company's other jobs for the pass as well
+  (`describe.refusing`). Each fix since 2026-12-07 shortened that wait; none removed it.
+- **Now a Workday job's text is read the moment its company's list answers, in that session**
+  (`ats._wd_texts`), and the job is stored with it or not at all: one too short to show is left out, one Workday
+  says has gone is closed. When Workday stops answering, or the run's share for the company boards is spent, the
+  jobs read are kept and the company is the next run's first (`Unfinished` carries them, `gather_ats`), so a job
+  left out is read on its company's next read. The country its details name is put on it once stored
+  (`JobLink.page_country`, `set_posting_metadata`), so a job in no country is not shown to everyone. It is stored
+  where nobody picked that country, as before, or its details would be asked again at every read of its
+  company's list: 411 of one run's 464 (CHANGELOG 2026-12-15, midday).
+- **A job stored before without its text** is given it when its company's list is next read (`untexted`: not
+  stored, or stored without its whole text).
+- **Removed**: the run's text step for Workday (with `run_cycle`'s `describe` and `describe_limit`, and
+  `describe_outcomes`), `ats.open_sessions`, `ats.session`, and `in_session` in the text queue and the describer,
+  which leaves Workday's jobs out for good (`IN_ITS_LISTS_SESSION`). `WORKDAY_JOB` is private again and the
+  describer no longer passes a country.
+- **Workday is asked no more than before**: each new job's details once, as the run's text step did, without the
+  ~85 lists a run it asked to open sessions and the details it asked again in later runs.
+- **What it does not change**: Workday's refusals. A night like 2026-12-15's now shows as fewer Workday jobs found
+  that night, not as jobs waiting. The server's log says how many companies Workday refused each run
+  (`workday: N of M boards refused us (429)`, and now `read in part`): ROADMAP item 71.
+- **Left as it is** (CLAUDE.md §5): `BOARDS_SHARE_OF_RUN` (0.5). The run's second half was the Workday text
+  step's; now only the look-ups by name, discovery and the archive use it. Giving the company boards more of the
+  run would let Workday's lists and texts use the freed minutes; measured first.
+- Tests: `test_a_workday_job_is_stored_with_its_text_or_not_at_all` (a refused text: the job not stored, its
+  company not marked asked) fails on the code before, where both of the company's jobs were stored without text,
+  the one read in turn left behind the refused one. `test_no_workday_text_is_asked_for_once_the_runs_share_is_spent`
+  keeps the run's bound (2026-11-20). The session test, the stored-without-text test (now through its company's
+  list) and the describer's test (now without Workday) are kept; the three placement tests answer a job's
+  details too, and three describer tests that used Workday as their refusing site use Recruitee's and No Fluff
+  Jobs'.
+- Gates (`scripts/gates.sh`): affected 73 of 96 test files, 1,617 passed, 0 skipped; the API's contract kept.
+
 ## 2026-12-15, afternoon: Jobs drawn from the device at once; the installed app opens on a turning wheel
 
 The owner: "make the first jobs load instantly, and then the rest can load in the background or when users want

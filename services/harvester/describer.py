@@ -13,8 +13,8 @@ the first connection the proxy refused stopped it for the run: about four texts 
 - One line every `PLATFORM_TICK_MIN`, what was read and what was refused, rather than one a round.
 - The boards' texts in a loop of their own (`read_boards`), straight to each site, `TEXT_SITES_AT_ONCE` sites
   at once and one page of each. Read by the run before, after its boards' half, half of Greenhouse's waited
-  25 minutes and one in ten of SmartRecruiters' 56 (production, 2026-12-13). Workday's stay with the run,
-  which opens the session its details are answered in (`IN_ITS_LISTS_SESSION`).
+  25 minutes and one in ten of SmartRecruiters' 56 (production, 2026-12-13). Workday's are read with its
+  lists, in the session that opens its details (`IN_ITS_LISTS_SESSION`).
 
     python -m services.harvester.describer
 """
@@ -79,7 +79,7 @@ def read_boards(db, refusing: set[str]) -> DescribeReport:
     """Every waiting text but LinkedIn's and Workday's, newest of each site first. A site that refused is
     left alone while it is in `refusing`, which `run` empties once a tick: asked once a run, as before."""
     with make_shared_client() as client:
-        return describe_pending(CorpusRepository(db), client, linkedin=False, in_session=False, limit=None,
+        return describe_pending(CorpusRepository(db), client, linkedin=False, limit=None,
                                 windows=platform_windows(db), workers=TEXT_SITES_AT_ONCE, quiet=True,
                                 refusing=refusing)
 
@@ -107,7 +107,7 @@ def run(db, *, rounds: int | None = None, sleep=time.sleep, boards: bool = False
 def _say(db, tally: Tally, *, boards: bool = False) -> None:
     """The line a tick: what was read, why the rest was not, and how many still wait."""
     waiting = CorpusRepository(db).count_awaiting_description(
-        linkedin=not boards, in_session=False if boards else None, windows=platform_windows(db))
+        linkedin=not boards, windows=platform_windows(db))
     logger.info("describer%s: %d text(s) read of %d tried in %d round(s), %d waiting — %s",
                 " (boards)" if boards else "", tally.described, tally.attempted, tally.rounds, waiting,
                 dict(tally.outcomes))

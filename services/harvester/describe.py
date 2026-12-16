@@ -49,7 +49,6 @@ class DescribeReport:
 
 
 def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None = None,
-                     in_session: bool | None = None,
                      limit: int | None = SHARED_LIMIT,
                      budget_seconds: float | None = None,
                      windows: PlatformWindows | None = None,
@@ -78,7 +77,7 @@ def describe_pending(corpus: CorpusRepository, client, *, linkedin: bool | None 
     # 2026-12-09: 44 of the 692 found in a day read and 458 given up, where 371 of 390 were read before).
     refusing = set() if refusing is None else refusing
     jobs = _sites_in_turn([job for job in corpus.awaiting_description(
-        limit=limit or 0, linkedin=linkedin, in_session=in_session, windows=windows)
+        limit=limit or 0, linkedin=linkedin, windows=windows)
         if site(job) not in refusing])
     deadline = None if budget_seconds is None else monotonic() + budget_seconds
     refused = threading.Event()
@@ -208,7 +207,7 @@ def _store(corpus: CorpusRepository, job: CorpusJob, posting: Posting, report: D
             applicants_caption=posting.get("applicants_caption"),
             reposted=posting["reposted"],
             workplace=posting["workplace"], posted_at=posting["posted_at"],
-            employment_stated=posting.get("employment"), country=posting.get("country")):
+            employment_stated=posting.get("employment")):
         report.metadata_written += 1
 
     if posting["application_url"] and not job.application_url:

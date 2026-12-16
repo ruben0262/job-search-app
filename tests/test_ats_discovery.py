@@ -211,7 +211,7 @@ def _run(db, *boards: str):
     from services.harvester.cycle import run_cycle
 
     return run_cycle(db, source_configs={board: {"enabled": True} for board in boards},
-                     run_source=lambda *_: [], describe=False)
+                     run_source=lambda *_: [])
 
 
 def test_a_company_a_posting_names_has_its_board_found_and_polled(db, monkeypatch):
