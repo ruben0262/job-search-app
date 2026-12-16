@@ -39,6 +39,10 @@ MIN_DESCRIPTION = 200
 # fetched 2026-11-02, was a median 5,831 characters and at most 10,260, so this keeps 23 of 24 whole.
 MAX_DESCRIPTION = 12_000
 
+# Addresses asked at once whether they are stored (`stored_urls`): each is asked by itself and by its
+# canonical address, so 10,000 of 300 characters each come to 6.3 MB of the 16 MB a question may be.
+STORED_ASKED_AT_ONCE = 10_000
+
 # The source of a job somebody wrote in themselves (Add a job): theirs alone, never anybody else's match
 # (owner, 2026-11-03). Read by `libs.tenant.filters.candidate_conditions`, which every match asks.
 TYPED = "typed"
@@ -132,13 +136,17 @@ class CorpusRepository:
         """Which of these addresses a posting is already stored under, as itself or as its canonical
         address: the first two of `find_duplicate`'s four questions, asked once for all of a run's links. Most
         of a run's links are ones the last run stored (824 of 972 in the log), and each was asked about on its
-        own: 744 ms a thousand against 12 (2026-11-20)."""
+        own: 744 ms a thousand against 12 (2026-11-20). Asked `STORED_ASKED_AT_ONCE` at a time: Jobbird dated
+        some 90,000 of its listings anew in a morning, and one question for every one was 17.6 MB, past the
+        16 MB a question to MongoDB may be, so its every read stopped there (2026-12-16)."""
         asked = list(dict.fromkeys(url for url in urls if url))
-        by_canon = {canon: url for url in asked if (canon := canonical_url(url))}
         found = set()
-        either = {"$or": [{"url": {"$in": asked}}, {"canonical_url": {"$in": list(by_canon)}}]}
-        for row in self._corpus.find(either, {"_id": 0, "url": 1, "canonical_url": 1}):
-            found |= {row["url"], by_canon.get(row.get("canonical_url"), row["url"])}
+        for start in range(0, len(asked), STORED_ASKED_AT_ONCE):
+            part = asked[start:start + STORED_ASKED_AT_ONCE]
+            by_canon = {canon: url for url in part if (canon := canonical_url(url))}
+            either = {"$or": [{"url": {"$in": part}}, {"canonical_url": {"$in": list(by_canon)}}]}
+            for row in self._corpus.find(either, {"_id": 0, "url": 1, "canonical_url": 1}):
+                found |= {row["url"], by_canon.get(row.get("canonical_url"), row["url"])}
         return found & set(asked)
 
     def textless(self, urls: Iterable[str]) -> dict[str, int]:

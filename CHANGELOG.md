@@ -14,6 +14,165 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-16, afternoon — a board waits for another only to insert; Jobbird read again
+
+The owner, after d4a5454 went live: "check the stuck jobs now", and "we also have some interesting limits or issues
+arising in other sources too lets fix those as well". Admin said Arbeitsagentur's and Arbeitnow's reads ran out of
+the run's time, and Jobbird's stopped on `DocumentTooLarge`.
+
+**Workday, after d4a5454** (server_db and the server's log, 11:47 UTC): 9 jobs past the hour, all stored before the
+deploy, none since. Their companies' lists no longer offer them inside the window (two companies asked 31 minutes
+before; three not asked for seven to ten hours, below), so nothing will read them: Admin's *Give up* takes them
+out. Every run since read its new jobs' texts with their lists (215 to 2,021 a run), 0 to 7 refused, those jobs left
+for the company's next read. The log says why the queue had grown: from 20:48 UTC on 2026-12-15 Workday did not
+answer 2,201 to 2,513 of its 2,783 boards at the first ask of a run, refused up to 827 of them again, and 271 to 584
+were read, against 1,100 to 1,600 before; it answered at 10:46 and 11:01 (the second run reading the night's 2,021
+texts) and refused again from 11:17. Not changed here (ROADMAP item 71).
+
+**Every board waited for every other's texts.** A run's boards are read at once and store through one lock, so a job
+two boards list is kept once. The lock was held while each new job's text was written as well: its language, pay,
+words, kind and fit, in seven round trips to the database. Measured:
+
+- In production, from `first_seen_at` within one batch: 110 to 240 ms a job for Arbeitsagentur, 55 for Netempregos,
+  inside the lock. The last three runs stored 907 to 1,613 jobs: at those rates 50 to 390 s of a share of 330.
+- On a scratch copy of the local mongod, 300 jobs and their texts from production: finding a duplicate and
+  inserting 2.4 ms a job, writing its text 13.5 ms, so 85% of the time inside the lock was the text.
+- Arbeitsagentur's site answers a list page in 1.3 s and 16 jobs' details in 0.47 s (8 at once). Its pages took
+  7.5 s each in the run, its new jobs stored in the first two or three minutes and the rest of the share spent on
+  pages it had stored, and its read ran out at page 35 every run since 2026-12-15 08:28: its window reaches back to
+  that read, further than a run's share took it. Arbeitnow's ran out at its 14th to 24th page of 30.
+- Not the cause: the stored check (3 to 26 ms a page), the place filter (11 to 19 µs a job).
+
+`cycle._store` now finds the duplicates and inserts, one board at a time, and `cycle._give_texts` writes the texts
+after, by the board's own thread: a job is its own row once inserted, and nothing of another board's is written to
+it. `_ingest` is the two, for LinkedIn's pass and the tests. Nothing about which jobs are kept changes.
+
+**Jobbird.** Its reads stopped from 08:04 that day. It dated some 90,000 older listings anew that morning (one of
+its middle sitemaps: 3,900 of 5,000 between 08:00 and 12:00 UTC), so all were inside its 48-hour window, and the one
+question asking which of them were stored was 17.6 MB, past the 16 MB MongoDB takes. `stored_urls` asks 10,000 at a
+time (`STORED_ASKED_AT_ONCE`, 6.3 MB at 300 characters an address). And the listings dated anew are two to four
+weeks old by their numbers, and were read first, newest date first: of the 4,199 on its newest sitemap, today's
+jobs, 178 were stored. Its sitemaps keep its jobs in the order of their numbers, 5,000 each, so only its newest three
+are read (`SitemapBoard.last_files`), more than two days of its 4,000 to 5,000 a day.
+
+Tests, each failing on the code before: a stored check of 100,000 addresses (`DocumentTooLarge`, 19.2 MB); one
+board storing while another writes a text (the other board could not store); Jobbird's newest three sitemaps
+read, the older not asked for (all five read). Gates (`scripts/gates.sh`): lint-imports, ruff, the schema, the API's
+contract (2 kept) and the build passed; affected 73 of 96 test files, 1,620 passed, 0 skipped.
+
+Left as they are (§5): `BOARDS_SHARE_OF_RUN` (0.5), whose other half the removed Workday step had used; more of it
+is more asks of Workday a run, and Workday refuses at some number of them. `JOBBIRD_PAUSE` (2 s).
+
+---
+
+## 2026-12-16, afternoon — the match score against a complaint: twins, a fourth set, an occupation signal (measured; nothing live changed)
+
+The owner: jobs "would not pop up or score really low just because they're in a different country like Hungary",
+and jobs a person "has a knack for or mentioned in his about you section, or cv or cover letter" get "a poor
+score"; then "build the new labelled set and measure all three ... could we not use cosine distance, or
+measurements in an embedder"; and "take the cover letters and the actual about you context into account as well".
+
+- **What the live score does** (`libs/fit` version 4, on its own 1,138 read pairs): off by 1.54 where posting and
+  documents share a language, 1.94 and 1.39 too low where they do not (92 pairs; the readers' 30 good ones among
+  them shown 4.47 for 7.48). Of the 289 pairs read 7+, 80 have no word of the title among the person's role
+  words: shown 3.33 for 7.99, one of the 80 at 7+. Both things it reads, a title's words and a text's, are words
+  of one language, and the title is worth more than the text (about 2.2 against 1.6 of the raw score).
+- **Why the bench never said so**: every posting of the 63 people came from the person's own search words, ten
+  of eighteen with the word in the title, in their documents' language. 12 pairs had English documents against
+  another language; none was Hungarian.
+- **Twins** (`research/twins.py`, `scripts/cvlab/fit/twins/`): 20 of the 63 with their documents translated,
+  every fact kept, a line saying they speak both. A twin carries the person's labels for the postings in the
+  language the documents were in (305 pairs, 113 read 7+), so twin against person is what a document's language
+  alone does. **The site today: the person 4.51, their twin 3.05 (readers 5.37); of the 113 good fits, shown 7+:
+  50 and 20; shown 4 or less: 47 and 82.**
+- **A fourth held-out set** (`fresh4`: 12 people written blind, 203 pairs; `research/pool.py`): six whose
+  documents are in another language than their local postings (a mechanical engineer in Hungary with an English
+  CV among them), three in Croatian, Portuguese and Swedish, three with skills across titles; each with an About
+  you holding something the CV lacks, eight with a letter. Postings pooled from five ways of finding a person's
+  jobs at once (the site's list by title and by text, the live score's top, an occupation match's top, chance),
+  two blind readings each: all 203 within a point of each other, mean gap 0.13 (the 63: 0.25). Chance postings
+  read 1.97, the live score's top five 6.23.
+- **The candidates**, each a switch on the live reading (`research/v5.py`): word tables counted again from
+  today's corpus (50,571 postings, ten languages); a document's language read in lower case (a Hungarian CV in
+  capitals is read as German); My search's languages counted as spoken; a fifth signal, the occupation a title
+  names against those the documents name, through ESCO (`research/esco.py`: the EU's 2,938 occupations with
+  names in 28 languages and the skills of each; three the service would not give); and a signal that reads no
+  title, ESCO's 13,479 skills found in the posting's text and in the documents (`research/skills.py`).
+
+  | | the 63, one left out: rank agreement (live 0.642) | twins: good fits shown 7+, person / twin of 113 | fourth set, against the site today (0.612) |
+  |---|---|---|---|
+  | live, fitted again with the twins | | 62 / 26 | +0.002; off by +0.28 [+0.14, +0.40] |
+  | tables | +0.004 [−0.003, +0.011]; 7+ precision −0.018 [−0.037, +0.000] | 61 / 25 | +0.021 [−0.002, +0.043]; off by +0.18 [−0.04, +0.38] |
+  | lower case | one person changes | 62 / 25 | no change |
+  | My search's languages | none: every made-up CV names its languages | 62 / 26, twin shown 3.55 for 3.43 | no change |
+  | occupation signal | +0.010 [−0.012, +0.032]; off by −0.06 [−0.14, +0.01] | **68 / 48** | +0.030 [−0.078, +0.133] |
+  | skills signal | +0.000 [−0.015, +0.016] | 67 / 32 | −0.029 [−0.093, +0.030]; off by +0.35 [+0.16, +0.52] |
+  | occupation + skills | +0.016 [−0.007, +0.038] | 67 / 42 | −0.009; 7+ precision −0.064 [−0.112, −0.008] |
+  | **lower case + My search + occupation** | +0.011 [−0.011, +0.032] | **68 / 47**; shown 4 or less 22 / 39 for 35 / 58 | **+0.036 [−0.073, +0.138], six people up and six down; top five +0.30 [+0.03, +0.58]; off by −0.05 [−0.24, +0.16]** |
+  | all four | +0.013 [−0.011, +0.035] | 69 / 47 | +0.046 [−0.054, +0.143]; 7+ found 53 of 70 for 59 |
+
+  The candidate was named before the fourth set was read, and it was read once. On it, pairs in another language
+  (64): off by 1.98 → 1.55, good fits shown 7+ 9 of 15 → 9; in their own (139): 1.81 → 1.94, 50 of 55 → 51. The
+  mechanical engineer in Hungary: "Senior Folyamatmérnök" (readers 8.5) 2 → 6, "Üzemtervező gépészmérnök" (6.0)
+  2 → 6; and "Engineering Manager - EU" (2.0) 4 → 7, the wrong way.
+- **What it says.** The occupation signal is the one thing that moves the complaint: it more than doubles the
+  good fits a person sees in a language their documents are not in (26 → 47 of 113) and gives up nothing
+  measured in their own. It closes half the gap, not all of it (their own language: 68). The word tables, the
+  capitals and My search's languages change next to nothing here; the skills table makes it worse.
+- **What a letter and About you add** (55 of 75 people gave one): everything read against the CV alone, rank
+  agreement +0.022 [+0.009, +0.037], good fits found +0.034 [+0.007, +0.063]. They are read today, and they help
+  a little; the same +0.022 [+0.005, +0.041] with the candidate.
+- **What these numbers cannot carry.** (1) The fourth set leans to the live score: 66 of its 203 postings are
+  the live score's own top picks, and the occupation match that drew another 66 was its first, poor version
+  (read 3.10), so a good fit the live score misses could come in only by the site's list or by chance (1 of 36
+  read 7+). It under-counts what the live score misses; the twins are the measure of the complaint. (2) The
+  matcher was fixed once on the twins' own people (its first version read "WORK EXPERIENCE" as a road worker and
+  "Dear Hiring Manager" as five managers; 54 / 47 then), so 68 / 47 is a development number; the fourth set was
+  read after. (3) Twins are a model's translations of made-up people, and both readings are one model family's:
+  their agreement says the rubric is plain, not that a recruiter would agree. (4) Twelve people: ±0.10 on rank
+  agreement.
+- **An embedder, measured the same afternoon** (the owner allowed the install: `onnxruntime` 1.32 and
+  `tokenizers` 1.0 in an environment of their own outside the repository; `research/embedder.py`, `embed_run.py`).
+  `intfloat/multilingual-e5-small`, a file run on this machine and no call: 34,199 lines of the bench's postings
+  and people in 331 s on eight cores. Three signals: the title against their role lines; each line of a posting
+  against the closest line of everything they gave, averaged; and the plain cosine of the two as whole texts.
+
+  | | the 63, one left out: rank agreement | twins: person / twin of 113 | fourth set, against the site today |
+  |---|---|---|---|
+  | title against role lines | +0.022 [+0.006, +0.039] | 64 / 23 | |
+  | a posting's lines against theirs | +0.006 [−0.004, +0.017] | 64 / 25 | |
+  | the plain cosine | +0.010 [−0.005, +0.025] | 61 / 27 | |
+  | all three | +0.033 [+0.013, +0.054]; top five +0.18 [+0.06, +0.31] | 65 / 21 | |
+  | title + lines | +0.030 [+0.012, +0.049] | 66 / 23 | +0.055 [+0.019, +0.098], ten people up and two down; off by +0.16 [+0.01, +0.31] |
+  | the occupation candidate + title | +0.027 [+0.000, +0.052]; top five +0.17 [+0.03, +0.31] | 70 / 38 | not read |
+  | the occupation candidate + title + lines | +0.032 [+0.006, +0.058]; off by −0.10 [−0.17, −0.02] | 70 / 40 | +0.078 [−0.008, +0.164], nine up and three down; pairs ordered right +0.058 [+0.014, +0.103]; another language 6 of 15 for 9 |
+  | the same, each read against the person's usual for that language | +0.044 [+0.008, +0.079] | 63 / 42 | +0.111 [+0.026, +0.203], ten up and two down; another language 8 of 15 |
+
+  **What it says.** It is the first thing measured here that orders a person's jobs better with an interval clear
+  of zero, on the 63 and on the fourth set alike, and the title against the role lines carries it; the plain
+  cosine of two documents adds nothing clear, as in November. **It does not answer the complaint**: the model puts
+  two texts of one language closer than a text and its translation, so a twin stays where it was (21 to 27 of
+  113), and beside the occupation signal it takes part of that signal's gain back (47 to 38 or 40). Read against
+  the person's own usual for the posting's language (`embedder.standing`) it gives some of it back (42).
+  **What it would cost, not built.** The model held in memory where texts are read (470 MB whole, 118 MB cut to
+  eight bits, which was not measured); one vector of 384 numbers a posting for the title, 3.2 GB over 2.1 million
+  postings whole and 0.8 GB cut; about a hundred short texts a second on eight cores, so every title is hours
+  and every line of every posting about a week; a posting's lines cannot be kept (thirty vectors each), so the
+  second signal as measured is not one production can hold; and the score is worked out inside MongoDB where the
+  page is read, which a vector is not made for (server_db runs 8.0: whether it can search by vector is to be
+  checked before anything is designed). Not measured: a larger model, the eight-bit file, the embedder's own
+  picks in the pooled set (the fourth set was drawn before it, and was read a second time for these candidates).
+- **Raised, each the owner's** (CLAUDE.md §5): `python -m libs.fit common` still reads a posting's text from the
+  corpus row, where it no longer is, so run today it would count titles; the shipped tables are of 2026-11-16,
+  eight languages, and 14% of the local corpus has none (counted again: flat, so fix the command or delete it).
+  The list and the score answer "which languages can they read" from two places, My search and the documents.
+  The names of languages known are 13 (no Croatian, Slovak or Finnish). A sentence with "not" anywhere takes
+  every word of the sentence as unwanted ("I'm not afraid of CNC work" lowers CNC jobs from 5.7 to 2.7; a reach
+  of four words: −0.008 [−0.023, +0.001], flat). And 22,926 of the dev copy's 50,571 described postings hold
+  the score's features; production's count is a query for the owner.
+- Nothing under `libs/` changed and no test was added: these are measurements. What ships is one version of
+  `libs/fit` with whatever the owner picks, since a new version reads every posting again (ROADMAP item 52).
+
 ## 2026-12-16, morning — Workday's jobs stored with their text or not at all
 
 The owner: "please check why we are still getting jobs stuck over 60m ... can we not just permanently fix it, and

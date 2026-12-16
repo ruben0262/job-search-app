@@ -352,6 +352,19 @@ def test_a_job_stored_under_another_address_for_its_number_is_stored(repo):
     assert corpus.stored_urls(asked) == {asked[0]}
 
 
+def test_a_board_listing_more_addresses_than_one_question_holds_is_still_asked_which_are_stored(repo):
+    """Jobbird dated some 90,000 of its listings anew in a morning, and the one question asking which were
+    stored was 17.6 MB, past the 16 MB MongoDB takes: every read of it stopped there for hours (2026-12-16).
+    Here 100,000 addresses, two of them stored, the last two of the list."""
+    corpus, _session = repo
+    page = "https://www.jobbird.com/nl/vacature/{}-medewerker-klantenservice-in-de-regio-utrecht"
+    asked = [page.format(26_000_000 + n) for n in range(100_000)]
+    for url in asked[-2:]:
+        corpus.add(url=url, source="jobbird", title="Medewerker klantenservice")
+
+    assert corpus.stored_urls(asked) == set(asked[-2:])
+
+
 def test_each_czech_labour_office_ad_is_its_own_job_though_all_share_one_page(repo):
     """Czechia's labour office shows every ad at one address, its number after the "#": two of its ads are two
     jobs, and one read again is the one stored (2026-12-02)."""

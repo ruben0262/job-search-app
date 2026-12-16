@@ -1707,6 +1707,36 @@ def test_profession_lists_every_ad_and_reads_each_new_one_from_its_own_page(monk
     assert (f"{base}/allas/withdrawn-gone", ads["withdrawn-gone"], True) in kept, "a gone ad: not asked again"
 
 
+def test_jobbird_reads_its_newest_jobs_whatever_its_older_sitemaps_dated_anew(monkeypatch):
+    """Jobbird keeps its jobs 5,000 a sitemap in the order of their numbers, the newest last. One morning it
+    dated some 90,000 older ones anew, two to four weeks old by their numbers, and those were read first while
+    4,021 of the 4,199 on its newest sitemap waited (2026-12-16). Its newest three are read, and the older
+    ones are not asked for."""
+    from dataclasses import replace
+
+    from services.harvester.sources import http_apis
+
+    base = "https://www.jobbird.com/nl"
+    files = [f"{base}/sitemaps/jobs.xml?page={n}" for n in range(1, 6)]
+    files.append(f"{base}/sitemaps/jobs.xml?closed=1&amp;page=1")
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/nl/sitemaps/index.xml":
+            return httpx.Response(200, text=_index(files))
+        if request.url.path == "/nl/sitemaps/jobs.xml":
+            number = request.url.params["page"]
+            return httpx.Response(200, text=_urlset([(f"{base}/vacature/{number}-verkoper", _ago(0.5))]))
+        return httpx.Response(200, text=_job_page("Verkoper", town="Utrecht", country="NL"))
+
+    asked = _sitemap_read(monkeypatch, site)
+    board = replace(http_apis.SITEMAP_BOARDS["jobbird"], pause=0)
+
+    jobs = _read(http_apis.sitemap_board(board, {"max_age_hours": 48}, logging.getLogger("test")))
+
+    assert sorted(job.url.rsplit("/", 1)[1] for job in jobs) == ["3-verkoper", "4-verkoper", "5-verkoper"]
+    assert not any("page=1" in url or "page=2" in url for url in asked), "its older sitemaps not asked for"
+
+
 def test_a_board_read_from_its_sitemaps_reads_each_listing_once_a_date_however_late_its_sitemap(monkeypatch):
     """karriere.at's sitemap is made once a day, each job listed at the moment it went up, up to a day before
     (2026-12-12): read as changed since the last full read, a run would take none of them. Each listing dated

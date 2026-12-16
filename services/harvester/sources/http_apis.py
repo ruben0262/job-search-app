@@ -570,6 +570,8 @@ class SitemapBoard:
     files: str = ""                        # what an index's sitemap of its jobs has in its address
     listings: str = ""                     # what a job's address has, beside a sitemap's other pages
     newest_first: bool = False             # its sitemaps list the newest first: each read to the window's edge
+    last_files: int = 0                    # only its newest this many sitemaps of jobs, kept in the order of their
+                                           # numbers, the newest last (0: every one)
 
 
 # eFinancialCareers' sites in Europe, each its own country's jobs, none of one in another's (2026-12-12: the UK
@@ -590,10 +592,12 @@ SITEMAP_BOARDS: dict[str, SitemapBoard] = {
     "karriere": SitemapBoard(("https://www.karriere.at/static/sitemaps/sitemap-jobs-https.xml",),
                              board_job("karriere"), "Austria"),
     # The Netherlands': about 101,000 open jobs, 5,000 a sitemap in the order of their numbers, the newest on the
-    # last, 4,000 to 5,000 new a day; its closed jobs' sitemaps beside them are not read.
+    # last, 4,000 to 5,000 new a day; its closed jobs' sitemaps beside them are not read. Its newest three, more
+    # than two days of jobs: it dated some 90,000 older ones anew one morning, two to four weeks old by their
+    # numbers, and those were read first while 4,021 of the 4,199 on its newest sitemap waited (2026-12-16).
     "jobbird": SitemapBoard(("https://www.jobbird.com/nl/sitemaps/index.xml",), board_job("jobbird"),
                             "Netherlands", at_once=1, pause=JOBBIRD_PAUSE, files="/jobs.xml?page=",
-                            listings="/vacature/"),
+                            listings="/vacature/", last_files=3),
     # Romania's largest: 10,299 jobs in 68 sitemaps, one a field of work, each dated anew at 05:00 every morning.
     "ejobs": SitemapBoard(("https://www.ejobs.ro/sitemap-listings-index.xml",), board_job("ejobs"), "Romania",
                           read=ejobs_page),
@@ -740,9 +744,9 @@ def sitemap_listed(client, board: SitemapBoard, edge: datetime, *,
             return
         kind, entries, tag = answer
         if kind == "sitemap":
-            for child, _changed in entries:
-                if board.files in child:
-                    one(child)
+            files = [child for child, _changed in entries if board.files in child]
+            for child in files[-board.last_files:]:     # -0: every one
+                one(child)
             return
         if tag:
             tags.append((address, tag, True))

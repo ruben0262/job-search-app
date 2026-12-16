@@ -310,6 +310,45 @@ def test_a_boards_jobs_are_stored_as_it_reads_them(ctx):
     assert report.new_jobs == 2 and report.new_by_source == {"himalayas": 2}
 
 
+def test_a_board_stores_its_jobs_while_another_writes_a_jobs_text(ctx, monkeypatch):
+    """Every job's text was written with its insert, one board at a time, and it was 85% of storing it: every
+    board waited for every other's, Arbeitsagentur's pages took 7.5 s where its site answers in 1.3, and its
+    read never got to the end of a run's share (2026-12-16). Only finding a duplicate and inserting is one
+    board at a time now. Here one board's text is written only once the other board has stored its job."""
+    import threading
+
+    from libs.corpus.repository import CorpusRepository
+
+    _active_user(ctx)
+    slow, quick = _link(snippet="Slow board. " * 30), _link()
+    inserted = {slow.url: threading.Event(), quick.url: threading.Event()}
+    add, write = CorpusRepository.add, CorpusRepository.set_description
+
+    def add_and_say(self, **row):
+        job_id = add(self, **row)
+        inserted[row["url"]].set()
+        return job_id
+
+    def write_after_the_other(self, job_id, text):
+        if text.startswith("Slow board."):
+            assert inserted[quick.url].wait(5), "the other board could not store while this one wrote a text"
+        return write(self, job_id, text)
+
+    def board(source, cfg, repo):
+        if source.key == "himalayas":
+            yield [slow]
+        else:
+            assert inserted[slow.url].wait(5)
+            yield [quick]
+
+    monkeypatch.setattr(CorpusRepository, "add", add_and_say)
+    monkeypatch.setattr(CorpusRepository, "set_description", write_after_the_other)
+    report = run_cycle(ctx, source_configs=_sources(himalayas={}, remoteok={}), run_source=board)
+
+    assert not report.source_failures
+    assert (report.new_jobs, report.described) == (2, 2)
+
+
 def test_a_board_is_read_back_to_its_last_full_read_and_a_failed_read_is_read_back_past(ctx, monkeypatch):
     """A board was read a number of pages a run, or its newest few, whatever had gone up since the run before:
     Profession's 15 newest were four minutes of a weekday morning (2026-12-01). Each list is now read back to

@@ -217,8 +217,9 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
             run_source: Callable[..., Iterable[list[JobLink]]], report: CycleReport,
             wanted: frozenset[str] | None, until: float) -> None:
     """Read every enabled board at once, each in a thread of its own, and store each batch it reads the moment
-    it is read, one writer at a time so a job two boards list is kept once. Eight were read at a time until
-    2026-12-01, the company boards first in line, and nothing was stored before the slowest board was done.
+    it is read, one writer at a time so a job two boards list is kept once (`_store`), each job's text written
+    after by its board's own thread (`_give_texts`). Eight were read at a time until 2026-12-01, the company
+    boards first in line, and nothing was stored before the slowest board was done.
 
     A board's list is read back to its last full read (`freshness.read_since`, as LinkedIn's places are), and
     kept by its window, widened to that read when the last one was longer ago. One read to its end is noted as
@@ -261,14 +262,16 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
             most = float(cfg.get("max_age_hours") or DEFAULT_HARVEST_WINDOW_HOURS)
             since = read_since(marks.get(source.key), now=now, most=most, oldest=oldest)
             cfg.update(since=since, max_age_hours=max(most, (now - since).total_seconds() / 3600))
-        begun, listed, new, elsewhere = monotonic(), 0, 0, 0
+        begun, listed, new, elsewhere, described = monotonic(), 0, 0, 0, 0
         try:
             for batch in run_source(source, cfg, ats):
                 listed += len(batch)
                 with storing:
                     before = report.elsewhere
-                    new += _ingest(corpus, batch, report, wanted=wanted)
+                    kept = _store(corpus, batch, report, wanted=wanted)
                     elsewhere += report.elsewhere - before
+                described += _give_texts(corpus, kept)
+                new += sum(fresh for _, _, fresh in kept)
         except Exception as exc:                                    # noqa: BLE001
             why = _said(exc)
             logger.warning("source %s stopped after %d listed, %d new, and is read back past this run next "
@@ -288,6 +291,7 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
             report.seconds_by_source[source.key] = round(monotonic() - begun, 1)
             report.links_found += listed
             report.new_jobs += new
+            report.described += described
 
     with ThreadPoolExecutor(max_workers=len(shared)) as pool:
         list(pool.map(read, shared))
@@ -298,14 +302,21 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
 
 def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleReport, *,
             wanted: frozenset[str] | None = None) -> int:
-    """Dedup each candidate against the corpus, then upsert the survivors. A posting in a country nobody
-    picked (`wanted`, everybody's countries) is not stored: nobody's search would show it
-    (`JobLink.picked`)."""
-    new_jobs = 0
+    """Each candidate deduped against the corpus, the survivors stored and given their texts; how many were
+    new."""
+    kept = _store(corpus, links, report, wanted=wanted)
+    report.described += _give_texts(corpus, kept)
+    return sum(fresh for _, _, fresh in kept)
+
+
+def _store(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleReport, *,
+           wanted: frozenset[str] | None = None) -> list[tuple[int, JobLink, bool]]:
+    """Each candidate deduped against the corpus and the survivors inserted; the jobs whose text is to be
+    written (`_give_texts`), each with whether it is new. A posting in a country nobody picked (`wanted`,
+    everybody's countries) is not stored: nobody's search would show it (`JobLink.picked`)."""
+    kept: list[tuple[int, JobLink, bool]] = []
     links = list(links)
     stored = corpus.stored_urls(link.url for link in links)
-    # A job stored without its text, which its board now sends with its list: Workable's, stored with their
-    # titles alone until its list was asked for their texts (2026-12-13).
     textless = corpus.textless(link.url for link in links
                                if link.url in stored and len(link.snippet) >= MIN_DESCRIPTION)
     for link in links:
@@ -323,10 +334,7 @@ def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRep
             # What `find_duplicate` would answer first, without asking again for each.
             report.duplicates["url"] = report.duplicates.get("url", 0) + 1
             if link.url in textless:
-                corpus.set_description(textless[link.url], link.snippet)
-                corpus.set_posting_metadata(textless[link.url], employment_stated=link.employment or None,
-                                            country=link.page_country)
-                report.described += 1
+                kept.append((textless[link.url], link, False))
             continue
         duplicate = corpus.find_duplicate(
             link.url, link.title, link.company, link.location,
@@ -341,16 +349,35 @@ def _ingest(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRep
             # Inserted by a concurrent path between the check and the insert. Not an error.
             report.duplicates["race"] = report.duplicates.get("race", 0) + 1
             continue
-        new_jobs += 1
+        kept.append((job_id, link, True))
+    return kept
+
+
+def _give_texts(corpus: CorpusRepository, kept: Iterable[tuple[int, JobLink, bool]]) -> int:
+    """The jobs `_store` kept given their texts and what else their boards said of them; how many were given
+    their whole text. Written in `_store`, one board at a time, a job's text was 85% of storing it (13.5 of
+    15.9 ms on a laptop) and every board waited for every other's: in production a job took 110 to 240 ms,
+    Arbeitsagentur's pages 7.5 s where its site answers in 1.3, and its read never reached the end of a run's
+    share (2026-12-16). A job is its own row once inserted: nothing of another board's is written to it."""
+    described = 0
+    for job_id, link, new in kept:
+        if not new:
+            # Stored before without its text, which its board now sends with its list: Workable's, stored
+            # with their titles alone until its list was asked for their texts (2026-12-13).
+            corpus.set_description(job_id, link.snippet)
+            corpus.set_posting_metadata(job_id, employment_stated=link.employment or None,
+                                        country=link.page_country)
+            described += 1
+            continue
         if link.snippet:
             # Sources supplying a usable snippet save a whole fetch per job, and proxy bandwidth with it.
             corpus.set_description(job_id, link.snippet)
-            report.described += len(link.snippet) >= MIN_DESCRIPTION
+            described += len(link.snippet) >= MIN_DESCRIPTION
         if link.page_country:
             corpus.set_posting_metadata(job_id, country=link.page_country)
         if link.application_url:
             corpus.set_application_url(job_id, link.application_url)
-    return new_jobs
+    return described
 
 
 def _discover_ats_tokens(db, ats: AtsRepository) -> int:

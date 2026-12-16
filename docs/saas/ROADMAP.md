@@ -3624,6 +3624,30 @@ work, or opening and closing sessions faster, would help):
       third set found missing, but an Ausbildung's trade and a register named by no name. 11 of 1,138 pairs newly
       capped, all labelled 2 to 4. A fourth held-out set would read it fairly; for the order, more labels than
       the word-level signals have had.
+    - **2026-12-16: measured against a complaint, nothing live changed** (owner: jobs in another country
+      "score really low", and jobs a person's About you, CV or letter fit get "a poor score"; CHANGELOG). The
+      score reads words, so a posting in a language the documents are not in loses both things it reads: a
+      person's translated twin sees 20 of 113 good fits at 7+ where the person sees 50. Measured on the 63,
+      on twins and once on a fourth held-out set of 12: an occupation signal through ESCO (the EU's
+      occupations, named in 28 languages; a table, no model) takes the twin from 26 to 47 and costs nothing
+      measured in a person's own language; word tables counted again, a capitals fix and My search's
+      languages change next to nothing; ESCO's skills found in the text make it worse. A letter and About
+      you are read today and add +0.022 to rank agreement.
+      **Waiting for the owner.** (1) *Ship the occupation signal?* One version of `libs/fit` (every posting
+      read again, about 2.1 million in production): a posting keeps the occupations its title names, a
+      person those their documents name with the ones near each, and the score reads both where the page is
+      read, as it reads the title today; the ESCO table (24 MB as fetched, a few MB cut to what is read)
+      goes in `libs/fit` with its source named; with the capitals fix and My search's languages, refitted
+      on all 75 people and the twins, with tests. (2) *An embedder beside it?* Measured the same day
+      (`intfloat/multilingual-e5-small`, run here): it orders a person's jobs better than anything else
+      tried (the 63: +0.03 rank agreement; the fourth set: 0.612 to 0.689), by the title against their role
+      lines; it does not help across languages, and takes back part of the occupation signal's gain there.
+      It costs a model in memory where texts are read, a vector a posting (0.8 to 3.2 GB), and a way to
+      compare vectors where the page is read that MongoDB as we run it may not have. A second step, if at
+      all: the owner's. (3) *The command
+      that counts the word tables* reads text where it no longer is: fix it or delete it. (4) *Production's
+      count of postings with no score*: `db.corpus.countDocuments({described_at: {$ne: null}, fit_version:
+      {$ne: 4}})`.
 
 53. **The cover letter prompt** (owner, 2026-11-15, night: "some research on the company might need to be
     done too… motivation and so on, for it to be a great cover letter").
@@ -4638,12 +4662,29 @@ work, or opening and closing sessions faster, would help):
       permanently fix it"; CHANGELOG): read the moment the company's list answers, in its session, so none
       waits for a later run to open one again. From 21:00 UTC on 2026-12-15 85 had waited two to ten hours,
       every text on the platform past the hour, while the runs reached 20 to 100 of Workday's 2,783 companies
-      instead of 1,100 to 1,600. **After the deploy:** the text step's row in Admin should hold no Workday job
-      past the hour; check server_db the next morning (`stuck`, and Workday's found per hour beside 2026-12-15's).
-      **Open: why Workday stopped answering at 20:30 UTC.** The server's log has it, the database does not:
-      `journalctl -u harvester --since "2026-12-15 20:00" | grep "workday:"` on the server (each run's `N of M
-      boards refused us (429)`) would say whether Workday refuses the server's address, from what number of
-      asks, and for how long, and so whether the run should ask it more slowly.
+      instead of 1,100 to 1,600. **After the deploy (08:30 UTC, 2026-12-16):** no Workday job stored since has
+      waited. The 9 past the hour at 11:47 were all stored before it, and their companies' lists no longer offer
+      them inside the window, so nothing will read them: Admin's *Give up* takes them out. **Workday's refusals,
+      from the server's log** (owner): from 20:48 UTC on 2026-12-15 it refused most of the server's asks until
+      10:46 the next morning: 2,201 to 2,513 of its 2,783 boards not answered at the first ask a run, up to 827 of
+      them refused again, and 271 to 584 read. It answered two runs (1,126 and 1,119 read, the second with the
+      night's 2,021 texts) and refused again from 11:17. A board not answered is asked again after the rest, so a
+      run sent some 3,000 asks that were not answered.
+      **Open, for the owner:** asking Workday nothing more in a run once it refuses (a few dozen refused asks a
+      run instead of some 3,000), measured by the hours a day it refuses, before and after.
+    - **A board waits for another only while it finds a duplicate and inserts** (2026-12-16; owner: "we also
+      have some interesting limits or issues arising in other sources too lets fix those as well"; CHANGELOG).
+      Every job's text was written inside the one lock the boards store through, 85% of storing it, so every
+      board waited for every other's: Arbeitsagentur's pages took 7.5 s where its site answers in 1.3, its read
+      ran out of the run's share at page 35 every run since 2026-12-15 08:28, and Arbeitnow's at its 14th to 24th
+      of 30. **After the deploy:** from server_db, a job's storing time inside the lock (first_seen_at of one
+      batch, as measured) and whether Arbeitsagentur's and Arbeitnow's reads reach their end (`swept_at`, the
+      `stopped` line gone from Admin). If Arbeitsagentur's still does not, its read goes on from the page it
+      stopped at, rather than from its newest again (its list can be asked for any page).
+    - **Jobbird read again, its newest three sitemaps** (2026-12-16; CHANGELOG): stopped from 08:04 that day, its
+      question of which listings were stored grown to 17.6 MB, past MongoDB's 16 MB, when it dated some 90,000
+      older listings anew. Asked 10,000 at a time now, and only its newest three sitemaps read, its jobs being in
+      the order of their numbers.
     - **Run the crawl seed on the server: it has never run there** (production, 2026-12-13). No family's boards
       were stored or given up in bulk: Workable's 11 were all stored by 2026-11-09 and none is marked gone, and
       Greenhouse's 2,256 came a few dozen a day from postings' links. So the 14,294 boards Common Crawl lists
