@@ -3814,6 +3814,115 @@ work, or opening and closing sessions faster, would help):
       English, 2 of 16 in German, Dutch and Swedish, none of 5 in the other six languages. The plan does
       not reach it, and no earlier candidate was read by this split. The next thing to research, in the
       light shape (nothing that reads a person and a posting together): wanted before the build, or after?
+    - **2026-12-17, third part: a job under another title, and more languages, before the build** (the
+      owner: "research jobs under another title first, testing of more languages, before the build ...
+      maybe russian, ukrainian and so on ... also belarus ... we are not pulling jobs from there yet, but
+      we will and we need scoring to be very accurate there as well"). Calls (22) and (21) answered that
+      way; measured the same day (CHANGELOG, "third part"). Nothing built.
+      *(22), a job under another title*: 53 of the readers' 359 good fits (637 of the 1,341 marked pairs
+      have a title that holds little of the person's words). The site shows 8 of the 53 as 7 or more, the
+      plan 11. Every signal measured so far puts these good fits above the poor ones (0.84 for the text
+      or the title model, 0.92 together with five more) and none tells them from the middling ones (0.64
+      to 0.67, a small reading model included), so they come above what does not fit and are shown 4 to 5.
+      A second set of weights for them shows 22 of 53 and 24 middling and 6 poor ones with them, and the
+      order of the rest gets worse; every part of a title read (17 of the 53 hold the person's own trade
+      behind a comma, a dash or in brackets) gives 14 of 53 with 5 middling and 2 poor; neither is adopted.
+      A person's saved jobs as titles of theirs help a little there and the miss everywhere (call 14).
+      **Nothing light shows these as fits without showing as many that are not**: what tells them apart
+      reads the posting against the person's record, which is call (19) and not a part of the plan.
+      *(21), Ukrainian, Russian and Belarusian on made-up pairs.* ESCO 1.2.1 has Ukrainian: an English CV
+      finds its own job's Ukrainian posting first of 120 for 82%, shown as 6.9 (the site today 1%, 1.0),
+      where Polish stands on the same occupations. ESCO has no Russian and no Belarusian in any version;
+      with Wikidata's names (23% and 11% of the occupations) and the title model, Russian is 79% to 85%,
+      shown 6.6 to 7.2. Belarusian is read as Ukrainian or Russian by the language reader (0 of 89 texts)
+      and is 75% to 78%, shown 5.1 to 5.7, once it is told by its letter ў.
+      *(21), a fifth held-out set*: ten made-up people, two each with documents in French, Czech,
+      Ukrainian, Russian and Belarusian, the last six living in Czechia, Poland or Germany; 212 real
+      postings in French, Czech, Polish, German and English, each pair read once. Of their 82 good fits
+      the site today shows 15 as 7 or more and 49 as 4 or less; the plan 55 and 14; with the three rules
+      below 58 and 10; no poor fit of 65 as 7 (the site: 2). Rank agreement 0.37, 0.72, 0.74; off by 3.0,
+      1.5, 1.4. Good fits shown 7 or more, by the language of their documents: Ukrainian 4, 14, 15 of 22;
+      Russian 2, 12, 13 of 17; Belarusian 0, 13, 14 of 16; Czech 4, 11, 11 of 20; French 5 of 7
+      throughout (one person's; the local copy has few French accounting jobs). The site today marks
+      every pair of five of the six down for the posting's language, 108 of 108: a languages line in
+      Ukrainian, Russian or Belarusian is not read. The plan's "My search's languages as spoken" rights
+      it, and is its largest single part for anyone who writes outside the eight languages.
+      **(15)(b), if it is built, holds four rules more**, none a model or a call: (v) *Belarusian told
+      by its letter*, ў twice (84 of 93 texts, none of 6,272 Russian, Ukrainian and Bulgarian ones).
+      (vi) *The table of job names with ESCO's Ukrainian and Wikidata's Russian and Belarusian.*
+      (vii) *A CV line that begins with a job name of ESCO's in the text's own language is a role line*,
+      in place of (iii): it finds a French accountant's ("comptable" is not among the reader's job
+      nouns), nothing worse anywhere, every interval touching nothing. (viii) *A trade certificate named
+      in the person's own language is held*: German postings that ask for a completed apprenticeship hold
+      a Russian-speaking electrician at 4 on 10 of 22 postings, four of them the reader's good fits;
+      counted as held, all 8 of their good fits are shown 7 or more (Russian 13 to 17 of 17, the ten 58 to
+      62 of 82). One person: the words to count are not written, and it needs more people first.
+      A number of (iii) in the second part was computed on the wrong texts and is corrected in the
+      CHANGELOG entry; its reading stands (harmless, no gain on people with whole documents).
+      *Still shown low*: jobs under another title in every language (five of the ten good fits left at 4
+      or less); Czech good fits a point or two low in the right order (6.3 for the readers' 8.6), as
+      German, Dutch and Swedish; a posting that asks for English marks a French accountant down on seven
+      postings, six of which the reader marked 6 to 8.
+      *Limits*: the ten are made up and no native speaker checked their Ukrainian, Russian or Belarusian;
+      one reading a pair; no posting in those three languages has been through any of it (their documents
+      against the postings of where they live is the half that can be tested today); French is seven
+      good fits.
+      **Waiting for the owner.** (15)(b) still needs the yes (`onnxruntime` and `tokenizers` where
+      postings are stored and profiles made), now with (i) to (viii) in it. (14) *Saved jobs as titles of
+      theirs*, in the build or after it? (19) *A small model taught on marked pairs*, the one road
+      measured that could reach a job under another title: tried, or left? (21) *What is still
+      untested*: the twelve EU languages the local copy has under fifty postings of need about two
+      hundred postings each read from production, read-only: wanted? And a posting in Ukrainian, Russian
+      or Belarusian is not in the corpus until those countries are read.
+    - **2026-12-17, fourth part: eleven more EU languages on real postings, then the build** (the owner:
+      "test the twelve remaining languages first or any other language that needs more confirmation, then
+      start the build"). Call (21) answered and (15)(b) given its yes; measured the same day (CHANGELOG,
+      "fourth part").
+      *A sixth held-out set*: seventeen made-up people writing and searching in Bulgarian, Danish, Greek,
+      Estonian, Finnish, French, Lithuanian, Latvian, Romanian, Slovak and Slovenian; 352 pairs on real
+      postings read from production (read-only, 2,388 copied to a scratch database on the laptop), each
+      read once. Irish and Maltese have no posting in production to test on (0 of the newest 700,000).
+      The site today: rank agreement 0.455, off by 2.30, 79 of 112 good fits shown 7 or more and 48 of
+      146 poor fits with them (Danish 21 of 24, Greek 12 of 20: it has a word table for eight languages,
+      so in any other every common word reads as a rare one shared). The rules alone: 0.673, 1.82, 91 and
+      19. The rules and the title model: 0.758, 1.42, 90 and 5. The same configuration on the fifth set:
+      0.741, 1.41, 59 of 82 and no poor fit; on the 63, the fourth set and their languages nothing worse
+      than the plan beyond its interval.
+      *What the rules cost*: the word table for every language (ii) takes the level down for a whole
+      language, so good fits shown 7 or more fall 102 to 91 of 112 (Lithuanian 16 to 10 of 16) as poor
+      fits shown 7 or more fall 11 to 5 and the miss 1.71 to 1.42; the order does not change. Kept.
+      *Not reached, found here*: a qualification asked for in these languages is not read (the readers
+      named one on 43 pairs, the ceiling held none; 5 are shown 7 or more), nor a language asked for (11
+      pairs, 3 shown 7 or more): both lists are in the words of eight languages. Slovak, one person with
+      three good fits, is the one language where the plan is not above the site (0.58 against 0.67).
+      *Limits*: made-up people, no native check, one reading a pair, one or two people a language, three
+      quarters of the postings LinkedIn's; German, Dutch, Swedish and Czech were given no more people.
+      **The build, begun the same day** (CHANGELOG, "the build"): in two steps, since the first needs no
+      package and no model. *Step one, the rules*: five letters a word, My search's words as titles of
+      theirs and its languages as spoken, ESCO's names of their jobs in the languages they search in and
+      do not write in, and rules (i), (ii), (v), (vi) and (vii). *Step two, the title model*: needs
+      `onnxruntime` and `tokenizers`, a 1.1 GB file on the server, and a place to run where it fits (every
+      container's memory ceiling is 1 GB or under today).
+      **Step one built, the same evening** (CHANGELOG, "evening"; not committed): `libs/fit` at
+      `VERSION` 5, with the bench of record fitted on the 75 people built on and judged on the 27 held
+      out (`scripts/cvlab/fit/model.py held`): rank agreement 0.422 to 0.670, off by 2.56 to 1.73, good
+      fits shown 7 or more 94 to 134 of 194, poor fits shown 7 or more 50 to 16 of 211. Worse in one
+      place: on the first 63 people poor fits shown 7 or more go 10 to 15 of 496. The deploy makes every
+      posting be read again, days at 90 s a harvest pass; until its turn a card shows no score.
+      **Waiting for the owner.** (25) *Where the title model runs* (step two). Recommended: in the
+      describer alone, which already reads every posting as its text is stored, its memory ceiling raised
+      from 1 GB to about 2.5 GB (the VM has 8 GB, about 2.3 GB in use); `onnxruntime`, `tokenizers` and
+      `numpy` in its image; the 1.1 GB file kept on a volume; a person's titles read by it through a small
+      collection, so no other container loads the model. Yes, or another home? (26) *The re-read at the
+      deploy*: wait the days, or one long `fit.catch_up` run by hand on the server, about six hours of
+      one core? If step two follows in a second deploy every posting is read a third time: both steps in
+      one deploy would save that. (27) *The scripts that fetched ESCO's tables* are with the research's
+      work files, outside the repository: bring them in? (23) *Credentials and languages asked for, in the other languages*: the
+      two lists widened to every EU language, from ESCO's and official registers' wording, measured on
+      the sixth set's 54 blocker pairs: wanted next? (24) *The word tables counted on production's
+      corpus* (2.1 million postings read once, read-only) in place of the laptop's copy and ESCO's
+      descriptions: a truer level for every language, measured before it is kept: wanted? (14), (19)
+      stand as written.
 
 53. **The cover letter prompt** (owner, 2026-11-15, night: "some research on the company might need to be
     done too… motivation and so on, for it to be a great cover letter").
@@ -4514,6 +4623,13 @@ work, or opening and closing sessions faster, would help):
       "Fénykép az önéletrajzaidon" for the switch, "Fénykép az önéletrajzaidon, ha szeretnéd" over it on
       onboarding's CV screen, "Fénykép kiválasztása", "Fénykép cseréje", "Fénykép törlése", and the line that it
       stays on the device ("Soha nem tároljuk a fényképedet. Csak ezen a telefonon vagy gépen marad…").
+    - **Switching plans and the Affiliate page, in Hungarian** (2026-12-17), for the native reader: on the upgrade
+      page, "Ma fizetendő: 4,99 GBP. Ezzel ma új hónap indul. A mostani csomagodból megmaradt napok árát nem
+      számítjuk be." and the button "Maradok a Tagságnál"; on sign-up, "Kódod: ANNA20. Elmentjük a fiókodhoz és az
+      első fizetésednél használjuk, ha még érvényes."; and the whole Affiliate page (`affiliate` in `hu.tsx`):
+      "Partnerprogram", "Partnerlinked", "Minden fizetésük 30%-a a tiéd 2 hónapig.", "Regisztráltak",
+      "Előfizettek", "Kereseted", "Beszámított fizetések", "Összegük adó nélkül", "Részesedésed", "Még függőben",
+      "Visszatérítve", "A hónap lezárul: …", "Az utalás határideje: …", "Kifizettük: …".
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
@@ -5027,19 +5143,36 @@ re-checks Stripe's part for every `stripe` upgrade.
 (`libs.membership.free_for_existing`). **(2026-11-12):** the free plan above; the trial only with the
 membership's card; jobs kept thirty days; alerts are members'.
 
-**Waiting on the owner, for live (deploy/SERVER.md step 10):**
+**Waiting on the owner, for live (deploy/SERVER.md step 9; the account is Mahoraga's own, owner 2026-12-17).** Item 1
+done by the owner on 2026-12-17 ("i've already done the setup for it all"); what is left of it is after the deploy,
+below:
 
-1. Which live account: one of Mahoraga's own, or the existing one beside other products (whose portal
-   is then shared: plan switching stays off).
-2. In it: the product with a **recurring monthly** £4.99 price, a restricted key, the webhook endpoint, the
-   portal (activated in the dashboard, as the sandbox's is), failed payments set to cancel after the
-   retries, and the trial-reminder and receipt emails. Then the four values in `certificates/server.env`
-   and a deploy of every service. Adaptive Pricing stays on (owner, 2026-11-12). Its **Branding** (Dashboard →
+1. In it: a restricted key with the eleven permissions of step 2 (each plan's price is then made from Admin), the
+   webhook endpoint, the portal (activated in the dashboard, as the sandbox's is), failed payments retried for two
+   weeks and then cancelled (Terms 8.6, `PAY_WITHIN_DAYS`), and the trial-reminder and receipt emails. Then the
+   three values in `certificates/server.env` and a deploy of every service. Adaptive Pricing stays on (owner, 2026-11-12). Its **Branding** (Dashboard →
    Settings → Branding: the purple, the background, the logo) is how the checkout in the page looks.
-3. Optional, each a Stripe setting rather than code: VAT through Stripe Tax, promotion codes, a yearly price.
+2. Optional, each a Stripe setting rather than code: VAT through Stripe Tax, a yearly price. (Promotion codes are
+   Admin's since 2026-12-17, below.)
 
 **Done when** the first real member has started a trial on the live site and cancelled it in the portal
 without being charged.
+
+**Prices, codes and affiliates from Admin (2026-12-17, CHANGELOG, afternoon).** Built: *Change price* makes each
+price at Stripe and sets the portal; a dearer plan is charged whole at once and a cheaper one waits for the month's
+end (owner); Admin → Codes makes discount and affiliate codes; an affiliate, switched on by an admin, has a link and
+a page with their sign-ups, earnings and payouts; the Terms, the Privacy Policy and new Affiliate Terms
+(`/affiliates`, approved by the owner 2026-12-17) say all of it. The owner's, after the deploy that carries it:
+
+1. After the deploy: step 2's key check (`python -m services.api.billing_routes`, which names any permission
+   missing), then *Set it as the Terms say* once.
+2. Email existing accounts 30 days ahead of the Terms of 2026-12-17 (habit 8, Phase 12), and a lawyer's read of
+   Terms 8.4-8.10 and the Affiliate Terms.
+3. Once the server's prices are in Admin (the deploy's log: "plan price(s) moved from server.env"), take
+   `STRIPE_PRICE_ID` and `STRIPE_STARTER_PRICE_ID` out of `certificates/server.env`, `deploy/compose.yml` and
+   the template, with `libs.membership.prices_from_environment` and its schema step.
+4. The statement reads every paid invoice of two months from Stripe each time it is asked: a second or two at
+   hundreds of members, slow at tens of thousands. Then search Stripe by the subscription's code mark instead.
 
 ## Phase 11 — alerts of their own, and reaching the phone (added 2026-11-17)
 

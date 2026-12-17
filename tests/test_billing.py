@@ -976,6 +976,43 @@ def test_an_affiliate_sees_their_link_and_how_many_it_brought_and_nobody_else_ha
     assert http.get("/affiliate").status_code == 403
 
 
+def test_the_key_check_names_each_permission_the_stripe_key_lacks(monkeypatch):
+    """Owner, 2026-12-17: "how to create the key permissions exactly in stripe". A key made without one of
+    them works until somebody needs it, then fails for them: the check says which are missing, by Stripe's own
+    names, and changes nothing at Stripe. Every part of Stripe the site uses is asked about."""
+    from pathlib import Path
+
+    from services.api import billing_routes
+
+    class Limited(FakeStripe):
+        lacking: tuple[str, ...] = ()
+
+        def request(self, method, url, headers, post_data=None, *, _usage=None):
+            path = urlsplit(url).path
+            self.sent.append((method.upper(), path, {}))
+            for part in self.lacking:
+                if path.startswith(f"/v1/{part}"):
+                    return _answer(403, {"error": {"type": "invalid_request_error", "message": (
+                        "The provided key does not have the required permissions for this endpoint. Having "
+                        f"the 'rak_{part[:-1]}_write' permission would allow this request to continue.")}})
+            return _answer(404, {"error": {"type": "invalid_request_error", "code": "resource_missing",
+                                           "message": "No such thing"}})
+
+    limited = Limited()
+    client = stripe.StripeClient("rk_test_fake", http_client=limited, max_network_retries=0)
+    monkeypatch.setattr(billing_routes, "_stripe", lambda: client)
+    assert billing_routes.key_problems() == []
+    asked = {path.split("/")[2] for _, path, _ in limited.sent}
+    used = {found for file in Path("services").rglob("*.py")
+            for found in re.findall(r"\.v1\.(\w+)\.", file.read_text())}
+    # A schedule is read and released with Subscriptions' own permission (Stripe's permissions reference).
+    assert used - {"subscription_schedules"} <= asked, "a permission the check does not ask about"
+
+    limited.lacking = ("coupons", "promotion_codes")
+    missing = billing_routes.key_problems()
+    assert len(missing) == 2 and "coupon_write" in missing[0] and "promotion_code_write" in missing[1]
+
+
 def test_starter_is_alerted_of_a_job_when_its_own_list_has_it(db):
     """Owner, 2026-11-16: alerts are Starter's too (who else's: the test of the lanes, below); 2026-11-17: and
     keep its three days. What an alert catches is what reached the person's own list, so Starter hears of a

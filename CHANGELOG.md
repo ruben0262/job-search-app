@@ -14,6 +14,633 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-17, by language, fourth part — eleven more EU languages on real postings: of seventeen held-out people's 146 poor fits the site shows 48 as good ones, the plan with its rules 5; then the build begins (measured; nothing live changed by this part)
+
+**Why.** The owner, to the third part's two questions: "test the twelve remaining languages first or any other
+language that needs more confirmation, then start the build". The twelve are the EU languages no made-up
+person of the bench wrote in: Bulgarian, Danish, Estonian, Finnish, Greek, Irish, Latvian, Lithuanian, Maltese,
+Romanian, Slovak and Slovenian. French, read on two people in the third part, was given two more.
+
+**In short.** Irish and Maltese cannot be tested on real postings: production holds none (Ireland and Malta
+post in English). For the other ten and French, seventeen new people and 352 real pairs, each read once:
+
+| the sixth set, 352 pairs | the site today | the rules alone | the rules and the title model |
+|---|---|---|---|
+| rank agreement with the readers | 0.455 | 0.673 | 0.758 |
+| off by, on the 1 to 10 scale | 2.30 | 1.82 | 1.42 |
+| of 112 good fits (7+), shown 7+ | 79 | 91 | 90 |
+| of 112 good fits, shown 4 or less | 11 | 6 | 7 |
+| of 146 poor fits (3 or less), shown 7+ | 48 | 19 | 5 |
+
+The site today fails these languages in two opposite ways. In Danish, Greek, Romanian and Latvian it shows
+what does not fit as a fit (Danish: 21 of 24 poor fits shown 7 or more; Greek 12 of 20; Romanian 7 of 17): it
+has a table of everyday words for eight languages (`common.json`: de, en, es, fr, hu, it, nl, pl), so in any
+other every "og" and "και" is read as a rare word that the person and the posting share. In Finnish it shows
+fits as none (4 of 18 good fits shown 7 or more, 10 shown 4 or less). Both are put right by the plan, and the
+word table for every language (rule ii) is what brings the level down: off by 1.71 to 1.42, poor fits shown
+7 or more 11 to 5.
+
+**How it was made.**
+
+- *Production, read only* (the owner's yes was for this test): the newest 700,000 open postings counted by
+  language and country (9 s; `out/fit/work/2026-12-17-twelve/prod.py`). Read whole, in the language's own
+  country: Danish 3,470, Romanian 2,830, Finnish 1,216, Greek 885 (Greece and Cyprus), Lithuanian 308,
+  Slovak 175, Bulgarian 173, Slovenian 151, Latvian 128, Estonian 49, Irish 0, Maltese 0. Up to 300 a
+  language, no more than eight from one company, 2,388 in all, were copied to a scratch database on the
+  laptop (`fit_twelve`), without their features. Nothing was written to production.
+- *Seventeen people* (`evaluate.SPLIT["fresh6"]`, `scripts/cvlab/panel/README.md`), each living in their own
+  country and searching in its language alone: two each in Danish, Greek, Finnish, French, Lithuanian and
+  Romanian, one each in Bulgarian, Estonian, Latvian, Slovak and Slovenian. Their trades were picked from
+  what each sample holds (a shop assistant, a childcare worker, a construction project manager, an
+  accountant's assistant, a cook, a practical nurse, two electricians, a maintenance technician, a
+  pharmacist and others); three writers wrote them without seeing a posting: a CV and an About you each, a letter
+  for six. Their documents were read by code only in this session.
+- *Their postings* drawn as every set since the fourth was (`research/pool.py`, six ways), 18 to 22 a person:
+  352 pairs on 338 postings (LinkedIn 266, eJobs 36, others 50). One reader a pair: 112 good fits, 94
+  middling, 146 poor; a blocker named on 74.
+- *Scored* as the fifth set was (`out/fit/work/2026-12-17-east/fifth.py`, `FIT_SET=fresh6`): weights and
+  steps fitted on the 63, their twins and the fourth set, none of these people.
+
+**By language** (the site today, then the plan, then the plan with every rule; good and poor fits shown 7+).
+
+| documents in | people | rank agreement | off by | good fits shown 7+ | poor fits shown 7+ |
+|---|---|---|---|---|---|
+| Bulgarian | 1 | 0.71, 0.80, 0.83 | 1.7, 1.3, 1.3 | 9, 10, 9 of 12 | 0, 0, 0 of 5 |
+| Danish | 2 | 0.16, 0.79, 0.78 | 3.6, 2.0, 1.2 | 9, 8, 8 of 9 | 21, 1, 0 of 24 |
+| Greek | 2 | 0.31, 0.81, 0.81 | 2.9, 2.0, 1.1 | 11, 14, 12 of 14 | 12, 2, 0 of 20 |
+| Estonian | 1 | 0.65, 0.75, 0.75 | 1.6, 1.3, 1.5 | 1, 3, 3 of 4 | 0, 0, 0 of 7 |
+| Finnish | 2 | 0.27, 0.79, 0.78 | 2.8, 1.6, 1.5 | 4, 13, 12 of 18 | 0, 0, 0 of 17 |
+| French | 2 | 0.69, 0.74, 0.78 | 1.4, 1.2, 1.2 | 10, 10, 10 of 10 | 3, 1, 1 of 18 |
+| Lithuanian | 2 | 0.36, 0.65, 0.65 | 2.1, 2.1, 2.0 | 10, 16, 10 of 16 | 1, 1, 0 of 11 |
+| Latvian | 1 | 0.64, 0.81, 0.82 | 2.0, 1.2, 1.1 | 6, 7, 6 of 7 | 3, 0, 0 of 9 |
+| Romanian | 2 | 0.64, 0.81, 0.82 | 2.3, 1.8, 1.4 | 16, 17, 17 of 18 | 7, 4, 2 of 17 |
+| Slovak | 1 | 0.67, 0.58, 0.59 | 1.7, 2.2, 2.0 | 3, 3, 2 of 3 | 1, 1, 1 of 7 |
+| Slovenian | 1 | 0.23, 0.66, 0.64 | 1.7, 1.8, 1.5 | 0, 1, 1 of 1 | 0, 1, 1 of 11 |
+
+**The rules, each on this set** (against the plan, paired by person, 95% intervals).
+
+- *(ii) a word table for every language*: rank agreement +0.003 [−0.003, +0.010]; off by −0.29 [−0.48,
+  −0.12]; of what is shown 7 or more, the share that is a good fit 0.68 to 0.74 (+0.064 [+0.014, +0.114]).
+  **It costs good fits shown as one**: 102 to 91 of 112 (−0.098 [−0.190, −0.027]), Lithuanian 16 to 10 of
+  16 and Greek 14 to 12. The level comes down for everything in the language, the good fits with the rest;
+  the order does not change. Kept: 48 poor fits shown as good ones is the larger fault, and a good fit
+  shown 6 is still above every poor one.
+- *(vii) a CV line that begins with a job name is a role line*: the reader's job nouns are of eight
+  languages, so 12 of the 17 had no role line found; with the rule 15 of 17 have one (not the Finnish
+  electrician and the Lithuanian shop assistant). With (ii): rank agreement +0.008 [−0.002, +0.020].
+- *(v), (vi)* (Belarusian by its letter, the eastern job names) change nothing here, as they should not.
+- *The title model*: the rules alone against the rules with it, 0.673 to 0.758 (−0.077 [−0.109, −0.047]
+  without), poor fits shown 7 or more 19 to 5. In these languages it carries more than in the eight.
+
+**The build's whole configuration on the earlier sets** (every rule, against the plan): the fifth set 0.724
+to 0.741 (+0.017 [−0.001, +0.039]), off by 1.51 to 1.41 (−0.11 [−0.22, −0.01]), good fits shown 7 or more 55
+to 59 of 82, no poor fit of 65 (the rules alone: 0.656, 1.62, 53 and 2); the 63 0.709 to 0.711 (+0.002
+[−0.001, +0.006]), good fits shown 7 or more 204 to 202 of 289; the 22 of them not writing in English 0.628
+to 0.633; the fourth set 0.754 to 0.762 (+0.008 [−0.001, +0.025]); its three outside the eight languages
+0.720 to 0.753. Nothing is worse beyond its interval.
+
+**What it does not do, found here.**
+
+- *A qualification asked for in these languages is not read.* The readers named a qualification as the
+  blocker on 43 of the 352 pairs (their mean mark 2.1). The ceiling held none of the 352: the list of
+  credentials (`requirements.CREDENTIALS`) is in the words of eight languages. Those 43 are shown 3.6 on
+  average, since most are another job anyway, but 10 are shown 5 or more and 5 as 7 or more.
+- *A language asked for in these languages is not read*: named by the readers on 11 pairs, marked down by
+  the score on 1; 3 are shown 7 or more. The names of languages (`text._LANGUAGE_NAMES`) are of eight too.
+- *Slovak*: one person, three good fits, rank agreement 0.58 to 0.59 against the site's 0.67. Too little
+  to call, and the only language where the plan is not above the site.
+- *Good fits a point or two low* in Finnish (shown 6.5 and 6.9 where the readers gave 8.2 and 9.7),
+  Bulgarian (6.3 for 8.2) and for the Lithuanian shop assistant (6.8 for 9.2).
+
+**Limits.** Made-up people; nobody who speaks these languages checked their documents. One reading a pair,
+by an agent. One or two people a language: a language's row above is one or two lists, not the language.
+Three quarters of the postings are LinkedIn's. Irish and Maltese: no real posting exists to read, so the
+made-up pairs of the second part are all there is. German, Dutch, Swedish and Czech, whose good fits show a
+point low, were given no more people: what is known of them is the second and third parts'.
+
+**Not run.** The gates: this part changes the bench's files and nothing the site runs (the build's own
+entry follows, with its gates). The scratch database `fit_twelve` is still on the laptop's mongod.
+
+## 2026-12-17, afternoon — a plan's price changed in Admin, switching charged simply, discount and affiliate codes, an Affiliate page, and the Terms for all of it
+
+**Why.** The owner, after the morning's fix (5654c0e): "i cannot change the price of the product because if
+people are subed then you are not allowed, prevoously i just added new products called them the same, and just
+added new price id to the env files ... ideally we would find something that is a lot smoother and leaves no
+room for bugs or errors to happen ever"; affiliates through promo codes, "paying reucurring commision"; and
+"add to terms anything that we are adding so we have the legals covered for every case when users change their
+subs". Their calls, asked: Admin does every step of a price change; codes are made in Admin; a payment earns
+its commission 30 days later, if kept; the Affiliate Terms are a public page, not in the footer. Then, having seen
+it: "when switching plans and upgrading we should charge the accunt when upgrading straight away, no difference in
+price. when downgrading we let the month ride it out"; "people are locked in for the price they join at forever,
+unless they do cancel or they don't pay within x amount of time after their payment is due"; "ideally we make an
+affiliate page and then when users that we give permissions to be able to be an affiliate can see how many people
+signed up on their links so they can see their payout transparency broken down as well"; and the live Stripe account
+is Mahoraga's own.
+
+**What changed.**
+
+- *Prices live in Admin, not `server.env`* (`stripe_prices`). Admin → Subscriptions → *Change price*
+  (`billing_routes.change_price`): finds the portal, makes the price on the plan's own product (Stripe never
+  refuses a second price on a used product: only editing a used price), sets the portal's switch list by it,
+  keeps it, archives the old one, which goes on billing everybody on it. Refused with the reason, before
+  anything is made: the price it has; Starter not below Member; a price not below the crossed-out one; a
+  portal never activated. Made once by its idempotency key, so a failure half-way is finished by doing it
+  again. A plan's first price, or one these keys' Stripe never had (test mode's after live keys), gets a
+  product of its own in the currency picked. The generic settings route refuses `stripe_prices`. The deploy's
+  schema step moves `STRIPE_PRICE_ID` and `STRIPE_STARTER_PRICE_ID` into it once, never over one Admin set
+  (`libs.membership.prices_from_environment`), and the API's log names the lines while they are still there.
+- *Switching, set by the site on Stripe's portal* (`SWITCHING`, `set_portal`; *Set it as the Terms say* in Admin,
+  and every price change). A dearer plan: its whole price that day, nothing off for the month already paid, a new
+  month from then. A cheaper one, and cancelling: at the end of the month paid for, nothing refunded. The upgrade
+  page says which, with the amount and the day, over the button.
+  - *A cheaper plan booked* is kept on the account (`subscription_next_price`, read off the subscription's schedule)
+    and said on the upgrade page and in Settings. *Stay on Member* there (`POST /billing/stay`) calls it off at the
+    price they had. Stripe's portal cannot: it offers no button, and refuses a session back to the same price.
+- *Which plan an older price is*: its exact price, then its product, then the plan the site wrote on it at
+  checkout (every subscription since 2026-11-16), so the owner's hand-made same-name products are read right.
+- *Codes* (`services/api/codes_routes.py`, Admin → Codes): each a coupon of its own on the plans' products and a
+  promotion code, with its limits (uses, last day, first-time payers) and, for an affiliate's, the id of their
+  account, their commission and months as marks. Stripe's form takes codes (`allow_promotion_codes`). The
+  subscription a code starts is marked with it once (`_keep_marks`), read off the latest invoice too, so a
+  once-only discount that has left the subscription still counts. A code's text is used once ever.
+- *An affiliate is a switch* on an account's page in Admin (`User.affiliate_at`). Their code is also a link,
+  `/?code=ANNA20`: sign-up sends the code with the account (`User.joined_with`), the page carries it in its address
+  and stores nothing on the device, and the first payment form of a plan the code is for opens with it in. A code
+  that has ended, or is for the other plan, never stops a sign-up or a payment: the form opens without it.
+- *What each affiliate is owed* (`GET /admin/codes/statement`), worked out from Stripe when asked: each payment of
+  the month by a subscription their code started, within their months, less tax, earned once it has stood
+  `COMMISSION_HOLD_DAYS` (30) with no refund or dispute, waiting until then; the month final 30 days after it ends,
+  and paid within `COMMISSION_PAY_DAYS` (15) of that. Never a payment of the affiliate's own. By currency, since
+  Stripe may charge in the payer's. *Mark as paid* keeps the amount and the day (`payouts`), the one thing here
+  Stripe does not know.
+- *Their Affiliate page* (`/affiliate`, in the menu of an affiliate only; English and Hungarian): the link, how many
+  signed up (confirmed accounts) and started a plan, and the same statement month by month, read by the same code as
+  Admin's. Totals, never who.
+- *The Stripe key checked by name* (`billing_routes.key_problems`, first thing `python -m services.api.billing_routes`
+  does): asks Stripe for each of the eleven permissions the site uses and names the ones missing, in Stripe's word.
+- *Legal* (`LEGAL_VERSION` 2026-12-17): the Terms say when a locked price stays and the three ways it ends (8.4), a
+  payment left unpaid for `PAY_WITHIN_DAYS` (14, the two weeks Stripe retries) ending the subscription with nothing
+  owed for that month (8.6), free access keeping the price (8.7), switching, with its 14-day right to withdraw
+  (8.8), discount codes (8.9) and partner codes (8.10), and resuming a cancelled plan (9.1). The Privacy Policy
+  keeps a subscription's code at Stripe, says what a partner's link keeps, and tells partners only totals;
+  Stripe's row names the code. New *Affiliate Terms* at `/affiliates` (in `DOCUMENTS`, so served, in the sitemap and
+  drawn for crawlers; linked from Terms 8.10 and the Affiliate page, not from the footer), their days filled from
+  the constants. The legal route serves whatever `DOCUMENTS` names: it had its own list of four.
+- `deploy/SERVER.md` step 9: the key's eleven permissions and how to make it, the retries the Terms now rely on,
+  switching, an affiliate from first email to first payout, test keys to live ones.
+
+**Found on Stripe's own pages** (the sandbox, test clocks, its confirm button pressed; everything made was taken
+down after): Starter to Member says "Amount due £4.99" and takes one £4.99 payment, the month starting again that day
+and £4.99 the next; in a trial the same, and the trial ends. Member to Starter says the day it happens, stays Member
+until then and takes £2.99 on it; in a trial, at the trial's end. A refused card leaves them on Starter, and its
+invoice was void two days later. A booked switch happens even when Starter's price was archived meanwhile, lives
+through free access on and off, and is dropped by cancelling. Booking one and calling it off each send
+`customer.subscription.updated`, which the webhook already hears.
+
+**Checked.** New tests: a price changed in Admin (made on the plan's
+product, portal switching to it, old archived, newcomers at it, an earlier subscriber still on Starter and told
+their own price); what must not be set refused with nothing made; a first price and a test-mode one; the move
+from `server.env` once; a switch to Starter said while it waits and called off; a code made, listed, refused when it
+cannot be what it says, ended; a subscription marked with its code after the discount has gone; a link's code in the
+first payment form and a dead one not stopping it; a sign-up from a link in the browser, through a reload; a month's
+statement (final, waiting, refunded inside and after 30 days, tax, outside the months, a first invoice before the
+mark, the affiliate's own) the same for the admin and the affiliate, and nobody else's to see; the key check naming
+what a key lacks. The sign-up, legal and browser ones fail on 5654c0e. `test_billing.py` cannot set up there (its
+prices are Admin's now), so each of twelve behaviours of switching, links and statements was taken out of the new code
+in turn, and a test failed for every one. Gates, in a worktree holding this change alone: 91 of 96 test files, 2,184
+passed, 5 skipped, which are the sandbox's, run on their own with its keys: 5 passed. Committed as four, each through
+the gates on its own: prices and switching (2,177 passed; the sandbox's 5 passed on it too), codes and affiliates
+(2,183), the legal pages (2,183), and the key check with these notes (the tree gated above).
+
+**Not done, for the owner.** Stripe is set up (owner, 2026-12-17: "i've already done the setup for it all"). After the
+deploy, step 2's check says whether the key holds all eleven (a key holding only those has not been tried here: one
+cannot be made through the API), and *Set it as the Terms say* sets the portal. The Terms change reaches existing accounts by email 30 days ahead (Terms 19),
+and is worth a lawyer's read. The 14 days to pay are Stripe's two weeks of retries, picked by Claude, and Stripe's
+setting must say the same.
+
+## 2026-12-17, by language, third part — a job under another title, and Ukrainian, Russian and Belarusian: ten more held-out people, of whose 82 good fits the site shows 15 and the plan 55 to 62 (measured; nothing live changed)
+
+**Why.** The owner, before a yes to the build: "research jobs under another title first, testing of more
+languages, before the build, make sure to test more languages before the build too, maybe russian, ukrainian
+and so on because they are also sort of part of the eu, also belarus and so on, i know we are not pulling jobs
+from there yet, but we will and we need scoring to be very accurate there as well". So calls (22) and (21) of
+ROADMAP item 52, in that order, and nothing built.
+
+**In short.**
+
+- *A job under another title than theirs* (part one): 53 of the readers' 359 good fits. Every signal measured
+  so far puts them above the jobs that do not fit and none tells them from the middling ones, so they are
+  shown 4 to 5. Nothing light shows them as fits without showing as many that are not. Not solved; what would
+  solve it reads the posting against the person's record, which the owner has ruled out as a part of the site.
+- *Ukrainian, Russian, Belarusian on made-up pairs* (part two): Ukrainian stands where Polish does (ESCO has
+  it). ESCO has no Russian and no Belarusian; with Wikidata's names for a quarter of the occupations and the
+  title model for the rest, Russian crosses with English about as Polish does. Belarusian is read as Ukrainian
+  or Russian today and needs one rule, its letter ў.
+- *Real-shaped people* (part three): ten more held-out people, two each with documents in French, Czech,
+  Ukrainian, Russian and Belarusian, against 212 real postings in French, Czech, Polish, German and English,
+  marked by readers. Of their 82 good fits the site today shows 15 as 7 or more and 49 as 4 or less; the plan
+  55 and 14; with three small rules 58 and 10; with a fourth 62 and 6. No poor fit of 65 is shown 7 by any of
+  them (the site today: 2).
+- *Four rules more for the build*, each small, none a model or a call, and *a correction* to this morning's
+  entry (a number of its rule 3 was computed on the wrong texts).
+
+### Part one: a job under another title than theirs
+
+**What it is, counted.** A marked pair is "under another title" here where the title signal under the plan is
+below 0.25: the posting's title holds little or nothing of the person's own title words, their search words or
+ESCO's names of their jobs. Of the 1,341 marked pairs 637 are: 53 of the readers' 359 good fits (7 or more), 142
+of the middling ones (4 to 6), 442 of the 590 poor ones. The site today shows 8 of the 53 as 7 or more (3.99 on
+average), the plan 11 (4.36).
+
+**What they are**, from reading the 48 that belong to the 63 seen people one at a time (the held-out people's
+were counted, not read):
+
+- *The title names no job* (10 of 48, seven of them one person's): "Team Member", "Festive Colleague - Early
+  Mornings", "Career Day 10 Novembre", "Recruitment Day - Transport & Warehouse". Only the text says what the
+  work is, and the text is the employer's usual one.
+- *A neighbouring job of the same trade under its own word* (most of the rest): an electrician and
+  "Servicetechniker Automatiktüren", a forklift driver and "Orderpicker", a vehicle technician and "Roadside
+  Patrol", a plumber and "Maintenance Operative", a CNC operator and "Minőségbiztosítási technikus". The title
+  model puts these at 0.4 to 0.7: it knows they are near.
+- *Their own trade is in the title, behind a comma, a dash, a slash or in brackets* (17 of the 53, counted by
+  code): "Elektrikus, villanyszerelő/technikus (műszakos)" for a villanyszerelő, "Versandmitarbeiter /
+  Lagermitarbeiter / Kommissionierer" for a Lagerist, "Multi-skill Trades - Operative/ Plumber" for a plumber.
+  A title is cut at its first comma, dash, spaced slash or bracket today (`fit.text.core_title`, so that
+  "Warehouse Operative - Erith" is a warehouse operative) and the rest is read with the text. The same holds for
+  20 of the 142 middling pairs and 54 of the 442 poor ones.
+
+**Every signal measured so far, read on these pairs alone** (none had been): how often it puts one of the
+slice's good fits above one of its poor fits, and above one of its middling ones.
+
+| Signal | good above poor | good above middling |
+|---|---|---|
+| the text's likeness (the rules' own) | 0.836 | 0.638 |
+| the title model (the plan's fifth signal) | 0.838 | 0.643 |
+| the embedder, whole texts | 0.836 | 0.667 |
+| the embedder, the posting's lines covered | 0.771 | 0.614 |
+| jobs akin by ESCO's skills (`kin`) | 0.748 | 0.557 |
+| ESCO's skills in both texts | 0.673 | 0.575 |
+| the occupation of the title (ESCO) | 0.611 | 0.523 |
+| the title model's second layer (their lines as skills) | 0.442 | 0.447 |
+| a small model reading both (hs-rerank-1), for scale | 0.829 to 0.847 | 0.654 to 0.674 |
+
+Fitted together on the slice alone, a person left out in turn: the text and the title model 0.865, with the
+embedder 0.891, all seven 0.916 (good above poor).
+
+**So the order is there and the level is not.** Inside the slice the plan shows the readers' 1 to 2 as 1.6,
+their 2.5 to 3 as 2.7, their 3.5 to 4.5 as 3.1, their 5 to 6.5 as 3.7, their 7 to 7.5 as 4.1 and their 8 to 10
+as 4.7 (the site today: 2.2, 3.0, 3.1, 3.5, 3.5, 4.6). A job under another title comes above the jobs that do
+not fit, and below every job with their title on it. Showing these as 7 takes telling the good ones from the
+middling ones, and nothing measured does that better than 0.67, the small reading model included: it takes
+reading what the posting requires against what the person has done, which is what a reader does.
+
+**What was tried to raise them, each as the plan with one thing changed** (the 63 with a person left out, the
+held-out 12 fitted on everyone else; the slice's good fits shown 7 or more, of 53; its middling, of 142; its
+poor, of 442):
+
+| Change | good | middling | poor | The rest of the bench |
+|---|---|---|---|---|
+| the plan | 11 | 3 | 1 | |
+| the title model or the text counted more where the title holds none of their words (two more signals) | 13 | not counted | 1 | nothing moved |
+| the embedder's whole-text likeness, a sixth signal | 11 | not counted | 1 | the 63's miss −0.012 [−0.023, −0.003] |
+| a second set of weights for the slice | 22 | 24 | 6 | the 63's rank agreement −0.022 [−0.043, −0.002]; the held-out miss +0.094 [+0.029, +0.151]; the readers' mean for what it shows as 7: 6.05, from 6.77 |
+| the same with five more signals | 19 | 26 | 6 | the 63: shown 7 that are 7, −0.040 [−0.071, −0.008]; 7s shown, −0.055 [−0.102, −0.014] |
+| every part of a title read, the best counted (rules) | 14 | 5 | 2 | the 63's rank agreement −0.005 [−0.013, +0.003]; in another language, 7s shown +0.019 [0.000, +0.046] |
+| the same for the title model | 10 | 4 | 1 | the 63: shown 7 that are 7, −0.033 [−0.066, −0.005]; miss +0.076 |
+| three of their saved jobs' titles as titles of theirs (three draws; of the 28 to 34 good fits left) | 5 to 7, from 4 to 6 | 3 | 0 | the 63's rank agreement +0.011 to +0.025; miss −0.055 to −0.078, each interval below nothing |
+| the same as a signal of its own | 7 to 8 | 4 to 5 | 1 | the 63's rank agreement +0.021 to +0.034; miss −0.088 to −0.110 |
+
+**Read plainly.**
+
+- Nothing light gets these jobs shown as fits without showing as many that are not. A second set of weights
+  doubles the good ones shown (11 to 22) by showing 24 middling and 6 poor ones beside them, and the order of
+  everything else gets worse. Not adopted.
+- Reading every part of a title is right for the 17 and wrong for the 74 middling and poor pairs it also
+  lifts: +3 good, +2 middling, +1 poor, nothing else moved. The title model already reads the whole title, which
+  is why five of the 17 were shown 7 or more before. Not adopted; it is also the second time it measures as
+  nothing (the slash alone, 2026-12-17 morning).
+- A person's saved jobs do help, a little here and measurably everywhere: the miss falls in every draw. That is
+  call (14), still waiting, and the one thing in this part worth building: it is their own answer to "which
+  jobs under another title are mine".
+- The plan itself is the gain that is there: 8 to 11 of 53, and what it shows as 7 in this slice the readers
+  give 6.77 (the site today: 5.29, with 7 poor fits shown 7 where the plan shows 1).
+- What would tell them apart is a model that reads both texts. The large one did on the few pairs it was run on
+  (0.975 on the held-out's 87, which hold five good fits); the small ones do not (0.829 to 0.913). That is call
+  (19), a taught small model, and it is not a part of the site the owner has said yes to.
+
+### Part two: Ukrainian, Russian, Belarusian, and the neighbours
+
+**What there is to go by.** The plan crosses a language with ESCO's names of a person's jobs in the language
+they search in, and with the title model. ESCO's saved copy had no Ukrainian: the service's default version
+lacks it, versions 1.1.2 and later have it (3,039 occupations and 13,939 skills in 1.2.1, each with a
+Ukrainian name and description; no second names). **ESCO has no Russian and no Belarusian in any version.**
+Wikidata names 981 of ESCO's occupations by their ESCO id, and has a Russian name for 672 of them (23% of
+ESCO's 2,938), a Ukrainian one for 536, a Belarusian one for 323 (11%); of the jobs the bench's 75 people
+hold, 35%, 26% and 15% by how many hold them. Wikidata's are the names of well-known occupations, some of them
+old words.
+
+**The language reader** (`libs.corpus.langfilter`), on running text (Wikipedia's opening paragraphs on the
+occupations; ESCO's descriptions for Ukrainian): Russian 291 of 291 read as Russian, Ukrainian 396 of 396 as
+Ukrainian, Belarusian 0 of 89: 66 as Ukrainian, 23 as Russian (the site knows: `READ_AS` shows a person who
+ticks Belarusian the jobs read as either). A rule tells it: **the letter ў twice** is in 84 of the 93
+Belarusian texts (the nine without are of 41 to 257 letters) and in none of 295 Russian, 3,039 Ukrainian and
+2,938 Bulgarian ones.
+
+**The title model alone**: the right occupation of 120 found by its English name from the language's Wikidata
+name (for scale, on ESCO's names: German 88%, Hungarian 75%, Polish 70%, Estonian 62%, Icelandic 32%):
+Russian 76%, Ukrainian 63%, Belarusian 50%, Serbian 74%, Macedonian 74%, Bosnian 81% (of 94), Albanian 71%,
+Turkish 68%, Georgian 62%, Armenian 58%, Kazakh 57% (of 113). It reads every one of them, Belarusian least.
+
+**The made-up test of the second part, with the three added** (`work/2026-12-17-east/more.py`; own posting
+shown first of the sample's, and shown as):
+
+| | an English CV, their postings | their CV, English postings | the language alone | others shown 7+ |
+|---|---|---|---|---|
+| Ukrainian, the site today | 1%, 1.0 | 0%, 1.0 | 94%, 9.3 | 0.8% |
+| Ukrainian, the plan | 82%, 6.9 | 83%, 6.9 | 97%, 9.8 | 1.6% |
+| Ukrainian, the plan with the word table and the role-line rule | 82%, 7.0 | 83%, 7.4 | 96%, 9.8 | 1.3% |
+| Russian, the site today | 5%, 1.1 | 1%, 1.0 | 26%, 3.3 | 0.0% |
+| Russian, the plan | 77%, 6.4 | 83%, 6.6 | 78%, 7.7 | 0.2% |
+| Russian, with the table and the role-line rule | 79%, 6.6 | 85%, 7.2 | 82%, 7.7 | 0.1% |
+| Belarusian (32 occupations), the site today | 3%, 1.0 | 3%, 1.0 | 16%, 1.8 | 0.0% |
+| Belarusian, the plan | 75%, 3.8 | 44%, 3.2 | 69%, 6.0 | 0.2% |
+| Belarusian, with the table and the role-line rule | 75%, 4.1 | 44%, 3.3 | 69%, 6.0 | 0.2% |
+| Belarusian, and told by its letter | 75%, 5.1 | 78%, 5.7 | 75%, 6.4 | 0.3% |
+
+How each was made, since they are not made alike and are not to be read against the 22 languages' 92%, 8.1:
+
+- *Ukrainian*: ESCO's own text on both sides as the others, but a posting's title is the name **Wikidata**
+  gives the occupation where that is another one than ESCO's (388 occupations have one; 120 drawn), so the
+  title is a second source's wording, on the occupations a second source bothers to name. Two controls say
+  what that costs. Other languages on the same 120 occupations, their titles still ESCO's second names:
+  Polish 84%, 7.0 and 87%, 7.6 (on all occupations 82%, 7.4 and 91%, 7.9); Bulgarian 81%, 7.8 and 82%, 6.9
+  (97%, 8.2 and 89%, 7.7); Czech 91%, 8.1 and 88%, 7.8 (97%, 8.7 and 95%, 8.5); German 90%, 8.2 and 89%, 8.0
+  (96%, 8.3 and 92%, 8.4). And Ukrainian on the other occupations with ESCO's own name in the other gender as
+  the title ("3D-аніматорка"): 98%, 8.0 and 92%, 8.0, alone 100%, 10.0. **Ukrainian stands where Polish
+  does**, a little under Czech and German.
+- *Russian and Belarusian*: names only, Wikidata's (the label a role line, another name the title); a
+  posting's text is Wikipedia's opening paragraph on the occupation (295 Russian, 93 Belarusian), a CV is its
+  role line over five lines every CV has, with no skills in it, so "the language alone" is a test of the
+  title and little else. Russian 120 occupations, Belarusian 32.
+
+**Read plainly.** Russian crosses with English about as Ukrainian and Polish do on common jobs (79% to 85%
+first, shown 6.6 to 7.2), on Wikidata's names for under a quarter of the occupations and the title model for
+the rest. Belarusian is the weak one: without the letter rule a Belarusian CV is read as Ukrainian or Russian
+and its role line is never found (44% first, shown 3.3); with it 78%, 5.7, still two points under Russian,
+because the title model reads Belarusian least and Wikidata names one occupation in nine.
+
+### Part three: people with whole documents in the new languages (a fifth held-out set)
+
+**Why made-up pairs are not enough.** German is shown 9.7 on the made-up pairs and its people's good fits are
+shown 7 or more for 46%. A language is tested when a person's whole documents meet real postings and a reader
+has marked the pairs.
+
+**What the local copy can give.** Postings a searcher would be listed: France in French 708, Czechia in Czech
+728 (721 from the labour office: drivers, operators, cooks, storekeepers, clerks), Poland in Polish 1,280
+(software boards), Germany in German 5,893. No posting in Ukrainian, Russian or Belarusian is read by the site
+yet, and the other twelve EU languages have under fifty each here. So: two people each in French and Czech,
+and two each whose documents are in **Ukrainian, Russian and Belarusian** and who live in Czechia, Poland or
+Germany and speak the language there. That is the half of those three languages that can be tested on real
+postings today, and it is a case the site will meet before it reads a posting from Ukraine: a Ukrainian
+turner working in Czechia, a Russian-speaking accountant in Germany.
+
+**How it was made** (as the fourth set, `scripts/cvlab/panel/README.md`): ten people written by two agents
+that were given a trade, a country and a language and nothing of the score; their documents were never read by
+the session that builds candidates (code reads them; counts are printed, never words). Postings pooled by
+`research/pool.py` from what the site would list each of them: their search words in the title, in the text,
+the site's own best, ESCO's best (its table widened with Ukrainian and Wikidata's Russian and Belarusian
+names), an embedder's best (`embedder.rank`, new: everything they gave and the posting as one text each), and
+at random. 212 pairs (19 to 22 a person), each read once by a reader agent with the rubric: 82 good fits (7 or
+more), 65 middling, 65 poor. `build.merge` now takes a pair read once: the fourth set's two readings were
+within a point on all 203 pairs, and a second reader a person is what ran a plan's window out twice.
+
+**What the site reads of such a CV today** (counted by code):
+
+| | role lines found | languages taken as spoken |
+|---|---|---|
+| a French accountant | 0 | French |
+| a French IT support technician | 4 | French, English, German |
+| a Czech storekeeper | 0 | Czech, Romanian |
+| a Czech office clerk | 0 | Czech |
+| a Ukrainian turner in Czechia | 0 | Ukrainian |
+| a Ukrainian tester in Poland | 4 | Ukrainian |
+| a Russian-speaking electrician in Germany | 1 | Russian |
+| a Russian-speaking accountant in Germany | 1 | Russian, German |
+| a Belarusian analyst in Poland | 0 | Ukrainian (their Belarusian read as it) |
+| a Belarusian cook in Czechia | 0 | Russian, Ukrainian |
+
+Two things follow before any posting is scored. A languages line written in Ukrainian, Russian or Belarusian
+is not read (the list of language names is of eight languages), so five of the six are taken not to speak the
+language of any posting where they live: **every one of their pairs is marked down for it today** (108 of
+108; the accountant's German was read). And the role-line reader's job nouns are a hand list: "comptable" is
+not on it, so a French accountant's CV gives no role line in French, one of its eight languages; Czech is not
+one of them.
+
+**The result.** The fifth set scored by weights fitted on everyone before it (the 63, the twins, the fourth
+set), which is how the plan would meet a new person. Each row adds one thing to the row above.
+
+| | rank agreement | off by | good fits shown 7+, of 82 | shown 4 or less | poor fits shown 7+, of 65 |
+|---|---|---|---|---|---|
+| the site today | 0.367 | 3.00 | 15 | 49 | 2 |
+| the plan | 0.724 | 1.51 | 55 | 14 | 0 |
+| and ESCO's Ukrainian names, Wikidata's Russian and Belarusian ones | 0.730 | 1.47 | 56 | 12 | 0 |
+| and a CV line that begins with a job name is a role line | 0.741 | 1.46 | 57 | 11 | 0 |
+| and Belarusian told by its letter | 0.742 | 1.42 | 58 | 10 | 0 |
+| and a trade certificate named in their own language held | 0.760 | 1.37 | 62 | 6 | 0 |
+
+The three rules together against the plan, paired by person: rank agreement +0.018 [−0.001, +0.039], off by
+−0.099 [−0.202, −0.009], good fits shown as one +0.037 [+0.009, +0.076]. What did not move: what is shown 7
+being a 7 (−0.010 [−0.028, +0.007]) and the best five (+0.16 [−0.10, +0.44]). The fourth against the three:
++0.017 [0.000, +0.050], −0.042 [−0.127, 0.000], +0.049 [0.000, +0.160], and it is one person's (below).
+
+By the language of their documents (the site today → the plan → with the three rules):
+
+| | good fits | shown 7+ | rank agreement | off by |
+|---|---|---|---|---|
+| French | 7 | 5 → 5 → 5 | 0.201 → 0.581 → 0.619 | 1.85 → 1.51 → 1.51 |
+| Czech | 20 | 4 → 11 → 11 | 0.512 → 0.673 → 0.673 | 2.12 → 1.85 → 1.85 |
+| Ukrainian | 22 | 4 → 14 → 15 | 0.439 → 0.724 → 0.764 | 3.64 → 1.34 → 1.25 |
+| Russian | 17 | 2 → 12 → 13 (17 with the certificate) | 0.282 → 0.787 → 0.783 (0.866) | 3.64 → 1.48 → 1.39 (1.16) |
+| Belarusian | 16 | 0 → 13 → 14 | 0.403 → 0.858 → 0.872 | 3.62 → 1.41 → 1.10 |
+
+A person a line: their good fits, how many are shown 7 or more and as what on average (the site today → the
+plan → with the three rules), against the readers' mean for them.
+
+| | good fits | shown 7+ | shown as | readers |
+|---|---|---|---|---|
+| a French accountant | 1 | 0 → 0 → 0 | 4.0 → 4.5 → 4.5 | 8.0 |
+| a French IT support technician | 6 | 5 → 5 → 5 | 7.8 → 7.5 → 7.5 | 8.0 |
+| a Czech storekeeper | 15 | 4 → 8 → 8 | 5.7 → 6.4 → 6.3 | 8.6 |
+| a Czech office clerk | 5 | 0 → 3 → 3 | 4.2 → 5.8 → 5.8 | 8.6 |
+| a Ukrainian turner in Czechia | 10 | 0 → 5 → 6 | 1.2 → 5.9 → 6.6 | 8.5 |
+| a Ukrainian tester in Poland | 12 | 4 → 9 → 9 | 4.5 → 7.2 → 7.3 | 7.9 |
+| a Russian-speaking electrician in Germany | 8 | 1 → 4 → 4 | 3.0 → 6.3 → 6.3 | 7.6 |
+| a Russian-speaking accountant in Germany | 9 | 1 → 8 → 9 | 3.3 → 7.5 → 8.0 | 8.7 |
+| a Belarusian analyst in Poland | 9 | 0 → 7 → 7 | 1.4 → 6.8 → 7.0 | 7.8 |
+| a Belarusian cook in Czechia | 7 | 0 → 6 → 7 | 3.2 → 7.0 → 7.7 | 8.7 |
+
+**Where the plan's gain comes from**, read off the signals of the six whose documents are in Cyrillic:
+
+- *The language they work in.* The plan takes My search's languages as spoken. The pairs marked down for the
+  posting's language fall from 108 of 108 for the five to 1.
+- *The title.* The share of a good fit's title found among their own titles, search words and ESCO's names
+  of their jobs in the language they search in: 0.07 to 0.31 today (the tester 0.74), 0.56 to 0.93 under the
+  plan. The title model reads their good fits' titles as 0.67 to 0.86 alike theirs.
+- *Not the text.* A Ukrainian CV and a Czech posting share almost no words (likeness 0.04 to 0.08 today, 0.06
+  to 0.12 under the plan). Across scripts the score stands on the title, the search words and ESCO's names.
+
+**What is still shown low**, the ten good fits the three rules leave at 4 or less:
+
+- *Four are the electrician's, held at the ceiling.* German postings that ask for a completed apprenticeship
+  ("abgeschlossene Ausbildung") bar anyone whose documents do not name one, and the words that count as naming
+  one are German (`requirements.CREDENTIALS`, "trade certificate (de)"). Their documents hold five words of a
+  certificate in their own language (counted by code) and none is read. The code bars 10 of their 22 postings;
+  the reader named a blocker on one of the ten and marked four of them 7 or 8 and three 6. With the certificate
+  counted as held, all 8 of their good fits are shown 7 or more (6.3 → 8.3 on average), no poor fit is, and
+  their miss falls from 1.73 to 1.30. Before this set the ceiling was right: of 82 pairs it held for a
+  credential the readers named a blocker on 63 and marked 3 as good fits; here it held 12, the readers named a
+  blocker on 2 and marked 4 as good fits. A credential's words are of the eight languages, and no person before
+  had documents in another language and postings that asked for one.
+- *Five are jobs under another title*, part one's problem in two more languages: "Truhlář / Montážní dělník
+  interiérů autobusů" and "Skladník/operátor výrobních linek" for the storekeeper, "Asistent/Asistentka vedení
+  společnosti" and "Asistent/ka obchodního úseku - back office" for the office clerk, "Project Manager /
+  Product Owner" for the analyst. The tenth is a lead's job in the tester's own trade, "QA Lead Engineer (z
+  AI)".
+- *The level in Czech.* The storekeeper's good fits are shown 6.3 where the readers say 8.6, the turner's 6.6
+  for 8.5, the office clerk's 5.8 for 8.6: in the right order and a point or two low, as German, Dutch and
+  Swedish postings are (this morning's entry). Czech has no word table of its own in the live score.
+
+**What the readers call a blocker, against what the code does.** The readers named a blocker on 30 of the 212
+pairs: a language the posting asks for 12, a qualification 10, years or seniority 6, something else 2 (sorted
+by code from the readers' words). The code holds 13 pairs at the ceiling, three of them among the 30, and marks
+10 down for a language the posting asks for (`text.languages_required`), two of them among the 30. The
+mark-down for a language was right before this set: of the 35 pairs it fell on among the 63 and the fourth set,
+the readers named a blocker on 26 and marked one as a good fit. Here the readers marked two of the 10 as good
+fits and six as 5 to 6.5. Seven are the French accountant's, French postings that ask for English: their
+documents name English once (counted by code), the code takes them to speak French only, and the reader
+marked five of the seven 6 and one 8. Whether that is the level they give their English or the reader being
+lenient cannot be told without reading their documents, which this session does not. It is why the
+accountant's one good fit is shown 4.5. Over the set it costs little: the readers' mean for the 30 is 2.4,
+shown 2.9 with the three rules, six of them shown 5 or more.
+
+### A correction to this morning's entry (its rule 3, on the score)
+
+"Held-out the miss −0.020 [−0.060, 0.000]; the three held-out people written outside the eight 1.63 → 1.55" was
+computed on the wrong texts: the script that listed the new role lines for the title model wrote each line's
+key where its text belongs (`work/2026-12-17-languages/rolelines.py`, `texts`), so the model read the keys.
+Measured again with the lines themselves (`work/2026-12-17-east/fifth.py`, "plan roles" against the plan):
+
+| | rank agreement | off by |
+|---|---|---|
+| the 63 | −0.001 [−0.003, 0.000] | +0.001 [0.000, +0.003] |
+| of them in another language (22) | −0.003 [−0.007, +0.001] | +0.003 [0.000, +0.007] |
+| the fourth set | −0.001 [−0.003, +0.002] | 0.000 [−0.039, +0.029] |
+| its three people outside the eight | −0.004 [−0.013, 0.000] | −0.038 [−0.167, +0.059] (1.61 → 1.57) |
+| the fifth set | +0.001 [0.000, +0.004] | +0.005 [0.000, +0.014] |
+
+A twin's good fits shown as one: 77 of 113 before and after. The reading stands (harmless, and no gain on
+people with whole documents, because My search's words already stand for the role line), the two numbers do
+not. The made-up pairs' numbers of that rule were not touched by the mistake.
+
+**The rule a little wider** ("plan begins"): a short CV line that *begins* with a job name of ESCO's in the
+text's own language ("Comptable fournisseurs", a job name and what kind). Tried first in any language, it took
+English headings for jobs ("Professional experience", "Professional Scrum Master I", "Highways and
+Drainage"); kept to the text's own language it adds 5 lines to the 92 people written in the eight languages
+(among them two school subjects, as before, and "Chartered Accountants") and 21 to the 13 written in others.
+Against the plan: the 63 not one figure; the fourth set +0.008 [0.000, +0.025], off by −0.034 [−0.118,
++0.014]; its three outside the eight +0.033 [0.000, +0.099], 1.61 → 1.47; a twin's good fits 77 → 78 of 113;
+the fifth set +0.008 [0.000, +0.023], off by −0.019 [−0.046, 0.000], where it finds three lines for the French
+accountant and, with the wider table, two for the Ukrainian turner. Every interval touches nothing and none is
+below it: it replaces the exact rule in the list below, as the one that finds a French accountant.
+
+### What the build would hold now
+
+(15)(b) of ROADMAP item 52, the rules and the title model, with this morning's four rules and four more. None
+is a model or a call; each is a table or a line of code read when a profile is made or a posting stored.
+
+5. *Belarusian told by its letter*: a text with ў twice is Belarusian (84 of 93 texts; none of 6,272 Russian,
+   Ukrainian and Bulgarian ones). The language reader has no profile of it. Needed for a Belarusian CV's role
+   lines and for any posting from Belarus written in it.
+6. *The table of job names with Ukrainian, Russian and Belarusian*: ESCO 1.2.1's Ukrainian (every
+   occupation), Wikidata's Russian (672 occupations) and Belarusian (323) by ESCO's own id. Fetched once, as
+   ESCO's is.
+7. *A CV line that begins with a job name is a role line*, in place of this morning's rule 3.
+8. *A trade certificate named in the person's own language is held.* Found on one person, measured by
+   counting theirs as held; the words to count (a diploma, a trade grade, a certificate, by language) are not
+   written. It needs more people before it is a rule: the next people in a new language should each have a
+   posting that asks for a credential.
+
+And the plan's own *My search's languages as spoken*, which this set shows is its largest single part for
+anyone whose documents are not in the eight languages (108 pairs marked down to 1).
+
+**Lists of the eight languages in the live score, two more** beside those in today's earlier entries (§5:
+each decides how the product behaves for a person by the language they write in, and none is a setting).
+`libs/fit/requirements.py` `CREDENTIALS`: a credential is held only by its words in the eight languages.
+`libs/fit/text.py` `_LANGUAGE_NAMES`: thirteen languages, each by its name in the eight; a languages line in
+any other language is not read, and Ukrainian, Russian, Belarusian, Slovak, Croatian, Bulgarian, Greek and
+the rest are not among the thirteen. Recommendation: leave both as code (they are word lists, not numbers an
+operator would turn), widen them in the build, and let My search's languages stand for the second until
+then.
+
+### What changed in the tree (the bench only; nothing under `libs/`, nothing live)
+
+- `scripts/cvlab/panel/`: ten made-up people (`comptable-fr`, `support-fr`, `skladnik-cs`, `referentka-cs`,
+  `tokar-uk-cs`, `tester-uk-pl`, `elektrik-ru-de`, `buchhalter-ru-de`, `analityk-be-pl`, `kuchar-be-cs`) and
+  their rows in its README; `scripts/cvlab/fit/people.json` their searches.
+- `scripts/cvlab/fit/evaluate.py` `SPLIT["fresh5"]`; `pairs.jsonl`, `postings.jsonl`, `labels.jsonl`: 212
+  pairs and 207 postings more (1,553 marked pairs, 1,466 postings).
+- `scripts/cvlab/fit/build.py` `merge`: a pair read once is its one reading (`b` empty).
+  `tests/test_fit.py::test_the_evaluation_set_is_whole` accepts such a row and still fails on two readings
+  three apart with no third.
+- `scripts/cvlab/fit/research/` (untracked, as before): `tongues.py` (`begins_with_a_job`, a language's sample
+  kept to given occupations), `pool.py` (a set by name, `texts`), `embedder.py` (`rank`), `v5.py` (`FRESH5`).
+- Work folders, git-ignored: `scripts/cvlab/out/fit/work/2026-12-17-another-title/` (part one),
+  `2026-12-17-east/` (parts two and three: `more.py`, `fifth.py`, `held.py`, `bars.py`, `spoken.py`, the
+  fetches). ESCO's Ukrainian, Wikidata's names and Wikipedia's opening paragraphs are public data fetched
+  into `scripts/cvlab/out/fit/esco/` and the work folder, with a plain client name and nothing of the project.
+
+**Honest limits.**
+
+- The ten are made up by a model, and no native speaker checked their Ukrainian, Russian or Belarusian. Each
+  pair was read once, by a model with the rubric. One reading of the storekeeper's ("Truhlář / Montážní
+  dělník", marked 8) looks high and stands as read.
+- No posting in Ukrainian, Russian or Belarusian has been through any of it: part three is their documents
+  against Czech, Polish, German and English postings, part two's made-up pairs are the only test the other
+  way. Most postings in Belarus are probably in Russian; not checked.
+- French is seven good fits, six of them one person's: the local copy holds few French accounting jobs. It
+  says the plan does no harm in French, not how good it is there.
+- A pooled set leans to the ways it was drawn by, and four of the six ways are the site's own, ESCO's and an
+  embedder's best. The fairest figures are the paired ones.
+- The three rules were written from the made-up pairs and from counts before a mark existed. The fourth (the
+  certificate) was found by reading the result, on one person.
+- Russian and Belarusian job names are Wikidata's, for 23% and 11% of the occupations. A national
+  classification of occupations in Russian would name the rest; none was fetched.
+- Between two runs of one variant the bench moves by a hair (rank agreement 0.742 and 0.743, off by 1.415 and
+  1.410 for the same rules here).
+- The other twelve EU languages still have no figure from a real posting (call 21).
+
+**Not run, and why.** Nothing under `libs/` changed and nothing is built. No read of production (not asked
+for). No second reading of the 212 pairs. Gates 2, 5 to 9 of §3b do not apply: no document's wording, model or
+check changed. The gates, on mains, in a scratch worktree of the last commit holding this change alone (the
+owner's work on prices was in the tree mid-way, and there `scripts/gates.sh` stops at the API's contract, which
+is that work's and not this one's): contracts 2 kept; ruff clean; the schema, the API's contract and the site's
+build ok; affected 8 of 96 test files, 192 passed, none skipped; no test reaches CHANGELOG.md and
+docs/saas/ROADMAP.md, which need none. That first run in the owner's tree wrote `web/openapi.json` and
+`web/src/api-types.ts` again from their API as it stood (the gate does, before it stops); they were told.
+
+
+**Waiting for the owner** (ROADMAP item 52, the third part).
+
+- (15)(b), the build: unchanged in shape, eight small rules in it now. It still needs the yes for
+  `onnxruntime` and `tokenizers` where postings are stored and profiles made.
+- (14), a person's saved jobs as titles of theirs: the one light thing that moved jobs under another title,
+  a little, and the miss everywhere. Wanted in the build or after it?
+- (19), a small model taught on marked pairs: the only road measured that could tell a good fit under another
+  title from a middling one. PyTorch on the laptop and pairs by the ten thousand; wanted tried, or left?
+- (21), what is still untested: the twelve EU languages the local copy has under fifty postings of need about
+  two hundred postings each read from production, read-only; and a posting in Ukrainian, Russian or
+  Belarusian does not exist in the corpus until those countries are read.
+
 ## 2026-12-17 — a plan's price changed at Stripe leaves everybody paying the old one on their plan, told and counted at it
 
 **Why.** The owner: "I would like to comfortably change the price of my subscription without altering the sub
@@ -176,7 +803,8 @@ as; alone: own posting first, others shown 7+):
      Portuguese and Croatian have 8 and gain 9, and the two of them with no role line have one. Two of
      the nine are school subjects, "Matemática" and "Física", which are ESCO's names for a woman
      mathematician and physicist as well.
-   - *On the score*: nothing moves for the 63 (not one score); held-out the miss −0.020 [−0.060, 0.000]; the
+   - *On the score* (the two held-out figures here were computed on the wrong texts and are corrected in
+     the third part, above): nothing moves for the 63 (not one score); held-out the miss −0.020 [−0.060, 0.000]; the
      three held-out people written outside the eight 1.63 → 1.55 (−0.077 [−0.222, 0.000]), 22 of their 28 good fits
      shown 7+ before and after. Harmless everywhere, and too few real people outside the eight to call a
      gain: My search's words already stand for the role line under the plan.

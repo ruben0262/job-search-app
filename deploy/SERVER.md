@@ -147,7 +147,7 @@ Each setting says in the file what it is and how to make it. In short:
 | `TUNNEL_TOKEN` | Step 6 |
 | `SMTP_PASSWORD` | The Zoho mailbox's password (an app password, with 2FA) |
 | `HARVEST_PROXY` | If the Proxmox host is on the same network as your proxy (`192.168.50.223`), the same value as on your laptop: LinkedIn then works from here. Otherwise empty, and LinkedIn is skipped |
-| `STRIPE_*` | Step 10. Without them nobody can start a membership: everybody is on the free plan, but admins and people given free access |
+| `STRIPE_*` | Step 9. Without them nobody can start a membership: everybody is on the free plan, but admins and people given free access |
 | the rest | Optional: the platform's AI key, and the Adzuna, Jooble and Findwork keys |
 
 Check it without starting anything: `deploy/compose.sh config --quiet && echo ok` names any required
@@ -253,100 +253,162 @@ from one never works in the other (the API's log says so at start if its two key
 "mahoraga jobs" is set up and was tested end to end on 2026-11-11 (CHANGELOG); this is the same, once, in
 **live** mode.
 
-**Which live account.** If your live Stripe account sells other things, either give Mahoraga an account of
-its own (the account switcher → *New account*: its own name on card statements, payouts, emails and portal,
-and nothing shared, which is what the sandbox is), or add it to the existing one. The site works in both. In
-a shared account the portal is shared too, so keep its plan switching off (step 4) or it could offer your
-other products; and the webhook also hears about your other customers, which the site answers and ignores.
+The live account is Mahoraga's own, shared with no other service (owner, 2026-12-17), so its portal, webhook,
+prices and codes are the site's alone.
 
-1. **The price.** Product catalog → *Add product*: "Mahoraga - Tier 1", with a **recurring, monthly**
-   price of £4.99. Its id, `price_…`, is `STRIPE_PRICE_ID`. A **one-time** price cannot start a membership
-   (the sandbox's first price was one, and a monthly one was added beside it). To change it later, see
-   *Changing a price*, below. The free trial's length is the site's: Admin → Settings → *Free trial*.
-   **The Starter plan** (2026-11-16) is a second product, "Mahoraga - Starter", with its own recurring
-   monthly price of £2.99: its id is `STRIPE_STARTER_PRICE_ID`. Left unset, the site has no Starter plan.
-   What Starter includes, and the price each plan is shown as reduced from (£29.99, £18.99), are set in
-   Admin → Subscriptions, not at Stripe. A crossed-out price must be one people do or will pay.
-2. **The keys.** Developers → API keys: the publishable key (`pk_live_…`) is `STRIPE_PUBLISHABLE_KEY`; for
-   `STRIPE_SECRET_KEY` a **restricted key** (`rk_live_…`) with write access to Customers, Checkout Sessions,
-   Customer portal, Subscriptions and **Invoices** (free access voids what is owed), and read access to
-   Prices. The sandbox's restricted key ran every step of the test, voiding included. Put live keys straight into `certificates/server.env` on the server, never
-   in a chat or an email.
+1. **The prices are made by the site** (2026-12-17): Admin → Subscriptions → *The plans* → each plan's
+   *Change price*. A plan with no price yet gets a product of its own at Stripe ("Mahoraga - Member",
+   "Mahoraga - Starter") and a recurring monthly price on it, in the currency picked there; after that, every
+   new price goes on the plan's own product. Nothing about a price is typed at Stripe or kept in
+   `server.env`. Before 2026-12-17 the prices were `STRIPE_PRICE_ID` and `STRIPE_STARTER_PRICE_ID`: the first
+   deploy after it moves them into Admin (`python -m libs.db`, the schema step), and the lines can then go
+   from `server.env` (the API's log names any still there). Without a Starter price there is no Starter plan.
+   What Starter includes, the free trial's length, and the price each plan is shown as reduced from (£29.99,
+   £18.99) are set in Admin → Subscriptions too. A crossed-out price must be one people do or will pay, and
+   *Change price* refuses a price that is not below it.
+2. **The keys.** Switch the Dashboard out of the sandbox first, then open https://dashboard.stripe.com/apikeys.
+   The *publishable key* shown there (`pk_live_…`) is `STRIPE_PUBLISHABLE_KEY`. For `STRIPE_SECRET_KEY`, make a key
+   that can do what the site does and nothing more (it starts `rk_live_`):
+
+   1. *Create secret key*. On *Assign permissions to your key* pick custom permissions, **not** full access.
+   2. *Key name*: `Mahoraga site`.
+   3. Every permission starts at *None*. Set these eleven and leave all the others at None (*Write* includes Read):
+
+      | Permission | Set to | What the site does with it |
+      |---|---|---|
+      | Customers | Write | one for each person who pays; deleted with their account |
+      | Subscriptions | Write | reads each plan, free access on and off, *Stay on Member* |
+      | Checkout Sessions | Write | the payment form |
+      | Customer portal | Write | card, switching, cancelling; *Set it as the Terms say* |
+      | Invoices | Write | free access voids what is owed; an affiliate's statement |
+      | Prices | Write | *Change price* |
+      | Products | Write | a plan's first price |
+      | Coupons | Write | Admin → Codes |
+      | Promotion codes | Write | Admin → Codes, and a partner's link |
+      | Charges and Refunds | Read | a refunded payment earns no commission |
+      | Disputes | Read | a disputed payment earns no commission |
+
+   4. *Create key*, the two-factor code, and copy the key: Stripe shows it once. Paste it straight into
+      `certificates/server.env` on the server, never into a chat or an email.
+   5. After the deploy that carries it, check it:
+      `deploy/compose.sh run --rm --no-deps --entrypoint python api -m services.api.billing_routes`. It asks Stripe
+      for each of the eleven and says "The Stripe key may do all the site needs." or names each one missing, with
+      Stripe's own word for it. A missing one is added at the same page: the key's ⋯ menu → *Edit key*; the key
+      stays the same, so nothing is deployed again. (It then reads every account from Stripe again, which is safe
+      at any time.)
+
+   Stripe's list groups these under headings, and may word one a little differently: `plan_write` is Prices and
+   `charge_read` is Charges and Refunds, which is why the check gives Stripe's word too.
 3. **The webhook.** Developers → Webhooks → *Add endpoint*: `https://mahoraga.example.com/billing/webhook`,
    sending `checkout.session.completed`, `customer.subscription.created`, `.updated`, `.deleted`, `.paused`,
    `.resumed`, `invoice.paid` and `invoice.payment_failed`. Its signing secret (`whsec_…`) is
    `STRIPE_WEBHOOK_SECRET`. Stripe shows each delivery and the answer: 400 is a wrong secret; 503 a moment
    Stripe could not be read back, and it sends it again.
-4. **The portal**, where people pay what is owed, change their card or cancel: Settings → Billing → Customer
-   portal → *Activate*, with payment methods and invoice history on, cancelling **at the end of the billing
-   period**, and switching plans **between the membership's and Starter's prices only** (off, if there is no
-   Starter plan, or in an account that sells other things): it is how somebody moves between Starter and
-   Member. The upgrade page's *Switch to Member* and *Switch to Starter* open Stripe's confirm screen for it, and
-   *Cancel membership* (there and in Settings) the one for cancelling; with switching off Stripe refuses the
-   first two, and the API's log says "the subscription update feature in the portal configuration is
-   disabled". Its redirect link the site's own address. The site opens
+4. **The portal**, where people pay what is owed, change their card, switch plans or cancel: Settings →
+   Billing → Customer portal → *Activate*, once, with the redirect link the site's own address. **The rest the
+   site sets**, as the Terms say it works (8.8, 9.1): Admin → Subscriptions → *Stripe's portal* → *Set it as
+   the Terms say*, once after deploying, and every *Change price* sets it again. Change none of it by hand at
+   Stripe: the Terms promise it.
+   - **A dearer plan** (Starter to Member) starts at once: its whole price is charged that day, with nothing taken
+     off for the month already paid, and a new month starts (owner, 2026-12-17: "straight away, no difference in
+     price"). In a free trial the trial ends. A refused card leaves them on the plan they had.
+   - **A cheaper plan** (Member to Starter) waits for the end of the month paid for: they stay a member until
+     then, and Starter's price is the next one charged. Until that day the upgrade page shows *Stay on Member*,
+     which calls it off at the price they had; Stripe's portal has no button for that.
+   - **Cancelling** waits for the end of the month too, then the free plan. Nothing is refunded.
+
+   The upgrade page's *Switch to …* opens Stripe's confirm screen for a switch, and *Cancel membership* (there and
+   in Settings) the one for cancelling; with switching off (no Starter price) Stripe refuses the first, and the
+   API's log says "the subscription update feature in the portal configuration is disabled". The site opens
    this portal for each person already signed in to it (Settings → *Manage membership*, and *Pay now*); the
    login link Stripe shows on that page opens the same portal for somebody arriving from Stripe's emails,
    after a code by email, and the site does not need it.
-5. **A payment that fails** (Settings → Billing → Subscriptions and emails → Manage failed payments): the
-   account is on the free plan the moment one fails and a member again once it is paid, through the portal's
-   *Update payment method*, which pays what is owed with the new card. The sandbox retries 9 times over two weeks and then
-   **cancels** the subscription, after which the person starts again from the site's form, without a
-   trial. Set the live account the same. Turn on Stripe's emails for receipts, failed payments and the
-   **reminder before a trial ends**: Mastercard's rules ask for the terms by email on any free trial and a
-   reminder on one longer than seven days; for a trial of seven days or less Stripe sends it as it starts.
+5. **A payment that fails**: Billing → Revenue recovery → Retries
+   (https://dashboard.stripe.com/revenue_recovery/retries): *Smart Retries* within **2 weeks**, and if they all fail
+   **Cancel the subscription**. The Terms promise exactly that (8.4, 8.6): somebody who has not paid 14 days after a
+   payment was due loses the subscription and the price they joined at. The 14 is `PAY_WITHIN_DAYS` in
+   `libs/membership.py` and the site cannot read Stripe's setting, so change both together or neither.
+   Meanwhile the account is on the free plan from the moment a payment fails and a member again once it is paid,
+   through the portal's *Update payment method*, which pays what is owed with the new card. After a cancellation
+   the person starts again from the site's form, without a trial, at the price of the day. Turn on Stripe's emails
+   for receipts, failed payments and the **reminder before a trial ends**: Mastercard's rules ask for the terms by
+   email on any free trial and a reminder on one longer than seven days; for a trial of seven days or less Stripe
+   sends it as it starts.
 6. **The currency.** Stripe's Adaptive Pricing shows each person their own currency: from Hungary the form
    says HUF 2,266 with a switch to GBP. Settings → Payments → *Adaptive Pricing* turns that off if everybody
    should pay £4.99.
 7. **Cloudflare** must let Stripe through: if Bot Fight Mode or a WAF rule is on, add a rule that skips them
    for the path `/billing/webhook`.
-8. Put the **four** values in `certificates/server.env` (the secret key, the publishable key, the price and
-   the webhook secret: nothing else of Stripe's), and run `deploy/deploy.sh` with no names: the membership is
+8. Put the **three** values in `certificates/server.env` (the secret key, the publishable key and the
+   webhook secret: nothing else of Stripe's), and run `deploy/deploy.sh` with no names: the membership is
    in `libs`, which every service reads (the alerts and the harvest ask it too). **Every account that
    exists then is given free access, once** (`python -m libs.db`, the deploy's schema step); everybody who
    signs up afterwards picks the free plan or Member on the page after the email link, Member starting the
    trial in Stripe's checkout there.
-   Then sign up as a member with a real card of your own and cancel in the portal the same day: nothing is
-   charged until the trial ends.
+   Then, in Admin → Subscriptions, give each plan its price (*Change price*) and set the portal, sign up as a
+   member with a real card of your own and cancel in the portal the same day: nothing is charged until the
+   trial ends.
 
-**Changing a price.** A new price is for people who join after it. Everybody already paying stays at the
-price they joined at, for as long as that subscription runs: the pricing cards say "Price locked for life", and
-the Terms promise it (8.4). Stripe never edits a price, so this is how a price changes:
+**Changing a price** (owner, 2026-12-17: "Admin does it all"). Admin → Subscriptions → *The plans* → the
+plan's *Change price*: the new amount, then *OK* in the box that asks. The site makes the new price at Stripe on
+the plan's own product, sets the portal so a switch goes to it, sells it from then on (the landing page, the
+sign-up and every new payment form) and archives the old price, which keeps billing everybody on it. Nothing to
+restart and nothing to put in `server.env`. A price change for people already paying is never made: both plans
+are sold as locked (the cards' "Price locked for life", Terms 8.4).
 
-1. Product catalog → **the plan's own product** ("Mahoraga - Tier 1" or "Mahoraga - Starter") → *Add another
-   price*: recurring, monthly, the new amount. Stripe refuses to *edit* a price somebody pays, but a second
-   price beside it on the same product is always allowed. Not a new product: the site tells Starter from Member
-   by the product, so a Starter subscriber whose price is on another product is read as a Member and given CVs
-   and letters, and the API's log says "neither plan's".
-2. Settings → Billing → Customer portal → switching plans: on that product, put the new price in place of the
-   old one (Stripe lists one monthly price per product there). Until then *Switch to Member* and *Switch to
-   Starter* are refused.
-3. In `certificates/server.env`, the new `price_…` in `STRIPE_PRICE_ID` or `STRIPE_STARTER_PRICE_ID`, then
-   `deploy/deploy.sh api`. The landing page, the sign-up and every new payment form use it from then on.
-4. On the old price, *Archive*: nobody new can join at it, and every subscription on it keeps being billed at it.
-5. If RoleLogic's Discord roles are set by price rather than by product, add the new price there too.
+It refuses, saying why: the price it has; Starter not below Member, or Member not above Starter; a price not
+below the plan's crossed-out one (lower that first, beside it); a portal never activated (step 4). If Stripe
+fails part-way, nothing is kept and *Change price* again finishes it, making the price only once.
 
-What the old price does not survive: a switch of plan (the switch is to the other plan's price now, and
-switching back is at today's price too), and a subscription that ends, cancelled or cancelled by Stripe after
-failed payments (Terms 8.4: a new one is at the price of the day). Free access keeps it: it pauses billing and
-leaves the subscription as it is. People already paying are never moved to a new price: both plans are sold
-as locked, and the 30 days' notice of Terms 8.5 is only for a plan that isn't.
+Everybody keeps the price they joined at for as long as they stay. It ends three ways (Terms 8.4): they cancel,
+they leave a payment unpaid for 14 days (step 5), or they switch plan, which is to the other plan's price of the
+day. Free access keeps it, and so does a switch to Starter called off before it happens. If RoleLogic's Discord
+roles are set by price rather than by product, add the new price there too.
 
-**Once, after deploying the commit that keeps each account's own price** (2026-12-17): run the re-read below.
-Every account then holds the price it pays (`subscription_price`), which Settings and Admin's "a month" read;
-until it is read, Admin says "Not read from Stripe yet". Any "neither plan's" line it logs names a subscription on
+Prices made by hand before 2026-12-17, on a product of their own beside the plan's (the old habit: a new
+product with the same name for each new price), are still read as the plan they were sold as: every
+subscription since 2026-11-16 carries the plan it was sold for (`metadata.plan`), and the API's log says
+"neither plan's" when it reads one that way.
+
+**Discount codes** (2026-12-17): Admin → Codes. Each code is made at Stripe by the site: what it takes off, for how
+long, on which plans, how often, until when, first-time payers only. People type it in Stripe's payment form.
+*End* stops new uses; who used it keeps its discount. A code's text is used once ever.
+
+**An affiliate** (2026-12-17), in this order:
+
+1. Agree their code, its discount, their commission and for how many months, in writing (an email), with a link to
+   the Affiliate Terms (`/affiliates`), and have them accept. They need an account on the site; the free plan will do.
+2. Admin → Accounts → their page → *Affiliate* on. They now have an Affiliate page in their menu.
+3. Admin → Codes → *New code* → *An affiliate hands it out*, and pick their account. The code is also a link,
+   `https://mahoraga.example.com/?code=ANNA20`: who signs up through it has the code put in their first payment
+   form.
+4. Each month: Admin → Codes → *What affiliates are owed*, read from Stripe as it is opened. A payment counts once it
+   has stood 30 days with no refund or dispute, so a month is final 30 days after it ends. Pay within 15 days of
+   that, then *Mark as paid*, which is what they see.
+
+Their page shows the link, how many signed up and started a plan, and each month's payments, commission, what is
+still waiting, what was refunded, and when it was paid. Totals only, never who. Turning *Affiliate* off takes the page
+away and stops nothing else: end their code in Admin → Codes as well.
+
+**Once, after deploying the commit that keeps each account's own price** (2026-12-17): run step 2's check, which
+also reads every account again. Every account then holds the price it pays (`subscription_price`), which Settings
+and Admin's "a month" read; until it is read, Admin says "Not read from Stripe yet". Any "neither plan's" line it logs names a subscription on
 a price from an older product, read as Member.
 
 **Moving from test keys to live ones on the server**, if you ever tested there: run, once, after the deploy
 with the live keys, `deploy/compose.sh run --rm --no-deps --entrypoint python api -m services.api.billing_routes`.
 It reads every account from Stripe again. Live Stripe has no test customer, so an account that "paid" in
-test mode is on the free plan, and becomes a member through the real payment form, with its free trial.
+test mode is on the free plan, and becomes a member through the real payment form, with its free trial. Then
+give each plan its price again in Admin (*Change price*, Member first): a test-mode price is not at the live
+account, so each is made anew as the plan's first, in the currency picked, and the portal is set by the second.
+Codes are made again too: test mode's are not at the live account.
 
 **On your laptop**, `certificates/stripe.env` holds the sandbox's values (`scripts/dev.sh` reads it). Stripe
 cannot reach `localhost`, so the site reads Stripe when you come back from its form or portal, which is
 enough to try it. For webhooks too, run the Stripe CLI, `stripe listen --forward-to
 localhost:8000/billing/webhook`, whose `whsec_…` is already in that file. With `STRIPE_TEST_SECRET_KEY` and
-`STRIPE_PRICE_ID` set, `pytest tests/test_billing_stripe.py` re-checks the membership against the sandbox
+`STRIPE_PRICE_ID` set (a monthly price in the sandbox, which the test puts in Admin's setting), `pytest
+tests/test_billing_stripe.py` re-checks the membership against the sandbox
 (after any `stripe` upgrade).
 
 **Who is a member without paying:** admins (`ADMIN_EMAILS` or the switch in Accounts), and anybody given

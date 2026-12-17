@@ -17,6 +17,7 @@ from __future__ import annotations
 import functools
 import logging
 import os
+import re
 import uuid as _uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -826,10 +827,49 @@ def reread_all(db: Database) -> dict[str, int]:
     return counted
 
 
+# Every permission the site's restricted key needs at Stripe (deploy/SERVER.md, step 2), by its name in
+# Stripe's list, with a call that needs it and changes nothing: a list of one, or a change to something that
+# does not exist. Stripe checks the permission first, and its answer names the one missing.
+NONE = "none_such"
+KEY_NEEDS = {
+    "Customers: Write": lambda v: v.customers.update(f"cus_{NONE}", params={"metadata": {"a": "b"}}),
+    "Subscriptions: Write": lambda v: v.subscriptions.update(f"sub_{NONE}", params={"metadata": {"a": "b"}}),
+    "Checkout Sessions: Write": lambda v: v.checkout.sessions.expire(f"cs_{NONE}"),
+    "Customer portal: Write": lambda v: v.billing_portal.sessions.create(params={"customer": f"cus_{NONE}"}),
+    "Invoices: Write": lambda v: v.invoices.void_invoice(f"in_{NONE}"),
+    "Prices: Write": lambda v: v.prices.update(f"price_{NONE}", params={"active": False}),
+    "Products: Write": lambda v: v.products.update(f"prod_{NONE}", params={"active": False}),
+    "Coupons: Write": lambda v: v.coupons.update(NONE, params={"metadata": {"a": "b"}}),
+    "Promotion Codes: Write": lambda v: v.promotion_codes.update(f"promo_{NONE}", params={"active": False}),
+    "Charges and Refunds: Read": lambda v: v.refunds.list(params={"limit": 1}),
+    "Disputes: Read": lambda v: v.disputes.list(params={"limit": 1}),
+}
+
+
+def key_problems() -> list[str]:
+    """What the Stripe key may not do and the site needs, each by its name in Stripe's list with Stripe's own
+    word for it: nothing for a key made right. Raises `stripe.StripeError` when Stripe cannot be asked, and
+    for a key it does not know."""
+    client, missing = _stripe(), []
+    for need, call in KEY_NEEDS.items():
+        try:
+            call(client.v1)
+        except stripe.PermissionError as exc:
+            named = ", ".join(sorted(set(re.findall(r"rak_(\w+)", str(exc)))))
+            missing.append(f"{need}{f' ({named})' if named else ''}")
+        except stripe.InvalidRequestError:
+            pass  # allowed, and nothing by that id: what was asked for
+    return missing
+
+
 if __name__ == "__main__":
     # deploy/compose.sh run --rm --no-deps --entrypoint python api -m services.api.billing_routes
     from libs.db import database
     from libs.obs import configure
 
     configure("api")
+    if missing := key_problems():
+        raise SystemExit("The Stripe key may not do all the site needs. Edit it at Stripe and add:\n  "
+                         + "\n  ".join(missing))
+    print("The Stripe key may do all the site needs.")
     print(reread_all(database()))
