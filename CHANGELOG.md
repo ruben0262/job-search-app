@@ -14,6 +14,960 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-17 — a plan's price changed at Stripe leaves everybody paying the old one on their plan, told and counted at it
+
+**Why.** The owner: "I would like to comfortably change the price of my subscription without altering the sub
+price for existing subscribers". Stripe already does that by itself: a price is never edited, a new one is
+added, and each subscription stays on the price it was made with. The pricing cards say "Price locked for life"
+and the Terms promise it (8.4). The site did not keep up with it. It told Starter from Member by the exact
+price id (`billing_routes._plan_of`), and a price it did not know was read as the membership. So the day
+Starter's price changed, everybody still paying the old Starter price became a Member at the next word from
+Stripe, with CVs, letters and Add a job, at the Starter price. Nothing would have raised, and nothing logged it.
+
+**What changed.**
+
+- `_plan_of` reads a plan's current price as that plan, as before, and any other price by the **product** it is
+  on, compared with the product of each plan's current price (`_price`, read once a process). Old and new
+  prices of one product are one plan. Nothing read right before is read differently now, and a current price
+  needs no extra call to Stripe. A price on neither plan's product is still read as the membership, as before
+  there were two, and is now logged at WARNING ("neither plan's"): most likely a new price on a new product.
+- `deploy/SERVER.md`, *Changing a price*: the five steps (a new price on the plan's own product, the portal's
+  switch list, the env var and `deploy/deploy.sh api`, archive the old price, RoleLogic if it maps by price),
+  and what the old price does not survive (a switch of plan, a subscription that ends).
+- Test: `test_a_new_price_is_for_people_joining_and_people_paying_keep_their_plan`. It failed on the code
+  before (`'member' == 'starter'`). The fake Stripe's prices now carry their product, as Stripe's do.
+
+**And what they are told and counted at** (the owner: "those are big issues actually"). Settings' trial sentence
+named the plan's price of the day ("then £X a month"), so somebody in their trial when the price changed was told
+the new price and charged the old. Admin's "a month" counted each paying account at its plan's price of the day:
+measured on the test's accounts, 1,197 for 1,147 paid.
+
+- Each account keeps the price its subscription is on, `User.subscription_price`, written by `sync` with the rest
+  of Stripe's answer (`STRIPE_COPY`). What a price costs is `billing_routes.priced`, read once a process as
+  before (a price at Stripe never changes); `plan` is now that for the plan's price of the day.
+- `/billing` gives `paying`, their own price, and the trial sentence (`membership.tsx`, `standing`) names that
+  one, or no price at all when it cannot be read: never the plan's price of the day.
+- Admin's "a month" counts each paying account at its own price, and says "Not read from Stripe yet" while one of
+  them has no price read (before it said "Stripe not set up" for any missing price).
+- Tests: the price test also asserts `paying` (their 999 against the new 1,299); the Subscriptions-tab test has a
+  second Starter account on a newer price. On the last commit with only the new field, the tab's test fails
+  `1197 == 1147`.
+- **Deploy:** run the re-read once after it (`deploy/SERVER.md`), so every account holds its price; until then
+  their trial sentence names no price and Admin's month waits.
+
+---
+
+## 2026-12-17, by language, second part — every European language through the score on made-up pairs: the plan carries a job across 22 languages; Icelandic, Irish and Maltese need four small rules; the German, Dutch and Swedish level is mostly not the language (measured; nothing live changed)
+
+**Why.** The owner, with the laptop on mains: "Ideally we get as many languages working crossed as possible,
+and if we have difficult languages not carried like icelandic, irish, maltese, then at least if jobs are in
+those languages we should get a high match, at the minimum, but we want them to be working properly between
+at least those difficult languages and english". And the entry below left call (20) to be measured on mains:
+the level in German, Dutch and Swedish.
+
+**The answer first.**
+
+- *Across a language, 22 languages.* The site today shows a person their own job first of 120 for 8% of
+  people, as 1.3 of 10. The plan: 92%, as 8.0, for an English CV; 90%, as 7.5, for English postings; and
+  93%, as 8.1, once a CV's role line is found in every language.
+- *Icelandic, Irish, Maltese.* In their own language the match is already high today (a person's own job
+  shown 9.3 to 9.9), but 3 to 13% of the wrong jobs are shown 7 or more beside it, and nothing crosses to
+  English (1 to 5% first). With four rules: first for 78 to 97% both ways, shown 7.5 to 9.0, and the wrong
+  jobs shown 7+ in their own language 1.3 to 7.7%.
+- *German, Dutch, Swedish.* Neither way without marks puts the level right. More than half of the gap is
+  not the language: a third of those eight people's good fits are jobs under another title than theirs,
+  and those are shown about 4 in every language, English too.
+- For the sixteen languages with no made-up person this is all on pairs made from ESCO: what works and
+  what breaks in a language, not how accurate the score is there.
+
+**The test** (`scripts/cvlab/fit/research/tongues.py`, new; `out/fit/work/2026-12-17-languages/tongues.sh`,
+`compare.py`). 26 languages, 120 of ESCO's occupations each that have a second name in the language
+(Norwegian has 47). A person holds one: a CV whose role line is the occupation's first name and whose lines
+are seven in ten of the skills ESCO says it needs. A posting is for one: its title the occupation's *second*
+name, its text ESCO's description of it and seven in ten of the needed skills, half the optional. Where the
+plan reads ESCO's names of a person's job into their profile, the posting's own title is left out, so the
+rules meet a title they were not given. Three ways round: an English CV against the language's postings, its
+CV against English postings, the language alone. Scored by the weights and steps fitted on every marked pair
+of the bench. English against English: first for 88% today and 98% under the plan, shown 9.9, 1.8% and 1.2%
+of the other postings shown 7+.
+
+**Step by step** (own posting first, and what it is shown as; means over the languages):
+
+| | 22 languages: English CV, their postings | their CV, English postings | alone: others shown 7+ | the three: English CV | their CV | alone: others 7+ |
+|---|---|---|---|---|---|---|
+| the site today | 8%, 1.3 | 8%, 1.2 | 2.4% | 3%, 1.4 | 3%, 1.2 | 8.1% |
+| the plan | 92%, 8.0 | 90%, 7.5 | 2.5% | 57%, 5.2 | 25%, 2.5 | 13.4% |
+| and the three told by a rule | the same | the same | the same | 60%, 6.0 | 70%, 4.9 | 21.0% |
+| and a word table for every language | 92%, 8.0 | 90%, 7.7 | 1.6% | 63%, 5.7 | 73%, 5.2 | 7.0% |
+| and a role line by ESCO's names | 92%, 8.1 | 93%, 8.1 | 1.6% | 64%, 5.8 | 77%, 5.6 | 7.0% |
+| and, for the three, the title model through English | not for these | | | 89%, 8.2 | 91%, 8.3 | 4.0% |
+
+The last row is from a fairer run of the three (below), whose row above it reads 61%, 5.6; 77%, 5.6; 7.0%.
+
+**By language** (the site today → the plan with the word tables and the role lines; own posting first, shown
+as; alone: own posting first, others shown 7+):
+
+| language | an English CV, its postings | its CV, English postings | the language alone |
+|---|---|---|---|
+| German | 7%, 1.2 → 96%, 8.3 | 7%, 1.2 → 92%, 8.4 | 96%, 0.6% → 98%, 0.7% |
+| French | 41%, 2.6 → 98%, 9.0 | 38%, 2.2 → 94%, 8.5 | 96%, 1.8% → 100%, 1.7% |
+| Spanish | 12%, 1.5 → 98%, 9.1 | 11%, 1.4 → 95%, 8.6 | 91%, 1.4% → 98%, 1.3% |
+| Italian | 18%, 1.6 → 95%, 8.7 | 20%, 1.7 → 92%, 8.4 | 92%, 1.0% → 99%, 1.2% |
+| Portuguese | 11%, 1.4 → 95%, 9.1 | 13%, 1.4 → 97%, 8.9 | 85%, 4.1% → 98%, 2.6% |
+| Dutch | 13%, 1.8 → 96%, 8.6 | 8%, 1.5 → 93%, 8.7 | 89%, 1.1% → 99%, 1.0% |
+| Polish | 7%, 1.3 → 82%, 7.4 | 5%, 1.2 → 91%, 7.9 | 94%, 1.3% → 97%, 1.4% |
+| Hungarian | 2%, 1.1 → 87%, 7.1 | 4%, 1.1 → 90%, 8.0 | 99%, 0.6% → 99%, 0.9% |
+| Czech | 5%, 1.1 → 97%, 8.7 | 6%, 1.2 → 95%, 8.5 | 95%, 0.8% → 99%, 1.3% |
+| Slovak | 2%, 1.1 → 99%, 8.6 | 3%, 1.2 → 97%, 8.4 | 93%, 1.0% → 99%, 1.7% |
+| Slovenian | 2%, 1.1 → 98%, 8.5 | 3%, 1.0 → 94%, 8.1 | 94%, 1.1% → 99%, 1.6% |
+| Croatian | 2%, 1.1 → 95%, 8.4 | 2%, 1.0 → 95%, 8.4 | 90%, 0.8% → 99%, 1.7% |
+| Romanian | 22%, 1.6 → 94%, 8.6 | 18%, 1.8 → 92%, 8.4 | 93%, 1.6% → 98%, 1.4% |
+| Bulgarian | 0%, 1.0 → 97%, 8.2 | 2%, 1.0 → 89%, 7.7 | 83%, 16.5% → 98%, 1.7% |
+| Greek | 1%, 1.0 → 94%, 7.8 | 2%, 1.0 → 94%, 7.6 | 88%, 6.5% → 98%, 1.9% |
+| Swedish | 6%, 1.2 → 88%, 7.1 | 4%, 1.1 → 96%, 8.2 | 91%, 1.8% → 99%, 1.1% |
+| Danish | 6%, 1.2 → 85%, 7.3 | 7%, 1.2 → 93%, 8.1 | 90%, 2.1% → 96%, 1.0% |
+| Norwegian (47) | 6%, 1.1 → 77%, 5.8 | 4%, 1.0 → 94%, 7.5 | 94%, 1.3% → 100%, 1.4% |
+| Finnish | 4%, 1.1 → 90%, 7.1 | 2%, 1.1 → 92%, 7.5 | 92%, 1.0% → 98%, 1.3% |
+| Estonian | 2%, 1.0 → 82%, 7.3 | 1%, 1.0 → 81%, 6.9 | 91%, 3.2% → 95%, 4.5% |
+| Latvian | 5%, 1.2 → 98%, 8.3 | 3%, 1.0 → 97%, 8.0 | 94%, 1.2% → 99%, 1.4% |
+| Lithuanian | 2%, 1.1 → 92%, 8.5 | 2%, 1.0 → 92%, 8.1 | 89%, 1.8% → 98%, 1.7% |
+| Icelandic | 1%, 1.2 → 52%, 6.0 | 2%, 1.0 → 67%, 5.6 | 73%, 8.3% → 88%, 10.0% |
+| Irish | 3%, 1.9 → 51%, 4.5 | 1%, 1.4 → 75%, 5.0 | 88%, 3.0% → 92%, 3.8% |
+| Maltese | 4%, 1.1 → 90%, 6.8 | 5%, 1.2 → 90%, 6.3 | 84%, 13.0% → 97%, 7.2% |
+
+- A crossed match is shown 7 to 9 where the same pair in one language is shown 10: across a language the
+  text's likeness is 0.2 to 0.3 for 0.6 to 0.7, and the title's words and the title model carry it.
+- Lowest across: Norwegian (ESCO gives it few second names, so little is left once the title's own is taken
+  out), Polish, Hungarian, Swedish and Danish for an English CV; Estonian both ways.
+- Today's French 41% is the words French and English share.
+
+**The four rules, each measured.**
+
+1. *Telling Icelandic, Irish and Maltese* (`work/.../tongue.py`). The site's language reader has no profile
+   of them. On 150 of ESCO's descriptions a language it is right for 23 of the 26 languages (Bulgarian and
+   Norwegian 99%, the rest 100%) and for none of an Icelandic, Irish or Maltese text: Icelandic is read as
+   Norwegian or Swedish, Irish as English, Catalan or Spanish, Maltese as Croatian, Italian or Estonian. A
+   rule (the letters þ ð and ħ ġ ċ, and the words ESCO's skill names use in that language and no other; at
+   least three and 8% of a text's words): Icelandic 145 of 150, Irish 144, Maltese 149, and none of 3,450
+   descriptions in the other 23 languages or of 3,639 real postings of the local copy taken for one. Under
+   the plan it is what lets their CV reach English postings at all: first for 25% → 70%.
+2. *A word table for every language.* The live tables (`libs/fit/common.json`) are of eight languages, and
+   the plan's reading counts its own over the local copy, which has enough postings of eleven. A word of a
+   language with no table is as rare as a word can be, so any two texts of that language are alike. A table
+   made from ESCO's descriptions (2,938 short texts a language) for each of the other fifteen
+   (`tongues.esco_tables`): the wrong jobs shown 7+ in a person's own language, the plan with rule 1 → with
+   the table: Bulgarian 6.7% → 1.7%, Greek 7.6% → 1.9%, Maltese 38.3% → 7.2%, Icelandic 17.4% → 10.0%, Irish
+   7.4% → 3.8%, Estonian 6.1% → 4.5%; the other nine 0.6 to 1.2 points lower. (The entry below found a
+   language's own table worth nothing on the bench's ten languages: the one shared table has their words.
+   It has none of these.)
+3. *A role line by ESCO's names.* The reader knows a CV's role line by a job noun, and its nouns
+   (`libs/fit/roles.py`, `HEADS`) are of eight languages. Of the made-up CVs it finds the role line in:
+   English 78%, Polish 57%, Dutch 56%, Italian 50%, German 49%, Spanish 47%, Portuguese 38%, Romanian 33%,
+   Hungarian 32%, French 31%, Slovak 26%, Czech 22%, Danish 14%, Swedish 13%, Maltese 10%, Estonian and
+   Slovenian 4%, Croatian and Norwegian 2%, Bulgarian, Greek, Finnish, Latvian, Lithuanian, Icelandic and
+   Irish none. One more way for a part of a short line to be a role: it is, word for word, a job name of
+   ESCO's in the text's language or in English (`tongues.names_a_job`). Their CV against English postings:
+   Bulgarian 5.9 → 7.7 (shown 7+ 47% → 82%), Swedish 7.0 → 8.2, Finnish 6.2 → 7.5, Norwegian 6.5 → 7.5,
+   all 22 languages 7.7 → 8.1.
+   - *On real CVs* (`work/.../rolelines.py`). A looser rule (any short line holding a name's words, or a
+     word with another ending) takes headings, school subjects and surnames for jobs: "Employment",
+     "Psychologia" beside "psycholog", "Julie Tanner". Word for word: the 90 people and twins written in the
+     eight languages have 362 role lines today and gain one, a right one; the five written in Swedish,
+     Portuguese and Croatian have 8 and gain 9, and the two of them with no role line have one. Two of
+     the nine are school subjects, "Matemática" and "Física", which are ESCO's names for a woman
+     mathematician and physicist as well.
+   - *On the score*: nothing moves for the 63 (not one score); held-out the miss −0.020 [−0.060, 0.000]; the
+     three held-out people written outside the eight 1.63 → 1.55 (−0.077 [−0.222, 0.000]), 22 of their 28 good fits
+     shown 7+ before and after. Harmless everywhere, and too few real people outside the eight to call a
+     gain: My search's words already stand for the role line under the plan.
+4. *The title model through English, for the three only.* The title model was never taught them: to it any
+   two Icelandic titles are alike 0.33, Irish 0.37, Maltese 0.41 where 0.15 to 0.20 is usual, and a true pair with
+   English 0.28 to 0.46 where 0.6 to 0.75 is. So a role or a title in one of the three is read by the title
+   model as the English name of the occupation the rules say it names. Measured with an English CV's role
+   line as the occupation's *second* English name (with the first, the title model would meet one name
+   twice):
+
+   | | an English CV, its postings | its CV, English postings | alone: own first, others 7+ |
+   |---|---|---|---|
+   | Icelandic | 47%, 5.8 → 78%, 7.9 | 67%, 5.6 → 84%, 7.9 | 88%, 10.0% → 98%, 7.7% |
+   | Irish | 47%, 4.3 → 92%, 7.5 | 75%, 5.0 → 95%, 8.3 | 92%, 3.8% → 98%, 2.9% |
+   | Maltese | 88%, 6.7 → 97%, 9.0 | 90%, 6.2 → 95%, 8.7 | 97%, 7.2% → 98%, 1.3% |
+
+   Shown 7+ for a crossed pair: Icelandic 42% and 37% → 86% and 86%, Irish 20% and 25% → 79% and 91%,
+   Maltese 62% and 51% → 93% and 91%.
+
+**Not adopted: the title model through English for every language** (`work/.../pivot.py`; beside a posting's
+title as written, the English name of the occupation it names). On the made-up pairs it reads as the largest
+gain of all (an English CV 8.1 → 9.5), and that is the test, not the rule: the CV's role line is that very
+name. On the bench's real postings it is worse: the 63 good fits found −0.035 [−0.065, −0.007] and jobs shown
+7+ that readers give 7+ −0.035 [−0.068, 0.000]; the 22 not writing in English −0.077 [−0.128, −0.027] and
+−0.085 [−0.161, −0.006]; a twin's good fits shown as one 77 → 72 of 113, the person's 72 → 69. The rules find
+an ESCO occupation for 53% to 88% of real titles by language (English 595 of 808, Hungarian 86 of 102, German
+63 of 92, Polish 38 of 56, Italian 44 of 56, Dutch 33 of 44, Spanish 23 of 40, Swedish 17 of 27, Portuguese
+9 of 17, Croatian 15 of 17), not always the right one. Where the title model can read the title that costs
+more than it gives; for the three it cannot read, there is nothing to lose.
+
+**German, Dutch and Swedish: call (20) answered, and not as hoped** (`work/.../level.py`, `usual.py`). Good
+fits in their own language shown 7+ under the plan: 22 of 48, shown 1.10 too low.
+
+- *A compound read as its parts*: 22 → 27 of 48, shown −1.10 → −1.00; the 63 +0.004 [+0.001, +0.007], the 22
+  +0.009 [+0.002, +0.019]; a twin's good fits 77 → 75. Splitting by a rule a language: 27 of 48 and the twin
+  69. A little, and it costs the twins.
+- *Each signal against the person's usual for the language* (the usual over 300 postings of the local copy a
+  language): the text's likeness so: Dutch right (15 of 20, shown −0.02), German 6 of 19 (−1.29), Swedish 4
+  of 9 (−2.08), and Hungarian, Italian, Spanish, Polish, Croatian and Portuguese 55 → 41 of 67; the order a
+  little better (the 63 +0.011 [+0.006, +0.017]); the 22, jobs shown 7+ that readers give 7+ −0.068
+  [−0.133, −0.006]; twins 71 and 71. The title model so as well: worse
+  (the 22 off by +0.183; twins 61 and 66). Rejected.
+- *It is not how these languages are read.* On the made-up pairs, where both sides say the same things, a
+  German, Dutch or Swedish person's own job is shown 9.7, 9.8, 9.7 (English 9.9), with the title's words
+  0.64, 0.52, 0.40 (English 0.58) and the text's likeness 0.57, 0.63, 0.65 (0.68).
+- *What it is* (the bench's good fits in the person's own language, by how much of the posting's title is
+  the person's own words):
+
+  | the title holds of their words | English (204) | German, Dutch, Swedish (48) | hu it es pl hr pt (67) |
+  |---|---|---|---|
+  | none or little (under 0.25) | 12% of them; shown 3.9 for the readers' 7.6; 4 of 25 shown 7+ | 33%; 4.3 for 8.0; 2 of 16 | 7%; 3.8 for 8.5; 0 of 5 |
+  | some | 33%; 6.8 for 8.1; 45 of 67 | 35%; 6.1 for 8.1; 7 of 17 | 39%; 6.8 for 8.3; 19 of 26 |
+  | most (0.75 and over) | 55%; 8.6 for 8.3; 103 of 112 | 31%; 7.6 for 8.9; 13 of 15 | 54%; 8.5 for 8.4; 36 of 36 |
+
+  A job under another title than the person's is shown about 4 in every language, and these eight people
+  have nearly three times as many of them: an electrician whose readers give 8 to "Servicetechniker
+  Automatiktüren" (shown 4.0), a forklift driver given 8 for "Orderpicker" (4.0). Seven of German's thirteen
+  misses are one person's, of ten good fits. With English's mix of the three kinds they would show 63% of
+  good fits as one (they show 46%, English 75%): over half the gap is who the people are. The rest is a
+  text likeness a third lower where the title does match (0.12 to 0.14 for 0.18 to 0.20), which the
+  compounds are part of.
+- So the thing to put right is **a job under another title**, the second of the two complaints this work
+  began with, in every language. Nothing measured today reaches it (ROADMAP 52, call 22).
+
+**What the live score reads, by language: two more lists** beside those in the entry below.
+`libs/fit/roles.py` `HEADS` (rule 3 above), and the headings `libs/fit/text.py` cuts a posting's
+what-we-offer part at (`_OFFER`, `_WORK`), of the same eight languages: not measured, a made-up posting has no
+such part.
+
+**Honest limits.**
+
+- A made-up pair is ESCO's wording on both sides and a perfect match; a real advert is neither. 9 of 10 here
+  is not 9 of 10 on the site. The ten languages with real people are in the entry below.
+- A made-up title is a name ESCO has. Rules 3 and 4 work by that name: for a real title the rules find an
+  occupation about seven times in ten.
+- The rule for the three was made from ESCO's skill names and tested on ESCO's descriptions and on real
+  postings of other languages. The local copy has under ten postings in each of the three: no real
+  Icelandic, Irish or Maltese posting has been through any of this.
+- Norwegian is 47 occupations, not 120.
+- German, Dutch and Swedish are eight people. The table above says what their good fits are made of, not what
+  a ninth person's would be.
+
+**Not run, and why.** Nothing under `libs/` changed and nothing is built: the rules above are measured in
+`scripts/cvlab/fit/research/` (untracked) and the work folder (ignored). No test, since no behaviour of the
+site changed. No agent readings and no read of production (not asked for). `scripts/gates.sh` on mains, the tests
+the change can reach: contracts 2 kept; ruff clean; the schema, the API's contract and the site's build ok;
+affected 8 of 96 test files, 192 passed, none skipped; no test reaches CHANGELOG.md and docs/saas/ROADMAP.md,
+which need none.
+
+## 2026-12-17, midday — the match score by language: the plan carries a job across languages; German, Dutch and Swedish postings are still shown a point too low (measured; nothing live changed)
+
+**Why.** The owner, of the rules and the title model, before a yes to build them: "I'd be happy with this if we
+would be able to solve the language barrier across jobs to make sure that we can score them relevently for all
+languages in europe ... you say some countries recieve no support at all in terms of score or very little and
+we should work on changing that as much as possible".
+
+**The answer first.** There are two barriers, and the plan (the rules-only profile read five letters a word,
+with the title model's likeness as it is) deals with one of them.
+
+- *Documents in one language, jobs in another* (the complaint): carried. A translated twin has 77 of the
+  readers' 113 good fits shown as one; the same person in their own language 72; with no bridge 32.
+- *Jobs read in the person's own language*: not even. Hungarian, Italian, Spanish, Polish, Croatian and
+  Portuguese postings: 55 of 67 good fits shown as one (82%; English 152 of 204, 75%). German, Dutch and
+  Swedish: 22 of 48 (46%), shown 1.10 too low. The order inside those languages is right; the level is not.
+- Fourteen EU languages have no made-up person here, so no figure from a real posting.
+
+**Measured: the title model on ESCO's own names, 26 languages** (`out/fit/work/2026-12-17-languages/
+esco_lang.py`). 120 occupations a language that have a second name in it (49 in Norwegian). The second name
+stands for a posting's title, the person holds the occupation, and "found" is how often the right one of the
+120 is the closest. English against English is the test's own ceiling: 85%.
+
+| the posting's language | against their job's English name | with ESCO's name for it in the posting's language too |
+|---|---|---|
+| German, Slovak | 88%, 89% | 97%, 97% |
+| Spanish, Czech, Latvian | 84%, 85%, 81% | 94%, 93%, 93% |
+| Bulgarian, French, Portuguese, Slovenian, Italian | 85%, 78%, 82%, 79%, 79% | 92%, 92%, 92%, 92%, 91% |
+| Croatian, Lithuanian, Romanian | 77%, 78%, 76% | 88%, 88%, 88% |
+| Finnish, Dutch, Greek, Hungarian | 78%, 78%, 75%, 75% | 84%, 84%, 82%, 82% |
+| Polish, Swedish, Norwegian, Danish | 70%, 70%, 65%, 65% | 79%, 78%, 73%, 72% |
+| Estonian | 62% | 64% |
+| Icelandic, Irish, Maltese | 32%, 12%, 22% | 59%, 50%, 49% |
+
+- The morning's eighteen titles read too darkly: Hungarian is ten points under English, not broken.
+- Weak: the Nordic languages, Polish and Estonian. Not carried at all without the name: Icelandic, Irish,
+  Maltese (the language reader does not know Irish or Maltese either, and reads Icelandic as Norwegian).
+- What it cannot carry: ESCO's second names are not posting titles, and their quality differs by language
+  (Hungarian gives "beszerzési vezető", a purchasing manager, as another name for a clothing warehouse
+  operator). It ranks languages roughly; it is not the score's accuracy.
+
+**Measured: each bridge on the translated twins** (`names.py`; 305 pairs, 113 good fits; the rules read five
+letters a word throughout; each person and twin fitted on everyone else).
+
+| what carries the job across | good fits shown 7+: the twin | the person |
+|---|---|---|
+| nothing: neither My search's words nor ESCO's names | 32 | 69 |
+| the title model alone, on the titles they held | 59 | 66 |
+| ESCO's names read into the profile | 65 | 58 |
+| ESCO's names and the title model | 68 | 59 |
+| the same, the title model given the names too | 70 | 60 |
+| My search's words and ESCO's names (the plan's rules) | 68 | 63 |
+| **the plan** | **77** | **72** |
+| the plan, the title model given the names too | 76 | 72 |
+
+By the posting's language under the plan, twin and person: English 27 and 26 of 38, Hungarian 25 and 24 of 32,
+German 10 and 6 of 16, Italian 7 and 11 of 14, Dutch 4 and 2 of 8, Spanish 4 and 3 of 5. With no bridge the
+Italian twin had 1 of 14.
+
+**Not adopted: the title model given ESCO's names** (for the jobs they held, in the languages they search in
+that their documents are not in). On ESCO's names it adds 6 to 14 points in every language but Estonian. On the bench it
+adds nothing to the plan: the 63 +0.004 [−0.003, +0.014], held-out +0.003 [−0.008, +0.013], twins 77 to 76; and
+for the 22 not writing in English fewer of the jobs shown 7+ are ones the readers give 7+ (−0.069 [−0.144,
+−0.008]). With the names in every language they search in, the held-out miss is worse (+0.123 [+0.050,
++0.188]). To be read again when there are people in the languages the model is weak in.
+
+**By language, on real postings** (`bylang.py`; the 63 one left out at a time, the held-out fitted on everyone
+before; two to five people a language, so each line is a direction and not a figure).
+
+| who | rank agreement: the site today → the plan | off by |
+|---|---|---|
+| English documents (41) | 0.707 → 0.753 | 1.44 → 1.31 |
+| German (5) | 0.422 → 0.589 | 2.14 → 1.27 |
+| Italian (4) | 0.576 → 0.580 | 1.94 → 1.71 |
+| Polish (4) | 0.387 → 0.670 | 1.63 → 1.00 |
+| Hungarian (4) | 0.622 → 0.668 | 1.51 → 1.24 |
+| Dutch (3) | 0.610 → 0.766 | 2.01 → 1.42 |
+| Spanish (2) | 0.404 → 0.451 | 1.85 → 1.46 |
+| held-out: English CV, searching in Hungary (the complaint) | 0.370 → 0.802 | 1.67 → 1.44 |
+| held-out: English CV, searching in Germany (two) | −0.073 → 0.345; 0.642 → 0.740 | 3.03 → 1.36; 1.67 → 1.33 |
+| held-out: English CV, searching in Poland, in Sweden | 0.748 → 0.814; 0.666 → 0.809 | 1.27 → 0.73; 1.77 → 1.23 |
+| held-out: Croatian, Portuguese, Swedish, Hungarian documents | 0.735 → 0.844; 0.401 → 0.551; 0.606 → 0.764; 0.744 → 0.822 | 1.38 → 1.15; 1.91 → 1.38; 2.86 → 2.31; 1.21 → 1.03 |
+
+All 22 not writing in English, paired: rank agreement +0.124 [+0.035, +0.208], the miss −0.518 [−0.748,
+−0.291], good fits found +0.279 [+0.153, +0.419]. Pairs where the documents are in another language than the
+posting: English postings (68) off by 1.93 → 0.95, good fits shown 7+ 0 → 6 of 7; Hungarian (30) 2.23 → 1.08,
+7 → 12 of 19; German (28) 2.32 → 1.52 and **6 → 3 of 8, the wrong way**.
+
+**What is still wrong: German, Dutch and Swedish, in their own language.** Good fits shown 7+ under the plan:
+German 6 of 19, Dutch 11 of 20, Swedish 5 of 9 (the site today 4, 7 and 9; it shows Swedish 1.53 too high);
+shown too low by 1.19, 0.77 and 1.72; no poor fit of 43 shown 7+. Each signal runs lower there for a fit
+the readers call good: the title's words 0.48 in German and 0.40 in Swedish for 0.71 in English, the text's
+likeness 0.097 and 0.140 for 0.185, the title model 0.65 and 0.51 for 0.73. All three write a compound as one
+word. One number for the postings of these three languages, learned from the marks with each person left out:
+22 → 33 of 48, shown −1.10 → −0.04, one poor fit shown 7+, the order unchanged; held-out, jobs shown 7+ that
+readers give 7+ −0.049 [−0.147, −0.001]. So it is the level, and it can be put right, but a number a language
+taken from marks needs marks in every language: not a design. Two ways with no marks are to be measured, on
+mains: a compound read as its parts (measured on the order alone on 2026-12-16: nothing; never on the level),
+and each signal set against the language's own usual over a sample of its postings.
+
+**Did not move.** A word table of each language's own against one table for every language: the 63 −0.002
+[−0.011, +0.008], the 22 +0.009 [−0.009, +0.031], held-out +0.002 [−0.014, +0.016]; the top five a little
+worse without (−0.057 [−0.122, −0.002]). By language it goes both ways (Swedish and German nearer the mark
+with one table, Hungarian and Portuguese further). So the shipped tables' eight languages are not shown to
+cost the other languages anything.
+
+**A defect found in the bench's rules: ESCO's names with a slash.** ESCO writes the two genders of a name
+with a slash and the words they share once: "rukovatelj/rukovateljica strojem za proizvodnju nakita". Cut at
+the slash the first was "rukovatelj", every operator: 14% of the Croatian names, 17% of the Slovak, 13% of the
+Slovenian, 2% of the German ("Sachbearbeiter/in für Agrarpolitik"). `esco.forms` gives each part its shared
+words and drops an ending by itself. Every number above is with it; the figures for ESCO's names before today
+were with the cut names. The bench only: nothing live reads ESCO.
+
+**What the live score reads, by language** (`libs/fit`, `libs/corpus/langfilter`, `libs/documents/read`):
+
+- A posting's language: every EU language but Irish and Maltese; Icelandic is read as Norwegian.
+- A word's ending: English rules, whatever the language (the plan's five letters ask no language).
+- Words left out as saying nothing: lists for English, German, Hungarian, Polish, Dutch, Italian, Spanish,
+  French. How rare a word is: a table for each of the same eight; every other language shares one.
+- A job's level from its title: English words and a handful of German, Italian, French, Hungarian, Polish
+  and Spanish ones. A person's level and years: the CV reader, English only (it found no job for any of the 22).
+- "This job needs German": thirteen languages by name, named in eight; no Croatian, Slovak, Slovenian,
+  Finnish, Greek, Bulgarian, Lithuanian, Latvian, Estonian. A posting's own language needs no name.
+- A licence a job cannot be done without: 55 named ones, most of them British, a few German, Dutch,
+  Hungarian and Polish.
+- ESCO's names (the plan): 26 European languages. The title model: taught on English, German, Spanish and
+  Chinese titles.
+
+Of these, level words and the CV reader's level were measured worth nothing to the order on 2026-12-16
+(−0.003), and the tables above. None was measured in a language the bench has no person in.
+
+**Honest limits.** Ten languages have real postings and marks here: English, Hungarian, German, Polish,
+Italian, Dutch, Spanish, Swedish, Portuguese, Croatian; Swedish, Portuguese and Croatian by one person each.
+The other fourteen EU languages have the ESCO test alone; the local copy holds 1,084 French and 737 Czech
+postings, so people can be made for those two here, and under fifty of each of the other twelve. The twins are a model's translations. The held-out 12 have now been read many times and nothing here
+was chosen on them. The number for German, Dutch and Swedish was learned from the marks it is judged on,
+one person left out: it says the fault is the level, not what a correction without marks would give.
+
+**Not run, and why.** `scripts/gates.sh`: the laptop was on battery at 14% and the site build and browser
+walk were left; nothing is committed. `ruff check .`: clean. Compounds read for level, and people in the
+languages the bench lacks, wait for mains and for the owner (ROADMAP item 52, calls 20 and 21).
+
+## 2026-12-17, morning — larger models and cheap preparations for the match score: a 4-billion reader ranks the held-out 12 at 0.87, not yet confirmed; the title model read plainly (nothing live changed)
+
+**Why.** The owner: "can we do any more testing or research/preperations to improve our numbers drastically
+without making it too cpmplex or getting a better model than this going for us with much better stats ...
+perhaps its a bit more space in terms of model but it might be much better for us, just need to test it".
+
+**The answer first.** Size is what moves it, and only a lot of size. A language model of 4 billion weights, run
+on the laptop and given the rubric in short, ranks the held-out 12's postings at 0.87 by itself, where the rules
+with the title model reach 0.75 and a second reading by an AI 0.86 to 0.92; its marks are off by 1.0 against
+1.4. It takes 34 s a pair. It has not been read on the seen people, where every reader measured so far ranks
+0.05 to 0.19 lower than on the held-out 12: until that run the number is the best case, not a plan. Nothing
+smaller moved the score: two larger rerankers, a larger sentence model, a list of roles written for each
+person, the posting's own lines. Two preparations make the title model simpler to host and better at once:
+its likeness taken as it is, and one small number kept a posting.
+
+**What the research says.** This year's shared task on job matching (TalentCLEF 2026,
+https://arxiv.org/pdf/2606.31692): the strong systems are several plain parts in a row, and one entry read its
+top results again with Qwen3-Reranker-8B. The digit readout used here is a published method ("single-token
+expected-value scoring", https://arxiv.org/pdf/2609.18188), there with an 8-billion model taught further.
+ConFit v3 (https://arxiv.org/pdf/2605.09760) teaches readers of 8 and 32 billion; Malt
+(https://arxiv.org/pdf/2601.10321) was the night's. Nobody publishes a small ready-made model that reads a CV
+against a posting well, and the sizes that work in print are the size that worked here.
+
+**Measured: larger models** (`pair_run.py`, `whole_run.py`, weighed by `taught.py reader` and by the round's
+working scripts, kept with their logs in the git-ignored `scripts/cvlab/out/fit/work/2026-12-16-complaint/`:
+`q4b.py`, `qr.py`, `qe.py`, `alone.py`, and `anchors.py` for the reference titles below; the held-out 12's
+203 pairs and, where said, 20 of the seen people's 367; beside the rules and the title model, which rank the
+held-out 12 at 0.754 and miss by 1.36).
+
+| a model, as downloaded | licence, size | the held-out 12 | the seen people | speed on the laptop |
+|---|---|---|---|---|
+| **Qwen3.5-4B** (4-bit, `onnx-community/Qwen3.5-4B-ONNX-OPT`): a language model given the rubric in short (`pair_run.RUBRIC`) and read where it would write a digit | Apache 2.0, 3.0 GB, 3.8 GB of memory | **alone 0.868, +0.114 [+0.032, +0.224]**, 9 of 12 better; its marks put on the readers' scale: off by 1.01 (−0.35 [−0.55, −0.15]); good fits shown 7+ 57 of 70 (51 before), poor fits shown 7+ 0 of 94 (1 before) | **not read**: 3.5 hours | 34.4 s a pair of 1,407 tokens |
+| Qwen3.5-0.8B, the same way (the night's) | Apache 2.0, 545 MB | alone 0.548 | not read | 5.2 s a pair |
+| Qwen3-Reranker-0.6B, told in words what a match is (`pair_run.ASKED`) | Apache 2.0, 1.2 GB | alone 0.741; weighed on the 20: 0.817, +0.063 [+0.025, +0.119], off by −0.19; good fits shown 7+ 49 of 70 (53 before) | alone 0.619; weighed, the 20 one left out at a time: 0.710, +0.019 [−0.022, +0.064], 11 better and 9 worse; off by −0.17 [−0.34, −0.02] | 5.6 s a pair of 1,123 tokens |
+| bge-reranker-v2-m3 (8-bit) | Apache 2.0, 561 MB | alone 0.389; weighed on the 20: +0.001 [−0.012, +0.016] | alone 0.341 | 1.29 s a pair of 939 tokens |
+| gte-multilingual-reranker-base (8-bit) | Apache 2.0, 342 MB | alone 0.547; weighed on the 20: +0.001 [−0.021, +0.025] | alone 0.489 | 0.54 s a pair |
+| Qwen3-Embedding-0.6B, told what the comparison is for (`whole_run.TOLD`): everything they gave and the whole posting, one vector each | Apache 2.0, 2.3 GB | alone 0.787 (the title model's likeness alone 0.791, e5's cover alone 0.641); its place averaged with the score's: 0.807, +0.053 [+0.008, +0.110] | not read (212 of 1,354 texts: the laptop was on battery) | 1.8 s a text of 445 tokens |
+
+The 4B reader for a person's highest postings only (the rest keep the score): their ten highest (120 of the 203
+pairs) 0.835, +0.081 [+0.019, +0.162], off by 0.99; their five highest (60 pairs) 0.765, +0.012
+[−0.014, +0.042], off by 1.18 (−0.17 [−0.30, −0.05]). A person here has 17 postings, so ten is most of them: on
+the site it would be a sliver, and what the bench shows is that the marks get truer where it reads. By person,
+the score against the reader: 0.35 to 0.91, 0.55 to 0.73 (Portuguese), 0.76 to 0.92 (Swedish), 0.84 to 0.92
+(Croatian), 0.82 to 0.81 (Hungarian); three of the 12 worse, the largest 0.81 to 0.72.
+
+**Why the held-out number is not yet to be believed.** Readers alone, the held-out 12 against the seen people:
+Qwen3-Reranker 0.741 and 0.619; hs-rerank-1 0.724 and 0.571 (the other way round 0.775 and 0.590); gte 0.547
+and 0.489; bge 0.389 and 0.341. The rules lose less (0.699 and 0.689), so every pair reader of the night
+lifted the held-out 12 and not the 63. The 4B reader's margin is larger than any of theirs, and it may still
+halve.
+
+**Measured: preparations for the title model** (`taught.py titles raw | asks | plan`, `listed`; the 63 one left
+out at a time, the held-out 12 fitted on the seen people and twins, the 20 translated twins).
+
+| | the 63 | off by | another language (22), off by | the held-out 12 | good fits shown 7+, of 289 and of 70 | twins: of the readers' 113 good fits shown 7+, the person and their twin |
+|---|---|---|---|---|---|---|
+| the rules | 0.688 | 1.48 | 1.68 | 0.698 | 186, 55 | 63, 68 |
+| + title likeness against their usual (the night's) | 0.719, +0.031 [+0.012, +0.050] | 1.41 | 1.60 | 0.748 | 192, 59 | 61, 65 |
+| **+ title likeness as it is** | 0.710, +0.022 [−0.006, +0.049] | **1.31, −0.16 [−0.24, −0.09]** | **1.32, −0.35 [−0.48, −0.23]** | 0.754 | **204**, 51 | **72, 77** |
+| + both | 0.711 | | | 0.756 | | |
+| as it is, from one number a posting: its nearest of 16,384 reference titles (two draws) | 0.707, 0.709 | 1.30 | 1.39, 1.40 | 0.755, 0.766 | 203 and 204 | 73 and 74, 68 and 72 |
+| the same from 4,096 reference titles | 0.701, 0.710 | 1.32 to 1.34 | 1.41 to 1.43 | 0.733, 0.769 | 195 and 199 | 71 and 72, 69 and 76 |
+| the same from 1,024 | 0.700, 0.718 | 1.38 | 1.47 to 1.50 | 0.752, 0.754 | 191 and 196 | 68 and 69, 69 |
+
+Poor fits (3 or less) shown 7+ on the 63, of 496: the rules 16, against their usual 13, as it is 10. On the
+held-out 12, of 94: 8, 4 and 1; there the good fits shown 7+ fall from 55 to 51 (recall −0.06 [−0.21, +0.07]).
+
+Did not move, or moved both ways:
+
+- **A list of roles written once for each person**, read as their own titles (the best case: Haiku's lists for
+  the 95, 1,068 titles). On top of the rules and the title model: the 63 0.720 to 0.728, another language
+  0.628 to 0.648, the held-out 12 0.750 to 0.749, off by 1.41 to 1.34. A local model writing the list would
+  do no better than Haiku: not worth a writer.
+- **The posting's title in parts** (first part, best part, the whole and its parts, their titles cleaned):
+  all worse than the whole title, 0.697 to 0.705 against 0.709, off by 1.34 to 1.39 against 1.31.
+- **The posting's own lines as what the job asks** (27,962 lines through the model's skills layer, the five
+  closest to their titles): alone +0.000 on the 63 and +0.009 held-out; beside the title 0.712 and 0.767.
+  About +0.01 for 22 vectors kept a posting.
+- **Held titles and wanted titles as two signals**: 0.718 and 0.777 (+0.078 [+0.025, +0.135] held-out), but
+  good fits shown 7+ fall to 190 of 289 and 46 of 70, twins 62 and 71. **The three closest titles**: 0.721
+  and 0.767, twins 66 and 72. **In place of the rules' title signal**: 0.706 and 0.789, twins 73 and 70.
+  Each buys order with marks or with twins: none taken.
+
+**Against the site today** (`taught.py titles plan`, paired a person; the site as shipped, `v5.shipped`).
+
+| | the 63 | off by | English (41) | another language (22) | off by | the held-out 12 | off by | good fits shown 7+ of 289 (shown 4 or less) | held-out: good fits shown 7+ of 70, poor fits shown 7+ of 94 | twins, of 113: the person, their twin |
+|---|---|---|---|---|---|---|---|---|---|---|
+| the site today | 0.636 | 1.58 | 0.707 | 0.504 | 1.85 | 0.612 | 1.87 | 171 (80) | 59, 14 | 50, 20 |
+| the rules (a rules-only profile, five letters a word) | 0.689, +0.053 [+0.025, +0.083] | 1.48 | | 0.598, +0.094 | | 0.698, +0.086 | 1.55 | 186 (54) | 55, 8 | 63, 68 |
+| + the title model, as it is | **0.709, +0.073 [+0.036, +0.110]**, 43 of 63 better | **1.31, −0.27 [−0.39, −0.16]** | 0.752, +0.046 | **0.629, +0.125 [+0.036, +0.207]** | **1.33, −0.52 [−0.75, −0.30]** | **0.754, +0.143 [+0.072, +0.228]**, 10 of 12 better | **1.37, −0.50 [−0.76, −0.33]** | 204 (41) | 51, 1 | 72, 77 |
+
+On the held-out 12 the site today shows more good fits 7+ (59 against 51) because it shows too much 7+: 14
+poor fits against 1, and it runs 0.86 high.
+
+**What is still wrong with the title model in.** 41 good fits of the 63 are shown 4 or less: postings whose
+title says nothing ("Festive Colleague", "Team Member", "Recruitment Day"), a neighbouring trade (an
+electrician for a door service technician), long titles. 10 poor fits are shown 7+: the same title in another
+field ("Project Manager" for a site manager, "Account Executive", "Paralegal"). These are what a reader of the
+whole text is for.
+
+**What it says.**
+
+- For the part to build now, nothing changed but for the better: rules-only profile, five letters a word, the
+  title model's likeness as it is. Taking it as it is drops each person's mean and spread a language (a
+  moving part and a wait before a new person's scores are right) and is what makes the marks truer for people
+  writing in another language (off by 1.85 today, 1.33).
+- One number a posting holds all of it at 16,384 reference titles: the posting keeps which reference title
+  is nearest, the profile keeps the person's likeness to each, and the score looks one up. No vector in the
+  database, and the model only where a posting is stored and a profile is made.
+- Between that and an AI's second reading there is one measured step, and it is a large model: 0.6 and 0.8
+  billion weights read no better than the rules, 4 billion read like the second reading on the people
+  measured. It is an AI of our own given a prompt: this item's rule as it stands ("extremely fast; never an AI
+  prompt call") leaves it out. The owner's to change or keep.
+
+**What hosting the 4B reader would take** (not built, not proposed before the seen people are read): a 3 GB
+file and 4 GB of memory on the server, `onnxruntime`; 34 s a pair on eight laptop threads, so a person's 20
+highest postings are 11 minutes once and each new high posting half a minute after. The rubric and the person
+are the first 1,000 or so of a pair's 1,407 tokens and the same for all of one person's postings, so keeping
+the model's memory of them should leave about 10 s a pair: arithmetic, not measured. `RUBRIC` would be a
+prompt: §3a, a named wording, the owner's yes.
+
+**Not run.** The 4B reader on the seen people (367 pairs, 3.5 hours on mains): the one run that decides
+whether the 0.87 holds. The two larger rerankers the other way round (stopped once the first way showed
+nothing). Qwen3-Embedding on the seen people's texts, and on titles in JobBERT's place. Qwen3-Reranker's
+8-bit copy (downloaded, 584 MB). Found and not downloaded: mxbai-rerank-v2 (0.7 and 1.6 GB, Apache 2.0);
+Qwen3-Reranker-4B has no file `onnxruntime` runs; the 9-billion files are 16 GB. Ruled out by licence
+(non-commercial): jina-reranker-v3, jina-embeddings-v5. Any model taught on read pairs (PyTorch: the owner's
+yes).
+
+**Honest limits.** The key is still an AI's readings. The held-out 12 have been read many more times since the night's ten.
+The 4B reader's marks were put on the readers' scale with the other 11 of the same 12. Speeds are a laptop's.
+The laptop slept from 00:45 to 07:18 with the queue standing, and woke on battery: the sentence model read 212
+of its 1,354 texts and the confirming run was not started. Files downloaded this round, about 5.9 GB, are in
+`~/.cache/job-search-app/models`; nothing was installed.
+
+**The same morning: the owner's scale, and what it rules out.** The owner: "there are about 2mill - 2.5mill
+jobs in corpus at all times ... users are only going to be increasing ... incoming jobs which is 150k jobs per
+day on worse case scenario, are properly scored against each user fast, as the jobs come in and appear, latest
+jobs first. And ideally our solution is a simple light solution in terms of computing"; and of the 4B reader:
+"I dont know if running the 4B model will help for now if its slow". So anything that reads a person and a
+posting together is out as a part of the site, whatever its accuracy: its work is postings times people. The
+4B reader on one day's 150,000 postings for one person is 59 days of the laptop; a small reranker at 0.3 s a
+pair, 12 hours. What is left is each posting read once, each person once, and a lookup where they meet, which
+is how the large job sites are built (LinkedIn's Pensieve, https://engineering.linkedin.com/blog/2020/pensieve;
+CareerBuilder, https://arxiv.org/pdf/2107.00221). The title model as one number a posting is that shape.
+Timed on the laptop (`scale.py`, `scale2.py` in the work folder; a scratch database on the local mongod,
+dropped after):
+
+| | each | at 150,000 postings a day |
+|---|---|---|
+| a posting's title through the title model | 16 ms (64 a second) | 39 minutes of one laptop a day, whatever the number of people |
+| its nearest of 16,384 reference titles | 1.5 ms (0.1 ms in a batch) | 4 minutes a day |
+| a person's table, when their profile changes | 6 ms, after their titles are read (20 titles, a third of a second) | nothing a posting |
+| the lookup in the database's own query | under a microsecond a posting on top of reading it (300,000 postings: +0.26 s; a table of 1,024 or of 16,384 costs the same) | nothing kept a person a posting |
+| kept | one small number a posting; 16,384 numbers a person (229 KB as the query carries it) | |
+
+The whole corpus once: 2.5 million titles, 11 hours of a laptop, fewer where titles repeat. Not timed: the
+server's processor, and the lookup inside `fit.expression` on the Jobs page itself.
+
+**The road to more accuracy in that same shape** is the one the research keeps naming: a small model that
+reads each side alone, taught on pairs marked by a strong reader (Malt, the night's; LANTERN at LinkedIn,
+https://arxiv.org/pdf/2510.05490; a résumé and vacancy pair of towers taught from an LLM's labels,
+https://arxiv.org/pdf/2610.03112; a TalentCLEF 2026 entry that taught a JobBERT pair of towers). Nothing of
+the kind is to be downloaded: eleven ready-made models are measured since yesterday. It needs PyTorch on the laptop and
+marked pairs by the ten thousand; the bench's own attempt on 1,440 pairs with the model frozen gained nothing.
+TalentCLEF 2026's Task A gives no training pairs, but its 50 postings against some 470 résumés a language,
+marked by people (https://zenodo.org/records/17625332; licence not checked), would be a key that is not an
+AI's reading.
+
+**The title model by language, on 18 titles by hand** (asked by the owner's "explain to me how it works").
+"Mechanical Engineer" is 0.99 like "Maschinenbauingenieur", 0.93 like "Mechanical Design Engineer", 0.44 like
+"Project Manager", 0.17 like "Registered Nurse"; "Warehouse Operative" 0.88 like "Lagerarbeiter". Hungarian is
+weak: "Gépészmérnök" 0.63, "Raktáros" 0.35 (no nearer than "Data Warehouse Engineer", 0.38), "Ápoló" 0.28 to
+"Registered Nurse". The model was taught on English, German, Spanish and Chinese titles. So for Hungarian the
+bridge is the rules' part (their job's names in the language they search in, My search's words), not the
+model, and the two go together.
+
+**Checks.** `ruff check .` clean. `scripts/gates.sh`: contracts 2 kept, 0 broken; schema, API contract and
+site build ok; affected 8 of 96 test files, 192 passed, none skipped; no test reaches `CHANGELOG.md` or
+`docs/saas/ROADMAP.md`. The research scripts have no test: a bench, and nothing under `libs/` changed.
+
+## 2026-12-16, night's end — models to download and host for the match score: nine found, seven measured (nothing live changed)
+
+**Why.** The owner: "lets build the plan that is almost as good as with ai, but before lets find models that can
+help us do this and we can download it and host it, and it can get the jobs done very fast as well".
+
+**The answer first.** One ready-made model earns its place, and it is the smallest job to run: a sentence model
+made for job titles. With the rules it takes the held-out 12 from 0.70 to 0.75 and the 63 from 0.69 to 0.72,
+reading nothing but titles. Small models that read a person and a posting together add to that on the held-out
+12 (0.81 with two of them) and almost nothing on the 63 (0.73). A small language model given the rubric is
+worse than the rules. Nothing found reaches the second reading by an AI (0.86 to 0.92 on the held-out 12).
+
+**How they were found.** The model hub's own lists (rerankers, sentence models, job and résumé models, small
+language models as ready-to-run files), each checked there for licence, size, languages and a file
+`onnxruntime` runs, which the bench already had: no package was installed. The research agrees there is no
+established open model for this exact job; in this year's shared task on job matching (TalentCLEF 2026) one
+entry taught a small sentence model on about 8,000 pairs, and a cheap first model with a second that reads
+the top again is the usual shape.
+
+**Measured** (`scripts/cvlab/fit/research/taught.py` with `pair_run.py` and `titles_run.py`; against the rules
+alone, the late night's rules-only profile read five letters a word: 0.689 on the 63 one left out at a time,
+0.698 on the held-out 12; each model's marks weighed beside the rules' signals by least squares unless said).
+
+| a model, as downloaded | licence, size | what it is given | the 63 | the held-out 12 | speed on the laptop |
+|---|---|---|---|---|---|
+| **JobBERT-v3** (TechWolf; run as `GrishaKushnir/jobbert-onnx`), a sentence model for job titles | MIT, 1.1 GB | the posting's title against the titles they held and the words of My search | **0.719, +0.030 [+0.011, +0.049]**, 41 of 63 better; English +0.031, another language +0.029 | **0.749, +0.051 [+0.007, +0.102]**; the miss −0.187 [−0.319, −0.074] | 64 titles a second |
+| the same, its second layer: what they wrote read as the skills of a job | | their lines against the posting's title | nothing beyond the title (0.715) | 0.741 | 20 lines a second |
+| the same on the person's side only: the titles akin to theirs listed once and read into the profile as words, postings scored by the rules alone | | 27,864 titles of the local copy | +0.001 [−0.014, +0.016] | −0.001 | no model near a posting |
+| multilingual-e5-small (the afternoon's), its cover signal beside JobBERT's | MIT, 470 MB | every line of both | 0.725 | 0.753 | every line of a posting read once |
+| hs-rerank-1 (reads two texts together, 8,192 tokens) | MIT, 161 MB | everything they gave against the posting, and the other way round | beside the rules and e5: 0.712, +0.000 | +0.044 [+0.020, +0.068] | 0.27 to 0.32 s a pair of 937 tokens |
+| multilingual-reranker-small (Horizon Labs; 512 tokens) | Apache 2.0, 563 MB | three short ways | −0.000; English −0.012, another language +0.022 | +0.049 [+0.009, +0.103] | 0.26 s a pair |
+| mmarco-mMiniLMv2 (the earlier entry's) | Apache 2.0, 471 MB | three short ways | −0.001 | +0.006 | 0.12 s a pair |
+| Qwen3-Reranker-0.6B, told in words what a match is (`pair_run.ASKED`) | Apache 2.0, 1.2 GB | everything against the posting | not marked: too slow | alone 0.741; its place averaged with the score's +0.060 [+0.010, +0.118] | 5.6 s a pair |
+| Qwen3.5-0.8B, a small language model given the rubric in short (`pair_run.RUBRIC`) and read where it would write a digit | Apache 2.0, 551 MB (4-bit) | everything against the posting | not marked | alone 0.548, **worse than the score** (−0.175 [−0.366, −0.007]) | 5.2 s a pair |
+
+**Together** (`taught.py stack`).
+
+| | the 63 | English (41) | another language (22) | the held-out 12 | its miss |
+|---|---|---|---|---|---|
+| the rules alone | 0.689 | 0.738 | 0.597 | 0.698 | 1.55 |
+| + JobBERT's title signal | 0.719 | 0.769 | 0.626 | 0.749 | 1.37 |
+| + e5's cover signal | 0.725 | 0.770 | 0.642 | 0.753 | 1.37 |
+| + hs-rerank-1 both ways and Horizon's three | 0.732, +0.044 [+0.018, +0.069] | 0.770 | 0.663, +0.066 [+0.014, +0.120] | 0.808, +0.110 [+0.030, +0.216] | 1.31 |
+| + Qwen3-Reranker's place, averaged in | not marked | | | 0.834, +0.026 [+0.006, +0.050] on the row above | |
+| the site today / the second reading by an AI | | | | 0.61 / 0.86 to 0.92 | 1.87 / 0.62 to 0.87 |
+
+Good fits shown 7 or more on the held-out 12, of the readers' 70: the site today 59, the rules 55, the whole
+fast stack 60.
+
+**What it says.**
+
+- The title model is the find. It is significant on both sets, for English and other languages alike, and it
+  reads ten tokens a posting. It has to be in the score of each pair: as a list of akin titles written into
+  the person's profile it does nothing.
+- The pair readers do not agree with themselves: each lifts the held-out 12 by 0.04 to 0.05 and the 63 by
+  nothing. In the stack they add 0.008 on the 63 (0.022 for people writing in another language). The
+  held-out 12 have been read more than ten times today and the stack was put together looking at them, so the
+  63 is the number to plan on: 0.69 to 0.73.
+- Being told what a match is did not help a small model: Qwen3-Reranker reads no better than the rerankers a
+  twentieth of its cost, and a 0.8-billion language model with the rubric is worse than the rules.
+- So no hosted model, ready-made, is "almost as good as with AI" by the readers' marks: the order comes within
+  reach on the held-out 12 (0.81 to 0.83 against 0.86 to 0.92), the marks do not (off by 1.3 against 0.6 to
+  0.9).
+
+**What hosting the title model would take** (not built): `onnxruntime` and `tokenizers` in the process that
+stores a posting (`libs/corpus/repository.py`, where `fit.job` runs) and wherever a profile is made
+(`fit.profile` runs in the API, which today installs no numpy on purpose); a title's vector kept for a posting
+(1,024 numbers as downloaded: to be made smaller, and titles repeat); every title of the 2.1 million read once;
+the signal read "against their usual" (each person's mean and spread a language) and worked into the score the
+database computes (`fit.expression`), timed on the Jobs page before anything is promised.
+
+**Not measured.** Any of these taught on read pairs (PyTorch, not installed: the owner's yes); 8-bit copies of
+JobBERT and the rerankers; the larger rerankers (BGE v2-m3 and GTE were downloaded and not run: three
+rerankers already said the same thing); language models of 2 billion weights and more (a pair a half-minute
+here). `ASKED` and `RUBRIC` are bench wordings; no model that needs one is proposed.
+
+**Honest limits.** The key is still an AI's readings, and the second reading was measured on the held-out 12
+alone. Speeds are a laptop's with other work beside it. JobBERT was run from a third party's conversion of
+TechWolf's file. Seven model files downloaded today (about 4.5 GB) are in `~/.cache/job-search-app/hf`; nothing
+was installed.
+A queue of two models stood still for 35 minutes on a wait that matched its own command line.
+
+**Checks.** `ruff check .` clean. `scripts/gates.sh`: contracts 2 kept, 0 broken; schema, API contract and
+site build ok; affected 8 of 96 test files, 192 passed, none skipped; no test reaches `CHANGELOG.md` or
+`docs/saas/ROADMAP.md`. The research scripts have no test: a bench, and nothing under `libs/` changed.
+
+## 2026-12-16, later still — a small model of our own for the match score: two ready-made, one taught, and a person's own taps (measured; nothing live changed)
+
+**Why.** The owner: "is there a way to train a local modal or to host one and connect to it ... making sure it
+takes not much compute at all ... we need something small and accurate for us, otherwise we need another idea".
+
+**The answer first.** A small model can be hosted cheaply, and none measured here is accurate. Two ready-made
+ones add between nothing and 0.03 to the rules-only score, and one taught from the bench's own marks is no
+better than six numbers weighed plainly. Held-out: 0.70 by rules, 0.73 with the sentence model beside them,
+0.67 to 0.71 taught. The second reading by an AI stays at 0.86 to 0.92.
+
+**Measured** (`scripts/cvlab/fit/research/taught.py`, `pair_run.py`). The base, "before", is the late night's
+candidate: the rules-only profile read five letters a word, with the sentence model's two signals, weighed by
+least squares: 0.711 on the 63 one left out at a time, 0.725 held-out.
+
+| a small model | the 63 | the held-out 12 | what it costs to run |
+|---|---|---|---|
+| a ready-made sentence model as it is (`multilingual-e5-small`; the afternoon's) | 0.689 to 0.712, +0.021 [+0.006, +0.035] | 0.699 to 0.728 | a 470 MB file; each posting read once when stored, 384 numbers kept for it |
+| taught on top of it from the readers' marks (Malt's recipe: 27 numbers a pair, 1,440 pairs of 83 people): least squares over all 27 | 0.696, −0.016 [−0.031, 0.000] | 0.714, −0.011 [−0.033, +0.007] | nothing more |
+| the same, small trees added one at a time | 0.684, −0.027 [−0.051, −0.003] | 0.667, −0.058 [−0.099, −0.021] | nothing more |
+| the same, a net of one hidden layer | 0.648, −0.063 [−0.089, −0.037] | 0.679, −0.046 [−0.075, −0.016] | nothing more |
+| a ready-made model that reads the two texts together, taught nothing (`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, 118 million weights, Apache 2.0), its three marks beside the base | 0.711, −0.001 [−0.012, +0.010] | 0.729, +0.006 [−0.010, +0.021] | a 471 MB file; 8.6 pairs a second on the laptop (4,938 in 571 s), so only a person's top jobs, never every posting |
+
+- The model that reads two texts together was asked three ways (their role lines of the posting, the
+  posting's title of their documents, the start of their documents of the posting): −0.003, 0.000 and −0.001
+  on the 63. Alone it orders at 0.522.
+- The three learners were set before anything was run and none was tuned on the held-out people.
+
+**What more marks would buy** (`taught.py curve`: rank agreement on the held-out 12, and on the seen people
+not taught on, by how many people it was taught on; 8 draws of each size).
+
+| taught on | the base's six numbers | all 27, least squares | all 27, trees |
+|---|---|---|---|
+| 8 people | 0.705 / 0.688 | 0.670 / 0.617 | 0.663 / 0.604 |
+| 16 | 0.716 / 0.711 | 0.695 / 0.655 | 0.647 / 0.622 |
+| 32 | 0.717 / 0.705 | 0.701 / 0.667 | 0.672 / 0.639 |
+| 48 | 0.715 / 0.693 | 0.702 / 0.681 | 0.688 / 0.656 |
+| all 63 | 0.720 | 0.700 | 0.674 |
+| 63 and the 20 twins | 0.726 | 0.713 | 0.656 |
+
+The six numbers have learned what they can from 16 people. The larger learners climb toward them and not
+past: on people they were not taught on the trees gain about 0.017 each time the people double. Malt taught
+on about 585 thousand read pairs; this bench has 1,646. A reader's accuracy by this road is not a matter of
+ten times the marks, and what limits it here is what the sentence model's numbers hold, not the learner.
+
+**A person's own taps** (`taps.py`; the other idea). The site keeps what each person saved, applied for and
+skipped. With the readers' marks standing in for taps (a posting marked 7 or more as saved, 3 or less as
+skipped), every posting not tapped is scored with two things more, how like the nearest saved one and the
+nearest skipped one it is, by title words and text words as the score reads them. The 63, one left out at a
+time, 6 draws, rank agreement on the postings not tapped:
+
+| tapped | rules | with taps | |
+|---|---|---|---|
+| 1 saved | 0.669 | 0.681 | +0.012 [+0.005, +0.019] |
+| 1 saved, 1 skipped | 0.657 | 0.671 | +0.014 [−0.002, +0.030] |
+| 3 saved | 0.645 | 0.669 | +0.024 [+0.005, +0.044] |
+| 3 skipped | 0.652 | 0.660 | +0.008 [−0.005, +0.023] |
+| 3 saved, 3 skipped | 0.596 | 0.635 | +0.039 [+0.012, +0.067], 41 of 63 better |
+
+With the sentence model beside the rules the same taps add +0.029 [+0.002, +0.058] (0.631 to 0.660). Small and
+real. What it cannot show: a person on the bench has about 18 postings and a person on the site thousands;
+the taps here are the readers' own marks, steadier than a person's.
+
+**Not measured, and why.** The model itself taught, not a small one on top of it: PyTorch is not installed
+(a package: the owner's yes), and it wants marks by the ten thousand at least, each read once by an AI. A
+small language model run on our own machine to read a person's top jobs: a program and a file of 1 to 3 GB
+to install (the owner's yes), and without a graphics card a pair takes many seconds. The 8-bit copies of the
+two ready-made models (119 MB for the one that reads pairs).
+
+**What it says.** The model the tree held until 2026-10-28 (tag `model-on-postgres`: an embedder, a labeller,
+a trainer and a scorer, each a service) was this road, and §0's "rules before AI" switched it off. Nothing
+measured today argues for a model in the score: the ready-made ones buy at most 0.03 for a file of 470 MB and
+a number to keep for every posting, and a taught one needs marks this project does not have. The rules of the
+late night (0.61 to 0.70 held-out) remain the thing to build; taps are a second, smaller step, and a new
+moving part.
+
+**Honest limits.** The key is still an AI's readings. The held-out 12 have now been read nine times; nothing
+here was chosen on them. The same candidate read 0.728, 0.725 and 0.723 held-out in three runs today: the
+bench's rules-only profile moves a few thousandths from run to run (`libs.fit` itself does not: 1,259
+postings and 63 people read the same under two hash seeds). The marks in the `seen` table are order only; a
+learner's own numbers were set to the readers' marks only for the held-out read.
+
+**Checks.** `ruff check .` clean. `scripts/gates.sh`: contracts 2 kept, 0 broken; schema, API contract and
+site build ok; affected 8 of 96 test files, 192 passed, none skipped; no test reaches `CHANGELOG.md` or
+`docs/saas/ROADMAP.md`. The research scripts (`taught.py`, `pair_run.py`, `taps.py`) have no test: they are
+a bench, and nothing under `libs/` changed.
+
+## 2026-12-16, late night — the match score without any AI: how far rules go, and what stops them (measured; nothing live changed)
+
+**Why.** The owner, of the night's second reading by a small model: "lets not run to AI straight away ... I do
+no want to use ai to do this unless we can host a local model ... lets find an alternative that is at least as
+good as this or even better, since there must be a deterministic process".
+
+**The answer first.** No method without a model was found that reads as well as the second reading, in the
+research or on the bench. What was found is a rule that was missing: the score orders jobs far worse for people
+who do not write in English, and one line of reading closes part of that. Held-out, with no AI anywhere: rank
+agreement 0.61 to 0.70, the miss 1.87 to 1.56. The second reading stays at 0.86 to 0.92 and 0.62 to 0.87.
+
+**What the research says.** Where a board gets a reader's accuracy without a language model at the moment of
+showing, a language model read the pairs once, offline, and a small fixed model was taught from its marks:
+LinkedIn (LANTERN, arXiv 2510.05490), Malt (arXiv 2601.10321: 45 million weights of which 135 thousand
+trained, about 585 thousand read pairs, a thousand pairs a minute on a processor). Neither paper, nor any
+other found, shows a method of rules, word counts or a list of occupations reaching the teacher. Lists of
+occupations and their skills (ESCO; arXiv 2202.11064) were measured here in the afternoon: a gain across
+languages, none within one.
+
+**Where the score is weak: outside English** (the 63, one left out at a time, the rules-only profile of the
+evening). Rank agreement 0.727 for the 41 people whose documents are in English, 0.512 for the 22 whose are
+not; their good fits shown 7 or more: 74% against 49%. Two causes, both rules written for English:
+
+- *Words.* Every word's ending is cut by English rules (`libs.documents.read.stem`) and a compound is one
+  word: "villanyszerelőként" is not "villanyszerelő", "Lagermitarbeiter" has nothing of "Lagerist",
+  "Pflegefachassistenz" nothing of "Pflegehelferin". A care assistant's own job, in her own language, had a
+  text likeness of 0.03 and no title match.
+- *The CV reader.* `libs.documents.read` knows English headings, months and "present": for all 22 it finds no
+  job, no years and no skill (the 41: 2.4 jobs each, years for 35). The score then holds every one of them at
+  the middle level. The same reader feeds search suggestions, onboarding and what a CV is built from.
+
+**Measured: how a word is read** (`scripts/cvlab/fit/research/lang.py`; counts of how rare a unit is made
+again for each reading from the local copy, 51,368 postings; each against today's reading counted the same
+way).
+
+| reading | all 63 | not English (22) | English (41) | a twin's good fits shown 7+ (of 113; today's reading 58) |
+|---|---|---|---|---|
+| per language: first six letters outside English, compounds split | +0.018 [0.000, +0.039] | +0.056 [+0.009, +0.102] | −0.002 | **38**: worse |
+| one rule everywhere: today's ending cut, then the first six letters | +0.023 [+0.005, +0.042] | +0.053 [+0.016, +0.095] | +0.006 | 69 |
+| the same with seven | +0.028 [+0.011, +0.047] (with compounds split) | +0.060 | +0.010 | 67 |
+| **the same with five (`s5`)** | **0.652 to 0.689, +0.037 [+0.017, +0.059]**; the miss −0.061 [−0.120, −0.002] | **0.512 to 0.598, +0.086 [+0.047, +0.128]**, 19 of 22 better | +0.011 [−0.008, +0.031] | **68** |
+| five, compounds split | +0.036 | +0.085 | +0.010 | 69 |
+| four, compounds split | +0.027 | +0.079 | −0.001; good fits shown 7+ −0.043 [−0.083, −0.013] | 66 |
+
+- A rule per language broke the words two languages share (a German CV's "Logistik" and "Salesforce" against
+  an English posting): the twins caught it, the 63 could not.
+- Splitting compounds adds nothing to the five letters, which already read "Lagermitarbeiter" as "lager". So
+  the reading to keep is the shortest to write: `stem(word)[:5]`, no list of words, no language asked.
+- **What did not move or got worse**: the share of jobs shown 7+ that the readers also give 7+ (−0.017
+  [−0.056, +0.017]); for English people the good fits shown 7+ (−0.027 [−0.062, 0.000]). Five letters also
+  make "consultant" and "consumer" one word.
+- Beside the evening's written list the same rule adds +0.021 [0.000, +0.043] (0.686 to 0.706).
+
+**Measured worth nothing** (beside the reading, the 63): each job of a title that names several ("Elektromos
+Karbantartó / Villanyszerelő": the title is cut at the first " / " today) −0.008; level words for compounds
+("Schichtleiter", "műszakvezető") and a level from role lines where the CV reader found no job −0.003; a
+ceiling for a job above them (7 one level up, 5 two) 0.000, the miss −0.006.
+
+**The held-out 12, read once for `s5`** (fitted on everyone before; 203 pairs).
+
+| | rank agreement | off by | good fits shown 7+ (of 70) |
+|---|---|---|---|
+| the site today | 0.612 | 1.87 | 59 |
+| the rules-only profile, today's reading (counts made again) | 0.685 | 1.69 | 55 |
+| **with `s5`** | **0.699** (+0.013 [−0.033, +0.057]) | **1.56** (−0.128 [−0.284, +0.015]) | 55 |
+| with the afternoon's small model file beside it (e5-small, no call) | 0.728 | 1.52 | 64 |
+| the night's second reading, where the list shows 4+ / every pair | 0.861 / 0.921 | 0.87 / 0.62 | not counted / 66 |
+
+The four held-out people not writing in English: +0.061 [+0.011, +0.148], all four better, the miss −0.26
+[−0.47, −0.06]. The eight writing in English: −0.011 [−0.064, +0.037]. On twelve people the whole gain is
+inside its interval; the 63 and the twins are the evidence, the held-out agrees in direction. This set has now
+been read six times.
+
+**What stops rules.** Where the reading is already good (the 41 English people) the score stands at 0.73, and
+0.76 with the model file; the readers' reasons for what is left are judgements a count of words does not hold:
+an IT project manager against a site manager, a pastry chef against a cook, ten years asked of someone with
+six, a neighbouring job under a name nobody listed.
+
+**Not built; the owner's calls** (ROADMAP item 52). Checks: `ruff check .` clean; `scripts/gates.sh` passed
+(contracts 2 kept, schema, API contract, site build; affected 8 of 96 test files, 192 passed, none skipped; no
+test reaches CHANGELOG.md or docs/saas/ROADMAP.md; the research scripts have no test).
+
+## 2026-12-16, night — the match score read a second time, where it matters (measured; nothing live changed)
+
+**Why.** The owner, of the evening's result: "okay i like it, can we make this more accurate? im looking for
+something even better".
+
+**Where the miss is, after the list** (the 63, one left out at a time). Not in what postings require: with
+every blocker the readers named known for certain, rank agreement +0.013 [+0.004, +0.023] and the miss −0.06.
+It is in how good a matching job is: the good fits (readers 7 to 10) are shown 7.1 on average where the
+readers say 8.2, and of the 97 middling jobs shown 7 or more, 64 have a level in the readers' reason. Rules
+for it were tried beside the list and are worth nothing: a title of theirs found whole, a word found where
+one alike is there ("Pflegefachassistenz"), a job below their level, the years a text asks for: together
++0.009 [+0.002, +0.017], the miss −0.004. Counting words has given what it has.
+
+**What the large boards do.** A cheap ranking first, then a language model reads the person against the
+posting for the ones shown (Indeed's match labels and explanations, LinkedIn's match rating against required
+and preferred qualifications; TalentCLEF 2026: the gain "mostly from the final LLM stage", applied only to the
+top; ConFit v3, arXiv 2605.09760).
+
+**Measured: a second reading.** For 25 people (the held-out 12 and every fifth of the 63 by name; 440 pairs)
+Claude Haiku was given the person's documents, their postings with the text cut to 1,800 characters, and the
+readers' own rubric, **one call a person**, blind (each transcript checked: no call opened anything but the
+rubric, its input and its output).
+
+| | the held-out 12 (203 pairs) | 13 of the 63 (237 pairs) |
+|---|---|---|
+| the site today | rank agreement 0.612; off by 1.87; within a point 104; three or more off 48; good fits shown 7+ 59 of 70 | 0.657; 1.32; 142; 31; 36 of 48 |
+| the evening's list | 0.684; 1.67; 112; 46; 59 of 70 | 0.695; 1.19; 156; 31; 36 of 48 |
+| **every pair read again** | **0.921** (+0.237 [+0.128, +0.400] on the list); **0.62**; 176; **1**; 66 of 70 | **0.880** (+0.186 [+0.125, +0.244]); **0.65**; 199; 6; 46 of 48 |
+| as it would run: read again where the list shows 4 or more | 0.861; 0.87 (125 pairs read; 68 of the 70 good fits among them) | 0.761; 0.84 (121; 47 of 48) |
+| the same from 5 | 0.835; 0.96 (105; 65 of 70) | 0.747; 0.91 (87; 42 of 48) |
+| the two readers apart | 0.13 | 0.28 |
+
+- **What a call costs**: about 9,900 tokens in and 950 out for 18 postings (2,200 for the documents and the
+  rubric, then 440 in and 54 out a posting), 20 to 50 seconds.
+- **It gives a reason with each number** ("same warehouse picking work, far below their team leader level"),
+  which the site could show under the score.
+- **What it does not fix.** A job the cheap score puts under the cut is never read: 2 of the 70 good fits at
+  4, 5 at 5. So the list is still wanted under it, and the cut is a trade of calls for those.
+
+**How far to trust it.** The labels are two models' readings by this rubric, so this is a small model with
+cut text agreeing with larger ones on the whole text: not a recruiter. One call a person, one model; ChatGPT's
+writer not tried; a wording of ours would be a prompt (§3a, §3c). The bench's postings lean to the top of a
+list, so "4 or more" is 60% of the pairs here and a small part of a real list. The held-out 12 were read a
+fifth time; nothing was chosen on them. One helper reported 14 postings judged where its file and its input
+both hold 13; the file was checked against the input and used.
+
+**The rule it meets.** §0: "AI only writes documents and answers chat"; ROADMAP item 52: "never an AI prompt
+call". This is one or two calls a person a day on their own account. The owner's.
+
+**Files.** `scripts/cvlab/fit/research/v5.py` (`reread`, `extra`), logs `reread-1.log`, `list-1.log` and the
+readings in `scripts/cvlab/out/fit/work/2026-12-16-complaint/reread/`. Nothing under `libs/` changed.
+
+## 2026-12-16, evening — the match score, the simple way: only the person's side read differently (measured; nothing live changed)
+
+**Why.** The owner, of the afternoon's result (an occupation signal needing every posting read again, and an
+embedder needing a model hosted): "we need something that is simple even to deliver and for us to host and
+deploy, but gives us significant accuracy ... im sure there are similar problems that were solved before with
+something simple". So: what can be had with **no posting read again, nothing hosted, no vector kept**.
+
+**What the published work says.** A multilingual embedder prefers a text in the query's own language whatever
+it says (arXiv 2502.03220; 2612.16923: a CV's translated twin keeps 0 to 30% of its top ten), which is what the
+afternoon measured. The fixes for it work on the vectors (2606.18801). The systems that rank CVs against jobs
+best rewrite one side before they compare (TalentCLEF 2026: "reverse HyDE", a job description written from the
+CV; Query2doc, arXiv 2303.07678: a written expansion lifts a plain word match 3 to 15%). That is done once for
+a person, and the cheap comparison stays as it is.
+
+**Where the score misses in a person's own language.** Of the 264 good fits (readers 7+) the 63 people have in
+their own language, 100 are shown under 7, and 66 of those share no word with the person's roles: the same
+job under another name. "Barista" and "Cafe Team Member"; "Lagerist" and "Fachkraft Lager"; "commessa" and
+"Sales Assistant" in an Italian posting; "Pflegehelferin" and "Pflegefachassistenz". The second complaint is
+the first one in one language.
+
+**What was measured.** Each changes only the profile `libs.fit.person` makes; a posting's features are as
+stored. "Today's weights" is the shipped `model.json`; "fitted again" leaves one person out at a time.
+
+| Read into the profile | the 63, fitted again: rank agreement (0.642), average miss (1.62) | twins, today's weights: good fits shown 7+, person / twin of 113 (50 / 20) | the held-out 12: rank agreement (0.612), average miss (1.87) |
+|---|---|---|---|
+| ESCO's names for their occupations, every language they search | today's weights −0.047 [−0.081, −0.013], right at 7+ −0.131 | 67 / 52 | not run: worse |
+| the same, only the languages their documents are not in | today's weights −0.003 [−0.015, +0.009] | 52 / 52 | today's weights +0.037 [−0.010, +0.107] |
+| what postings under each title say, counted from the corpus (`kin`) | +0.018 [+0.005, +0.032]; found at 7+ −0.031 [−0.058, −0.007] | nothing across languages (twin 23) | not run |
+| the words they typed in My search | +0.013 [−0.002, +0.030]; miss −0.111 [−0.180, −0.046] | 66 / 52 | today's weights +0.037 [+0.013, +0.065] |
+| **rules only**: My search's words, and ESCO's names in the languages not written in | +0.013 [−0.007, +0.033]; miss −0.112 [−0.195, −0.033] | 67 / 66 | fitted again 0.674, +0.063 [+0.009, +0.137]; miss −0.123 [−0.312, +0.056] |
+| a list written for them once: the jobs to search for on their behalf, by language | +0.043 [+0.018, +0.067]; miss −0.186 [−0.272, −0.101] | 69 / 69 | today's weights +0.051 [+0.010, +0.104] |
+| **the list, the adverts' words with it, and My search's words** | **0.688, +0.046 [+0.023, +0.070]; miss 1.40, −0.220 [−0.310, −0.131]**; pairs +0.021 [+0.006, +0.035] | **79 / 74**, off by 1.64 / 1.61 (1.87 / 2.61) | today's weights 0.681, +0.070 [+0.020, +0.142], top five +0.300 [+0.017, +0.633]; **fitted again 0.684, +0.073 [+0.021, +0.144]; miss 1.67, −0.197 [−0.302, −0.100]** |
+| that, and the afternoon's embedder beside it | 0.711, +0.069 [+0.041, +0.100]; miss −0.236 | not run | not run |
+
+- **The list** is what a recruiter writes after reading a person once: their job under every name adverts
+  use, the jobs near it they have already done most of, a step up if they show it, and the words adverts for
+  those jobs use, in each language of My search (`work/2026-12-16-complaint/roles/INSTRUCTIONS.md`). Written
+  here by Claude Haiku from each person's documents alone, blind to every posting and label, 95 lists (the 75
+  people and the 20 twins). Its titles are read as role words (own 1, near 0.7, up 0.5: set before the first
+  number and not changed), its words into the profile's vector.
+- **It closes the language gap whole.** A person and their translated twin are shown the same (69 / 69, then
+  79 / 74 with their search words), where the afternoon's occupation signal left 68 / 47 and needed every
+  posting read again.
+- **What did not move.** On the held-out 12, good fits found at 7+ in another language: 9 or 10 of 15, as
+  today (the miss there 1.98 to 1.64). Found at 7+ overall, fitted again: +0.000 [−0.089, +0.088]. The top
+  five on the 63: +0.106 [−0.063, +0.279]. With today's weights the list finds more and is right a little
+  less often at 7+ (the 63: found +0.208, right −0.060 [−0.106, −0.019]); fitted again both rise, so it ships
+  with its own weights.
+- **Refuted.** ESCO's every name in every language makes a mechanical engineer of whoever has "design" or
+  "system" in a title: worse everywhere but the twins. A wider title gate (`GATE` 0.02 to 0.05, 0.10, 0.15):
+  nothing alone, a little with the list (right at 7+ +0.05), not kept. The corpus's own titles (`kin`) are
+  worth what ESCO was, from 43,766 local postings leaning to schools; production's 2.1 million would say
+  more and were not read.
+- **What is still wrong after it** (the readers' reasons on the largest misses). Shown too high: the same
+  title over other work ("Personal Assistant" as a carer's job, "Project Manager" in software for a site
+  manager), a requirement the posting names (a language named in Hungarian or Spanish, "qualified
+  solicitor", commercial gas tickets), a level two away. Shown too low: an employer's own title ("Tesco
+  Colleague", "Career Day"), and words that bend ("Pflegefachassistenz" against "Pflegefachassistentin").
+  Those need the posting read, not the person.
+
+**How far to trust it.** One writing of each list, by one model, twelve people to a helper's context; the
+site would make one call a person, and ChatGPT's writer was not tried (§3a: several runs, both writers,
+before a wording is adopted). The held-out 12 were read four times today; no number was chosen on them. A
+twin's My search words are the person's. The pool the 12's postings were drawn from leans to today's score.
+
+**Raised (§5).** `libs.fit.VERSION` is one number for a posting's features and a person's profile: a change
+to the profile alone would read 2.1 million postings again unless the two are told apart. A language named
+in a posting's title or in Hungarian ("Román nyelvű", "német nyelvtudással") is not read as required: a
+posting-side reading, for the next version.
+
+**Files.** `scripts/cvlab/fit/research/kin.py` (new), `esco.py` (`role_names`), `v5.py` (`expand`,
+`written`, `listed`, `kin`, `gate`; today's weights beside each profile-only candidate). Logs and the 95
+lists in `scripts/cvlab/out/fit/work/2026-12-16-complaint/` (`seen-8..14`, `twins-8..11`, `fresh4-3..4`,
+`roles/`). Nothing under `libs/` changed.
+
 ## 2026-12-16, afternoon — Jobs not shown as loading as it opens; tabs swiped side by side
 
 The owner, of d80389b live: "i can still see the page loading until the counter is finished ... we need to load the

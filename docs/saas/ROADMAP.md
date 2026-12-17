@@ -3648,6 +3648,172 @@ work, or opening and closing sessions faster, would help):
       that counts the word tables* reads text where it no longer is: fix it or delete it. (4) *Production's
       count of postings with no score*: `db.corpus.countDocuments({described_at: {$ne: null}, fit_version:
       {$ne: 4}})`.
+    - **2026-12-16, evening: the simple way, measured** (owner: "simple even to deliver and for us to host
+      and deploy"; CHANGELOG). Nothing about a posting changes, nothing is hosted: only what a person's
+      profile holds. Most misses in one language are the same job under another name (66 of 100), so the two
+      complaints are one. **Rules only** (the words they typed in My search, its languages, and ESCO's names
+      for their occupations in the languages their documents are not in): a translated twin from 20 of 113
+      to 66, the person 50 to 67; the held-out 12 from 0.612 to 0.674. **A list written for them once** (the
+      jobs to search for on their behalf, in each language, and the words those adverts use), read into the
+      same profile: the 63 from 0.642 to 0.688 and the average miss 1.62 to 1.40; twin and person 74 and 79
+      of 113; the held-out 12 to 0.684, miss 1.87 to 1.67. This replaces the afternoon's (1) and (2).
+      **Waiting for the owner.** (5) *Build the rules-only reading?* `libs.fit.person` given My search's
+      words and languages and the ESCO names; `VERSION` told apart for profiles so no posting is read again;
+      weights fitted again; tests. (6) *The written list is an AI call*, one a person when their documents
+      or My search change, on their own account, where §0 says AI only writes documents and item 52 says
+      never a prompt call: the owner's yes or no. On a yes it is a prompt (§3a, §3c): several runs, both
+      writers, the gates that apply, and people with no account linked keep (5). (7) What is left after
+      either is in the posting (a requirement, a level, other work under the same title): the next reading
+      there, in one version.
+    - **2026-12-16, night: a second reading of the top** (owner: "can we make this more accurate?";
+      CHANGELOG). What is left after the list is how good a matching job is (its level, how near the work),
+      and rules for it measured nothing. What the large boards do measured a great deal: the cheap score
+      ranks, then a small model reads the person against each of the top postings with a short rubric, one
+      call for about 18. On the held-out 12 the miss falls from 1.87 (1.67 with the list) to 0.62, three or
+      more points off from 48 pairs to 1, rank agreement 0.61 to 0.92; read only where the list shows 4 or
+      more: 0.87 and 0.86. About 9,900 tokens in and 950 out a call.
+      **Waiting for the owner.** (8) *Allow it?* One or two calls a person a day on their own account,
+      against §0 and this item's "never a prompt call"; people with no account keep the list's score. On a
+      yes: which jobs are read (a cut, a number a day), whether the one-line reason is shown, and the
+      wording worked as a prompt (§3a, §3c: both writers, several runs, a person reading a sample of them
+      beside the models).
+    - **2026-12-16, late night: without any AI** (owner: "lets not run to AI straight away ... there must
+      be a deterministic process"; CHANGELOG). No method without a model was found, in research or on the
+      bench, that reads as the second reading does; the boards that have a reader's accuracy with no
+      language model at the moment of showing taught a small fixed model from one offline (LinkedIn, Malt).
+      What was found is that the score reads every language by English rules: rank agreement 0.73 for
+      people writing in English, 0.51 for the rest. One rule for every word (today's ending cut, then its
+      first five letters) takes the rest to 0.60 and all 63 from 0.652 to 0.689; held-out 0.61 to 0.70,
+      the miss 1.87 to 1.56, with no AI anywhere. Title alternatives, level words and a level ceiling:
+      nothing.
+      **Waiting for the owner.** (9) *Build the no-AI score?* The evening's rules-only profile (5) and the
+      five-letter reading together: `libs.fit.text.words`, `common.json` counted again under it (`python -m
+      libs.fit common` must work first), one `VERSION` bump (every posting read again, about 2.1M), weights
+      fitted again, a test of what it does. (10) *The CV reader reads English CVs only*
+      (`libs.documents.read`: no job, years or skill found for any of the 22 people writing in another
+      language), and it also feeds suggestions, onboarding and what a CV is built from: teach it the
+      headings, months and "present" of the site's languages? It changes what the CV writer is given, so
+      it goes through §3b. (11) *A small model taught offline* is the one known way to a reader's accuracy
+      with no AI call when a job is shown: tens of thousands of pairs read once by a model on made-up
+      people, a model file of some tens of megabytes run on the server, two packages. Not measured here;
+      wanted, or is 0.70 with rules enough for now? (8) stays answered no for now.
+    - **2026-12-16, later still: a small model of our own** (owner: "is there a way to train a local modal
+      or to host one ... small and accurate for us, otherwise we need another idea"; CHANGELOG). Hosting one
+      is cheap and none measured is accurate. A ready-made sentence model beside the rules: 0.70 to 0.73
+      held-out (the afternoon's). A ready-made model that reads the two texts together, taught nothing:
+      +0.006 [−0.010, +0.021], 0.52 alone, 8.6 pairs a second on the laptop. A small model taught from the
+      bench's own marks on top of the sentence model (Malt's recipe, 1,440 pairs): 0.67 to 0.71 against
+      0.73. The six numbers weighed plainly learn all they can from 16 people; the larger learners climb
+      toward them, not past. The other idea, a person's own taps (three saved, three skipped): +0.039
+      [+0.012, +0.067] on what they have not tapped.
+      **Waiting for the owner.** (11) is answered by the bench: not at this size, and (9) stays the thing
+      to build. (12) *The model itself taught* (PyTorch to install; marks by the ten thousand, each read
+      once by an AI) and (13) *a small language model on our own machine* reading a person's top jobs in
+      the background (a program and a 1 to 3 GB file to install; many seconds a pair without a graphics
+      card): neither measured, both need the owner's yes to install. Wanted measured, or left? (14) *Taps
+      in the score*: what a person saved and applied for pulls like jobs up, +0.01 to +0.04 here; a new
+      moving part, so later or never?
+    - **2026-12-16, night's end: models to download and host** (owner: "lets build the plan that is almost
+      as good as with ai, but before lets find models ... we can download it and host it ... very fast";
+      CHANGELOG). Nine found on the model hub, seven measured, none installed as a package. One earns its
+      place: a sentence model for job titles (JobBERT-v3, MIT, 1.1 GB, 64 titles a second), which with the
+      rules takes the 63 from 0.689 to 0.719 and the held-out 12 from 0.698 to 0.749 reading only titles.
+      Small rerankers reading each pair add on the held-out 12 (0.81 with two) and nothing on the 63
+      (0.73); Qwen3-Reranker told what a match is: no better, 5.6 s a pair; a 0.8-billion language model
+      with the rubric: worse than the rules. Nothing reaches the second reading (0.86 to 0.92).
+      **Waiting for the owner.** (15) *Build to which step?* (a) the rules of (9); (b) the rules and the
+      title model: `onnxruntime` and `tokenizers` to install where postings are stored and profiles made,
+      a title's vector kept, every title read once, the signal worked into `fit.expression` and timed;
+      (c) rerankers reading each person's top jobs in the background as well: a worker more, for a gain
+      the 63 do not show. (16) (12) still stands: these same small models taught on read pairs is the one
+      road left toward the second reading, and it needs PyTorch.
+    - **2026-12-17, morning: larger models, and the title model made simpler** (owner: "getting a better
+      model ... perhaps its a bit more space in terms of model but it might be much better for us, just
+      need to test it"; CHANGELOG). Size is what moves it: a 4-billion language model on the laptop, given
+      the rubric, ranks the held-out 12 at 0.868 alone (the rules and the title model 0.754; an AI's second
+      reading 0.86 to 0.92), off by 1.01 against 1.36, at 34 s a pair and 3.8 GB of memory. Not read on the
+      seen people, where every reader so far ranks 0.05 to 0.19 lower. Smaller things did not move: two
+      larger rerankers (+0.001), Qwen3-Reranker on 20 seen people (+0.019 [−0.022, +0.064]), a larger
+      sentence model (about the title model alone), a list written for each person (+0.008), the posting's
+      lines (+0.01). The title model's likeness taken as it is, not against each person's usual: the same
+      order, marks truer (off by 1.41 to 1.31; another language 1.60 to 1.32), twins 61 and 65 to 72 and 77
+      of 113, and no per-person statistics to keep; one number a posting (its nearest of 16,384 reference
+      titles) holds all of it. Against the site today, the rules with it: the 63 0.636 to 0.709, another
+      language 0.504 to 0.629, the held-out 12 0.612 to 0.754, off by 1.58 to 1.31 and 1.87 to 1.37.
+      **Waiting for the owner.** (15) stands, and (b) is now simpler than written there: likeness as it
+      is, one number a posting, the model only where postings are stored and profiles made. (17) *Read
+      the 4B model on 20 seen people?* 367 pairs, 3.5 hours of the laptop on mains: the run that says
+      whether 0.87 holds. (18) *If it holds, is a reader of our own wanted?* It is an AI given a prompt,
+      half a minute a pair, 4 GB on the server, for each person's highest jobs in the background: outside
+      this item's rule as it stands ("extremely fast; never an AI prompt call"), so the rule is the
+      owner's to keep or change, and its wording would go through §3a.
+    - **2026-12-17, the owner's scale** ("about 2mill - 2.5mill jobs in corpus at all times ... users are
+      only going to be increasing ... 150k jobs per day on worse case scenario ... scored against each user
+      fast, as the jobs come in and appear, latest jobs first ... a simple light solution in terms of
+      computing"; of the 4B reader: "I dont know if running the 4B model will help for now if its slow").
+      This is the requirement from now: nothing that reads a person and a posting together, since its work
+      is postings times people. So (17) and (18) are answered: the 4B reader is not a part of the site and
+      its confirming run is not wanted for that. The title model as one number a posting meets it, timed
+      on the laptop: 150,000 postings a day are 39 minutes of the title model and 4 of finding each one's
+      reference title, whatever the number of people; a person's table 6 ms when their profile changes;
+      the lookup under a microsecond a posting in the query (CHANGELOG, the same entry).
+      **Waiting for the owner.** (15)(b) is the thing to build and still needs the yes: `onnxruntime` and
+      `tokenizers` where postings are stored and profiles made. (19) *More accuracy in the same light
+      shape* is a small model taught on marked pairs (the research's road; nothing to download does it):
+      PyTorch on the laptop only, and pairs by the ten thousand to mark. Wanted tried, or left?
+    - **2026-12-17, midday: by language** (the owner, before a yes to (15)(b): "I'd be happy with this if
+      we would be able to solve the language barrier across jobs ... for all languages in europe"). Measured
+      (CHANGELOG, the same day). *Documents in one language and jobs in another* the plan carries: a
+      translated twin has 77 of 113 good fits shown as one, the person 72, with no bridge 32; the English CV
+      searching in Hungary 0.37 to 0.80. *Jobs in the person's own language* it does not serve evenly:
+      Hungarian, Italian, Spanish, Polish, Croatian and Portuguese postings show 82% of good fits as one
+      (English 75%), German, Dutch and Swedish 46%, a point too low, in the right order. The title model on
+      ESCO's names in 26 languages: within ten points of English in most, weak in the Nordic languages,
+      Polish and Estonian, nothing in Icelandic, Irish and Maltese. Giving the title model ESCO's names
+      added nothing on the bench and is not adopted. A defect in the bench's reading of ESCO's names
+      (a seventh of the Croatian, Slovak and Slovenian ones cut at a slash) is fixed.
+      (20) *The level in German, Dutch and Swedish*: answered in the second part, below.
+    - **2026-12-17, second part: every European language, on made-up pairs** (the owner, on mains: "as
+      many languages working crossed as possible ... icelandic, irish, maltese ... at least if jobs are in
+      those languages we should get a high match ... working properly between at least those difficult
+      languages and english"). Measured (CHANGELOG, the same day; `scripts/cvlab/fit/research/tongues.py`):
+      26 languages, 120 of ESCO's occupations each as a person and a posting, three ways round.
+      *Across a language, 22 languages*: the site today shows a person their own job first of 120 for 8%,
+      as 1.3 of 10; the plan for 92% from English and 90% into English, as 8.0 and 7.5.
+      **(15)(b), if it is built, holds four rules more**, each measured, none a model or a call:
+      (i) *Icelandic, Irish and Maltese told by their letters and words*: the language reader has none of
+      the three (0 of 150 texts each); the rule 144 to 149 of 150, and none of 7,089 other texts taken for
+      one. (ii) *A word table for every language*, from ESCO's descriptions where the corpus has too few
+      postings: the wrong jobs shown 7+ in a person's own language, Bulgarian 6.7% to 1.7%, Greek 7.6% to
+      1.9%, Maltese 38% to 7%. (iii) *A CV line that is word for word a job name of ESCO's is a role line*:
+      the reader's job nouns are of eight languages, so a Bulgarian, Finnish or Swedish CV gives none; a
+      Bulgarian CV against English postings 5.9 to 7.7, Swedish 7.0 to 8.2; on real CVs it adds one line to
+      90 people in the eight languages and a role line to both people who had none. (iv) *For the three
+      only, the title model reads a title as the English name of the job it names* (it was never taught
+      them): a crossed pair first for 78 to 97%, shown 7.5 to 9.0, from 47 to 90% and 4.3 to 6.7.
+      *Not adopted*: (iv) for every language, worse on real postings (a twin's good fits 77 to 72 of 113).
+      *(20), the level in German, Dutch and Swedish*: neither way without marks puts it right (a compound
+      as its parts 22 to 27 of 48 and it costs the twins; each signal against the language's usual rights
+      Dutch, not German or Swedish, and costs six other languages 55 to 41 of 67). On the made-up pairs the
+      three are shown as English is, so it is not how they are read. Over half of the gap is who the eight
+      people are: a third of their good fits are jobs under another title than theirs (12% in English),
+      and those are shown about 4 in every language.
+      *Limits*: a made-up pair is ESCO's wording on both sides. No real Icelandic, Irish or Maltese posting
+      has been through any of it (the local copy has under ten of each). For the sixteen languages with no
+      made-up person this says what works and what breaks, not how accurate the score is.
+      **Waiting for the owner.** (15)(b) still needs the yes, now with (i) to (iv) in it. (21) *People in
+      the languages the bench has none of*: fourteen EU languages have no figure from a real posting.
+      French and Czech can be done from the local copy (1,084 and 737 postings); the other twelve have
+      under fifty each and need about two hundred a language read from production (read-only). Each
+      language needs two or three made-up people and their pairs marked by agents on the owner's plan.
+      Wanted before the build, after it, or for the largest countries only? And more German, Dutch and
+      Swedish people (the local copy has 6,357, 256 and 3,220 postings of them) are what would tell the
+      language from the eight people there. (22) *A job under another title than theirs*, the second
+      complaint this item began with ("jobs that he has a knack for ... he has been given a poor score"):
+      of the readers' good fits whose title holds little of the person's words, 4 of 25 are shown 7+ in
+      English, 2 of 16 in German, Dutch and Swedish, none of 5 in the other six languages. The plan does
+      not reach it, and no earlier candidate was read by this split. The next thing to research, in the
+      light shape (nothing that reads a person and a posting together): wanted before the build, or after?
 
 53. **The cover letter prompt** (owner, 2026-11-15, night: "some research on the company might need to be
     done too… motivation and so on, for it to be a great cover letter").

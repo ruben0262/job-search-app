@@ -125,6 +125,10 @@ class User(Document):
     # "member" for the whole membership. None: no subscription, or one from before there were two plans,
     # which is the whole membership (`libs.membership`).
     subscription_plan: str | None = None
+    # The price at Stripe that subscription is on: the one they joined at, which a new price for their plan
+    # does not change (the cards' "Price locked for life"). What they are told they will pay, and what Admin
+    # counts them at, is this one's, never the plan's price of the day (`billing_routes.priced`).
+    subscription_price: str | None = None
     trial_ends_at: datetime | None = None
     # The end of the period paid for, or of the trial: when the next payment is taken, unless it ends.
     period_ends_at: datetime | None = None

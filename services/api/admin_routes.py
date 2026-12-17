@@ -82,7 +82,7 @@ from libs.settings import (
 )
 from libs.tenant import applications
 from libs.tenant.repository import TenantRepository
-from services.api.billing_routes import Plan, _stripe_answers, end_membership, hold_billing
+from services.api.billing_routes import Plan, _stripe_answers, end_membership, hold_billing, priced
 from services.api.billing_routes import plan as billing_plan
 from services.api.dashboard_routes import _span
 from services.api.deps import current_user, get_db
@@ -215,8 +215,9 @@ class Subscriptions(BaseModel):
     # The accounts made in the last 30 days, and how many of them are members now.
     joined_30d: int
     joined_30d_members: int
-    # What paying accounts bring a month, each at its own plan's price, in the smallest unit of the
-    # membership's currency: None without Stripe's price for every plan somebody pays for.
+    # What paying accounts bring a month, each at the price it pays (`User.subscription_price`, kept when its
+    # plan's price changes), in the smallest unit of the membership's currency: None while one of them has a
+    # price Stripe cannot be read for, or none read yet.
     monthly: int | None
     # The membership as Stripe has it, and its trial (`billing_routes.plan`).
     plan: Plan | None
@@ -234,9 +235,10 @@ def subscriptions(db: Database = Depends(get_db), admin: User = Depends(require_
     starter_ids = set(db[User.COLLECTION].distinct("_id", starters()))
     tiers = {user.id: STARTER if user.id in starter_ids else MEMBER if user.id in member_ids else FREE
              for user in users}
-    price, prices = billing_plan(db), {MEMBER: billing_plan(db), STARTER: billing_plan(db, STARTER)}
-    # Each paying account at its plan's price: Starter's at the membership's overstated what came in.
-    paying = [prices[tiers[user.id]] for user in users if kinds[user.id] == "paying"]
+    price = billing_plan(db)
+    # Each paying account at its own price: the plan's of the day overstates or understates what comes in once
+    # it has changed, as Starter's counted at the membership's did.
+    paying = [priced(user.subscription_price) for user in users if kinds[user.id] == "paying"]
     held = [user for user in users if user.subscription_status is not None or user.free_access_at is not None]
     # Payment failed first, then trials by when they end, then paying, paused and the rest.
     held.sort(key=lambda user: (LISTED.index(kinds[user.id]),

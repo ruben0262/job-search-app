@@ -36,6 +36,15 @@ SECRET = "whsec_test_endpoint"
 DAY = 86_400
 
 
+def price_of(price: str) -> dict:
+    """A price as Stripe answers it, on the product named by its id's second word: "price_starter" and
+    "price_starter_2027" are two prices of one product, as a plan's price is changed at Stripe. A price of
+    2027 costs more."""
+    return {"id": price, "object": "price", "product": f"prod_{price.split('_')[1]}",
+            "unit_amount": 1299 if price.endswith("_2027") else 999,
+            "currency": "eur", "recurring": {"interval": "month", "interval_count": 1}}
+
+
 class FakeStripe(stripe.HTTPClient):
     """Stripe's API as this site uses it, in memory: everything it was sent, and answers in Stripe's
     shapes."""
@@ -68,7 +77,7 @@ class FakeStripe(stripe.HTTPClient):
             "ended_at": ended_at, "latest_invoice": invoice, "pause_collection": None, "metadata": {},
             "items": {"object": "list", "url": "/v1/subscription_items", "has_more": False, "data": [
                 {"id": "si_1", "object": "subscription_item", "current_period_end": period_end,
-                 "price": {"id": price, "object": "price"}}]},
+                 "price": price_of(price)}]},
         }
         self.subscriptions.append(subscription)
         return subscription
@@ -155,8 +164,7 @@ class FakeStripe(stripe.HTTPClient):
                                  "customer": params.get("customer"), "return_url": params.get("return_url"),
                                  "url": "https://billing.stripe.com/p/session/test_1"})
         if method == "GET" and re.fullmatch(r"/v1/prices/\w+", path):
-            return _answer(200, {"id": path.rsplit("/", 1)[1], "object": "price", "unit_amount": 999,
-                                 "currency": "eur", "recurring": {"interval": "month", "interval_count": 1}})
+            return _answer(200, price_of(path.rsplit("/", 1)[1]))
         raise AssertionError(f"the site asked Stripe for something this fake does not know: {method} {path}")
 
     def close(self) -> None:
@@ -433,7 +441,7 @@ def test_a_free_account_adds_no_job_by_its_link_and_keeps_the_ones_it_added(db, 
 
 def test_the_form_is_for_the_plan_asked_and_stripes_price_says_which_plan(db, http, fake, monkeypatch):
     """Two prices at Stripe, one a plan. The form opens for the one asked; which plan a subscription is for is
-    read off its price, never taken from the page; and a price this site does not know is the membership's,
+    read off its price, never taken from the page; and a price on neither plan's product is the membership's,
     as every subscription was before there were two."""
     newcomer = person(db)
     sign_in(http, newcomer)
@@ -457,13 +465,37 @@ def test_the_form_is_for_the_plan_asked_and_stripes_price_says_which_plan(db, ht
     assert http.get("/billing").json()["tier"] == "starter"
 
     # Changed for the membership at Stripe's portal: the same subscription, the other price.
-    bought["items"]["data"][0]["price"]["id"] = "price_test"
+    bought["items"]["data"][0]["price"] = price_of("price_test")
     http.post("/billing/refresh")
     assert get(db, User, newcomer.id).subscription_plan == "member"
     assert http.get("/billing").json()["tier"] == "member"
-    bought["items"]["data"][0]["price"]["id"] = "price_from_before"
+    bought["items"]["data"][0]["price"] = price_of("price_elsewhere")
     http.post("/billing/refresh")
     assert http.get("/billing").json()["tier"] == "member"
+
+
+def test_a_new_price_is_for_people_joining_and_people_paying_keep_their_plan(db, http, fake, monkeypatch):
+    """Owner, 2026-12-17: a plan's price changes for people who join after, never for people paying already
+    (the cards' "Price locked for life", Terms 8.4). At Stripe that is a new price on the plan's own product,
+    its id put in the environment (deploy/SERVER.md): somebody on Starter's old price is on Starter still, not
+    made a member with CVs and letters by the change, is told the price they pay and not the new one (what a
+    trial ends in, in Settings), and the next form is at the new price."""
+    monkeypatch.setenv("STRIPE_STARTER_PRICE_ID", STARTER_PRICE)
+    early = person(db)
+    sign_in(http, early)
+    assert http.post("/billing/checkout?plan=starter").status_code == 200
+    fake.subscribe(get(db, User, early.id).stripe_customer_id, "active", price=STARTER_PRICE)
+
+    monkeypatch.setenv("STRIPE_STARTER_PRICE_ID", "price_starter_2027")
+    http.post("/billing/refresh")
+    assert get(db, User, early.id).subscription_plan == "starter"
+    told = http.get("/billing").json()
+    assert told["tier"] == "starter"
+    assert (told["paying"]["amount"], told["starter"]["amount"]) == (999, 1299), "theirs, and the new one"
+
+    sign_in(http, person(db))
+    assert http.post("/billing/checkout?plan=starter").status_code == 200
+    assert fake.calls("POST", "/v1/checkout/sessions")[-1]["line_items[0][price]"] == "price_starter_2027"
 
 
 def test_starter_is_alerted_of_a_job_when_its_own_list_has_it(db):

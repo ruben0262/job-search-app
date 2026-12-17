@@ -4846,6 +4846,16 @@
             "title": "Member",
             "type": "boolean"
           },
+          "paying": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "period_ends_at": {
             "anyOf": [
               {
@@ -4942,6 +4952,7 @@
           "can_manage",
           "plan",
           "starter",
+          "paying",
           "publishable_key"
         ],
         "title": "Membership",

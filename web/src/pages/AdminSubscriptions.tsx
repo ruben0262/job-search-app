@@ -49,7 +49,9 @@ export function AdminSubscriptions() {
           <dt>Paying</dt>
           <dd>
             <strong>{(plans.paying ?? 0).toLocaleString()}</strong>
-            {data.monthly !== null && data.plan ? `${money(data.monthly, data.plan.currency)} a month` : "Stripe not set up"}
+            {!data.plan ? "Stripe not set up"
+              : data.monthly !== null ? `${money(data.monthly, data.plan.currency)} a month`
+                : "Not read from Stripe yet"}
           </dd>
         </div>
         <div>

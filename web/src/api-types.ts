@@ -4158,6 +4158,7 @@ export interface components {
             last_paid_at: string | null;
             /** Member */
             member: boolean;
+            paying: components["schemas"]["Plan"] | null;
             /** Period Ends At */
             period_ends_at: string | null;
             plan: components["schemas"]["Plan"] | null;

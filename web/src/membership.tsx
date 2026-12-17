@@ -97,9 +97,10 @@ export function standing(m: Membership): string {
     // Stripe charges nothing while it lasts (`billing_routes.hold_billing`), and starts again after it.
     return m.can_start ? t.membership.givenByTeam : t.membership.givenOnHold;
   }
-  // Starter's own name and price where it is Starter: its trial ends in Starter's price, not the membership's.
+  // Starter's own name where it is Starter. The trial ends in the price their subscription is on (`paying`),
+  // never the plan's price of the day: they keep the one they joined at when it changes.
   const starter = m.tier === "starter";
-  const then = starter ? m.starter : m.plan;
+  const then = m.paying;
   const said = t.membership;
   const ends = m.period_ends_at ? day(m.period_ends_at) : null;
   switch (m.status) {

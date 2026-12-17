@@ -261,9 +261,8 @@ other products; and the webhook also hears about your other customers, which the
 
 1. **The price.** Product catalog → *Add product*: "Mahoraga - Tier 1", with a **recurring, monthly**
    price of £4.99. Its id, `price_…`, is `STRIPE_PRICE_ID`. A **one-time** price cannot start a membership
-   (the sandbox's first price was one, and a monthly one was added beside it). To change the price later,
-   add a new price and change the id: Stripe never edits a price, and people already paying stay on
-   theirs. The free trial's length is the site's: Admin → Settings → *Free trial*.
+   (the sandbox's first price was one, and a monthly one was added beside it). To change it later, see
+   *Changing a price*, below. The free trial's length is the site's: Admin → Settings → *Free trial*.
    **The Starter plan** (2026-11-16) is a second product, "Mahoraga - Starter", with its own recurring
    monthly price of £2.99: its id is `STRIPE_STARTER_PRICE_ID`. Left unset, the site has no Starter plan.
    What Starter includes, and the price each plan is shown as reduced from (£29.99, £18.99), are set in
@@ -309,6 +308,34 @@ other products; and the webhook also hears about your other customers, which the
    trial in Stripe's checkout there.
    Then sign up as a member with a real card of your own and cancel in the portal the same day: nothing is
    charged until the trial ends.
+
+**Changing a price.** A new price is for people who join after it. Everybody already paying stays at the
+price they joined at, for as long as that subscription runs: the pricing cards say "Price locked for life", and
+the Terms promise it (8.4). Stripe never edits a price, so this is how a price changes:
+
+1. Product catalog → **the plan's own product** ("Mahoraga - Tier 1" or "Mahoraga - Starter") → *Add another
+   price*: recurring, monthly, the new amount. Stripe refuses to *edit* a price somebody pays, but a second
+   price beside it on the same product is always allowed. Not a new product: the site tells Starter from Member
+   by the product, so a Starter subscriber whose price is on another product is read as a Member and given CVs
+   and letters, and the API's log says "neither plan's".
+2. Settings → Billing → Customer portal → switching plans: on that product, put the new price in place of the
+   old one (Stripe lists one monthly price per product there). Until then *Switch to Member* and *Switch to
+   Starter* are refused.
+3. In `certificates/server.env`, the new `price_…` in `STRIPE_PRICE_ID` or `STRIPE_STARTER_PRICE_ID`, then
+   `deploy/deploy.sh api`. The landing page, the sign-up and every new payment form use it from then on.
+4. On the old price, *Archive*: nobody new can join at it, and every subscription on it keeps being billed at it.
+5. If RoleLogic's Discord roles are set by price rather than by product, add the new price there too.
+
+What the old price does not survive: a switch of plan (the switch is to the other plan's price now, and
+switching back is at today's price too), and a subscription that ends, cancelled or cancelled by Stripe after
+failed payments (Terms 8.4: a new one is at the price of the day). Free access keeps it: it pauses billing and
+leaves the subscription as it is. People already paying are never moved to a new price: both plans are sold
+as locked, and the 30 days' notice of Terms 8.5 is only for a plan that isn't.
+
+**Once, after deploying the commit that keeps each account's own price** (2026-12-17): run the re-read below.
+Every account then holds the price it pays (`subscription_price`), which Settings and Admin's "a month" read;
+until it is read, Admin says "Not read from Stripe yet". Any "neither plan's" line it logs names a subscription on
+a price from an older product, read as Member.
 
 **Moving from test keys to live ones on the server**, if you ever tested there: run, once, after the deploy
 with the live keys, `deploy/compose.sh run --rm --no-deps --entrypoint python api -m services.api.billing_routes`.

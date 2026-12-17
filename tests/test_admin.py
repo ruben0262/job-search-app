@@ -188,27 +188,38 @@ def test_the_subscriptions_tab_counts_every_account_once_and_lists_the_subscript
 def test_the_subscriptions_tab_says_which_plan_each_account_is_on_and_prices_each_at_its_own(
         api, monkeypatch):
     """Owner, 2026-11-16: Free, Starter and Member. Admin says which plan an account is on, and what the
-    paying ones bring in a month each at its own plan's price: Starter's counted at the membership's would
-    overstate it."""
+    paying ones bring in a month each at the price it pays: Starter's counted at the membership's would
+    overstate it, and so would somebody on Starter's old price counted at its new one (owner, 2026-12-17)."""
     from services.api import admin_routes
     from services.api.billing_routes import Plan
 
     http, db, operator, ordinary, sign_in = api
     sign_in(http, operator)
+    db[User.COLLECTION].update_one({"_id": ordinary.id}, {"$set": {"subscription_price": "price_member"}})
     starter = insert(db, User(email="starter@example.com", password_hash="x", status="active",
-                              subscription_status="active", subscription_plan="starter"))
+                              subscription_status="active", subscription_plan="starter",
+                              subscription_price="price_starter_2026"))
+    later = insert(db, User(email="later@example.com", password_hash="x", status="active",
+                            subscription_status="active", subscription_plan="starter",
+                            subscription_price="price_starter_2027"))
     lapsed = insert(db, User(email="lapsed@example.com", password_hash="x", status="active",
                              subscription_status="canceled"))
-    prices = {"member": 499, "starter": 299}
-    monkeypatch.setattr(admin_routes, "billing_plan", lambda db, which="member": Plan(
-        amount=prices[which], currency="gbp", interval="month", interval_count=1, trial_days=7))
+    prices = {"price_member": 499, "price_starter_2026": 299, "price_starter_2027": 349}
+
+    def at(price: str | None, trial: int = 0) -> Plan | None:
+        return Plan(amount=prices[price], currency="gbp", interval="month", interval_count=1,
+                    trial_days=trial) if price in prices else None
+
+    monkeypatch.setattr(admin_routes, "priced", at)
+    monkeypatch.setattr(admin_routes, "billing_plan", lambda db, which="member": at(f"price_{which}", 7))
 
     body = http.get("/admin/subscriptions").json()
 
-    assert (body["members"], body["starters"]) == (3, 1), "the admin, `ordinary` and Starter"
+    assert (body["members"], body["starters"]) == (4, 2), "the admin, `ordinary` and both on Starter"
     assert {row["email"]: row["tier"] for row in body["rows"]} == {
-        ADMIN: "member", ordinary.email: "member", starter.email: "starter", lapsed.email: "free"}
-    assert body["monthly"] == 499 + 299, "`ordinary` pays for the membership, and Starter for Starter"
+        ADMIN: "member", ordinary.email: "member", starter.email: "starter", later.email: "starter",
+        lapsed.email: "free"}
+    assert body["monthly"] == 499 + 299 + 349, "each at the price it joined at"
     assert [http.get(f"/admin/users/{each.id}").json()["user"]["tier"] for each in (starter, lapsed)] == \
         ["starter", "free"]
 

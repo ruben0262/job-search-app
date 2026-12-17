@@ -65,8 +65,8 @@ BACK = "stripe=back"
 
 # What an account holds of Stripe's (`sync`): forgotten together when Stripe has no such customer.
 STRIPE_COPY = ("stripe_customer_id", "subscription_id", "subscription_status", "subscription_plan",
-               "trial_ends_at", "period_ends_at", "cancels_at", "last_paid_at", "last_paid_amount",
-               "currency")
+               "subscription_price", "trial_ends_at", "period_ends_at", "cancels_at", "last_paid_at",
+               "last_paid_amount", "currency")
 
 # The price at Stripe of each plan a person can pay for (`libs.membership`). The membership's is needed for
 # billing to be set up at all (`STRIPE_ENV`); Starter's is optional, and without it there is no Starter plan
@@ -162,6 +162,7 @@ def sync(db: Database, user: User) -> User:
         fields.update(
             subscription_id=current.id, subscription_status=current.status, currency=current.currency,
             subscription_plan=_plan_of(items),
+            subscription_price=getattr(getattr(items[0], "price", None), "id", None) if items else None,
             trial_ends_at=_time(current.trial_end),
             # On the item since Stripe's 2025-03-31 API (leadops read it off the subscription and got 0).
             period_ends_at=_time(items[0].current_period_end if items else None),
@@ -242,12 +243,24 @@ def price_id(which: str) -> str:
 
 
 def _plan_of(items: list) -> str:
-    """Which plan a subscription is for: Starter if its price is Starter's, else the membership. A price this
-    site does not know (one the operator replaced) is the membership's, as every subscription was before
-    there were two."""
+    """Which plan a subscription is for: the plan whose price it is, else the plan whose product its price is
+    on. Each plan is one product at Stripe, and its price is changed by adding a new price to that product
+    (deploy/SERVER.md), so somebody paying an older one is on the plan they joined, at the price they joined
+    at (the cards' "Price locked for life"). A price on neither plan's product is the membership's, as every
+    subscription was before there were two, and said: most likely a new price put on a new product. Raises
+    `stripe.StripeError`, only for an older price."""
     price = getattr(items[0], "price", None) if items else None
-    starter = price_id(STARTER)
-    return STARTER if starter and getattr(price, "id", None) == starter else "member"
+    plans = [(plan, price_id(plan)) for plan in (STARTER, MEMBER) if price_id(plan)]
+    for plan, current in plans:
+        if getattr(price, "id", None) == current:
+            return plan
+    product = getattr(price, "product", None)
+    for plan, current in plans:
+        if product is not None and _price(current).product == product:
+            return plan
+    logger.warning("billing: price %s is on product %s, which is neither plan's; read as the membership",
+                   getattr(price, "id", None), product)
+    return MEMBER
 
 
 def end_membership(user: User) -> None:
@@ -329,25 +342,30 @@ class Plan(BaseModel):
 
 @functools.cache
 def _price(price: str) -> stripe.Price:
-    """Read once a process: a price at Stripe never changes. A new one is a new `STRIPE_PRICE_ID` and a
-    restart."""
+    """Read once a process: a price at Stripe never changes, nor the product it is on. A new one is a new
+    `STRIPE_PRICE_ID` and a restart."""
     return _stripe().v1.prices.retrieve(price)
 
 
-def plan(db: Database, which: str = "member") -> Plan | None:
-    """What this plan costs, or None when Stripe is not set up, has no price for it or cannot be read: the
-    page then says nothing of a price rather than a wrong one, and offers no Starter plan without one."""
-    wanted, key = price_id(which), os.environ.get("STRIPE_SECRET_KEY")
-    if not (wanted and key):
+def priced(price: str | None, trial: int = 0) -> Plan | None:
+    """What a price at Stripe costs, with these free days, or None without one, without Stripe set up or
+    when Stripe cannot be read: the page then says nothing of a price rather than a wrong one."""
+    if not (price and os.environ.get("STRIPE_SECRET_KEY")):
         return None
     try:
-        price = _price(wanted)
+        held = _price(price)
     except stripe.StripeError:
-        logger.warning("billing: Stripe did not answer for the price %s; the page goes without it", wanted,
+        logger.warning("billing: Stripe did not answer for the price %s; the page goes without it", price,
                        exc_info=True)
         return None
-    return Plan(amount=price.unit_amount, currency=price.currency, interval=price.recurring.interval,
-                interval_count=price.recurring.interval_count, trial_days=trial_days(db, which))
+    return Plan(amount=held.unit_amount, currency=held.currency, interval=held.recurring.interval,
+                interval_count=held.recurring.interval_count, trial_days=trial)
+
+
+def plan(db: Database, which: str = "member") -> Plan | None:
+    """What this plan costs somebody joining it now: None while it has no price, and then no Starter plan is
+    offered."""
+    return priced(price_id(which), trial_days(db, which))
 
 
 class Membership(BaseModel):
@@ -377,6 +395,10 @@ class Membership(BaseModel):
     plan: Plan | None
     # The Starter plan's price; None while there is none to offer (`PRICE_ENV`).
     starter: Plan | None
+    # What their own subscription costs: the price they joined at, kept when their plan's price changes
+    # (`User.subscription_price`). What their trial ends in, never `plan` or `starter`, which are the prices
+    # of the day. None without a subscription.
+    paying: Plan | None
     # Stripe's public key, for the payment form; None until it is set.
     publishable_key: str | None
 
@@ -388,7 +410,7 @@ def membership_of(db: Database, user: User) -> Membership:
         trial_days=trial_for(db, user), trial_ends_at=user.trial_ends_at, period_ends_at=user.period_ends_at,
         cancels_at=user.cancels_at, last_paid_at=user.last_paid_at, last_paid_amount=user.last_paid_amount,
         currency=user.currency, can_manage=user.stripe_customer_id is not None, plan=plan(db),
-        starter=plan(db, STARTER),
+        starter=plan(db, STARTER), paying=priced(user.subscription_price),
         publishable_key=os.environ.get("STRIPE_PUBLISHABLE_KEY", "").strip() or None)
 
 
