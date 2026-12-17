@@ -268,8 +268,9 @@ def test_the_map_is_narrowed_by_the_filters_a_jobs_page_has_and_offers_what_they
     assert not offered["match_scores"], "no CV, no match score"
 
     made = {"skills": ["sql"]}
-    db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {
-        "fit_profile": {"version": fit.VERSION, "profile": made}, "fit_profile_at": now()}})
+    asked = fit.Search.of(db[UserConfig.COLLECTION].find_one({"user_id": user.id})["config"])
+    db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"fit_profile_at": now(), "fit_profile": {
+        "version": fit.VERSION, "search": [list(asked.words), list(asked.languages)], "profile": made}}})
     welder = db[CorpusJob.COLLECTION].find_one({"title": "Welder"})["_id"]
     for job, score in ((lego.id, 8.2), (welder, 5.0)):
         insert(db, FitScore(user_id=user.id, job_id=job, fit=score, key=fit.key(made),

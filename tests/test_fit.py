@@ -28,8 +28,8 @@ design REST APIs in Python and Go, run PostgreSQL and Kafka on Kubernetes, and o
 Requirements: six years of backend engineering, distributed systems, cloud infrastructure, on call.""")
 
 
-def _scores(db, made: dict, postings: dict[str, tuple[str, str]]) -> dict[str, float]:
-    db.fit_scratch.insert_many([{"_id": name, "fit": fit.job(title, text, "en")}
+def _scores(db, made: dict, postings: dict[str, tuple[str, str]], language: str = "en") -> dict[str, float]:
+    db.fit_scratch.insert_many([{"_id": name, "fit": fit.job(title, text, language)}
                                 for name, (title, text) in postings.items()])
     rows = db.fit_scratch.aggregate([{"$project": {"fit": fit.expression(made)}}])
     return {row["_id"]: row["fit"] for row in rows}
@@ -305,8 +305,9 @@ def test_the_shipped_model_turns_a_higher_sum_into_a_number_no_lower():
 
 
 def test_the_evaluation_set_is_whole():
-    """Every pair drawn has two readings and a label on the scale; a pair read three or more apart has its
-    third reading; every posting a pair names is frozen with its text."""
+    """Every pair drawn has its readings and a label on the scale; a pair read twice, three or more apart, has
+    its third reading (the fifth set, 2026-12-17, was read once: `build.merge`); every posting a pair names is
+    frozen with its text."""
     pairs = read_jsonl(FIT / "pairs.jsonl")
     postings = {row["id"] for row in read_jsonl(FIT / "postings.jsonl")}
     labelled = {(row["person"], row["job"]): row for row in read_jsonl(FIT / "labels.jsonl")}
@@ -316,7 +317,7 @@ def test_the_evaluation_set_is_whole():
         if row is None:
             continue  # drawn, waiting for its readers
         assert 1 <= row["label"] <= 10
-        if abs(row["a"] - row["b"]) >= 3:
+        if row["b"] is not None and abs(row["a"] - row["b"]) >= 3:
             assert row["third"] is not None, row
     assert len(labelled) >= 490
 
@@ -417,6 +418,24 @@ def test_a_posting_gets_its_features_with_its_text_and_older_ones_from_the_catch
     assert fit.catch_up(db, deadline=monotonic() + 10) >= 1
     assert fit.features(db, [older.id])[older.id]["vh"] != [1], "read again by this version"
     assert "fit" not in db[CorpusJob.COLLECTION].find_one({"_id": older.id})
+
+
+@needs_db
+def test_a_posting_read_by_an_older_version_shows_no_score_until_it_is_read_again(site):
+    """A version that cuts words another way cannot be scored against: a card worked out from the older
+    features would show a low number for a good fit for as long as the catch-up takes over two million
+    postings, so until then the card shows none."""
+    from time import monotonic
+
+    from libs.db.models import CorpusJob
+
+    http, db, user, jobs = site
+    _cv(db, user, BACKEND_CV)
+    db[CorpusJob.COLLECTION].update_one({"_id": jobs["backend"]}, {"$set": {"fit_version": fit.VERSION - 1}})
+    shown = _shown(http)
+    assert shown[jobs["backend"]] is None and shown[jobs["sales"]] is not None, shown
+    assert fit.catch_up(db, deadline=monotonic() + 10) == 1
+    assert _shown(http)[jobs["backend"]] >= 7
 
 
 @needs_db
@@ -678,3 +697,128 @@ def test_finding_no_posting_behind_reads_no_posting(db):
 
     read = db.command("explain", again, verbosity="executionStats")["executionStats"]
     assert read["totalDocsExamined"] == 0, "it read postings to find that none is behind"
+
+
+# ── across languages (owner, 2026-12-16: jobs "score really low just because they're in a different
+# country") ──────────────────────────────────────────────────────────────────────────────────────────────
+
+KONYVELO_CV = """Kovács Anna
+Könyvelő                                                    2019 - jelenleg
+Tisza Számviteli Iroda Kft., Szeged
+- Főkönyvi könyvelés, szállítói és vevői számlák rögzítése, bankkivonatok egyeztetése.
+- Havi áfabevallások és az év végi zárás előkészítése, a bérszámfejtés támogatása.
+Pénzügyi asszisztens                                        2016 - 2019
+Végzettség: mérlegképes könyvelő, 2018. Nyelvek: magyar (anyanyelv)"""
+ACCOUNTANT = ("Accountant", """We are hiring an accountant for our finance team. You will keep the general
+ledger, post supplier and customer invoices, reconcile bank statements, prepare monthly VAT returns and
+support the year-end close. Requirements: two years in accounting and attention to detail.""")
+PAEDAGOG_CV = """Mette Jensen
+Pædagog i Børnehuset Solstrålen, Aarhus                     2018 - nu
+- Planlægger og gennemfører pædagogiske aktiviteter for børn i alderen 3 til 6 år.
+- Samarbejder med forældre og kolleger om børnenes trivsel, sprog og udvikling.
+- Skriver handleplaner og deltager i tværfagligt samarbejde med talepædagog og psykolog.
+Pædagogmedhjælper i Vuggestuen Spiren                       2015 - 2018
+Uddannelse: Professionsbachelor som pædagog, 2018. Sprog: dansk (modersmål)"""
+PAEDAGOG = ("Pædagog til børnehave", """Vi søger en uddannet pædagog til vores børnehave. Du planlægger
+pædagogiske aktiviteter for børn i alderen 3 til 6 år, samarbejder med forældre og kolleger om børnenes
+trivsel og udvikling og skriver handleplaner. Vi forventer, at du er uddannet pædagog og har erfaring med
+børn i børnehavealderen.""")
+LAGER = ("Lagermedarbejder med truckcertifikat", """Vi søger en lagermedarbejder til vores lager i Vejle. Du
+plukker og pakker ordrer, læsser og losser lastbiler og kører gaffeltruck. Vi forventer, at du har
+truckcertifikat og erfaring med lagerarbejde, og at du kan arbejde i skiftehold og i weekender.""")
+# A few lines of a CV in each language the site's reader takes for another one, and in two it knows.
+WRITTEN_IN = {
+    "is": "Ég hef unnið sem hjúkrunarfræðingur á Landspítalanum í fimm ár. Ég annaðist sjúklinga á "
+          "skurðdeild og þjálfaði nýtt starfsfólk. Menntun: BS í hjúkrunarfræði frá Háskóla Íslands.",
+    "mt": "Ħdimt bħala infermiera fl-isptar għal ħames snin. Kont nieħu ħsieb il-pazjenti fis-sala "
+          "tal-kirurġija u nħarreġ l-istaff il-ġdid. Edukazzjoni: grad fl-infermerija mill-Università "
+          "ta' Malta.",
+    "ga": "Tá cúig bliana de thaithí agam mar altra san ospidéal. Bhí mé ag tabhairt aire d'othair agus ag "
+          "cur oiliúna ar an bhfoireann nua. Tá céim agam san altranas ó Ollscoil na Gaillimhe.",
+    "be": "Я працую бухгалтарам ужо пяць гадоў. Вяду ўлік, рыхтую справаздачы ды ўзгадняю рахункі ў банку. "
+          "Адукацыя: вышэйшая эканамічная.",
+    "ru": "Я работаю бухгалтером уже пять лет. Веду учёт, готовлю отчёты и сверяю счета в банке. "
+          "Образование: высшее экономическое.",
+    "en": "I have worked as a staff nurse on a surgical ward for five years. I cared for patients and "
+          "trained new staff.",
+}
+
+
+@needs_db
+def test_in_a_language_outside_the_first_eight_their_own_job_is_a_good_fit_and_another_trade_is_not(db):
+    """A Danish nursery teacher: her own job in Danish is a good fit, and a warehouse job in Danish is not.
+    With no table of Danish's everyday words every "og" and "til" weighed as a rare word the two texts
+    shared, and the site showed 21 of 24 poor fits in Danish as good ones (CHANGELOG 2026-12-17)."""
+    made = fit.person({"cv": [PAEDAGOG_CV]}, "Mette Jensen")
+    scores = _scores(db, made, {"own": PAEDAGOG, "other": LAGER}, "da")
+    assert round(scores["own"]) >= 8 and round(scores["other"]) <= 3, scores
+
+
+def test_a_text_is_read_in_its_own_language_where_the_reader_takes_it_for_another():
+    """Icelandic, Irish, Maltese and Belarusian are told by rule (`libs.fit.tongue`), so a person writing in
+    one is taken to speak it; Russian and English are still themselves."""
+    for language, text in WRITTEN_IN.items():
+        assert fit.person({"cv": [text]})["spoken"] == [language], language
+
+
+def test_the_job_names_are_kept_cut_as_a_text_is_cut():
+    """`occupations.zip` keeps each name with its words, cut when the file was made so that the first Jobs
+    page after a CV does not cut 20,000 of them. A name's words are compared with a text's, cut then and
+    there: were `cut` changed and the file not made again, no name would be found and nothing would say so."""
+    import zipfile
+
+    from libs.fit import occupations
+
+    with zipfile.ZipFile(occupations._DATA) as kept:
+        for language in ("en", "el"):
+            names = [each for sources in json.loads(kept.read(f"{language}.json"))
+                     for some in sources for each in some]
+            assert len(names) > 10_000, language
+            assert not [name for name, words in names if occupations.cut(name) != words][:3], language
+
+
+@needs_db
+def test_the_word_tables_count_the_texts_kept_beside_their_postings(db, monkeypatch, tmp_path):
+    """`python -m libs.fit common` reads a posting's text where production keeps it. Reading it off the
+    posting, where it no longer is, counted titles alone and said nothing."""
+    from libs.corpus.repository import CorpusRepository
+    from libs.db import insert
+    from libs.db.models import CorpusJob
+    from libs.fit import __main__ as tables
+
+    for title, said in (ACCOUNTANT, SOFTWARE):
+        job = insert(db, CorpusJob(url=f"https://example.com/{title}", source="test", title=title))
+        CorpusRepository(db).set_description(job.id, said)
+    monkeypatch.setattr(tables, "database", lambda: db)
+    monkeypatch.setattr(tables, "_HERE", tmp_path)
+    tables.common()
+    made = json.loads((tmp_path / "common.json").read_text(encoding="utf-8"))
+    assert made["n"]["*"] == 2
+    assert {fit.words(word)[0] for word in ("ledger", "invoices", "kubernetes")} <= set(made["df"]["*"])
+
+
+@needs_db
+def test_their_search_is_read_with_their_documents_and_a_changed_search_changes_the_score(site):
+    """A Hungarian bookkeeper who ticked English: she is taken to speak it and her job's English names are
+    read into her profile, so an English Accountant posting is a good fit and not the 1 her Hungarian CV alone
+    gave it. And a job she adds to her search by name is one of her own titles on the very next read: the
+    profile is made again when the search it was made with is not the one stored."""
+    from libs.corpus.repository import CorpusRepository
+    from libs.db import insert
+    from libs.db.models import CorpusJob, UserConfig
+
+    http, db, user, jobs = site
+
+    def search(*words: str) -> None:
+        db[UserConfig.COLLECTION].update_one({"user_id": user.id}, {"$set": {"config": {
+            "sections": [{"platform": "all", "keywords": list(words)}], "languages": ["en"]}}})
+
+    job = insert(db, CorpusJob(url="https://example.com/accountant", source="test", title=ACCOUNTANT[0]))
+    CorpusRepository(db).set_description(job.id, ACCOUNTANT[1])
+    _cv(db, user, KONYVELO_CV)
+    search("invoices", "backend engineer")
+    before = _shown(http)
+    assert before[job.id] >= 6, before
+    search("invoices", "backend engineer", "sales development representative")
+    after = _shown(http)
+    assert after[jobs["sales"]] > before[jobs["sales"]], (before, after)

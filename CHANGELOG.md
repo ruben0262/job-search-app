@@ -14,6 +14,137 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-17, evening — the match score built to read every European language: the plan's rules in `libs/fit` (`VERSION` 5); on 27 held-out people the order goes from 0.42 to 0.67 of the readers' and poor fits shown as good ones from 50 of 211 to 16 (built and measured; not committed; the title model is the next step)
+
+**Why.** The owner, 2026-12-16: jobs "would not pop up or score really low just because they're in a
+different country like Hungary", and the score should "recognise who the user is ... and be able to match
+that to existing job descriptions". Then, 2026-12-17: "test the twelve remaining languages first ... then
+start the build". The four entries below measured a plan; this is its first step in the site's own code:
+the rules, which need no package and no model. Nothing in it reads a person and a posting together, and no
+AI is called: a posting is still read once, whoever reads the list.
+
+**What the score does now that it did not.**
+
+| | before | now |
+|---|---|---|
+| a word | cut by English endings, whole | the same cut, then its first five letters (`text.LETTERS`), so "Buchhalter", "Buchhaltung" and "buchhalterin" are one word |
+| My search | not read | its words are titles of the person's own; its languages are languages they speak (`fit.Search`) |
+| a job in a language they search in and do not write in | scored on shared words only: 1 of 10 for a Hungarian bookkeeper's English Accountant posting | the jobs their documents name are read into their profile under the names those jobs have in that language (ESCO's, `libs/fit/occupations.py`): 7 for the same posting |
+| a CV's role lines | found by the job words of eight languages | also any line part that begins with a job name of its own language, in thirty |
+| everyday words | a table for eight languages; in any other "og" and "til" weighed as rare words two texts shared | a table for 28 languages and one for all (`common.json`): 13 counted from postings, 16 from ESCO's descriptions |
+| Icelandic, Irish, Maltese, Belarusian | read as another language (Icelandic as Norwegian) | told by their letters and marker words (`libs/fit/tongue.py`) |
+| a posting read by an older version | scored from the old features | no score until it is read again (see "At the deploy") |
+
+**The numbers.** `python -m scripts.cvlab.fit.model held` and `check`: the site's own expression in
+MongoDB, fitted on the 75 people the score was built and chosen on (the first five sets and the fourth
+held-out set), judged on the 27 of the fifth and sixth sets, who write in sixteen languages and whose
+documents nobody building it has read. "Before" is the last commit's code, tables and model on the same
+pairs.
+
+| the 27 held out (564 pairs: 194 good fits, 211 poor) | before | now |
+|---|---|---|
+| rank agreement with the readers | 0.422 | 0.670 [0.61, 0.72] |
+| off by, on the 1 to 10 scale | 2.56 | 1.73 |
+| good fits shown 7 or more | 94 | 134 |
+| good fits shown 4 or less | 60 | 20 |
+| poor fits shown 7 or more | 50 | 16 |
+
+One person left out at a time among the 75: 0.693 [0.65, 0.73], off by 1.45, 239 of 359 good fits shown 7
+or more, 20 of 590 poor ones.
+
+**What did not move, or got worse.** On the 63 people of the first five sets (English, German, Polish,
+Hungarian, Dutch, Italian, Spanish, one left out at a time) the order goes 0.636 to 0.691 and good fits
+shown 4 or less 80 to 51 of 289, but poor fits shown 7 or more go 10 to 15 of 496. On the fourth set the
+order goes 0.612 to 0.694 and poor fits shown 7 or more 14 to 7 of 94, good fits shown 7 or more 59 to 57 of
+70. ("Before" on the 63 is a model fitted on 27 of them, which favours it.) The rules alone are below the
+plan with its title model, as measured in the entry below: 0.67 against 0.75 on the sixth set, 19 poor fits
+of 146 shown as good against 5. That is step two.
+
+**The port is the research, checked.** With the research's own word tables in place the site's code reads
+1,804 of 1,804 postings and 119 of 122 people exactly as the research code did; the three left differ in
+which language a word shared by a typed search word and a job name is weighed in, which the research left
+to the order of a set and the site now fixes (a job name's language is known, a typed word's is a guess:
+names first). With the shipped tables every one of 2,210 pairs' signals is within 0.05 of the research's
+(539 the same, 1,604 within 0.01). Fitted as the research was, it gives the research's held-out numbers
+again: fifth set 0.656, off by 1.62, 53 of 82 and 2 of 65; sixth set 0.674, 1.82, 91 of 112 and 19 of 146.
+
+**Fitted without the twins.** The research fitted on twenty translated copies of people too. With and
+without them on the 27: order 0.667 both, off by 1.75 and 1.73, good fits shown 7 or more 144 and 134 of 194,
+poor fits shown 7 or more 21 and 17 of 211: a trade, not a gain, so the bench of record does not carry them.
+
+**What changed, by file.**
+
+- `libs/fit/text.py`: `words` cuts to five letters. `libs/fit/roles.py`: `role_phrases(..., named=)`.
+- `libs/fit/tongue.py`, `tongues.json` (new): the four languages told by rule. 293, 293 and 297 of 300
+  Icelandic, Irish and Maltese texts told; none of 7,500 texts in 25 other languages taken for one.
+- `libs/fit/occupations.py`, `occupations.zip` (new, 4.3 MB): 2,938 occupations' names in 30 languages
+  (ESCO v1.2, v1.2.1's Ukrainian, Wikidata's Russian and Belarusian), each kept with its words already cut,
+  one language read at a time and at most four held. The whole table indexed at once was 353 MB and 5 s.
+- `libs/fit/__init__.py`: `Search`, `person(documents, name, search)`, `profile` reads the stored search and
+  makes the profile again when it is not the one it was made with; `job` asks `tongue` first; `rarity` uses
+  a language's table wherever there is one; `JOINED` leaves out features of another version.
+- `libs/fit/__main__.py`: `common` reads a posting's text where it is kept, beside the posting. **The old
+  one read it off the posting, where it has not been since 2026-11-24, and would have counted titles alone
+  on production without a word of warning.** It also makes a table from ESCO's descriptions for a language
+  the corpus has under 150 postings of. New: `occupations`, `tongues`.
+- `libs/fit/common.json`: 14,656 words in 29 tables, counted over the laptop's copy (50,571 postings).
+  `libs/fit/model.json`: version 5, 1,341 pairs: title 2.917, cos 13.4773, up -0.8007, blocked -0.9783,
+  const 1.9603 (version 3 on 490 pairs: 2.9331, 8.9602, -0.8873, -0.8783, 3.1248).
+- `scripts/cvlab/fit/model.py`: people are read with their search; `held` in place of `test` and `fresh`.
+  **Removed**: `test` (fitted on one half of the first 27 people, judged on the other: both halves have
+  been built on since 2026-11-16) and, in `fresh`, the comparison with the order by search words found
+  (the Jobs order before there was a score; `evaluate.py score` still runs it).
+  `scripts/cvlab/fit/evaluate.py`: `FITTED`, `HELD`, and "good shown 7+, poor shown 7+" on every report.
+- `tests/test_fit.py`: five tests, each shown failing on 5654c0e in a scratch worktree (`libs/fit` is the
+  same at 541cbcb): a Danish warehouse
+  job shown 7 to a nursery teacher (now 1, her own job 10); Icelandic read as Norwegian; the word tables
+  counting titles alone; an English Accountant posting shown 1 to a Hungarian bookkeeper who ticked English
+  (now 6 or more; the same test then adds a job to her search and sees its score rise on the next read); a
+  posting read by an older version shown 10 from its old features. A sixth holds the names' kept words to
+  the code that cuts a text. `tests/test_map.py`: the stored profile one test writes by hand carries the
+  search it was made with, as the site's does now.
+- Found by the gates and put right before this entry: three constants this work had defined twice
+  (`_BATCH`, the CV kinds, a word pattern under one name for two rules): each is in one place now.
+
+**What it costs** (laptop, on mains). A posting: 8.70 ms to 9.3 ms (115 to 107 a second). A profile, made
+once after documents or the search change: 8 to 170 ms before; now 28 to 90 ms in a language the process
+holds, 0.2 to 0.25 s the first time in a language and about 0.65 s the first of a process. (With the names
+cut as they were read those were 0.4 s and 1.3 s, and under four test workers the first Jobs page after
+onboarding missed its 5 s once in three runs; the words are cut when the file is made now.) Memory: about
+80 MB a process with four languages held, by resident size: up to 320 MB more across the API's four workers
+(324 MB measured before, ceiling 1 GB) and 80 MB in the notifier (ceiling 512 MB). One more read of
+`user_config` for each scored page.
+
+**At the deploy.** `VERSION` 5 makes the catch-up read every posting again, newest first, as every version
+has. It has 90 s of each harvest pass (`TERMS_BUDGET_SECONDS`): at about 100 postings a second that is
+9,000 a pass, so 2.1 million take some 230 passes, days rather than hours. New postings get their features
+when their text is stored, so the newest are right at once. Until an older one is read again its card
+shows no score and a "Match 7+" filter leaves it out, which is new for the card: the old features hold
+whole words and a version 5 profile five-letter ones, so the two no longer meet. A one-off run of
+`fit.catch_up` with a long deadline on the server would do it in about six hours of one core: the owner's
+call. Every profile is made again on its owner's next read, and kept scores are dropped with their key.
+
+**Limits.** Made-up people, no native reader, one reading a pair for the 27. The word tables are from the
+laptop's copy and ESCO's descriptions, not production's corpus (ROADMAP 52 (24)). Ukrainian, Russian and
+Belarusian have job names and no word table, as measured on the fifth set. A qualification or a language asked for in a language outside the first eight is still not read
+(ROADMAP 52 (23)). A typed search word is read as a word of the first language ticked.
+
+**Not done.** The title model (step two: `onnxruntime`, `tokenizers`, a 1.1 GB file, a container it fits
+in), and with it the rule that reads an Icelandic, Irish or Maltese title as the English job name. The rule
+for a trade certificate held (one person). The two scripts that fetched ESCO's tables and Wikidata's names
+are with the research's work files, outside the repository. The research modules under
+`scripts/cvlab/fit/research/` written for this (`v5.py`, `lang.py`, `taught.py`, `tongues.py`, `esco.py`
+and the rest) are the record of how the plan was measured: they patch names `libs/fit` no longer has and do
+not run against version 5.
+
+**Gates.** `scripts/gates.sh` in a scratch worktree of 541cbcb with this work's files and no others: import
+boundaries 2 kept; ruff clean; schema laid; the API's contract unchanged; the site builds; affected 73 of
+96 test files, 1,638 passed, none skipped, no changed file without a test. Two earlier runs on 5654c0e
+were red and are why three things above changed: the constants defined twice, the map test's stored
+profile, and the names cut at load (a sitemap test that counts every sleep in its process failed in both,
+and passes alone; the sign-up walk missed its 5 s once). Not run: `--all`; a native reader; the title
+model.
+
 ## 2026-12-17, by language, fourth part — eleven more EU languages on real postings: of seventeen held-out people's 146 poor fits the site shows 48 as good ones, the plan with its rules 5; then the build begins (measured; nothing live changed by this part)
 
 **Why.** The owner, to the third part's two questions: "test the twelve remaining languages first or any other

@@ -1,0 +1,14 @@
+Tisztelt Hölgyem/Uram!
+
+A tervezőmérnöki állásra jelentkezem. Egy éve veszek részt a Calderbrook Valves (Rotherham) pályakezdő mérnöki programjában, ahol hidraulikus vezérlőszelepek házainak és tolattyúinak módosításait tervezem SolidWorks programban, és BS 8888 szerint, GD&T-vel készítem el a rajzaikat.
+
+Eddigi munkám nagy része arról szólt, hogy az alkatrészek olcsóbbak vagy megbízhatóbbak legyenek úgy, hogy a működésük ne változzon. A Hartwell Pumps cégnél töltött szakmai gyakorlatomon átterveztem egy járókerék-öntvényt úgy, hogy egy megmunkálási műveletre már ne legyen szükség, ami évi 3000 darabnál darabonként 14 font megtakarítást jelent. A Calderbrook cégnél 11 műszaki változtatási értesítőt írtam, és a beszállítónkkal együtt én vezettem egy áttervezett tolattyú elsődarab-vizsgálatát, így végigkövettem egy változtatást a modelltől a kezemben tartott alkatrészig.
+
+Terveimet kézi számításokkal és végeselemes (FEA) elemzéssel támasztom alá, ANSYS Mechanical és SolidWorks Simulation programban, a vizsgálólaboratóriumunkban töltött négy hónap pedig megtanította, hogyan mennek tönkre valójában az alkatrészek a nyomás- és élettartam-vizsgálatokon. Az egyetemen a Formula Student csapat futóműtervezését vezettem.
+
+Az IMechE okleveles mérnöki minősítésének (chartership) megszerzésén dolgozom, és nagyra értékelném, ha tapasztalt mérnökök csapatától tanulhatnék. Érvényes brit (UK) jogosítványom van.
+
+Köszönöm, hogy mérlegeli a jelentkezésemet.
+
+Tisztelettel:
+Ellie Thompson

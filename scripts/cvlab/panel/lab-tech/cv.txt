@@ -1,0 +1,42 @@
+Lauren Ashworth
+Warrington WA5 | 07700 900412 | lauren.ashworth@example.com
+Full UK driving licence
+
+PROFILE
+Laboratory technician with six years in quality control laboratories, first in food manufacturing and since 2023 in a GMP pharmaceutical lab. Experienced in HPLC, wet chemistry and routine microbiology, in investigating out-of-specification results and in writing test methods that other people can follow.
+
+EXPERIENCE
+
+Laboratory Technician (QC Chemistry), Brennick Pharma Services Ltd, Runcorn
+April 2023 to present
+Contract manufacturer of liquid and semi-solid medicines. MHRA-licensed site, QC team of nine.
+- Test raw materials, in-process samples and finished product to pharmacopoeial and client methods: HPLC (Agilent 1260, OpenLab), UV-Vis, FTIR identity, Karl Fischer, pH, viscosity and density
+- Release testing for around 35 batches a month; my documentation was 98.6% right first time at the last quarterly review
+- Lead laboratory investigations into out-of-specification and out-of-trend results with production and QA: closed 14 in 2025, 11 of them inside the 30-day target
+- Rewrote 12 test methods and SOPs after an inspection observation in 2024, and trained four new starters against them
+- Daily balance and pH meter checks, column and reference standard logs, sample booking in LabWare LIMS
+- Stability pulls and testing for six client products
+
+Laboratory Technician, Harcott Foods Ltd, Wigan
+September 2020 to March 2023
+Chilled sauces and ready meals for the major retailers. In-house laboratory with CLAS accreditation, team of four.
+- Microbiology: TVC, Enterobacteriaceae, yeasts and moulds, Listeria and Salmonella detection, about 120 samples a day across the team; environmental swabbing of the production lines
+- Chemistry: pH, salt by titration, Brix, moisture and water activity; allergen swabs by ELISA kit
+- Positive release of finished product; raised non-conformances and spoke for the lab at the daily production meeting
+- Two BRCGS audits (grade AA both years) and several retailer technical visits
+- Media preparation, autoclave checks and proficiency testing
+
+EDUCATION
+BSc (Hons) Pharmaceutical Science, 2:1, Liverpool John Moores University, 2017 to 2020
+Final-year project: an HPLC method for caffeine and paracetamol in combination tablets
+A-levels: Chemistry (B), Biology (B), Mathematics (C), Priestley College, Warrington, 2017
+
+TRAINING
+GMP and data integrity (ALCOA+), refreshed yearly
+HPLC troubleshooting, two-day course, 2024
+Internal auditor training, 2025
+HACCP Level 2 and Food Safety Level 2
+COSHH; first aider at work
+
+IT
+LabWare LIMS, OpenLab CDS, Q-Pulse, Excel (trend and control charts)

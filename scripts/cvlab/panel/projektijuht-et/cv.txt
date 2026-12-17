@@ -1,0 +1,53 @@
+CURRICULUM VITAE
+
+Kadi Raudsepp
+Sünniaeg: 14.02.1990
+Elukoht: Tartu
+Telefon: +372 5555 0143
+E-post: kadi.raudsepp@example.com
+
+TÖÖKOGEMUS
+
+05.2019 – praeguseni
+Projektijuht, Nordbit Lahendused OÜ, Tartu
+Tarkvaraarendusettevõte (28 töötajat), mis teeb infosüsteeme ja e-teenuseid omavalitsustele, riigiasutustele ja kommunaalettevõtetele.
+- Juhin korraga 3–4 arendusprojekti, meeskonnas 4–9 inimest, eelarved 60 000 – 450 000 eurot
+- Kliendiga lähteülesande ja nõuete kokkuleppimine, tööde planeerimine sprintidena (Scrum), tähtaegade ja eelarve jälgimine
+- Riigihangete pakkumuste koostamine koos müügijuhi ja arhitektiga; 2022–2025 esitasime 19 pakkumust, millest võitsime 8
+- Lepingud, muudatustaotlused, vastuvõtutestide korraldamine ja töö üleandmine
+- 13 lõpetatud projektist 11 anti üle tähtajaks ja eelarve piires
+- Suurim projekt: kolme omavalitsuse ühine iseteeninduskeskkond (X-tee liidestused, 14 kuud, 430 000 eurot)
+
+09.2016 – 04.2019
+Projektikoordinaator, SA Lõuna-Eesti Arenduskeskus, Tartu
+- Interregi ja EAS-i rahastatud koostööprojektide koordineerimine (4 projekti, partnerid Eestist, Lätist ja Soomest)
+- Eelarve jälgimine, kuluaruanded ja vahearuanded rahastajale
+- Hangete läbiviimine, ürituste ja õppereiside korraldamine
+- Alates 2018 juhtisin iseseisvalt üht projekti (ettevõtete digitaliseerimise nõustamine, 310 000 eurot)
+
+08.2012 – 08.2016
+Müügitoe spetsialist, Põhjala Kindlustusmaakler OÜ, Tartu
+- Pakkumiste ettevalmistamine, lepingute haldamine, klientide teenindamine telefoni ja e-posti teel
+
+HARIDUS
+2009 – 2012   Tartu Ülikool, ettevõttemajandus, bakalaureusekraad
+2006 – 2009   Tartu Kivilinna Gümnaasium
+
+TÄIENDKOOLITUS
+2023   Riigihangete koolitus pakkujale (8 tundi)
+2021   Professional Scrum Master I (PSM I)
+2019   PRINCE2 Foundation
+2017   Projektijuhtimise baaskursus (40 tundi)
+
+KEELEOSKUS
+eesti keel – emakeel
+inglise keel – C1, kasutan iga päev kõnes ja kirjas
+vene keel – B1, saan suhtlemisega hakkama
+soome keel – A2
+
+ARVUTIOSKUS
+Jira, Confluence, MS Project, MS Office (Excel heal tasemel), riigihangete register, Figma algtasemel
+
+MUU
+B-kategooria juhiluba
+Hobid: orienteerumine, koorilaul

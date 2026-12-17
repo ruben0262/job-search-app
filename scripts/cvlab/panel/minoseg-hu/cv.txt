@@ -1,0 +1,60 @@
+ÖNÉLETRAJZ
+
+SZEMÉLYI ADATOK
+Név: Pintér Anita
+Lakcím: 8000 Székesfehérvár
+Telefon: +36 20 555 0193
+E-mail: pinter.anita@example.com
+Születési idő: 1998. április 17.
+Állampolgárság: magyar
+
+SZAKMAI TAPASZTALAT
+
+Időtartam: 2024. március – jelenleg is
+Beosztás: vevői minőségügyi mérnök
+Munkáltató: Halden Automotive Electronics Hungary Kft., Székesfehérvár (autóipari elektronikai gyártás, kb. 1400 fő)
+Főbb tevékenységek és feladatkörök:
+- vevői reklamációk kezelése (0 km-es és field reklamációk), 8D riportok készítése angol nyelven
+- napi kapcsolattartás három német és egy francia vevővel, heti minőségügyi megbeszélések angolul
+- hibaelemzés a laborral közösen (röntgen, csiszolat, ICT és FCT adatok), Ishikawa, 5 Miért
+- vevői auditok előkészítése, az auditorok kísérése, intézkedések nyomon követése
+- változások esetén a PPAP dokumentáció összeállítása
+- a reklamációk átlagos lezárási ideje 2025-ben 31 napról 19 napra csökkent
+
+Időtartam: 2020. február – 2024. február
+Beosztás: minőségügyi technikus
+Munkáltató: Halden Automotive Electronics Hungary Kft., Székesfehérvár
+Főbb tevékenységek és feladatkörök:
+- gyártásközi és végellenőrzés felügyelete két SMT soron és a végszerelésen
+- hibaadatok gyűjtése, napi minőségügyi riport, Pareto elemzés
+- SPC kártyák vezetése, részvétel MSA vizsgálatokban
+- nem megfelelő termékek zárolása, válogatások megszervezése
+- ellenőrzési utasítások készítése, operátorok oktatása (IPC-A-610)
+- részvétel belső folyamatauditokon
+
+Időtartam: 2018. július – 2020. január
+Beosztás: minőségellenőr
+Munkáltató: Bakonytronik Kft., Mór (kábelkorbácsok és elektronikai részegységek gyártása)
+Főbb tevékenységek és feladatkörök: végellenőrzés, AOI kiértékelés, első darab jóváhagyás, mérőeszközök használata, 3 műszakos munkarendben
+
+TANULMÁNYOK
+
+2020 – 2024: Óbudai Egyetem, Alba Regia Műszaki Kar, Székesfehérvár – műszaki menedzser BSc (levelező tagozat)
+2013 – 2018: Széchenyi István Műszaki Szakgimnázium, Székesfehérvár – érettségi (2017), elektronikai technikus (2018)
+
+TANFOLYAMOK
+IPC-A-610 CIS tanúsítvány (2021, megújítva 2023-ban és 2025-ben)
+VDA 6.3 folyamatauditor (2023)
+8D és problémamegoldó technikák, belső képzés (2022)
+
+SZEMÉLYES KÉSZSÉGEK
+
+Anyanyelv: magyar
+Egyéb nyelvek: angol – B2 komplex nyelvvizsga (2022), a munkámban napi szinten használom írásban és szóban, tárgyalóképes; német – alapfok (A2)
+Kommunikációs készségek: jó kommunikációs készség, amelyet a vevőkkel és a gyártással való napi kapcsolattartás során szereztem
+Szervezési készségek: önálló, precíz munkavégzés, a határidők betartása
+Munkával kapcsolatos készségek: IATF 16949 és a vevői követelmények ismerete, FMEA és ellenőrzési terv (részvétel), mérőeszközök és mérési jegyzőkönyvek
+Digitális készségek: MS Office (Excel haladó szinten: kimutatások, FKERES), SAP QM, Minitab alapszinten
+Járművezetői engedély: B kategória
+
+Székesfehérvár, 2026. november

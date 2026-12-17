@@ -1,0 +1,51 @@
+Yanis MANSOURI
+Technicien support informatique N2 – systèmes et réseaux
+69100 Villeurbanne · 06 39 98 55 52 · yanis.mansouri@example.com
+26 ans · Permis B
+
+PROFIL
+6 ans d'expérience en support utilisateurs et gestion de parc, en ESN puis chez un industriel. À l'aise sur l'environnement Microsoft (Active Directory, Microsoft 365, Intune) et sur les bases du réseau. J'écris tous les jours en anglais avec le support du groupe.
+
+EXPÉRIENCE
+
+Technicien support N2 / systèmes et réseaux – Lyotec Pompes, Saint-Priest (69)
+Avril 2023 – aujourd'hui
+Fabricant de pompes industrielles, 350 salariés sur 2 sites, filiale d'un groupe allemand. Équipe informatique de 4 personnes.
+• Support N2 pour 350 utilisateurs (bureaux et ateliers) : environ 25 tickets par jour dans ServiceNow, les escalades vers le groupe sont rédigées en anglais
+• Gestion du parc : 400 postes Windows, préparation et déploiement avec Intune / Autopilot
+• Migration de 380 postes de Windows 10 vers Windows 11 en 2025, terminée avant la fin du support
+• Administration courante : comptes et groupes Active Directory / Entra ID, licences Microsoft 365, Exchange Online, Teams, SharePoint
+• Réseau : brassage, ports et VLAN sur les switchs Aruba, bornes Wi-Fi, premier diagnostic sur le pare-feu Fortinet
+• Contrôle quotidien des sauvegardes Veeam
+• Scripts PowerShell pour les arrivées et les départs (compte, groupes, licence) : 10 minutes par arrivée au lieu de 40
+• Rédaction des procédures de la base de connaissances (une soixantaine d'articles)
+
+Technicien helpdesk N1 puis N2 – Infralp Services, Bron (69)
+Septembre 2020 – mars 2023
+ESN de 60 personnes, infogérance pour une quarantaine de PME (cabinets comptables, notaires, industrie).
+• Prise d'appels, traitement des tickets dans GLPI, prise en main à distance
+• Niveau 2 à partir de janvier 2022 : comptes AD, messagerie Microsoft 365, droits sur les partages, imprimantes, VPN
+• Installation et remplacement de postes chez les clients, 1 à 2 jours par semaine
+• Migration des messageries de 6 clients vers Microsoft 365
+
+Alternant technicien helpdesk – Infralp Services, Bron
+Septembre 2018 – août 2020
+
+FORMATION
+2020 – BTS SIO option SISR (infrastructure, systèmes et réseaux), en alternance – Lycée La Martinière Duchère, Lyon 9e
+2018 – Bac STI2D spécialité SIN – Lycée Frédéric Faÿs, Villeurbanne
+
+CERTIFICATIONS
+ITIL 4 Foundation (2022)
+Microsoft 365 Fundamentals MS-900 (2023)
+TOEIC 790 (2020)
+
+COMPÉTENCES
+Systèmes : Windows 10/11, Windows Server 2016/2019 (AD, DNS, DHCP, GPO), notions de Linux (Debian)
+Microsoft 365, Intune, Entra ID, Exchange Online
+Réseau : TCP/IP, VLAN, Wi-Fi, VPN, switchs Aruba et Cisco
+Outils : ServiceNow, GLPI, TeamViewer, Veeam, VMware (notions), PowerShell
+
+LANGUES
+Français : langue maternelle
+Anglais : B2 à l'écrit (tickets, documentation), B1 à l'oral

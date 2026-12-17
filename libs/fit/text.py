@@ -5,6 +5,14 @@ words are the CV reader's (`libs.documents.read.stem`, which beat a Snowball ste
 function words of the corpus's languages are dropped, so are places and postcodes, and a posting's sections
 about the company, its package and the law, whose words are the rarest a posting has and say nothing about the
 job.
+
+A word is read as its first `LETTERS` letters, after its ending is cut (2026-12-16; CHANGELOG): the ending
+cut is English's, so a Hungarian "villanyszerelőként" was not a "villanyszerelő" and a German
+"Pflegefachassistenz" had nothing of a "Pflegefachassistent". One rule for every language, English too, so
+that a word two languages share ("Logistik", "logistics"; a tool's name) stays one word. For the 22 seen
+people not writing in English the order went from 0.512 to 0.598 (19 of 22 better), English the same; four
+letters was worse for English, six and seven gave less, and a rule per language cost the people whose
+documents and postings are in different ones.
 """
 from __future__ import annotations
 
@@ -46,11 +54,17 @@ _POSTCODE_ANYWHERE = re.compile(
     r"(?i)\b[a-z]{1,2}\d[a-z\d]?(?:\s*\d[a-z]{2})?\b|\b\d{2}-?\d{3}\b|\b\d{4,5}\b")
 
 
+# How many letters of a word are read, once its ending is cut.
+LETTERS = 5
+
+
 def words(text: str | None) -> list[str]:
-    """The stems of the words that carry meaning, in order, with places and postcodes taken out: where a job
-    is says nothing about what it is, and the site filters places on their own."""
+    """The words that carry meaning, in order, each as the score reads it: its ending cut, then its first
+    `LETTERS` letters (a word of `NOISE` whole, so that it is still known for one). Places and postcodes are
+    taken out: where a job is says nothing about what it is, and the site filters places on their own."""
     plain = PLACES.sub(" ", _POSTCODE_ANYWHERE.sub(" ", fold(text or "")))
-    return [stem(token) for token in WORD.findall(plain) if len(token) >= 2 and token not in STOP]
+    cut = (stem(token) for token in WORD.findall(plain) if len(token) >= 2 and token not in STOP)
+    return [word if word in NOISE else word[:LETTERS] for word in cut]
 
 
 # ── a posting ──────────────────────────────────────────────────────────────────────────────────

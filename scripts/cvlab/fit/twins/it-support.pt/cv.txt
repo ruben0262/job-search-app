@@ -1,0 +1,27 @@
+JOSH PATEL
+Técnico de Suporte Informático de 2.ª Linha
+Coventry CV3 | 07700 900519 | josh.patel@example.com
+
+PERFIL
+Técnico de suporte informático com três anos de experiência em service desk e em suporte de 2.ª linha numa associação de habitação com 900 utilizadores. Resolvo os problemas das pessoas com simpatia e depois escrevo o artigo da base de conhecimento. Certificado em CompTIA A+ e Microsoft 365.
+
+EXPERIÊNCIA PROFISSIONAL
+
+Técnico de Suporte Informático de 2.ª Linha — Midshire Homes, Coventry — jan. 2024 – presente
+• Resolução de pedidos escalados no ServiceNow: cerca de 25 por dia, 94% dentro do SLA.
+• Administração do Microsoft 365: utilizadores, licenças, caixas de correio do Exchange Online, Teams.
+• Preparação e registo de portáteis com Intune e Autopilot; implementação do Windows 11 em 600 dispositivos.
+• Contas e grupos do Active Directory e do Entra ID, e reposições de MFA.
+• Instalação e suporte de impressoras, telemóveis e equipamento das salas de reunião.
+
+Técnico de Service Desk de 1.ª Linha — Midshire Homes — set. 2022 – dez. 2023
+• Suporte por telefone e por tickets, reposição de palavras-passe, instalação de software, acolhimento de novos colaboradores.
+
+FORMAÇÃO
+CompTIA A+ (2022), Microsoft 365 Fundamentals MS-900 (2023)
+A levels (ensino secundário britânico): Informática, Matemática, Física — Coventry, 2022
+
+COMPETÊNCIAS
+Windows 10/11, Microsoft 365, Intune, Autopilot, Active Directory, Entra ID, ServiceNow, noções básicas de redes (DHCP, DNS, VLANs), PowerShell (básico)
+Carta de condução do Reino Unido (full UK driving licence)
+Línguas: inglês (língua materna), português (fluente)

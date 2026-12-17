@@ -188,6 +188,14 @@ def merge() -> None:
     rows = []
     for pair in read_jsonl(FIT / "pairs.jsonl"):
         key = (pair["person"], pair["job"])
+        if key not in b:
+            # Read once (the fifth set, 2026-12-17: the fourth's two readings were within a point of each
+            # other on all 203 pairs, and a second reader a person is what ran a plan's window out twice).
+            first = a[key]
+            rows.append({**pair, "a": first["fit"], "b": None, "third": None, "label": float(first["fit"]),
+                         "blocker_a": first.get("blocker"), "blocker_b": None, "why_a": first["why"],
+                         "why_b": None})
+            continue
         first, second = a[key], b[key]
         row = {**pair, "a": first["fit"], "b": second["fit"], "third": None,
                "label": (first["fit"] + second["fit"]) / 2,

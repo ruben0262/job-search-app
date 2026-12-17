@@ -1,0 +1,38 @@
+Gergő Balogh
+Manufacturing Engineer
+Győr, Hungary | +36 30 555 0147 | gergo.balogh@example.com | Driving licence: B
+
+Profile
+Mechanical engineer with six years' experience in special-purpose machine building and automotive series production. At present process owner for the machining and assembly of differential housings at a Tier 1 driveline supplier. Because I started as a machine designer, I am used to following equipment from the first concept and 3D model through build, commissioning and handover to production.
+
+Experience
+
+Manufacturing Engineer, Kestrel Driveline Hungary Kft., Győr — 03/2023 – present
+Tier 1 supplier of differential and axle components, approx. 900 employees; working language English.
+• Process owner for two CNC machining cells (5 horizontal machining centres) and one semi-automatic assembly line running in 3 shifts, approx. 410,000 housings per year.
+• Launch of a new housing variant for a German OEM: process flow, PFMEA, control plan, work instructions, run-at-rate and the manufacturing part of PPAP, together with Quality.
+• Redesigned the OP20 clamping fixture (SolidWorks, built in the in-house toolroom); one re-clamping step removed, cycle time down from 212 s to 184 s.
+• Led a SMED workshop on the assembly line: changeover reduced from 48 to 26 minutes.
+• Bearing-bore scrap reduced from 2.1% to 0.8% (8D, capability studies in Minitab, new tool-life settings agreed with the tooling supplier).
+• Specification, supplier selection, FAT and SAT of a leak-test station (budget EUR 180k).
+• Daily support of operators, setters and maintenance; training of setters on new fixtures.
+
+Design Engineer, Hantos Gépépítő Kft., Mosonmagyaróvár — 08/2020 – 02/2023
+Family-owned builder of special-purpose machines, 35 employees.
+• Mechanical design of assembly stations, press-fit units, welding fixtures and test benches for automotive and food-industry customers: 3D models, manufacturing drawings with GD&T, BOMs (SolidWorks).
+• Selection of pneumatic and linear-motion components (Festo, SMC, Bosch Rexroth); pneumatic diagrams.
+• Took part in assembly and commissioning in our workshop and at customer sites in Hungary, Austria and Slovakia.
+• Risk assessments and CE documentation according to the Machinery Directive 2006/42/EC, with a senior colleague.
+
+Education
+BSc in Mechanical Engineering (production technology specialisation), Széchenyi István University, Győr, 2016 – 2020
+Thesis: modular clamping fixture for a 4-axis machining centre.
+
+Skills
+CAD: SolidWorks (CSWP, 2022), CATIA V5 (reading, small changes), AutoCAD
+Methods: GD&T, PFMEA, APQP/PPAP, 8D, SPC, MSA, SMED, 5S; working knowledge of IATF 16949
+Other: Minitab, SAP PP (user), MS Excel
+Training: VDA 6.3 process auditor (internal), 2024
+
+Languages
+Hungarian (native), English (fluent, daily working language), German (B1)

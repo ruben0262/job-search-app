@@ -14,6 +14,18 @@ nothing was fitted to, it orders a list better than the Jobs page's own order fo
 2026-11-16, evening); on 24, the number is 0.12 nearer the readers' than without the last two (2026-11-16,
 night).
 
+**Across languages** (`VERSION` 5; CHANGELOG 2026-12-16 and 2026-12-17). People complained that a job in
+another country scored low, and it did: the score read every word by English rules and knew eight languages.
+Now a word is its first five letters (`text.words`); what a person typed in My search is read with their
+documents (`Search`): its words are titles of their own and its languages are spoken; the jobs their
+documents name are read into their profile under the names those jobs have in the languages they search in
+and do not write in (`occupations`); a CV's role lines are found in thirty languages, not eight; every
+language has a table of its everyday words (`common.json`); and the four languages the site's reader takes
+for another are told by rule (`tongue`). Nothing about it reads a person and a posting together: a posting is
+still read once, whoever reads the list. On 27 people nothing was fitted to, writing in sixteen languages,
+the order went from 0.42 to 0.67 of the readers', their good fits shown as one from 94 of 194 to 134 and
+their poor fits shown as good ones from 50 of 211 to 16 (`scripts/cvlab/fit/model.py held`).
+
 **Where it runs.** A job's features are worked out once, with its text (`job`), and kept beside the posting
 (`CorpusFit`), brought to it only where a score is worked out (`JOINED`); a person's profile once after
 their documents change (`profile`); the score is the database comparing the two (`expression`), so the site
@@ -37,17 +49,18 @@ from datetime import UTC, datetime
 from functools import cache
 from threading import Lock
 from time import monotonic
+from typing import NamedTuple
 
 from pymongo import ReplaceOne, UpdateOne
 from pymongo.database import Database
 
-from libs.corpus.langfilter import detect_language
+from libs.contracts.config import migrate_config
 from libs.corpus.texts import texts
 from libs.db import now
 from libs.db.models import CorpusFit, CorpusJob, FitScore, User
 from libs.documents.read import fold, read
-from libs.fit import requirements
-from libs.fit.roles import role_phrases
+from libs.fit import occupations, requirements, tongue
+from libs.fit.roles import CV_KINDS
 from libs.fit.text import (
     IDENTITY,
     MIDDLE,
@@ -67,8 +80,9 @@ logger = logging.getLogger(__name__)
 # posting is read again (`catch_up`) and every profile on its next use (`profile`). 2: roles read from role
 # phrases, and what a posting requires (2026-11-16, night). 3: a pharmacist's registration apart from a
 # technician's, and the credentials the third held-out set found missing (2026-11-17). 4: kept beside the
-# posting (`CorpusFit`) rather than in it, read the same (2026-11-28).
-VERSION = 4
+# posting (`CorpusFit`) rather than in it, read the same (2026-11-28). 5: a word as its first five letters, a
+# table of everyday words for every language, My search and the names of jobs in a profile (2026-12-17).
+VERSION = 5
 # Postings written per round trip by `catch_up`.
 _BATCH = 500
 # The positions a word can take in the arrays a request sends: 8,192 measured the same as exact words (0.673
@@ -88,10 +102,10 @@ GATE = 0.02
 # to its own staff, or only to students when they are not one (`requirements`). The rubric's own rule for a
 # blocker; measured flat from 3.5 to 4.5 (2026-11-16, night).
 CEILING = 4.0
-# The documents read as what they have done; the rest is read as what they say about it.
-_CV_KINDS = ("cv", "linkedin")
-# A language with fewer postings than this is counted with every language together.
-_OWN_COUNT = 500
+# A language with fewer postings than this, in the corpus `common.json` was counted on, has no table of its
+# own from it (`python -m libs.fit common`). 150 is what was measured, on the laptop's copy of the corpus
+# (80,000 postings); it was 500 when eight languages had a table.
+_OWN_COUNT = 150
 _HERE = pathlib.Path(__file__).parent
 
 
@@ -105,7 +119,7 @@ def rarity(word: str, language: str | None) -> float:
     """How rare a word is among postings in their language, capped at `CAP`: `common.json` holds only the
     words under the cap, so a word not in it is a rare one."""
     counts, tables = _common()
-    table = language if language in tables and counts.get(language, 0) >= _OWN_COUNT else "*"
+    table = language if language in tables else "*"
     found = tables[table].get(word)
     return CAP if found is None else min(CAP, math.log((counts[table] + 1) / (found + 1)))
 
@@ -116,10 +130,18 @@ def position(word: str) -> int:
 
 # ── a job ──────────────────────────────────────────────────────────────────────────────────────
 
+def _head(title: str) -> list[str]:
+    """The words of a title that name the job."""
+    return [word for word in dict.fromkeys(words(core_title(title))) if word not in NOISE]
+
+
 def job(title: str, description: str | None, language: str | None) -> dict:
     """What the score reads of a posting, stored beside it with its text (`store`). Positions and weights in
-    arrays of their own, so the database reads one weight by index rather than one word by name."""
-    head = [word for word in dict.fromkeys(words(core_title(title))) if word not in NOISE]
+    arrays of their own, so the database reads one weight by index rather than one word by name. `language`
+    is what the corpus read it as, unless it is in one of the four languages that reader takes for another
+    (`tongue.told`)."""
+    language = tongue.told(description) or language
+    head = _head(title)
     counts = Counter(words(working_text(description)))
     for word in words(title):
         counts[word] += 3
@@ -166,10 +188,12 @@ def catch_up(db: Database, *, deadline: float) -> int:
 
 # Stages that bring a posting's features into an aggregation over postings, as `fit`, where a score is worked
 # out (`scored`, `fill`, a filter by score in `libs.matching.page`): one lookup by id a posting, on those it
-# reaches. A posting with none has no `fit`, and no score (`expression`).
+# reaches. A posting with none has no `fit`, and no score (`expression`); nor has one whose features an older
+# `VERSION` wrote, until `catch_up` reads it again: `VERSION` 5 cuts every word another way, and a card
+# scored from the old ones against a new profile would show a low number for a good fit.
 JOINED: list[dict] = [
     {"$lookup": {"from": CorpusFit.COLLECTION, "localField": "_id", "foreignField": "_id", "as": "_fit"}},
-    {"$set": {"fit": {"$first": "$_fit.fit"}}},
+    {"$set": {"fit": {"$cond": [{"$eq": ["$fit_version", VERSION]}, {"$first": "$_fit.fit"}, "$$REMOVE"]}}},
     {"$unset": "_fit"},
 ]
 
@@ -194,43 +218,80 @@ def forget(db: Database, ids: Iterable[int]) -> None:
 
 # ── a person ───────────────────────────────────────────────────────────────────────────────────
 
-def person(documents: Mapping[str, Sequence[str]], name: str | None = None) -> dict | None:
-    """What the score reads of a person, from every document they have switched on, by kind. None with no
-    text.
+class Search(NamedTuple):
+    """What a person typed in My search that the score reads beside their documents: the words they look for,
+    which are titles of their own, and the languages they ticked, which they speak."""
+
+    words: tuple[str, ...] = ()
+    languages: tuple[str, ...] = ()
+
+    @classmethod
+    def of(cls, config: Mapping | None) -> Search:
+        """From a stored `user_config.config`."""
+        config = migrate_config(dict(config)) if config else {}
+        return cls(tuple(word.strip() for section in config.get("sections") or []
+                         for word in section.get("keywords") or [] if word and word.strip()),
+                   tuple(str(code).lower() for code in config.get("languages") or []))
+
+
+def _theirs(documents: Mapping[str, Sequence[str]], name: str | None,
+            search: Search) -> dict[str, list[tuple[str, float]]]:
+    """The job titles read into a profile beside their documents, by language, each with its weight: the
+    names of the jobs their documents name, in the languages they search in and do not write in
+    (`occupations.elsewhere`); and the words of their search, whole, in the first language they ticked (their
+    documents' own with none ticked). Their own words last: a word is weighed as a word of the first language
+    it is read in, a name's language is known and a typed word's is a guess."""
+    found = occupations.elsewhere(documents, search.languages, name)
+    if typed := [(word, 1.0) for word in search.words if _head(word)]:
+        first = search.languages[0] if search.languages else next(
+            (tongue.of(text) for kind in documents for text in documents[kind] or () if text), None) or "en"
+        found[first] = [*found.get(first, ()), *typed]
+    return found
+
+
+def person(documents: Mapping[str, Sequence[str]], name: str | None = None,
+           search: Search | None = None) -> dict | None:
+    """What the score reads of a person, from every document they have switched on, by kind, and from their
+    search. None with no text.
 
     `title`: the weight each of their words carries when a job's title has it, 1 for the words of their own
-    roles. `vector`: their words weighted by count and rarity, as a unit vector. `level`: 0 (a trainee) to 4
-    (a head), from their years and the titles they held. `spoken`: the languages their documents are in or
-    name."""
+    roles and of their search, an occupation's weight for the names it has in another language. `vector`:
+    their words weighted by count and rarity, as a unit vector. `level`: 0 (a trainee) to 4 (a head), from
+    their years and the titles they held. `spoken`: the languages their documents are in or name, and those
+    they ticked."""
     texts = [text for kind in documents for text in (documents[kind] or ()) if text]
     if not texts:
         return None
+    search = search or Search()
     facts = read(documents)
     identity = set(words(name)) | set(words(facts.name))
     read_ = _Read(identity, fold(facts.name) if facts.name else None)
     for kind, kept in documents.items():
         for text in kept or ():
-            read_.document(kind, text)
+            read_.document(kind, text, tongue.of(text) or "en")
+    spoken = set(facts.languages) | languages_spoken(texts) | read_.spoken | set(search.languages)
+    # Read after their documents, as words of theirs: each name a line of a text in its language.
+    theirs = _theirs(documents, name or facts.name, search)
+    for language, found in theirs.items():
+        read_.document("search", "\n".join(label for label, _ in found), language)
     counts = read_.counts
-    spoken = set(facts.languages) | languages_spoken(texts) | read_.spoken
     for held in facts.jobs:
         for word in set(words(held.title)) - NOISE - identity:
             counts[word] += 2
     for skill in facts.skills:
         for word in set(words(skill)) - identity:
             counts[word] += 1
-    # Their roles: the phrases of their CVs that name a job (`roles.role_phrases`), not a CV's first lines,
-    # which gave "Leeds" and an address as roles (2026-11-16, night).
-    roles: set[str] = set()
-    for kind in _CV_KINDS:
-        for text in documents.get(kind) or ():
-            for phrase in role_phrases(text, facts.name or name):
-                roles.update(word for word in words(phrase) if word not in NOISE and word not in identity)
+    # Their roles: the phrases of their CVs that name a job (`occupations.role_lines`), not a CV's first
+    # lines, which gave "Leeds" and an address as roles (2026-11-16, night).
+    roles = {word for kind in CV_KINDS for text in documents.get(kind) or ()
+             for phrase in occupations.role_lines(text, facts.name or name)
+             for word in words(phrase) if word not in NOISE and word not in identity}
     title = {word: 1.0 if word in roles else round(ELSEWHERE * min(1.0, count / 2), 4)
              for word, count in counts.items()}
-    for word in roles:
-        title.setdefault(word, 1.0)
+    title.update(dict.fromkeys(roles - set(title), 1.0))
     title.update(dict.fromkeys(read_.negated - set(counts) - roles, -ELSEWHERE * NEGATED))
+    for label, weight in (each for found in theirs.values() for each in found):
+        title.update({word: max(title.get(word, 0.0), weight) for word in words(label) if word not in NOISE})
     vector = {word: (1 + math.log(count)) * rarity(word, read_.language_of.get(word))
               for word, count in counts.items() if word not in NOISE}
     norm = math.sqrt(sum(value * value for value in vector.values())) or 1.0
@@ -242,7 +303,7 @@ def person(documents: Mapping[str, Sequence[str]], name: str | None = None) -> d
     if held_levels and max(held_levels) >= 3:
         level = max(level, *held_levels)
     return {"title": title, "vector": {word: round(value / norm, 5) for word, value in vector.items()},
-            "level": level, "spoken": sorted(spoken), **requirements.person(documents)}
+            "level": level, "spoken": sorted(spoken | set(theirs)), **requirements.person(documents)}
 
 
 class _Read:
@@ -256,13 +317,12 @@ class _Read:
         self.negated: set[str] = set()
         self.spoken: set[str] = set()
 
-    def document(self, kind: str, text: str) -> None:
-        language = detect_language(text) or "en"
+    def document(self, kind: str, text: str, language: str) -> None:
         self.spoken.add(language)
         lines = [line for line in text.splitlines() if line.strip()]
         for at, line in enumerate(lines):
             if not (IDENTITY.search(fold(line)) or (self.name and self.name in fold(line))):
-                self._line(line, language, kind in _CV_KINDS, head=kind in _CV_KINDS and at < 4)
+                self._line(line, language, kind in CV_KINDS, head=kind in CV_KINDS and at < 4)
 
     def _line(self, line: str, language: str, cv: bool, *, head: bool) -> None:
         for sentence in re.split(r"(?<=[.!?;])\s+", line):
@@ -277,18 +337,24 @@ class _Read:
 
 def profile(db: Database, user: User) -> dict | None:
     """Their profile as stored, made again first when their documents changed since (`documents_changed_at`,
-    which every upload, switch, deletion and About you stamps) or `VERSION` moved; a new name or link changes
-    no score and makes none again (owner, 2026-11-16). The one writer of `users.fit_profile`, so it cannot be
-    stale. None with no documents."""
+    which every upload, switch, deletion and About you stamps), when the words or languages of their search
+    are not the ones it was made with, or when `VERSION` moved; a new name or link changes no score and makes
+    none again (owner, 2026-11-16). The one writer of `users.fit_profile`, so it cannot be stale. None with no
+    documents."""
+    from libs.tenant.repository import TenantRepository  # noqa: PLC0415 - tenant reads matching's filters
+
+    search = Search.of(TenantRepository(db).get_config(user.id))
+    asked = [list(search.words), list(search.languages)]
     stored = user.fit_profile or {}
     changed = user.documents_changed_at or datetime.min.replace(tzinfo=UTC)
-    current = stored.get("version") == VERSION and user.fit_profile_at is not None
+    current = (stored.get("version") == VERSION and stored.get("search") == asked
+               and user.fit_profile_at is not None)
     if current and user.fit_profile_at >= changed:
         return stored.get("profile")
     from libs.suggestions import documents_of  # noqa: PLC0415 - suggestions imports matching, which imports this
-    made = person(documents_of(db, user.id), user.full_name)
+    made = person(documents_of(db, user.id), user.full_name, search)
     at = now()
-    kept = {"version": VERSION, "profile": made}
+    kept = {"version": VERSION, "search": asked, "profile": made}
     db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"fit_profile": kept, "fit_profile_at": at}})
     user.fit_profile, user.fit_profile_at = kept, at
     logger.info("fit: profile of %s made from their documents (%s)", user.id,

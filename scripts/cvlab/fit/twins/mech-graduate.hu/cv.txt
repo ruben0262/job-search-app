@@ -1,0 +1,31 @@
+Ellie Thompson MEng
+Pályakezdő gépészmérnök
+Sheffield · 07700 900694 · ellie.thompson@example.com · linkedin.com/in/ellie-thompson-example
+
+Szakmai profil
+Gépészmérnök vagyok, MEng diplomámat a sheffieldi egyetemen (University of Sheffield) szereztem; egy évet dolgoztam az iparban centrifugálszivattyú-alkatrészek tervezésén, és egy éve pályakezdő mérnöki programban (graduate scheme) hidraulikus szelepeket tervezek. Magabiztosan dolgozom SolidWorks programban, BS 8888 szerint, GD&T-vel rajzolok, kézi számításaimat végeselemes (FEA) elemzéssel támasztom alá. Az IMechE okleveles mérnöki minősítésének (chartership) megszerzésén dolgozom.
+
+Szakmai tapasztalat
+
+Pályakezdő tervezőmérnök — Calderbrook Valves Ltd, Rotherham — 2025. szept. – jelenleg
+• Hidraulikus vezérlőszelepek házainak és tolattyúinak tervmódosítása SolidWorks programban; 2D rajzok GD&T-vel, BS 8888 szerint.
+• Tűréslánc-számítások és szilárdsági kézi számítások, SolidWorks Simulation programmal ellenőrizve.
+• 11 műszaki változtatási értesítő megírása, valamint egy áttervezett tolattyú elsődarab-vizsgálatának lebonyolítása a beszállítóval.
+• Eddigi rotációk: tervezőiroda (6 hónap) és vizsgálólaboratórium (4 hónap, nyomás- és élettartam-vizsgálatok).
+
+Tervezőmérnöki szakmai gyakorlat — Hartwell Pumps, Doncaster — 2023. júl. – 2024. jún.
+• Egy járókerék-öntvény áttervezése, amivel kiesett egy megmunkálási művelet: darabonként 14 font megtakarítás, évi 3000 darabnál.
+• Egy szivattyú tartókonzoljának végeselemes (FEA) elemzése ANSYS Mechanical programban; a konzol elsőre megfelelt a rezgésvizsgálaton.
+• A gyártás támogatása rajzokkal kapcsolatos kérdésekben és nemmegfelelőségi jelentésekkel.
+
+Tanulmányok
+MEng Mechanical Engineering (osztatlan gépészmérnöki mesterképzés), University of Sheffield, 2020 – 2025 — 2:1 minősítés
+Diplomamunka: egy Formula Student csonkállvány (upright) topológiaoptimalizálása (ANSYS, 23%-kal könnyebb).
+Formula Student csapat: a futóműtervezés vezetője (2023–24).
+
+Szakmai ismeretek
+SolidWorks (CSWP), ANSYS Mechanical, SolidWorks Simulation, AutoCAD (2D), GD&T, BS 8888, tűrésanalízis, MATLAB, Excel, Python (alapszint), DFMEA, 3D nyomtatás prototípusokhoz
+
+Egyéb
+Érvényes brit (UK) jogosítvány. IMechE graduate member (pályakezdő tag).
+Nyelvtudás: angol (anyanyelv), magyar (folyékony)

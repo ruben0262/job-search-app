@@ -19,8 +19,8 @@ never compared across people:
 - `poor P/R`: "fit 3 or less", against postings labelled 3 or less.
 - `mae`, `±1`, `bias`: how far the number itself is from the label, for a score on the 1 to 10 scale.
 
-A 95% interval for `rho` and `pairs` comes from resampling people. People are split in two halves of mixed
-trades (`SPLIT`): a score is tuned on `dev` and reported on `test`, never the other way round.
+A 95% interval for `rho` and `pairs` comes from resampling people. People come in the sets they were written
+in (`SPLIT`): a score is fitted and chosen on `FITTED` and reported on `HELD`, never the other way round.
 """
 from __future__ import annotations
 
@@ -59,7 +59,35 @@ SPLIT = {
     "fresh3": ("pharmacy-technician", "healthcare-assistant", "nursery-practitioner",
                "apprentice-electrician", "accounts-assistant", "kierowca", "pflegehelferin",
                "heftruckchauffeur", "oss", "villanyszerelo", "vigilante", "groundworker"),
+    # Written blind on 2026-12-16 for what the first four groups could not show: six people whose documents
+    # are in another language than the postings they read, three in languages the corpus has gained since,
+    # three whose skills fit jobs under titles they never held. Their postings are pooled from several ways
+    # of finding a person's jobs (`research/pool.py`), not drawn from their own search words alone.
+    "fresh4": ("gepesz-en", "minoseg-hu", "accounts-de-en", "pflege-en", "technik-pl-en", "lager-sv-en",
+               "konobar-hr", "administrativa-pt", "underskoterska-sv", "lab-tech", "multi-skilled",
+               "service-admin"),
+    # Written blind on 2026-12-17 for the languages no set had (owner: "make sure to test more languages
+    # before the build ... russian, ukrainian and so on ... also belarus"): two people each in French and
+    # Czech, and two each whose documents are in Ukrainian, Russian and Belarusian, living where the local
+    # copy has postings (Czechia, Poland, Germany), since it has none in their languages. Pooled as the fourth
+    # set was, with an embedder's picks too.
+    "fresh5": ("comptable-fr", "support-fr", "skladnik-cs", "referentka-cs", "tokar-uk-cs", "tester-uk-pl",
+               "elektrik-ru-de", "buchhalter-ru-de", "analityk-be-pl", "kuchar-be-cs"),
+    # Written blind on 2026-12-17 for the EU languages still without a person (owner: "test the twelve
+    # remaining languages first ... then start the build"): each in their own country and language, their
+    # postings a sample of production's newest in that language (the local copy had under fifty of each).
+    # Two more in French, which the fifth set tested on seven good fits. Irish and Maltese have nobody:
+    # production holds no posting in either.
+    "fresh6": ("prodavach-bg", "paedagog-da", "projektleder-da", "logistis-el", "mageiras-el",
+               "projektijuht-et", "lahihoitaja-fi", "sahkoasentaja-fi", "maintenance-fr", "assistante-fr",
+               "buhaltere-lt", "pardaveja-lt", "logistika-lv", "farmacista-ro", "electrician-ro",
+               "operator-sk", "tehnolog-sl"),
 }
+# What a score is fitted to and chosen on, and the people it is then judged on: the last two sets, in sixteen
+# languages, whose documents nobody building the score has read. A set moves from the second to the first only
+# when a newer one is held out in its place.
+FITTED = [name for key in ("dev", "test", "fresh", "fresh2", "fresh3", "fresh4") for name in SPLIT[key]]
+HELD = [*SPLIT["fresh5"], *SPLIT["fresh6"]]
 SECTOR = {
     "warehouse": "logistics", "driver": "logistics", "transport-planner": "logistics",
     "nurse": "health and care", "care-worker": "health and care",
@@ -87,6 +115,11 @@ SECTOR = {
     "accounts-assistant": "finance", "kierowca": "logistics", "pflegehelferin": "health and care",
     "heftruckchauffeur": "logistics", "oss": "health and care", "villanyszerelo": "trades and making",
     "vigilante": "security", "groundworker": "projects and building",
+    "gepesz-en": "trades and making", "minoseg-hu": "trades and making", "technik-pl-en": "trades and making",
+    "lab-tech": "trades and making", "multi-skilled": "trades and making", "accounts-de-en": "finance",
+    "pflege-en": "health and care", "underskoterska-sv": "health and care", "lager-sv-en": "logistics",
+    "konobar-hr": "hospitality", "administrativa-pt": "office, legal, HR",
+    "service-admin": "office, legal, HR",
 }
 
 
@@ -167,6 +200,7 @@ def measure(scored: dict[tuple[str, int], float], truth: dict[tuple[str, int], f
     per: dict[str, dict] = {}
     good = [0, 0, 0]
     poor = [0, 0, 0]
+    wrong = 0
     errors = []
     for name in names:
         keys = sorted(key for key in truth if key[0] == name)
@@ -186,6 +220,7 @@ def measure(scored: dict[tuple[str, int], float], truth: dict[tuple[str, int], f
                     ("poor", poor, [x <= 3 for x in shown], [y <= 3 for y in t])):
                 for at, value in enumerate(_prf(chosen, actual)):
                     counts[at] += value
+            wrong += sum(x >= 7 and y <= 3 for x, y in zip(shown, t, strict=True))
             errors += [x - y for x, y in zip(shown, t, strict=True)]
     rhos = [each["rho"] for each in per.values() if each["rho"] is not None]
     pairs = [each["pairs"] for each in per.values() if each["n_pairs"]]
@@ -194,7 +229,7 @@ def measure(scored: dict[tuple[str, int], float], truth: dict[tuple[str, int], f
            "best5": statistics.fmean(each["best5"] for each in per.values()),
            "rho_ci": _interval(per, "rho"), "pairs_ci": _interval(per, "pairs")}
     if scale:
-        out.update(good=good, poor=poor, mae=statistics.fmean(abs(e) for e in errors),
+        out.update(good=good, poor=poor, wrong=wrong, mae=statistics.fmean(abs(e) for e in errors),
                    within1=sum(abs(e) <= 1 for e in errors) / len(errors), bias=statistics.fmean(errors))
     return out
 
@@ -215,7 +250,9 @@ def report(title: str, result: dict) -> None:
         (gh, gc, ga), (ph, pc, pa) = result["good"], result["poor"]
         line += (f"  good P {gh / gc if gc else float('nan'):.2f} R {gh / ga if ga else float('nan'):.2f}"
                  f"  poor P {ph / pc if pc else float('nan'):.2f} R {ph / pa if pa else float('nan'):.2f}"
-                 f"  mae {result['mae']:.2f} ±1 {result['within1']:.2f} bias {result['bias']:+.2f}")
+                 f"  mae {result['mae']:.2f} ±1 {result['within1']:.2f} bias {result['bias']:+.2f}"
+                 # What a person meets: the good fits shown as one, and the poor ones shown as one.
+                 f"  good shown 7+ {gh} of {ga}, poor shown 7+ {result['wrong']} of {pa}")
     print(line)
 
 

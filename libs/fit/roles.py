@@ -12,14 +12,22 @@ head in them, cut to the part that holds it; and the opening words of a sentence
 naming their job ("Registered General Nurse with six years ..."). Never a line of contact details, their name,
 a place alone, or an employer's name with no head in it. Measured in `scripts/cvlab/fit/research` against the
 readers it replaced: the average error 0.12 lower, the order the same.
+
+The heads are of eight languages, so a CV in any other gave no role at all (12 of 17 people writing in eleven
+more, 2026-12-17). A caller that knows more job names says so (`named`): `libs.fit.occupations.role_lines`
+passes the names of ESCO's occupations in the text's own language.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from libs.documents.read import fold
 from libs.fit.text import IDENTITY
+
+# The kinds of document that list the jobs a person held, a line each.
+CV_KINDS = ("cv", "linkedin")
 
 _HEADS = """
 engineer developer programmer architect analyst scientist designer manager director lead leader chief officer
@@ -151,8 +159,10 @@ def _duty(tokens: list[str]) -> bool:
     return first in _DUTY or (first.endswith("ed") and len(first) > 4 and first not in _STATES)
 
 
-def role_phrases(text: str, name: str | None = None, *, sentences: bool = True) -> list[str]:
-    """The phrases of a CV that name a role, in the order written (most recent first, in most CVs)."""
+def role_phrases(text: str, name: str | None = None, *, sentences: bool = True,
+                 named: Callable[[str], bool] | None = None) -> list[str]:
+    """The phrases of a CV that name a role, in the order written (most recent first, in most CVs). `named`:
+    another way for a part of a short line to be a role, beside holding a head."""
     found: list[str] = []
     folded_name = fold(name) if name else None
     at_line = 0
@@ -172,7 +182,7 @@ def role_phrases(text: str, name: str | None = None, *, sentences: bool = True) 
                 if (
                     part_tokens
                     and len(part_tokens) <= _PART_WORDS
-                    and has_head(part)
+                    and (has_head(part) or (named is not None and named(part)))
                     and not _duty(part_tokens)
                     and not _COMPANY.search(part)
                 ):

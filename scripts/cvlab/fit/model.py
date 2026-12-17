@@ -1,15 +1,15 @@
 """Fit the fit score's weights and its steps to 1-10 (`libs/fit/model.json`) to the labels, and judge them.
 
-    python -m scripts.cvlab.fit.model check    # leave one person out, inside the dev half: for choosing
-    python -m scripts.cvlab.fit.model test     # fitted on dev, judged on the test half: read once, at the end
-    python -m scripts.cvlab.fit.model write    # fitted on everybody, written to libs/fit/model.json
+    python -m scripts.cvlab.fit.model check    # one person left out, among those it is fitted on: to choose
+    python -m scripts.cvlab.fit.model held     # fitted on those, judged on the people held out: the number
+    python -m scripts.cvlab.fit.model write    # fitted on those, written to libs/fit/model.json
 
 **What the site runs is what is measured.** The frozen postings get their features from `libs.fit.job` and the
-people their profiles from `libs.fit.person`, in a scratch database on the local mongod (`MONGODB_URI`, never
-Atlas); the four signals are read with the site's own expressions (`libs.fit.signals`), and the judged scores
-with the whole of `libs.fit.expression`. Only the fitting itself is Python: least squares for the weights (a
-small penalty, the intercept free), then the steps from their sum to 1-10 by isotonic regression, so a higher
-sum never shows a lower number.
+people their profiles from `libs.fit.person`, with their search as My search stores it, in a scratch database
+on the local mongod (`MONGODB_URI`, never Atlas); the four signals are read with the site's own expressions
+(`libs.fit.signals`), and the judged scores with the whole of `libs.fit.expression`. Only the fitting is
+Python: least squares for the weights (a small penalty, the intercept free), then the steps from their sum to
+1-10 by rank, so a higher sum never shows a lower number.
 """
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ import sys
 from pymongo import MongoClient
 
 from libs import fit
-from scripts.cvlab.fit.build import FIT, PANEL, documents, read_jsonl
-from scripts.cvlab.fit.evaluate import SPLIT, by_sector, labels, measure, report
+from scripts.cvlab.fit.build import FIT, PANEL, config, documents, people, read_jsonl
+from scripts.cvlab.fit.evaluate import FITTED, HELD, by_sector, labels, measure, report
 
 SCRATCH = "fit_model_scratch"
 # How much the weights are pulled towards nothing, against the size of the evaluation set.
@@ -37,14 +37,15 @@ def _db():
 
 
 def profiles() -> dict[str, dict]:
+    """Each person as the site would read them: their documents by kind, the name on their account, and the
+    words and languages of their search."""
     made = {}
-    for folder in sorted(PANEL.iterdir()):
-        if (folder / "candidate.json").exists():
-            kinds: dict[str, list[str]] = {}
-            for filename, text in documents(folder.name):
-                kinds.setdefault(re.sub(r"-\d+$", "", filename.rsplit(".", 1)[0]), []).append(text)
-            name = json.loads((folder / "candidate.json").read_text(encoding="utf-8")).get("name")
-            made[folder.name] = fit.person(kinds, name)
+    for person, spec in people().items():
+        kinds: dict[str, list[str]] = {}
+        for filename, text in documents(person):
+            kinds.setdefault(re.sub(r"-\d+$", "", filename.rsplit(".", 1)[0]), []).append(text)
+        name = json.loads((PANEL / person / "candidate.json").read_text(encoding="utf-8")).get("name")
+        made[person] = fit.person(kinds, name, fit.Search.of(config(spec)))
     return made
 
 
@@ -119,46 +120,26 @@ def main(command: str) -> None:
     db, truth, made = _db(), labels(), profiles()
     load(db)
     x = read_signals(db, made, truth)
-    dev, test, fresh = list(SPLIT["dev"]), list(SPLIT["test"]), list(SPLIT["fresh"])
-    # The first two halves were both looked at while the score was built: together, what it is built on.
-    seen = dev + test
+    mine = [key for key in x if key[0] in FITTED]
     if command == "check":
         judged = {}
-        for held in seen:
-            model = fitted(x, truth, [key for key in x if key[0] in seen and key[0] != held])
+        for held in FITTED:
+            model = fitted(x, truth, [key for key in mine if key[0] != held])
             judged |= scores(db, made, truth, model, [held])
-        result = measure(judged, truth, seen, scale=True)
-        report("leave one person out, seen", result)
+        result = measure(judged, truth, FITTED, scale=True)
+        report("leave one person out", result)
         by_sector(result)
-    elif command == "test":
-        model = fitted(x, truth, [key for key in x if key[0] in dev])
-        result = measure(scores(db, made, truth, model, test), truth, test, scale=True)
-        report("fitted on dev, judged on test", result)
-        by_sector(result)
-    elif command == "fresh":
-        # Fitted on the people seen, judged on the ones drawn after: the held-out number.
-        model = fitted(x, truth, [key for key in x if key[0] in seen])
-        result = measure(scores(db, made, truth, model, fresh), truth, fresh, scale=True)
-        report("fitted on seen, judged on fresh", result)
-        by_sector(result)
-        from scripts.cvlab.fit.baselines import words_found  # noqa: PLC0415
-        from scripts.cvlab.fit.build import people  # noqa: PLC0415
-        from scripts.cvlab.fit.evaluate import paired  # noqa: PLC0415
-        postings = {row["id"]: row for row in read_jsonl(FIT / "postings.jsonl")}
-        searches = people()
-        today = {key: words_found(key[0], [], searches[key[0]], postings[key[1]]) for key in truth
-                 if key[0] in fresh}
-        baseline = measure(today, truth, fresh, scale=False)
-        report("today's order (words found), fresh", baseline)
-        paired(result, baseline, fresh, "fit minus today, fresh")
+    elif command == "held":
+        model = fitted(x, truth, mine)
+        report("fitted on the rest, judged on held",
+               measure(scores(db, made, truth, model, HELD), truth, HELD, scale=True))
     else:
-        # Fitted on the people seen; the fresh 12 stay held out for the next model to be judged on.
-        x = {key: value for key, value in x.items() if key[0] in seen}
-        model = fitted(x, truth, list(x))
-        result = measure(scores(db, made, truth, model, seen), truth, seen, scale=True)
-        report("fitted on seen, judged on seen (optimistic)", result)
+        # The people held out stay held out, for the next model to be judged on.
+        model = fitted(x, truth, mine)
+        report("fitted and judged on the same (optimistic)",
+               measure(scores(db, made, truth, model, FITTED), truth, FITTED, scale=True))
         path = fit._HERE / "model.json"
-        path.write_text(json.dumps({**model, "version": fit.VERSION, "pairs": len(x)}, indent=1) + "\n",
+        path.write_text(json.dumps({**model, "version": fit.VERSION, "pairs": len(mine)}, indent=1) + "\n",
                         encoding="utf-8")
         print(f"written {path}")
     db.client.drop_database(SCRATCH)
