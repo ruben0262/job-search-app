@@ -214,7 +214,8 @@ export const en = {
     trial: (starter: boolean): string => (starter ? "Starter, free trial" : "Free trial"),
     active: (starter: boolean): string => (starter ? "Starter, active" : "Active"),
     wontRenew: (name: string, date: string) => `${name} until ${date}. It won't renew.`,
-    trialUntil: (name: string, date: string | null, then: string | null) =>
+    // A plan, until a day, and what comes after it: the price, or the plan a switch booked leads to.
+    until: (name: string, date: string | null, then: string | null) =>
       `${name}${date ? ` until ${date}` : ""}.${then ? ` Then ${then}.` : ""}`,
     activeNext: (name: string, next: string | null) => `${name}.${next ? ` Next payment on ${next}.` : ""}`,
     pastDue: "Your last payment didn't go through, so your account is on the free plan until it does.",
@@ -247,6 +248,11 @@ export const en = {
     changePlan: "Change my plan",
     // At Stripe's confirm screen for that one change (`openPortal`).
     switchTo: { member: "Switch to Member", starter: "Switch to Starter" },
+    // Under the plan picked, before the tap: a dearer one is paid in full that day (Terms 8.8).
+    switchNow: (amount: string) => `You pay ${amount} today, and a new month starts today. The days left on your plan `
+      + "now aren't taken off.",
+    // A switch to Starter booked for the end of the month, called off.
+    stay: "Stay on Member",
     cancel: "Cancel membership",
     youreMember: "You're a member",
     youreOnStarter: "You're on Starter",

@@ -294,8 +294,10 @@ services:
       # them the API says so at start and on every payment tried, and a `:?` would stop the harvest too.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      # The plans' prices as they were kept before Admin made them (2026-12-17): read only by the deploy's
+      # schema step, which moves them into Admin once (`libs.membership.prices_from_environment`). Both lines
+      # go, with that step, once the server has moved them.
       STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
-      # Optional: the Starter plan's price. Unset, there is no Starter plan on the site.
       STRIPE_STARTER_PRICE_ID: ${STRIPE_STARTER_PRICE_ID:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       # Linking a Discord account (`services/api/discord_routes.py`). Unset, the site offers only to join.

@@ -64,6 +64,7 @@ export const hu: Messages = {
     "Stripe didn't answer. Try again in a minute.": "A Stripe nem válaszolt. Próbáld újra egy perc múlva.",
     "You already have a membership. Manage it in Settings.": "Már van tagságod. A Beállításokban tudod kezelni.",
     "There's no membership to manage yet.": "Még nincs tagságod.",
+    "There's no plan to change.": "Nincs módosítható csomagod.",
     // Jobs, alerts and documents.
     "Telegram stopped taking our messages.": "A Telegram már nem fogadja az üzeneteinket.",
     "no description for that job": "Ehhez az álláshoz nincs leírás.",
@@ -380,7 +381,7 @@ export const hu: Messages = {
     active: (starter: boolean) => (starter ? "Alap, aktív" : "Aktív"),
     // A date is written with its closing dot ("december 18."), so none follows it.
     wontRenew: (name: string, date: string) => `${name} eddig: ${date} Nem újul meg.`,
-    trialUntil: (name: string, date: string | null, then: string | null) =>
+    until: (name: string, date: string | null, then: string | null) =>
       `${name}${date ? ` eddig: ${date}` : "."}${then ? ` Utána ${then}.` : ""}`,
     activeNext: (name: string, next: string | null) => `${name}.${next ? ` Következő fizetés: ${next}` : ""}`,
     pastDue: "Az utolsó fizetésed nem sikerült. Rendezésig a fiókod az ingyenes csomagon marad.",
@@ -415,6 +416,9 @@ export const hu: Messages = {
     plansFailed: "A csomagok nem töltődtek be. Töltsd újra az oldalt.",
     changePlan: "Csomag módosítása",
     switchTo: { member: "Váltás Tagságra", starter: "Váltás az Alap csomagra" },
+    switchNow: (amount: string) => `Ma fizetendő: ${amount}. Ezzel ma új hónap indul. A mostani csomagodból `
+      + "megmaradt napok árát nem számítjuk be.",
+    stay: "Maradok a Tagságnál",
     cancel: "Tagság lemondása",
     youreMember: "Tag vagy",
     youreOnStarter: "Az Alap csomag a tiéd",

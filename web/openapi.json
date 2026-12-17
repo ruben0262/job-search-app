@@ -4846,6 +4846,16 @@
             "title": "Member",
             "type": "boolean"
           },
+          "next": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "paying": {
             "anyOf": [
               {
@@ -4953,6 +4963,7 @@
           "plan",
           "starter",
           "paying",
+          "next",
           "publishable_key"
         ],
         "title": "Membership",
@@ -4997,6 +5008,34 @@
           "links"
         ],
         "title": "NameAndLinks",
+        "type": "object"
+      },
+      "NewPrice": {
+        "description": "A plan's price for people who join it from now on, in the smallest unit of its currency: 499 is\n4.99.",
+        "properties": {
+          "amount": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Amount",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "NewPrice",
         "type": "object"
       },
       "NotificationList": {
@@ -5943,6 +5982,11 @@
             "title": "Starter Delay Hours",
             "type": "integer"
           },
+          "stripe_prices": {
+            "additionalProperties": true,
+            "title": "Stripe Prices",
+            "type": "object"
+          },
           "support_chat_enabled": {
             "title": "Support Chat Enabled",
             "type": "integer"
@@ -5976,6 +6020,7 @@
           "starter_delay_hours",
           "pricing_cards",
           "price_was",
+          "stripe_prices",
           "members_channel_url"
         ],
         "title": "PlatformSettings",
@@ -9291,6 +9336,87 @@
         ]
       }
     },
+    "/admin/prices/portal": {
+      "post": {
+        "description": "Stripe's portal set as the Terms say it works (`billing_routes.set_portal`): what a price change does\nby itself, for a portal set by hand or never set. Before `/admin/prices/{which}`, which would read\n\"portal\" as a plan's name.",
+        "operationId": "portal_as_the_terms_say_admin_prices_portal_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Portal As The Terms Say Admin Prices Portal Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Portal As The Terms Say",
+        "tags": [
+          "pricing"
+        ]
+      }
+    },
+    "/admin/prices/{which}": {
+      "post": {
+        "description": "A new price for a plan, made at Stripe and sold from now on; people already paying keep theirs\n(`billing_routes.change_price`). The pricing as visitors now see it.",
+        "operationId": "new_price_admin_prices__which__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "which",
+            "required": true,
+            "schema": {
+              "enum": [
+                "member",
+                "starter"
+              ],
+              "title": "Which",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPrice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pricing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Price",
+        "tags": [
+          "pricing"
+        ]
+      }
+    },
     "/admin/pricing": {
       "get": {
         "description": "What each card crosses out and gives apart, saved or the defaults, and which plans tick each area.",
@@ -11350,6 +11476,28 @@
           }
         },
         "summary": "Refresh",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/billing/stay": {
+      "post": {
+        "description": "A booked switch to Starter called off: they stay on Member, at the price they have. Here because\nStripe's portal has no button for it (tried on its own pages, 2026-12-17).",
+        "operationId": "stay_billing_stay_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Membership"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Stay",
         "tags": [
           "billing"
         ]

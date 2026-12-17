@@ -582,6 +582,10 @@ def write_setting(key: str, body: SettingPatch, db: Database = Depends(get_db),
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
                 f"Starter would see jobs after Free does: {_span(hours[WAITS[STARTER]])} after we find them, "
                 f"against {_span(hours[WAITS[FREE]])}. Keep Starter's wait no longer than Free's."))
+    if key == "stripe_prices":
+        # A price kept here and not made at Stripe sells nothing, and Stripe's portal would not switch to it.
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
+            "A plan's price is changed with Change price, under Subscriptions: it is made at Stripe there."))
     if key == "members_channel_url" and body.value and not str(body.value).startswith("https://"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
                             detail="The members' chat link must be a web address starting with https://")

@@ -63,6 +63,25 @@ class FakeStripe(stripe.HTTPClient):
         # Payment forms Stripe's list still says are open a moment after they ended.
         self.lagging: set[str] = set()
         self.down = False
+        # Prices made through the API (any other id is `price_of`'s), and ids this account has no price for.
+        self.prices: dict[str, dict] = {}
+        self.missing: set[str] = set()
+        self.products: list[dict] = []
+        # The account's portal, activated at Stripe, as every portal page opens it: its features as last set.
+        self.portal: dict | None = {"id": "bpc_1", "object": "billing_portal.configuration",
+                                    "is_default": True}
+
+    def book(self, subscription: dict, price: str) -> None:
+        """The switch Stripe's portal books for the end of the month: a schedule of two steps, the price now
+        and then this one, on the subscription until that day (read in the sandbox, 2026-12-17)."""
+        held = subscription["items"]["data"][0]
+        ends = held["current_period_end"]
+        subscription["schedule"] = {
+            "id": f"sub_sched_{subscription['id']}", "object": "subscription_schedule", "status": "active",
+            "end_behavior": "release", "phases": [
+                {"start_date": subscription["created"], "end_date": ends,
+                 "items": [{"price": held["price"]["id"]}]},
+                {"start_date": ends, "end_date": ends, "items": [{"price": price}]}]}
 
     def subscribe(self, customer: str, status: str, *, period_end: int | None = None,
                   trial_end: int | None = None, cancel_at: int | None = None, ended_at: int | None = None,
@@ -75,6 +94,7 @@ class FakeStripe(stripe.HTTPClient):
             "currency": "eur",
             "trial_end": trial_end, "cancel_at": cancel_at, "cancel_at_period_end": cancel_at is not None,
             "ended_at": ended_at, "latest_invoice": invoice, "pause_collection": None, "metadata": {},
+            "schedule": None,
             "items": {"object": "list", "url": "/v1/subscription_items", "has_more": False, "data": [
                 {"id": "si_1", "object": "subscription_item", "current_period_end": period_end,
                  "price": price_of(price)}]},
@@ -119,11 +139,20 @@ class FakeStripe(stripe.HTTPClient):
                     each.update(status="canceled", ended_at=int(time.time()))
             return _answer(200, {"id": found[1], "object": "customer", "deleted": True})
         if (method, path) == ("GET", "/v1/subscriptions"):
-            return _list("/v1/subscriptions", [each for each in self.subscriptions
-                                               if each["customer"] == params.get("customer")])
+            # A schedule whole only where it is asked for (`expand`), and its id otherwise, as Stripe does.
+            whole = "data.schedule" in params.values()
+            return _list("/v1/subscriptions", [
+                each if whole else {**each, "schedule": each["schedule"] and each["schedule"]["id"]}
+                for each in self.subscriptions if each["customer"] == params.get("customer")])
         if method == "GET" and (found := re.fullmatch(r"/v1/subscriptions/(\w+)", path)):
             [subscription] = [each for each in self.subscriptions if each["id"] == found[1]]
-            return _answer(200, subscription)
+            return _answer(200, {**subscription,
+                                 "schedule": subscription["schedule"] and subscription["schedule"]["id"]})
+        if method == "POST" and (found := re.fullmatch(r"/v1/subscription_schedules/(\w+)/release", path)):
+            [subscription] = [each for each in self.subscriptions
+                              if each["schedule"] and each["schedule"]["id"] == found[1]]
+            released, subscription["schedule"] = {**subscription["schedule"], "status": "released"}, None
+            return _answer(200, released)
         if method == "POST" and (found := re.fullmatch(r"/v1/subscriptions/(\w+)", path)):
             [subscription] = [each for each in self.subscriptions if each["id"] == found[1]]
             # Stripe's own encoding: a nested value as `[behavior]`, and "" to unset it.
@@ -163,9 +192,41 @@ class FakeStripe(stripe.HTTPClient):
             return _answer(200, {"id": "bps_1", "object": "billing_portal.session",
                                  "customer": params.get("customer"), "return_url": params.get("return_url"),
                                  "url": "https://billing.stripe.com/p/session/test_1"})
-        if method == "GET" and re.fullmatch(r"/v1/prices/\w+", path):
-            return _answer(200, price_of(path.rsplit("/", 1)[1]))
+        if (answer := self._catalogue(method, path, params)) is not None:
+            return answer
         raise AssertionError(f"the site asked Stripe for something this fake does not know: {method} {path}")
+
+    def _catalogue(self, method: str, path: str, params: dict):  # noqa: PLR0911 - one per endpoint
+        """Prices, products and the portal's settings; None for anything else."""
+        if method == "GET" and (found := re.fullmatch(r"/v1/prices/(\w+)", path)):
+            if found[1] in self.missing:
+                return _answer(404, {"error": {"type": "invalid_request_error", "code": "resource_missing",
+                                               "message": f"No such price: '{found[1]}'"}})
+            return _answer(200, self.prices.get(found[1]) or price_of(found[1]))
+        if (method, path) == ("POST", "/v1/prices"):
+            made = {"id": f"price_made_{len(self.prices) + 1}", "object": "price", "active": True,
+                    "product": params["product"], "unit_amount": int(params["unit_amount"]),
+                    "currency": params["currency"], "metadata": _metadata({}, params),
+                    "recurring": {"interval": params["recurring[interval]"],
+                                  "interval_count": int(params["recurring[interval_count]"])}}
+            self.prices[made["id"]] = made
+            return _answer(200, made)
+        if method == "POST" and (found := re.fullmatch(r"/v1/prices/(\w+)", path)):
+            held = self.prices.setdefault(found[1], price_of(found[1]))
+            held["active"] = params.get("active") != "false"
+            return _answer(200, held)
+        if (method, path) == ("POST", "/v1/products"):
+            made = {"id": f"prod_made_{len(self.products) + 1}", "object": "product", "name": params["name"],
+                    "metadata": _metadata({}, params)}
+            self.products.append(made)
+            return _answer(200, made)
+        if (method, path) == ("GET", "/v1/billing_portal/configurations"):
+            return _list("/v1/billing_portal/configurations", [self.portal] if self.portal else [])
+        if method == "POST" and self.portal and path.endswith(f"/configurations/{self.portal['id']}"):
+            self.portal["features"] = {key: value for key, value in params.items()
+                                       if key.startswith("features")}
+            return _answer(200, self.portal)
+        return None
 
     def close(self) -> None:
         pass
@@ -201,7 +262,8 @@ def paid(amount: int, at: int) -> dict:
 
 
 @pytest.fixture()
-def fake(monkeypatch):
+def fake(db, monkeypatch):
+    """Stripe faked, the membership sold at "price_test" and Starter not sold, as Admin keeps the prices."""
     from services.api import billing_routes
 
     fake = FakeStripe()
@@ -209,10 +271,17 @@ def fake(monkeypatch):
     monkeypatch.setattr(billing_routes, "_stripe", lambda: client)
     billing_routes._price.cache_clear()
     for name, value in {"STRIPE_SECRET_KEY": "sk_test_fake", "STRIPE_PUBLISHABLE_KEY": "pk_test_fake",
-                        "STRIPE_PRICE_ID": "price_test", "STRIPE_WEBHOOK_SECRET": SECRET}.items():
+                        "STRIPE_WEBHOOK_SECRET": SECRET}.items():
         monkeypatch.setenv(name, value)
+    sell(db, member="price_test")
     yield fake
     billing_routes._price.cache_clear()
+
+
+def sell(db, **prices: str | None) -> None:
+    """The plans sold at these prices, as Admin keeps them: None stops selling one."""
+    held = {**(settings.get(db, "stripe_prices") or {}), **prices}
+    settings.put(db, "stripe_prices", {plan: price for plan, price in held.items() if price})
 
 
 @pytest.fixture()
@@ -439,16 +508,16 @@ def test_a_free_account_adds_no_job_by_its_link_and_keeps_the_ones_it_added(db, 
     assert http.post("/jobs/link", json={"url": job.url}).json()["outcome"] == "known"
 
 
-def test_the_form_is_for_the_plan_asked_and_stripes_price_says_which_plan(db, http, fake, monkeypatch):
+def test_the_form_is_for_the_plan_asked_and_stripes_price_says_which_plan(db, http, fake):
     """Two prices at Stripe, one a plan. The form opens for the one asked; which plan a subscription is for is
-    read off its price, never taken from the page; and a price on neither plan's product is the membership's,
-    as every subscription was before there were two."""
+    read off its price, never taken from the page; and a price on neither plan's product is the plan the site
+    sold it as, or the membership's, as every subscription was before there were two."""
     newcomer = person(db)
     sign_in(http, newcomer)
     assert http.post("/billing/checkout?plan=starter").status_code == 404, "no Starter plan without its price"
     assert http.get("/billing").json()["starter"] is None
 
-    monkeypatch.setenv("STRIPE_STARTER_PRICE_ID", STARTER_PRICE)
+    sell(db, starter=STARTER_PRICE)
     assert http.get("/billing").json()["starter"]["amount"] == 999
     assert http.post("/billing/checkout?plan=starter").status_code == 200
     form = fake.calls("POST", "/v1/checkout/sessions")[-1]
@@ -472,30 +541,144 @@ def test_the_form_is_for_the_plan_asked_and_stripes_price_says_which_plan(db, ht
     bought["items"]["data"][0]["price"] = price_of("price_elsewhere")
     http.post("/billing/refresh")
     assert http.get("/billing").json()["tier"] == "member"
+    # A price on a product made by hand beside the plan's, as prices were changed before Admin did it: the
+    # plan the site wrote on it when it sold it.
+    bought["metadata"]["plan"] = "starter"
+    http.post("/billing/refresh")
+    assert http.get("/billing").json()["tier"] == "starter"
 
 
-def test_a_new_price_is_for_people_joining_and_people_paying_keep_their_plan(db, http, fake, monkeypatch):
+def test_a_new_price_is_for_people_joining_and_people_paying_keep_their_plan(db, http, fake):
     """Owner, 2026-12-17: a plan's price changes for people who join after, never for people paying already
-    (the cards' "Price locked for life", Terms 8.4). At Stripe that is a new price on the plan's own product,
-    its id put in the environment (deploy/SERVER.md): somebody on Starter's old price is on Starter still, not
-    made a member with CVs and letters by the change, is told the price they pay and not the new one (what a
-    trial ends in, in Settings), and the next form is at the new price."""
-    monkeypatch.setenv("STRIPE_STARTER_PRICE_ID", STARTER_PRICE)
+    (the cards' "Price locked for life", Terms 8.4), and "Admin does it all": the price typed there is made at
+    Stripe on the plan's own product, is the price a switch at Stripe's portal goes to, is sold from then on,
+    and the old one is archived. Somebody on Starter's old price is on Starter still, not made a member with
+    CVs and letters by the change, and is told the price they pay and not the new one."""
+    fake.prices[STARTER_PRICE] = {**price_of(STARTER_PRICE), "unit_amount": 299}
+    fake.prices["price_test"] = {**price_of("price_test"), "unit_amount": 499}
+    sell(db, starter=STARTER_PRICE)
     early = person(db)
     sign_in(http, early)
     assert http.post("/billing/checkout?plan=starter").status_code == 200
     fake.subscribe(get(db, User, early.id).stripe_customer_id, "active", price=STARTER_PRICE)
 
-    monkeypatch.setenv("STRIPE_STARTER_PRICE_ID", "price_starter_2027")
+    sign_in(http, person(db, email=ADMIN))
+    answer = http.post("/admin/prices/starter", json={"amount": 349})
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["starter"]["amount"] == 349, "the cards' price, as visitors see it now"
+    [made] = fake.calls("POST", "/v1/prices")
+    assert (made["product"], made["unit_amount"], made["currency"]) == ("prod_starter", "349", "eur")
+    assert (made["recurring[interval]"], made["recurring[interval_count]"]) == ("month", "1")
+    [new] = [price for price, held in fake.prices.items() if held["unit_amount"] == 349]
+    portal = fake.portal["features"]
+    assert portal["features[subscription_update][enabled]"] == "true"
+    switched_to = {value for key, value in portal.items() if key.endswith("[prices][0]")}
+    assert switched_to == {"price_test", new}, "a switch at the portal is to each plan's price of today"
+    # As the Terms say (8.8, 9.1; owner, 2026-12-17: "charge the account when upgrading straight away, no
+    # difference in price ... when downgrading we let the month ride it out").
+    assert portal["features[subscription_update][billing_cycle_anchor]"] == "now", "a new month that day"
+    assert portal["features[subscription_update][proration_behavior]"] == "none", "in full, nothing taken off"
+    assert portal["features[subscription_update][schedule_at_period_end][conditions][0][type]"] == (
+        "decreasing_item_amount"), "a cheaper plan waits for the end of the month"
+    assert portal["features[subscription_cancel][mode]"] == "at_period_end"
+    assert fake.prices[STARTER_PRICE]["active"] is False, "archived: nobody joins at it"
+
+    sign_in(http, early)
     http.post("/billing/refresh")
     assert get(db, User, early.id).subscription_plan == "starter"
     told = http.get("/billing").json()
     assert told["tier"] == "starter"
-    assert (told["paying"]["amount"], told["starter"]["amount"]) == (999, 1299), "theirs, and the new one"
+    assert (told["paying"]["amount"], told["starter"]["amount"]) == (299, 349), "theirs, and the new one"
 
     sign_in(http, person(db))
     assert http.post("/billing/checkout?plan=starter").status_code == 200
-    assert fake.calls("POST", "/v1/checkout/sessions")[-1]["line_items[0][price]"] == "price_starter_2027"
+    assert fake.calls("POST", "/v1/checkout/sessions")[-1]["line_items[0][price]"] == new
+
+
+def test_a_price_that_must_not_be_set_is_refused_and_nothing_is_made_at_stripe(db, http, fake):
+    """What a typo or an old habit would get wrong is refused with the reason, before anything is made at
+    Stripe: the price it has, Starter not cheaper than Member, a crossed-out price not above the new one, a
+    portal never activated, a price kept by the settings route (which nothing makes at Stripe), and anybody
+    but an operator."""
+    fake.prices[STARTER_PRICE] = {**price_of(STARTER_PRICE), "unit_amount": 299}
+    fake.prices["price_test"] = {**price_of("price_test"), "unit_amount": 499}
+    sell(db, starter=STARTER_PRICE)
+    sign_in(http, person(db))
+    assert http.post("/admin/prices/member", json={"amount": 599}).status_code == 404
+    sign_in(http, person(db, email=ADMIN))
+
+    for which, amount in (("member", 499), ("member", 299), ("starter", 499), ("member", 2999)):
+        answer = http.post(f"/admin/prices/{which}", json={"amount": amount})
+        assert answer.status_code == 400 and answer.json()["detail"], (which, amount)
+    fake.portal = None
+    assert http.post("/admin/prices/member", json={"amount": 599}).status_code == 409
+    typed = {"value": {"member": "price_typed"}}
+    assert http.put("/admin/settings/stripe_prices", json=typed).status_code == 400
+    assert fake.calls("POST", "/v1/prices") == []
+    assert settings.get(db, "stripe_prices") == {"member": "price_test", "starter": STARTER_PRICE}
+
+
+def test_a_plans_first_price_is_made_on_a_product_of_its_own(db, http, fake):
+    """A plan with no price, or with one these keys' Stripe has never had (test mode's, after the keys became
+    live ones), gets a product of its own and its first price, in the currency picked; the other plan's then
+    follows that currency; and the portal switches between the two only once both are sold."""
+    fake.missing.add("price_test")
+    sign_in(http, person(db, email=ADMIN))
+    assert http.post("/admin/prices/member", json={"amount": 499}).status_code == 400, "no currency yet"
+
+    assert http.post("/admin/prices/member", json={"amount": 499, "currency": "gbp"}).status_code == 200
+    assert len(fake.calls("POST", "/v1/products")) == 1
+    [member] = fake.calls("POST", "/v1/prices")
+    assert (member["product"], member["currency"]) == (fake.products[0]["id"], "gbp")
+    assert fake.portal["features"]["features[subscription_update][enabled]"] == "false"
+    assert fake.calls("POST", "/v1/prices/price_test") == [], "nothing to archive of a price it never had"
+
+    assert http.post("/admin/prices/starter", json={"amount": 299, "currency": "usd"}).status_code == 200
+    starter = fake.calls("POST", "/v1/prices")[-1]
+    assert starter["currency"] == "gbp", "the currency the plans are sold in"
+    assert fake.portal["features"]["features[subscription_update][enabled]"] == "true"
+    assert set(settings.get(db, "stripe_prices")) == {"member", "starter"}
+    assert http.get("/pricing").json()["starter"]["amount"] == 299
+
+
+def test_the_prices_in_server_env_move_into_admin_once_and_never_over_one_set_there(db, monkeypatch):
+    """The deploy's schema step moves the prices kept in server.env until 2026-12-17 into Admin, each only
+    where Admin has none: a price changed in Admin since is never put back by a line left in the file."""
+    from libs.membership import prices_from_environment
+
+    monkeypatch.setenv("STRIPE_PRICE_ID", "price_env_member")
+    monkeypatch.setenv("STRIPE_STARTER_PRICE_ID", "price_env_starter")
+    assert prices_from_environment(db) == 2
+    assert settings.get(db, "stripe_prices") == {"member": "price_env_member", "starter": "price_env_starter"}
+
+    settings.put(db, "stripe_prices", {"member": "price_from_admin", "starter": "price_env_starter"})
+    assert prices_from_environment(db) == 0
+    assert settings.get(db, "stripe_prices")["member"] == "price_from_admin"
+
+
+def test_a_switch_to_starter_waits_for_the_end_of_the_month_and_can_be_called_off_until_then(db, http, fake):
+    """Owner, 2026-12-17: "when downgrading we let the month ride it out ... and enjoy members role still". A
+    member who booked Starter at Stripe is a member until that day, and is told what they go to and what it
+    costs, not that Member's price comes next. Called off on the site, as Stripe's portal has no button for
+    it, they stay at the price they have."""
+    fake.prices[STARTER_PRICE] = {**price_of(STARTER_PRICE), "unit_amount": 299}
+    sell(db, starter=STARTER_PRICE)
+    member = person(db, stripe_customer_id="cus_5")
+    running = fake.subscribe("cus_5", "active", period_end=int(time.time()) + 20 * DAY)
+    sign_in(http, member)
+    assert http.post("/billing/refresh").json()["next"] is None
+    assert http.post("/billing/stay").status_code == 409, "nothing booked to call off"
+
+    fake.book(running, STARTER_PRICE)
+    deliver(http, "customer.subscription.updated",
+            {"object": "subscription", "id": running["id"], "customer": "cus_5"})
+    told = http.get("/billing").json()
+    assert (told["tier"], told["paying"]["amount"], told["next"]["amount"]) == ("member", 999, 299)
+
+    stayed = http.post("/billing/stay")
+    assert stayed.status_code == 200, stayed.text
+    assert (stayed.json()["tier"], stayed.json()["next"]) == ("member", None)
+    assert running["schedule"] is None and running["items"]["data"][0]["price"]["id"] == "price_test"
 
 
 def test_starter_is_alerted_of_a_job_when_its_own_list_has_it(db):
@@ -667,12 +850,12 @@ def test_only_a_new_account_is_asked_for_its_plan(db, http):
                      "set up": False, "picked free": False}
 
 
-def test_only_the_membership_starts_with_free_days_as_many_as_admin_sets(db, http, fake, monkeypatch):
+def test_only_the_membership_starts_with_free_days_as_many_as_admin_sets(db, http, fake):
     """Owner, 2026-11-17: "we do not offer a 7 day free trial on the starter plan". The membership's
     payment form starts with its free days, as many as Admin sets; Starter's never does, however many that
     is; and each place that names a plan's free days says the plan's own: its price, the account's page and
     the landing page's."""
-    monkeypatch.setenv("STRIPE_STARTER_PRICE_ID", STARTER_PRICE)
+    sell(db, starter=STARTER_PRICE)
     settings.put(db, "trial_days", 14)
     sign_in(http, person(db))
 
@@ -922,10 +1105,10 @@ def test_the_portal_is_their_own_and_comes_back_to_settings(db, http, fake):
     assert http.post("/billing/portal").status_code == 409
 
 
-def test_a_plan_is_switched_or_cancelled_on_stripes_own_confirm_screen(db, http, fake, monkeypatch):
+def test_a_plan_is_switched_or_cancelled_on_stripes_own_confirm_screen(db, http, fake):
     """Owner, 2026-12-11: somebody paying picks the other plan, or Free, on the upgrade page and lands on
     Stripe's confirm screen for that one change, already filled in, never on the portal's front page."""
-    monkeypatch.setenv("STRIPE_STARTER_PRICE_ID", STARTER_PRICE)
+    sell(db, starter=STARTER_PRICE)
     starter = person(db, stripe_customer_id="cus_7")
     running = fake.subscribe("cus_7", "active", price=STARTER_PRICE)
     sign_in(http, starter)
@@ -947,7 +1130,7 @@ def test_a_plan_is_switched_or_cancelled_on_stripes_own_confirm_screen(db, http,
     running["status"] = "canceled"
     assert http.post("/billing/portal?flow=starter").status_code == 409, "nothing running to switch"
     assert http.post("/billing/portal").status_code == 200, "the portal itself still opens, for invoices"
-    monkeypatch.delenv("STRIPE_STARTER_PRICE_ID")
+    sell(db, starter=None)
     assert http.post("/billing/portal?flow=starter").status_code == 404
 
 
@@ -1111,15 +1294,17 @@ def test_alerts_and_the_daily_email_are_members_and_the_harvest_is_everybodys(db
 def test_setup_problems_are_named(monkeypatch):
     from services.api.billing_routes import setup_problems
 
-    for name in ("STRIPE_SECRET_KEY", "STRIPE_PUBLISHABLE_KEY", "STRIPE_PRICE_ID", "STRIPE_WEBHOOK_SECRET"):
+    for name in ("STRIPE_SECRET_KEY", "STRIPE_PUBLISHABLE_KEY", "STRIPE_PRICE_ID", "STRIPE_STARTER_PRICE_ID",
+                 "STRIPE_WEBHOOK_SECRET"):
         monkeypatch.delenv(name, raising=False)
-    assert len(setup_problems()) == 4
+    assert len(setup_problems()) == 3
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_live_x")
     monkeypatch.setenv("STRIPE_PUBLISHABLE_KEY", "pk_test_x")
-    monkeypatch.setenv("STRIPE_PRICE_ID", "price_x")
     monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", "whsec_x")
     [mixed] = setup_problems()
     assert "STRIPE_SECRET_KEY" in mixed and "STRIPE_PUBLISHABLE_KEY" in mixed, "a live key beside a test one"
+    monkeypatch.setenv("STRIPE_PRICE_ID", "price_x")
+    assert any("STRIPE_PRICE_ID" in problem for problem in setup_problems()), "a price nothing sells at"
 
 
 def test_without_stripe_the_payment_form_says_so_and_no_price_is_made_up(db, monkeypatch):

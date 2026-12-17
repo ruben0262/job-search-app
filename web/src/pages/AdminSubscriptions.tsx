@@ -1,6 +1,7 @@
 /** Admin → Subscriptions (owner, 2026-11-12): who is on which plan, what is about to change, what the plans bring
- * in, the plans themselves (Stripe's prices, their free days, how long Free and Starter wait for a job, the
- * members' chat), what the landing page's cards say, and every subscription as it is stored. */
+ * in, the plans themselves (their prices, changed here and made at Stripe by the site, their free days, how long
+ * Free and Starter wait for a job, the members' chat), what the landing page's cards say, and every subscription
+ * as it is stored. */
 import { useState } from "react";
 
 import { api, type Schema } from "../api";
@@ -139,7 +140,7 @@ function SubscriptionLine({ row }: { row: Row }) {
   );
 }
 
-/** The plans: each one's price as Stripe has it and the price it is shown as reduced from, and the settings that
+/** The plans: each one's price, changed here, and the price it is shown as reduced from, and the settings that
  * come with them. What each plan includes is fixed in code (owner, 2026-11-16), and its card says it. */
 function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
   const kept = useKept<Schema<"SettingsNow">>("/admin/settings");
@@ -153,8 +154,12 @@ function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
     await pricing.reload();
   });
   const settings = kept.data?.settings;
-  const plan = subscriptions.plan;
+  const plan = pricing.data?.plan ?? subscriptions.plan;
   const starter = pricing.data?.starter ?? null;
+  const portal = useAction(async () => {
+    await api.post("/admin/prices/portal");
+    setSaved("portal");
+  });
   // "29.99" typed is 2999 kept, Stripe's unit; nothing typed shows no reduced-from price.
   const was = (kind: "member" | "starter", of: Pricing["plan"]) => settings ? (
     <label>
@@ -179,18 +184,10 @@ function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
     <section className="card">
       <h2>The plans</h2>
       <div className="plan-facts">
-        <div>
-          <span className="label">Member</span>
-          <strong>{plan ? price(plan) : "Not set up"}</strong>
-          <span className="hint">Set at Stripe: a new price is a new STRIPE_PRICE_ID.</span>
-        </div>
-        <div>
-          <span className="label">Starter</span>
-          <strong>{starter ? price(starter) : "Not on offer"}</strong>
-          <span className="hint">
-            {starter ? "Set at Stripe: STRIPE_STARTER_PRICE_ID." : "Set STRIPE_STARTER_PRICE_ID to offer it."}
-          </span>
-        </div>
+        <NewPrice which="member" now={plan} first={!plan && !starter}
+                  changed={(body) => pricing.set(() => body)} />
+        <NewPrice which="starter" now={starter} first={!plan && !starter}
+                  changed={(body) => pricing.set(() => body)} />
         {was("member", plan)}
         {was("starter", starter)}
         {settings ? (
@@ -237,8 +234,69 @@ function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
             </label>
           </>
         ) : null}
+        <div>
+          <span className="label">Stripe's portal</span>
+          <button type="button" className="secondary" disabled={portal.busy} onClick={() => void portal.run()}>
+            Set it as the Terms say
+          </button>
+          <span className="hint">
+            {saved === "portal" ? "Done. " : ""}Switching plans, cancelling and invoices at Stripe work as the Terms
+            say. A price change does this too; once after the first deploy with it is enough.
+          </span>
+        </div>
       </div>
-      <Error>{save.error}</Error>
+      <Error>{save.error ?? portal.error}</Error>
     </section>
+  );
+}
+
+/** The smallest units of a currency in one of it, as `money` counts them: 100 for pounds and euros. */
+function units(currency: string): number {
+  const format = new Intl.NumberFormat("en", { style: "currency", currency: currency.toUpperCase() });
+  return 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2);
+}
+
+/** A plan's price for people who join from now on (owner, 2026-12-17: "Admin does it all"): the site makes it at
+ * Stripe, sells it from then on and retires the old one. Everybody paying keeps the price they pay. A first price
+ * of both plans asks the currency they are sold in. The one control of the `stripe_prices` setting, which the
+ * settings route refuses: a price kept there and not made at Stripe would sell nothing. */
+function NewPrice({ which, now, first, changed }: {
+  which: "member" | "starter"; now: Pricing["plan"]; first: boolean; changed: (pricing: Pricing) => void;
+}) {
+  const [typed, setTyped] = useState("");
+  const [currency, setCurrency] = useState("gbp");
+  const named = PLAN_NAMES[which];
+  const sold = now?.currency ?? currency;
+  const change = useAction(async () => {
+    const amount = Math.round(Number(typed) * units(sold));
+    if (!window.confirm(`${named} will cost ${money(amount, sold)} a month for everybody who joins it from now on. `
+                        + "Everybody paying now keeps the price they pay. Change it?")) return;
+    changed(await api.post<Pricing>(`/admin/prices/${which}`, { amount, ...(first ? { currency } : {}) }));
+    setTyped("");
+  });
+  return (
+    <form onSubmit={(event) => { event.preventDefault(); void change.run(); }}>
+      <span className="label">{named}</span>
+      <strong>{now ? price(now) : which === "member" ? "Not set up" : "Not on offer"}</strong>
+      <span className="row">
+        <input type="number" min={0} step={0.01} inputMode="decimal" required value={typed}
+               aria-label={`${named}'s new price`} placeholder="New price" disabled={change.busy}
+               onChange={(event) => setTyped(event.target.value)} />
+        {first ? (
+          <select value={currency} aria-label="Currency" disabled={change.busy}
+                  onChange={(event) => setCurrency(event.target.value)}>
+            {["gbp", "eur", "usd"].map((each) => <option key={each} value={each}>{each.toUpperCase()}</option>)}
+          </select>
+        ) : null}
+        <button type="submit" className="secondary" disabled={change.busy || !(Number(typed) > 0)}>
+          Change price
+        </button>
+      </span>
+      <span className="hint">
+        For people who join from now on: everybody paying keeps their price.
+        {which === "starter" && !now ? " A price puts Starter on offer." : ""}
+      </span>
+      <Error>{change.error}</Error>
+    </form>
   );
 }

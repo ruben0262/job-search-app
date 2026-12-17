@@ -1,19 +1,20 @@
 /** The plans, from wherever an account stands (owner, 2026-11-12, 2026-11-16; redrawn 2026-12-11: "they're always
  * going to have two options to upgrade or downgrade"). One column at every width: where they are, the two plans they
  * are not on side by side, what the one picked brings, ticked or locked, and under it what picking it does. From
- * Free, Stripe's own form for the plan picked, with nothing to tap before it. From a plan that pays, Stripe's
- * confirm screen for that switch or for the cancel, as every subscription is changed at Stripe. Nothing moves by
- * itself; a tap slides to the plan tapped (owner: "no automatic animations"). */
+ * Free, Stripe's own form for the plan picked, with nothing to tap before it. From a plan that pays, what the
+ * switch costs and when it happens (owner, 2026-12-17: a dearer plan is paid in full that day, a cheaper one or none
+ * waits for the end of the month), then Stripe's confirm screen for it, as every subscription is changed at Stripe;
+ * a switch that waits can be called off here until its day. Nothing moves by itself; a tap slides to the plan tapped (owner: "no automatic animations"). */
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { api, type Membership, type Schema } from "../api";
 import { count, t } from "../i18n";
 import { peek, useKept } from "../kept";
 import { Gift, nothing, type Pricing } from "../landing/pricecards";
-import { MEMBERSHIP, StripeCheckout, WAITING, Waiting, money, openPortal, standing } from "../membership";
+import { MEMBERSHIP, StripeCheckout, WAITING, Waiting, money, openPortal, price, standing } from "../membership";
 import { go } from "../route";
 import { ThemeToggle } from "../theme";
-import { span } from "../time";
+import { day, span } from "../time";
 import { Error, useAction } from "../ui";
 import { Brand } from "../wheel";
 
@@ -28,6 +29,17 @@ const LOCK = "M8 11V8.5a4 4 0 018 0V11M6.5 11h11v8.5h-11z";
 function back(): void {
   if (history.length > 1) history.back();
   else go("/");
+}
+
+/** What a switch from the plan they pay for to this one does, and when: what Stripe's confirm screen then says too
+ * (`billing_routes.SWITCHING`), by the prices and not the plans' names, as Stripe goes by them. */
+function whatHappens(m: Membership, to: Step): string {
+  const cost = to === "starter" ? m.starter : to === "member" ? m.plan : null;
+  if (cost && m.paying && cost.amount >= m.paying.amount) {
+    return t.membership.switchNow(money(cost.amount, cost.currency));
+  }
+  return t.membership.until(t.plans[m.tier], m.period_ends_at && day(m.period_ends_at),
+                            cost ? `${t.plans[to]}, ${price(cost)}` : t.plans[to]);
 }
 
 /** What the membership adds to Free, in its order, ticked where the plan picked has it: picking another plan ticks
@@ -45,6 +57,11 @@ export function UpgradePage({ onChanged }: { onChanged: () => Promise<void> | vo
   // What each plan adds to Free, worked out by the server from the plans the site keeps (`adds`).
   const { data: pricing } = useKept<Pricing>("/pricing");
   const portal = useAction(openPortal);
+  // A switch booked for the end of the month, called off: they stay on the plan they have.
+  const stay = useAction(async () => {
+    await api.post("/billing/stay");
+    await Promise.all([reload(), onChanged()]);
+  });
   const [chosen, choose] = useState<Step | null>(null);
   // What was just paid for in the form, and how many of their jobs it opened: the page says so.
   const [bought, setBought] = useState<{ plan: Paid; jobs: number } | null>(null);
@@ -121,7 +138,14 @@ export function UpgradePage({ onChanged }: { onChanged: () => Promise<void> | vo
           </div>
         )}
         <Gains plan={picked ?? now} pricing={pricing} />
-        {given || picked === null ? null : now === "free" ? (
+        {given ? null : m.next && picked !== "free" ? (
+          <>
+            <Error>{stay.error}</Error>
+            <button type="button" className="upgrade-act" disabled={stay.busy} onClick={() => void stay.run()}>
+              {t.membership.stay}
+            </button>
+          </>
+        ) : picked === null ? null : now === "free" ? (
           // Stripe's own form for the plan picked, made as the page opens; picking the other makes that one's.
           <div className="upgrade-pay">
             {key ? <StripeCheckout key={picked} publishableKey={key} plan={picked as Paid}
@@ -130,6 +154,7 @@ export function UpgradePage({ onChanged }: { onChanged: () => Promise<void> | vo
           </div>
         ) : (
           <>
+            {flow ? <p className="upgrade-when">{whatHappens(m, picked)}</p> : null}
             <Error>{portal.error}</Error>
             <button type="button" className={flow === "cancel" ? "danger upgrade-act" : "upgrade-act"}
                     disabled={portal.busy} onClick={() => void portal.run(flow)}>

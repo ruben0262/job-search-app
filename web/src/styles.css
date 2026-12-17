@@ -1800,6 +1800,12 @@ a.waiting:hover {
   min-height: 24rem;
 }
 
+/* What the switch costs and when it happens, right over the button that makes it. */
+.upgrade-when {
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
 /* The one thing to do, full width under what it brings. */
 .upgrade-act {
   width: 100%;

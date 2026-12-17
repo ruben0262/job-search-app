@@ -296,6 +296,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/prices/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Portal As The Terms Say
+         * @description Stripe's portal set as the Terms say it works (`billing_routes.set_portal`): what a price change does
+         *     by itself, for a portal set by hand or never set. Before `/admin/prices/{which}`, which would read
+         *     "portal" as a plan's name.
+         */
+        post: operations["portal_as_the_terms_say_admin_prices_portal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/prices/{which}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Price
+         * @description A new price for a plan, made at Stripe and sold from now on; people already paying keep theirs
+         *     (`billing_routes.change_price`). The pricing as visitors now see it.
+         */
+        post: operations["new_price_admin_prices__which__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/pricing": {
         parameters: {
             query?: never;
@@ -1182,6 +1225,27 @@ export interface paths {
          *     once.
          */
         post: operations["refresh_billing_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/billing/stay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stay
+         * @description A booked switch to Starter called off: they stay on Member, at the price they have. Here because
+         *     Stripe's portal has no button for it (tried on its own pages, 2026-12-17).
+         */
+        post: operations["stay_billing_stay_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4158,6 +4222,7 @@ export interface components {
             last_paid_at: string | null;
             /** Member */
             member: boolean;
+            next: components["schemas"]["Plan"] | null;
             paying: components["schemas"]["Plan"] | null;
             /** Period Ends At */
             period_ends_at: string | null;
@@ -4188,6 +4253,17 @@ export interface components {
             full_name: string | null;
             /** Links */
             links: components["schemas"]["SavedLink"][];
+        };
+        /**
+         * NewPrice
+         * @description A plan's price for people who join it from now on, in the smallest unit of its currency: 499 is
+         *     4.99.
+         */
+        NewPrice: {
+            /** Amount */
+            amount: number;
+            /** Currency */
+            currency?: string | null;
         };
         /** NotificationList */
         NotificationList: {
@@ -4525,6 +4601,10 @@ export interface components {
             };
             /** Starter Delay Hours */
             starter_delay_hours: number;
+            /** Stripe Prices */
+            stripe_prices: {
+                [key: string]: unknown;
+            };
             /** Support Chat Enabled */
             support_chat_enabled: number;
             /** Trial Days */
@@ -5843,6 +5923,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Moved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_as_the_terms_say_admin_prices_portal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    new_price_admin_prices__which__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                which: "member" | "starter";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPrice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pricing"];
                 };
             };
             /** @description Validation Error */
@@ -7223,6 +7360,26 @@ export interface operations {
         };
     };
     refresh_billing_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Membership"];
+                };
+            };
+        };
+    };
+    stay_billing_stay_post: {
         parameters: {
             query?: never;
             header?: never;

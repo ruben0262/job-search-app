@@ -49,7 +49,7 @@ from libs.corpus.repository import (
 from libs.db import database, ensure_schema
 from libs.db.models import MODELS
 from libs.llm.accounts import settle
-from libs.membership import free_for_existing
+from libs.membership import free_for_existing, prices_from_environment
 from libs.ops.countries import split_by_source
 from libs.settings import drop_removed
 
@@ -60,6 +60,7 @@ def main() -> int:
     for step, said in (
             (split_by_source, "country_counts: {} count(s) kept before sources were, split by source"),
             (free_for_existing, "users: {} account(s) from before memberships given free access"),
+            (prices_from_environment, "platform_settings: {} plan price(s) moved from server.env into Admin"),
             (alerts_for_existing, "alerts: {} account(s) given their My search alert"),
             (paused_for_existing, "alerts: every alert switched off for {} account(s) that had paused them"),
             (reshaped, "alerts: {} alert(s) given the filters a list has"),

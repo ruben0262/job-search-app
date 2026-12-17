@@ -103,12 +103,15 @@ export function standing(m: Membership): string {
   const then = m.paying;
   const said = t.membership;
   const ends = m.period_ends_at ? day(m.period_ends_at) : null;
+  // A switch to Starter booked for that day: the cheaper plan is the only one a switch waits for.
+  const next = m.next ? `${t.plans.starter}, ${price(m.next)}` : null;
   switch (m.status) {
     case "trialing":
       return m.cancels_at ? said.wontRenew(said.trial(starter), day(m.cancels_at))
-        : said.trialUntil(said.trial(starter), ends, then ? price(then) : null);
+        : said.until(said.trial(starter), ends, next ?? (then ? price(then) : null));
     case "active":
       return m.cancels_at ? said.wontRenew(said.active(starter), day(m.cancels_at))
+        : next ? said.until(said.active(starter), ends, next)
         : said.activeNext(said.active(starter), ends);
     case "past_due":
     case "unpaid":

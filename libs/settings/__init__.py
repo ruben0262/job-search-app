@@ -297,7 +297,7 @@ DEFAULT_SUPPORT_CHAT_ENABLED = 1
 
 # How many days free a membership starts with (owner, 2026-11-11: "a 7 day free trial"), for somebody who
 # never had a subscription; 0 is none. The membership's alone: Starter has no trial (owner, 2026-11-17;
-# `libs.membership.TRIALS`). The price is Stripe's, picked with `STRIPE_PRICE_ID` (`billing_routes`).
+# `libs.membership.TRIALS`). The price is Stripe's, made from Admin (`stripe_prices`, below).
 DEFAULT_TRIAL_DAYS = 7
 
 # How long after it is found a job reaches a free account's list, in hours (owner, 2026-11-12: "only jobs
@@ -348,6 +348,13 @@ SOCIALS: dict[str, str] = {
 # works out the saving, so the two cannot disagree (owner, 2026-11-16: 4.99 from 29.99, 2.99 from 18.99).
 DEFAULT_PRICE_WAS = {"member": 2999, "starter": 1899}
 
+# The price at Stripe a new subscription to each plan is made on: {"member": "price_…", "starter": "price_…"}.
+# Changed only by Admin → Subscriptions → *Change price* (`services.api.billing_routes.change_price`, owner
+# 2026-12-17: "Admin does it all"), which makes the price at Stripe, sets Stripe's portal by it and retires
+# the old one; never by the generic settings route, which refuses it. Kept in `server.env` until 2026-12-17
+# and moved here once (`libs.membership.prices_from_environment`). A plan without one is not sold.
+DEFAULT_STRIPE_PRICES: dict[str, str] = {}
+
 
 DEFAULTS: dict[str, object] = {
     "job_max_age_hours": DEFAULT_JOB_MAX_AGE_HOURS,
@@ -376,6 +383,7 @@ DEFAULTS: dict[str, object] = {
     "starter_delay_hours": DEFAULT_STARTER_DELAY_HOURS,
     "pricing_cards": DEFAULT_PRICING_CARDS,
     "price_was": DEFAULT_PRICE_WAS,
+    "stripe_prices": DEFAULT_STRIPE_PRICES,
     "members_channel_url": DEFAULT_MEMBERS_CHANNEL_URL,
 }
 

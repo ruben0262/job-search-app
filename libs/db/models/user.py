@@ -129,6 +129,9 @@ class User(Document):
     # does not change (the cards' "Price locked for life"). What they are told they will pay, and what Admin
     # counts them at, is this one's, never the plan's price of the day (`billing_routes.priced`).
     subscription_price: str | None = None
+    # The price it moves to when the period paid for ends: a switch to the cheaper plan, booked at Stripe and
+    # not made yet (owner, 2026-12-17: "let the month ride it out"). None: nothing is booked.
+    subscription_next_price: str | None = None
     trial_ends_at: datetime | None = None
     # The end of the period paid for, or of the trial: when the next payment is taken, unless it ends.
     period_ends_at: datetime | None = None

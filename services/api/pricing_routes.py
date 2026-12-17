@@ -224,3 +224,34 @@ def set_pricing(body: PricingCards, db: Database = Depends(get_db),
     settings.put(db, "pricing_cards", body.model_dump(), by=admin.email)
     audit(logger, "admin.pricing", user=admin.id)
     return _pricing(db)
+
+
+class NewPrice(BaseModel):
+    """A plan's price for people who join it from now on, in the smallest unit of its currency: 499 is
+    4.99."""
+    amount: Annotated[int, Field(gt=0, le=1_000_000)]
+    # Only for a plan's first price while neither plan has one: after it, the currency the plans are sold in.
+    currency: Annotated[str, Field(pattern=r"^[a-z]{3}$")] | None = None
+
+
+@router.post("/admin/prices/portal")
+def portal_as_the_terms_say(db: Database = Depends(get_db),
+                            admin: User = Depends(require_admin)) -> dict:
+    """Stripe's portal set as the Terms say it works (`billing_routes.set_portal`): what a price change does
+    by itself, for a portal set by hand or never set. Before `/admin/prices/{which}`, which would read
+    "portal" as a plan's name."""
+    with billing_routes.admin_asks("set Stripe's portal"):
+        billing_routes.set_portal(db)
+    audit(logger, "admin.portal_set", user=admin.id)
+    return {"status": "ok"}
+
+
+@router.post("/admin/prices/{which}")
+def new_price(which: Literal["member", "starter"], body: NewPrice, db: Database = Depends(get_db),
+              admin: User = Depends(require_admin)) -> Pricing:
+    """A new price for a plan, made at Stripe and sold from now on; people already paying keep theirs
+    (`billing_routes.change_price`). The pricing as visitors now see it."""
+    with billing_routes.admin_asks("change a price"):
+        billing_routes.change_price(db, which, body.amount, body.currency, by=admin.email)
+    return _pricing(db)
+

@@ -30,12 +30,15 @@ DAY = 86_400
 
 
 @pytest.fixture()
-def stripe_test(monkeypatch):
-    """The site reading Stripe's test mode, and test clocks that are deleted after, with their customers."""
+def stripe_test(db, monkeypatch):
+    """The site reading Stripe's test mode, the membership sold at that price as Admin keeps it, and test
+    clocks that are deleted after, with their customers."""
+    from libs import settings
     from services.api import billing_routes
 
     client = stripe.StripeClient(KEY)
     monkeypatch.setattr(billing_routes, "_stripe", lambda: client)
+    settings.put(db, "stripe_prices", {"member": PRICE})
     clocks: list[str] = []
     yield client, clocks
     for clock in clocks:

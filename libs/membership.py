@@ -213,6 +213,24 @@ def jobs_as_of(db: Database, user: User, delay: int | None = None) -> datetime |
     return now() - timedelta(hours=delay) if delay else None
 
 
+# Where the plans' prices were kept before Admin had them (`prices_from_environment`).
+PRICES_FROM_ENV = {MEMBER: "STRIPE_PRICE_ID", STARTER: "STRIPE_STARTER_PRICE_ID"}
+
+
+def prices_from_environment(db: Database) -> int:
+    """The plans' prices, kept in `server.env` until 2026-12-17, moved into Admin's setting
+    (`stripe_prices`): each plan's the setting has none for, so a price changed in Admin since is never put
+    back. How many. Run by the deploy's schema step (`python -m libs.db`); the lines can then go from
+    `server.env`, and the API's log says so at start while they are there
+    (`services.api.billing_routes.setup_problems`)."""
+    stored = dict(settings.get(db, "stripe_prices") or {})
+    found = {plan: os.environ.get(name, "").strip() for plan, name in PRICES_FROM_ENV.items()}
+    moved = {plan: price for plan, price in found.items() if price and not stored.get(plan)}
+    if moved:
+        settings.put(db, "stripe_prices", {**stored, **moved}, by="server.env")
+    return len(moved)
+
+
 def free_for_existing(db: Database) -> int:
     """Free access for every account there was before memberships began (owner, 2026-11-11: "existing
     accounts get free access right now all of them"); how many. Once: on the first schema step that has it

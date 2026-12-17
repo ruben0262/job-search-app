@@ -2925,6 +2925,7 @@ def test_each_plan_sees_the_two_it_is_not_on_and_moves_to_either(site, capsys, m
     prices = {"member": Plan(amount=499, trial_days=7, **month),
               "starter": Plan(amount=299, trial_days=0, **month)}
     monkeypatch.setattr(billing_routes, "plan", lambda db, which="member": prices[which])
+    monkeypatch.setattr(billing_routes, "priced", lambda price, trial=0: prices.get(price))
 
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
@@ -2963,13 +2964,17 @@ def test_each_plan_sees_the_two_it_is_not_on_and_moves_to_either(site, capsys, m
         expect(locked).to_have_count(4)
 
         database().users.update_one({"email": email}, {"$set": {
-            "subscription_status": "active", "subscription_plan": "starter"}})
+            "subscription_status": "active", "subscription_plan": "starter", "subscription_price": "starter",
+            "period_ends_at": datetime(2027, 1, 17, 12, tzinfo=UTC)}})
         _moving_from_starter(page, base)
         page.goto(f"{base}/jobs")
         _the_way_up(page, base)
 
-        database().users.update_one({"email": email}, {"$set": {"subscription_plan": "member"}})
+        database().users.update_one({"email": email}, {"$set": {
+            "subscription_plan": "member", "subscription_price": "member"}})
         _moving_from_member(page, base)
+        database().users.update_one({"email": email}, {"$set": {"subscription_next_price": "starter"}})
+        _staying_a_member(page, base)
         browser.close()
 
 
@@ -2992,7 +2997,10 @@ def _moving_from_starter(page, base: str) -> None:
     expect(plans.get_by_role("button", name=re.compile("^Member"))).to_have_attribute("aria-pressed", "true")
     expect(gains.and_(page.locator(".on"))).to_have_count(8)
     expect(page.get_by_role("button", name="Switch to Member")).to_be_enabled()
+    # What it costs today is said before the tap (owner, 2026-12-17: the whole price, "straight away").
+    expect(page.locator(".upgrade-when")).to_contain_text("£4.99")
     plans.get_by_role("button", name=re.compile("^Free")).click()
+    expect(page.locator(".upgrade-when")).to_contain_text("17")
     expect(gains.and_(page.locator(".on"))).to_have_count(0)
     _stripes_screen(page, base, "cancel")
     page.get_by_role("button", name="Cancel membership").click()
@@ -3013,9 +3021,22 @@ def _moving_from_member(page, base: str) -> None:
     # Nothing to do until a plan is picked.
     expect(page.locator(".upgrade-pick button:not(.plan-switch button)")).to_have_count(0)
     plans.get_by_role("button", name=re.compile("^Starter")).click()
+    # The day it happens and what is paid from then on, not a charge today.
+    expect(page.locator(".upgrade-when")).to_contain_text("17")
+    expect(page.locator(".upgrade-when")).to_contain_text("£2.99")
     _stripes_screen(page, base, "starter")
     page.get_by_role("button", name="Switch to Starter").click()
     expect(page).to_have_url(f"{base}/settings?starter")
+
+
+def _staying_a_member(page, base: str) -> None:
+    """A member whose switch to Starter waits for the end of the month: told so, and one tap calls it off."""
+    page.goto(f"{base}/#/upgrade")
+    expect(page.locator(".upgrade-lede")).to_contain_text("£2.99")
+    stay = page.get_by_role("button", name="Stay on Member")
+    page.route("**/billing/stay", lambda route: route.fulfill(json={}))
+    with page.expect_request("**/billing/stay"):
+        stay.click()
 
 
 def _the_way_up(page, base: str) -> None:
