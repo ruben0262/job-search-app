@@ -19,7 +19,7 @@ from libs.db.models.corpus import (
     Word,
 )
 from libs.db.models.document import DOCUMENT_KINDS, UploadedFile, UserDocument
-from libs.db.models.fit import FitScore
+from libs.db.models.fit import FitLike, FitScore
 from libs.db.models.notification import PushSubscription, UserNotification, VapidKey
 from libs.db.models.ops import ArchiveCopy, OpenAlert, StorageDay
 from libs.db.models.page import DrawnPage
@@ -48,7 +48,7 @@ from libs.db.models.user import (
 )
 
 MODELS = (User, UserConfig, UserSecret, UserSession, AuthToken, MailSend, CorpusJob, CorpusText, CorpusFit,
-          QueueJob,
+          QueueJob, FitLike,
           UserJobState, SetupConversation, SetupMessage, UserNotification, PushSubscription,
           UserDocument, UserProfileFile, PlatformSetting, AiRequest, AtsToken, AtsEtag,
           BuiltDocument, LanePause, Lock, ContactMessage, Word, SweptPlace,
@@ -65,7 +65,7 @@ __all__ = [
     "CompanyLookup",
     "ContactMessage",
     "CorpusFit", "CorpusJob", "CorpusText", "CountedMap", "CountryCount", "DeletedAccount", "DrawnPage",
-    "FitScore",
+    "FitLike", "FitScore",
     "LanePause", "Lock",
     "MailSend", "OpenAlert", "Payout", "PlatformSetting", "PushSubscription", "QueueJob", "RateCount",
     "SetupConversation", "SetupMessage", "StorageDay", "SweptPlace", "UploadedFile", "User", "UserConfig",

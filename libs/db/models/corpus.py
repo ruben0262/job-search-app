@@ -42,9 +42,16 @@ class CorpusFit(Document):
     COLLECTION = "corpus_fit"
     BACKED_UP = False
     OWNER = None
+    # The postings the title model has not given a number, newest first (`libs.fit.liken`): asked for every
+    # round of the describer and almost always a few.
+    INDEXES = (IndexModel([("tv", 1), ("_id", DESCENDING)], name="title_queue"),)
 
     id: int
     fit: dict
+    # The place of the reference title its own is most like, and which reference titles that is among
+    # (`libs.fit.references`): what the title model gives a score. Made after its features, by the describer.
+    tn: int | None = None
+    tv: str | None = None
 
 
 @dataclass(kw_only=True)

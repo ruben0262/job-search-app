@@ -267,7 +267,7 @@ def test_the_map_is_narrowed_by_the_filters_a_jobs_page_has_and_offers_what_they
     assert sites == {("linkedin", 6), ("greenhouse", 1)}
     assert not offered["match_scores"], "no CV, no match score"
 
-    made = {"skills": ["sql"]}
+    made = {"skills": ["sql"], "titles": []}
     asked = fit.Search.of(db[UserConfig.COLLECTION].find_one({"user_id": user.id})["config"])
     db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"fit_profile_at": now(), "fit_profile": {
         "version": fit.VERSION, "search": [list(asked.words), list(asked.languages)], "profile": made}}})

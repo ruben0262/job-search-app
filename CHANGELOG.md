@@ -14,7 +14,127 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
-## 2026-12-17, evening — the match score built to read every European language: the plan's rules in `libs/fit` (`VERSION` 5); on 27 held-out people the order goes from 0.42 to 0.67 of the readers' and poor fits shown as good ones from 50 of 211 to 16 (built and measured; not committed; the title model is the next step)
+## 2026-12-17, night — the title model: a fifth signal, from a small model made for job titles that the describer alone runs; on the 27 held-out people the order goes from 0.67 to 0.75 of the readers' and poor fits shown as good ones from 16 of 211 to 4 (committed, not pushed)
+
+**Why.** Step one's rules read words. A job under a title other than the person's own shares few words with
+their CV, and the rules leave it low: the complaint that started this work (ROADMAP 52). The research
+(2026-12-16, `scripts/cvlab/fit/research/taught.py`) found one signal that moved both held-out sets most:
+how like the posting's title the titles a person gives are, by a sentence model taught on job titles,
+TechWolf's JobBERT-v3 (MIT licence), run by us. It reads titles alone, never a person and a posting together,
+and no call leaves the server. Where it runs was the owner's call (ROADMAP 52 (25)): the describer, its
+ceiling raised to about 2.5 GB, with `onnxruntime`, `tokenizers` and `numpy` in its image ("yes commit and
+build", 2026-12-17).
+
+**How it works.**
+
+- `libs/titlemodel.py` loads the model (`GrishaKushnir/jobbert-onnx` at commit `5cff6817`) and makes a title
+  a unit vector: the token vectors averaged, then the model's last layer for a title, as the research did.
+  It reproduces the research's vectors exactly (lowest cosine 1.000000 over 500 reference titles). Nothing that size is
+  kept.
+- **One number a posting, one byte a reference title a person.** `libs/fit/references.json` holds 16,384
+  reference titles: the research's draw 0 from the laptop copy's titles, none a bench posting's title. A
+  posting keeps the place of the reference title its own is most like (`corpus_fit.tn`, and `tv` saying which
+  list). A person keeps how like each reference title the closest of their titles is, a byte each
+  (`fit_likes.table`). A score reads their byte at the posting's place (`$arrayElemAt`). The research measured
+  16,384 reference titles at the exact vectors' numbers (on the 63: 0.707 to 0.709 against 0.710; on the
+  fourth set 0.755 to 0.766 against 0.754); 4,096 and 1,024 lost a little.
+- **A person's titles** are the role lines of their CVs, then the words of My search (`fit.person`'s
+  `titles`). That is the list the research used: 100 of the 102 people have it word for word, and the other
+  two the same titles in another order.
+- **Only the describer runs it.** It loads the model at start, before its reading threads, so its load peak
+  is not shared with them (`services.harvester.describer.title_model`). A thread, `titles`, calls
+  `fit.liken` in rounds as long as `LINKEDIN_REST_SECONDS`: first each person waiting for a table, then
+  postings without a number, newest first, a title shared by postings of one batch read once. Pages, the API,
+  the notifier and the harvester never load it. `fit.profile` asks for a table by writing the person's titles
+  to `fit_likes` (`_likened`) and reads it once it is there. Their titles are removed once read, leaving a hash
+  of which titles the table is of (owner, 2026-12-10: no personal data kept where it can be avoided). The
+  table goes with the account (`OWNER`), and is in the account's copy.
+- **Two models in `model.json`**: the four signals' weights and steps, as before, and under `titled` the
+  five's, with the reference titles they were fitted for. A pair with both a table and a number is scored by
+  the five, any other by the four. So a model that is missing, did not load or has not reached a posting
+  leaves that score as step one's, and a page never waits for it. `fill` keeps no score for a posting that
+  waits for its number while the person has a table, so a card and the "7+" filter agree before and after
+  the number arrives (tested).
+- **Replaced:** the whole-document replace of a posting's features (`ReplaceOne` in `catch_up`,
+  `replace_one` in `store`) by a `$set` of `fit`, so its number survives its features being made again: a
+  stored posting's title never changes. No `VERSION` bump: no posting is read again for this.
+
+**Measured.** The bench of record (`python -m scripts.cvlab.fit.model held`), fitted on the 75 people,
+judged on the 27 held out, who write in sixteen languages. Both models run through the site's own
+expressions; each title's place and each person's bytes made by `scripts/cvlab/fit/likes.py` with
+`libs.titlemodel` and kept in `scripts/cvlab/fit/likes.json`.
+
+| on the 27 held out (564 pairs) | four signals (step one) | five, with the title model |
+|---|---|---|
+| rank agreement with the readers | 0.670 [0.61, 0.72] | **0.751** [0.71, 0.79] |
+| pairs put in the readers' order | 0.833 | 0.876 |
+| off by, on average | 1.73 | **1.48** |
+| bias | +0.08 | −0.14 |
+| good fits shown 7 or more | 134 of 194 | 133 of 194 |
+| poor fits shown 7 or more | 16 of 211 | **4** of 211 |
+
+Paired by person: the order +0.080 ± 0.016 (one standard error; better for 24 of 27, worse for 3); off by
+−0.24 ± 0.08 (smaller for 21, larger for 6). 365 of the 564 pairs show another number. With one person left
+out among the 75 (`check`): 0.693 to 0.719, off by 1.45 to 1.31, good fits shown 7 or more 239 to 256 of 359,
+poor fits shown 7 or more 20 to 9 of 590. The research measured 0.741 and 0.758 on the two held-out sets apart,
+with the exact vectors; this is the two together, through the reference titles.
+
+**What did not move.** Good fits shown 7 or more: 134 to 133 of 194. The scores now lean low by 0.14. The
+weights of the words of a title and of the texts' likeness fall (2.92 to 1.24, 13.5 to 9.4): the model takes
+over part of what they did.
+
+**Cost.** Timings on the laptop on battery, at about a quarter of its speed: compared, not quoted for the server.
+
+- The describer holds 1.6 GB for the model, and 1.85 GB for the moment it loads; its ceiling goes from 1 GB to
+  2,500 MB (the VM has 8 GB, about 2.3 GB in use). onnxruntime's own pool of memory is off: 1.6 GB rather than
+  1.7, the vectors the same.
+- 18 to 25 titles a second on one thread.
+- A page of 25 cards scored 6.0 → 9.2 ms; a list of 5,412 scored 208 → 221 ms; each such request 168 KB
+  larger, the person's table; a profile's key 0.2 → 1.3 ms; one more read (`fit_likes`) where a profile is.
+- The harvester's image grows by the model's 1.1 GB and the reference titles' 64 MB of vectors, which the
+  build makes with the model, some minutes.
+
+**Deploy.**
+
+- The image fetches the model's three files from Hugging Face at that commit, each checked against its SHA-256
+  (`ADD --checksum`), then reads the reference titles. **Not built here**: Docker refuses this account its
+  socket, so the image file was neither checked nor built. A failed fetch fails the build, and with it the
+  deploy.
+- `onnxruntime==1.32.0` and `tokenizers==1.0.0`, the versions every number was measured on, are pinned in
+  `services/harvester/requirements.txt` itself: the gates' machine does not hold them, so `constraints.txt`
+  cannot. `numpy` is pinned there at 2.5.4 (`scripts/pin_runtime.py`).
+- After the deploy each posting waits for its number, newest first, so the latest jobs get it first. At the
+  laptop's battery speed two million postings take about a day on one thread, less for every title they share;
+  until its turn a posting is scored by the four signals. A person's table is made in the round after their
+  profile is first read.
+
+**Not done, and limits.**
+
+- **The legal pages say the score uses no AI**: Privacy Policy ("Worked out by fixed rules ... not by AI"),
+  Terms ("worked out by fixed rules"), Data use (the summary line and 3.2, "It is not AI"). Those are the
+  owner's to change, and must be before this is pushed (ROADMAP 52 (28)).
+- The model was not measured apart on Icelandic, Irish or Maltese titles, so rule (iv) is still open.
+- The describer has one processor (`cpus: 1`), now shared by the model and the reading of texts, and
+  `libs.titlemodel.THREADS` (1) follows it by hand. If the describer's tick line shows fewer texts read, a
+  second processor and two threads are the owner's call (ROADMAP 52 (29)).
+
+**Tests.** Five in `tests/test_fit.py`, the model played by a stand-in since the gates hold no model, each
+failing on 190fc78: a title the rules cannot read scores higher once the model has read it, and a job of
+another trade no higher; the filter and the cards agree while a posting waits for its number and after (it
+fails without `fill`'s rule for a waiting posting: `{1} == {1, 3}`); a changed search is asked of the model
+again, a number outlives a re-read and one of other reference titles is not read; the weights and
+`likes.json` are of the reference titles the site uses, and the image makes its vectors from that file; a
+title's place and a person's bytes. `tests/test_map.py`'s stored profile gains its titles.
+
+**Gates** (`scripts/gates.sh`, the last commit and these files alone in a scratch worktree, the laptop on
+battery): import contracts 2 kept, 0 broken; ruff clean; schema ok; the API's contract current; the site
+builds; `affected: 96 of 96 test files` (the pinned versions changed, so every test); 2,269 passed, 5 skipped
+(the Stripe tests that need a test key), no changed file that no test reaches; 189 s. A first run had three
+failures: two were the account test asking for `fit_likes` to be seeded, so that its deletion and copy are
+proved (now seeded); the third was the browser test of a pushed notification, which passed alone and in the
+second run. The image was not built.
+
+## 2026-12-17, evening — the match score built to read every European language: the plan's rules in `libs/fit` (`VERSION` 5); on 27 held-out people the order goes from 0.42 to 0.67 of the readers' and poor fits shown as good ones from 50 of 211 to 16 (committed 190fc78, not pushed; the title model is the next step)
 
 **Why.** The owner, 2026-12-16: jobs "would not pop up or score really low just because they're in a
 different country like Hungary", and the score should "recognise who the user is ... and be able to match

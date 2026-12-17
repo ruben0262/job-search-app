@@ -9,11 +9,32 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
+# The title model's files (`libs/titlemodel.py`): TechWolf's JobBERT-v3 (MIT licence) as
+# `GrishaKushnir/jobbert-onnx`, at the commit and the bytes every number kept for it was measured on. First,
+# before anything that changes, so a deploy fetches its 1.1 GB once and never again. The describer alone
+# loads it (`services.harvester.describer.titles`); the harvester, on this same image, never does.
+ARG TITLES=https://huggingface.co/GrishaKushnir/jobbert-onnx/resolve/5cff68170d57ed269ce5b339d44d44d8eb5519b6
+ADD --chmod=644 --checksum=sha256:8e9ad2581afd112c00a9ae3e5d1d730ef1b57417a7fbcd8ed2c5c34bc1c85577 \
+    ${TITLES}/onnx/model.onnx /opt/titles/onnx/model.onnx
+ADD --chmod=644 --checksum=sha256:bc5c1151948923156f20bcafd54fd796705d693f8d7b56c83aec49d651f6d602 \
+    ${TITLES}/tokenizer.json /opt/titles/tokenizer.json
+ADD --chmod=644 --checksum=sha256:8caaef08b8292a16478db1d41b423527ce8eec94d62a16fbfbb0eeb4a8ff868f \
+    ${TITLES}/2_Router/anchor_0_Dense/model.safetensors /opt/titles/2_Router/anchor_0_Dense/model.safetensors
+ENV TITLE_MODEL=/opt/titles
+
 # Dependencies first, so a code change does not re-resolve them.
 COPY services/harvester/requirements.txt /app/services/harvester/requirements.txt
 # At the versions the gates ran on (`scripts/pin_runtime.py`), not whatever is newest today.
 COPY deploy/docker/constraints.txt /tmp/constraints.txt
 RUN pip install --no-cache-dir -c /tmp/constraints.txt -r /app/services/harvester/requirements.txt
+
+# The reference titles' vectors, which a posting's number and a person's table are places among
+# (`libs.fit.references`): made here by the model itself, some minutes, and again only when the titles or
+# the model's own file change.
+COPY libs/__init__.py /app/libs/__init__.py
+COPY libs/titlemodel.py /app/libs/titlemodel.py
+COPY libs/fit/references.json /tmp/references.json
+RUN python -m libs.titlemodel /opt/titles /tmp/references.json
 
 # libs/ AND services/harvester/, because the boundary rule is services -> libs. Nothing else is
 # copied: this image has no reason to contain another service's code, and not shipping it is the

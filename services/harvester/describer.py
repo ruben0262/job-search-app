@@ -21,12 +21,14 @@ the first connection the proxy refused stopped it for the run: about four texts 
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 from collections import Counter
 from dataclasses import dataclass, field
 from time import monotonic
 
+from libs import fit
 from libs.corpus.freshness import platform_windows
 from libs.corpus.repository import CorpusRepository
 from libs.corpus.site_limits import LINKEDIN_REST_SECONDS, LINKEDIN_ROUND, TEXT_SITES_AT_ONCE
@@ -36,6 +38,7 @@ from libs.proxy import ENV as PROXY_ENV
 from libs.proxy import site_proxy
 from libs.secrets import install, redacting
 from libs.settings import PLATFORM_TICK_MIN, proxy_exits
+from libs.titlemodel import Model
 from services.harvester.describe import DescribeReport, describe_pending
 from services.harvester.fetch import make_shared_client, make_site_client
 from services.harvester.governor import linkedin_enabled
@@ -113,6 +116,44 @@ def _say(db, tally: Tally, *, boards: bool = False) -> None:
                 dict(tally.outcomes))
 
 
+# Where the title model's files are: the image says (`deploy/docker/Dockerfile.harvester`). Not set on a
+# machine without them, where scores go by their four signals.
+TITLE_MODEL = "TITLE_MODEL"
+
+
+def title_model() -> Model | None:
+    """The title model, loaded, or None, said, where it is not here or does not load."""
+    if not (folder := os.environ.get(TITLE_MODEL)):
+        logger.warning("describer: no title model here (%s is not set), so scores go without it", TITLE_MODEL)
+        return None
+    try:
+        model = Model(folder)
+    except Exception:
+        logger.exception("describer: the title model in %s did not load, so scores go without it", folder)
+        return None
+    if model.references is None:
+        logger.error("describer: the title model in %s has no reference titles' vectors, so scores go "
+                     "without it (python -m libs.titlemodel makes them)", folder)
+        return None
+    return model
+
+
+def titles(db, model: Model, *, sleep=time.sleep) -> None:
+    """The title model's part of a score, made for every person and posting waiting for theirs
+    (`libs.fit.liken`), newest posting first, for as long as this runs. A thread of its own, so a board that
+    is slow to answer holds no score up; and here because this is the one process that stays up beside the
+    texts, so the model's memory is held once. A round lasts and rests as long as a LinkedIn round rests: one
+    clock, not two."""
+    while True:
+        try:
+            made = fit.liken(db, model, deadline=monotonic() + LINKEDIN_REST_SECONDS)
+        except Exception:
+            logger.exception("describer: a round of the title model failed; scores go without it meanwhile")
+            made = 0
+        if not made:
+            sleep(LINKEDIN_REST_SECONDS)
+
+
 def main() -> int:
     configure("describer")
     # The site proxy's address carries a password, and a traceback would carry it.
@@ -122,7 +163,11 @@ def main() -> int:
         logger.warning("describer: LinkedIn is switched off (HARVEST_LINKEDIN_DISABLED), so no text is read")
     elif site_proxy() is None:
         logger.warning("describer: %s is not set, so no LinkedIn text is read", PROXY_ENV)
+    # Loaded before anything reads a text, so the moment it takes most memory is not one the reading shares.
+    model = title_model()
     threading.Thread(target=run, args=(db,), kwargs={"boards": True}, name="boards", daemon=True).start()
+    if model is not None:
+        threading.Thread(target=titles, args=(db, model), name="titles", daemon=True).start()
     run(db)
     return 0
 

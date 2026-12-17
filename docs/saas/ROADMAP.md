@@ -3903,20 +3903,28 @@ work, or opening and closing sessions faster, would help):
       do not write in, and rules (i), (ii), (v), (vi) and (vii). *Step two, the title model*: needs
       `onnxruntime` and `tokenizers`, a 1.1 GB file on the server, and a place to run where it fits (every
       container's memory ceiling is 1 GB or under today).
-      **Step one built, the same evening** (CHANGELOG, "evening"; not committed): `libs/fit` at
+      **Step one built, the same evening** (CHANGELOG, "evening"; committed 190fc78): `libs/fit` at
       `VERSION` 5, with the bench of record fitted on the 75 people built on and judged on the 27 held
       out (`scripts/cvlab/fit/model.py held`): rank agreement 0.422 to 0.670, off by 2.56 to 1.73, good
       fits shown 7 or more 94 to 134 of 194, poor fits shown 7 or more 50 to 16 of 211. Worse in one
       place: on the first 63 people poor fits shown 7 or more go 10 to 15 of 496. The deploy makes every
       posting be read again, days at 90 s a harvest pass; until its turn a card shows no score.
-      **Waiting for the owner.** (25) *Where the title model runs* (step two). Recommended: in the
-      describer alone, which already reads every posting as its text is stored, its memory ceiling raised
-      from 1 GB to about 2.5 GB (the VM has 8 GB, about 2.3 GB in use); `onnxruntime`, `tokenizers` and
-      `numpy` in its image; the 1.1 GB file kept on a volume; a person's titles read by it through a small
-      collection, so no other container loads the model. Yes, or another home? (26) *The re-read at the
-      deploy*: wait the days, or one long `fit.catch_up` run by hand on the server, about six hours of
-      one core? If step two follows in a second deploy every posting is read a third time: both steps in
-      one deploy would save that. (27) *The scripts that fetched ESCO's tables* are with the research's
+      **Step two built, the same night** (CHANGELOG, "night"; committed, not pushed): the title model in
+      the describer alone (the owner's yes to (25), 2026-12-17), its ceiling 2,500 MB, the model's files in
+      its image at a pinned commit; a posting keeps the place of the closest of 16,384 reference titles, a
+      person a byte for each, and a pair the model has read both of is scored by five signals, any other by
+      step one's four. On the 27 held out: rank agreement 0.670 to 0.751, off by 1.73 to 1.48, poor fits
+      shown 7 or more 16 to 4 of 211; good fits shown 7 or more did not move (134 to 133 of 194). Paired by
+      person, +0.080 ± 0.016, better for 24 of 27. The image was not built on the laptop (no Docker access).
+      **Waiting for the owner.** (28) *The legal pages say the score uses no AI* (Privacy Policy, Terms,
+      Data use: its summary line and 3.2). With the title model that is no longer exactly so, and they must
+      change before step two is pushed: the wording, and whether the policies' version moves, are the
+      owner's. (29) *The describer's one processor* is shared by the model and the reading of texts: if
+      its tick line shows fewer texts read after the deploy, a second processor, and two threads for the
+      model (`libs.titlemodel.THREADS`)? (26) *The re-read at the deploy*: wait the days, or one long
+      `fit.catch_up` run by hand on the server, about six hours of one core? Step two reads no posting
+      again: it gives each a number from its title, newest first, and until then scores it by the four
+      signals. (27) *The scripts that fetched ESCO's tables* are with the research's
       work files, outside the repository: bring them in? (23) *Credentials and languages asked for, in the other languages*: the
       two lists widened to every EU language, from ESCO's and official registers' wording, measured on
       the sixth set's 54 blocker pairs: wanted next? (24) *The word tables counted on production's

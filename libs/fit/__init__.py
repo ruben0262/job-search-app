@@ -32,6 +32,14 @@ their documents change (`profile`); the score is the database comparing the two 
 runs what the bench measures. A page's cards are scored with the page (`scored`). A filter over a whole list
 reads the scores kept for their profile (`fit_scores`, `kept`), and works out the rest there and then
 (`at_least`), so a kept score only ever makes it quicker; `fill` keeps them after a page that needed them.
+
+**The title model (2026-12-17, night).** A fifth signal where it is there: how like the posting's title the
+job titles they gave are, the role lines of their CVs and the words of their search, by a model made for job
+titles that reads many languages and that the describer alone runs (`libs.titlemodel`). It reads titles,
+never a person and a posting together, and nothing of it is worked out when a page is asked for: a posting
+keeps the place of the reference title its own is most like, a person one byte for each reference title
+(`liken`), and a score looks one byte up (`signals`). A posting or a person the model has not reached is
+scored by the four signals, each with the weights fitted for it (`model`).
 """
 from __future__ import annotations
 
@@ -51,13 +59,13 @@ from threading import Lock
 from time import monotonic
 from typing import NamedTuple
 
-from pymongo import ReplaceOne, UpdateOne
+from pymongo import UpdateOne
 from pymongo.database import Database
 
 from libs.contracts.config import migrate_config
 from libs.corpus.texts import texts
 from libs.db import now
-from libs.db.models import CorpusFit, CorpusJob, FitScore, User
+from libs.db.models import CorpusFit, CorpusJob, FitLike, FitScore, User
 from libs.documents.read import fold, read
 from libs.fit import occupations, requirements, tongue
 from libs.fit.roles import CV_KINDS
@@ -107,6 +115,14 @@ CEILING = 4.0
 # (80,000 postings); it was 500 when eight languages had a table.
 _OWN_COUNT = 150
 _HERE = pathlib.Path(__file__).parent
+
+
+@cache
+def references() -> str:
+    """Which reference titles the title model's numbers are of (`references.json`): a posting's number and a
+    person's table are places in that list, and mean nothing in another. So each is kept with this, and one
+    kept with another is not read (`JOINED`, `_likened`) and is made again (`liken`)."""
+    return hashlib.sha256((_HERE / "references.json").read_bytes()).hexdigest()[:12]
 
 
 @cache
@@ -172,7 +188,8 @@ def catch_up(db: Database, *, deadline: float) -> int:
         made = {row["_id"]: job(row["title"], text.get(row["_id"]), row.get("language")) for row in rows}
         # The features first, then the version that says they are there. One written inside the posting by a
         # `VERSION` 3 still running during a deploy leaves with it.
-        db[CorpusFit.COLLECTION].bulk_write([ReplaceOne({"_id": key}, {"fit": features}, upsert=True)
+        # Its title's number stays (`liken`): the title is the same, and making 2 million again is a day.
+        db[CorpusFit.COLLECTION].bulk_write([UpdateOne({"_id": key}, {"$set": {"fit": features}}, upsert=True)
                                              for key, features in made.items()], ordered=False)
         corpus.bulk_write([UpdateOne({"_id": key}, {"$set": {"fit_version": VERSION}, "$unset": {"fit": ""}})
                            for key in made], ordered=False)
@@ -190,10 +207,15 @@ def catch_up(db: Database, *, deadline: float) -> int:
 # out (`scored`, `fill`, a filter by score in `libs.matching.page`): one lookup by id a posting, on those it
 # reaches. A posting with none has no `fit`, and no score (`expression`); nor has one whose features an older
 # `VERSION` wrote, until `catch_up` reads it again: `VERSION` 5 cuts every word another way, and a card
-# scored from the old ones against a new profile would show a low number for a good fit.
+# scored from the old ones against a new profile would show a low number for a good fit. With them comes the
+# number the title model gave its title, as `fit.tn`, where it is one of these reference titles' (`liken`).
 JOINED: list[dict] = [
     {"$lookup": {"from": CorpusFit.COLLECTION, "localField": "_id", "foreignField": "_id", "as": "_fit"}},
-    {"$set": {"fit": {"$cond": [{"$eq": ["$fit_version", VERSION]}, {"$first": "$_fit.fit"}, "$$REMOVE"]}}},
+    {"$set": {"fit": {"$let": {"vars": {"kept": {"$first": "$_fit"}}, "in": {"$cond": [
+        {"$and": [{"$eq": ["$fit_version", VERSION]}, {"$eq": [{"$type": "$$kept.fit"}, "object"]}]},
+        {"$mergeObjects": ["$$kept.fit", {"tn": {"$cond": [{"$eq": ["$$kept.tv", references()]},
+                                                           "$$kept.tn", None]}}]},
+        "$$REMOVE"]}}}}},
     {"$unset": "_fit"},
 ]
 
@@ -206,8 +228,9 @@ def features(db: Database, ids: Iterable[int]) -> dict[int, dict]:
 
 
 def store(db: Database, job_id: int, features: dict) -> None:
-    """A posting's features, replacing what it had."""
-    db[CorpusFit.COLLECTION].replace_one({"_id": job_id}, {"fit": features}, upsert=True)
+    """A posting's features, replacing what it had. Its number from the title model stays (`liken`): it is
+    its title's, and nothing changes a stored posting's title."""
+    db[CorpusFit.COLLECTION].update_one({"_id": job_id}, {"$set": {"fit": features}}, upsert=True)
 
 
 def forget(db: Database, ids: Iterable[int]) -> None:
@@ -258,7 +281,8 @@ def person(documents: Mapping[str, Sequence[str]], name: str | None = None,
     roles and of their search, an occupation's weight for the names it has in another language. `vector`:
     their words weighted by count and rarity, as a unit vector. `level`: 0 (a trainee) to 4 (a head), from
     their years and the titles they held. `spoken`: the languages their documents are in or name, and those
-    they ticked."""
+    they ticked. `titles`: the job titles they gave, whole, for the title model (`liken`): the role lines
+    of their CVs, then the words of their search."""
     texts = [text for kind in documents for text in (documents[kind] or ()) if text]
     if not texts:
         return None
@@ -283,9 +307,9 @@ def person(documents: Mapping[str, Sequence[str]], name: str | None = None,
             counts[word] += 1
     # Their roles: the phrases of their CVs that name a job (`occupations.role_lines`), not a CV's first
     # lines, which gave "Leeds" and an address as roles (2026-11-16, night).
-    roles = {word for kind in CV_KINDS for text in documents.get(kind) or ()
-             for phrase in occupations.role_lines(text, facts.name or name)
-             for word in words(phrase) if word not in NOISE and word not in identity}
+    lines = [phrase for kind in CV_KINDS for text in documents.get(kind) or ()
+             for phrase in occupations.role_lines(text, facts.name or name)]
+    roles = {word for phrase in lines for word in words(phrase) if word not in NOISE and word not in identity}
     title = {word: 1.0 if word in roles else round(ELSEWHERE * min(1.0, count / 2), 4)
              for word, count in counts.items()}
     title.update(dict.fromkeys(roles - set(title), 1.0))
@@ -303,7 +327,8 @@ def person(documents: Mapping[str, Sequence[str]], name: str | None = None,
     if held_levels and max(held_levels) >= 3:
         level = max(level, *held_levels)
     return {"title": title, "vector": {word: round(value / norm, 5) for word, value in vector.items()},
-            "level": level, "spoken": sorted(spoken | set(theirs)), **requirements.person(documents)}
+            "level": level, "spoken": sorted(spoken | set(theirs)), **requirements.person(documents),
+            "titles": list(dict.fromkeys([*lines, *search.words]))}
 
 
 class _Read:
@@ -340,17 +365,18 @@ def profile(db: Database, user: User) -> dict | None:
     which every upload, switch, deletion and About you stamps), when the words or languages of their search
     are not the ones it was made with, or when `VERSION` moved; a new name or link changes no score and makes
     none again (owner, 2026-11-16). The one writer of `users.fit_profile`, so it cannot be stale. None with no
-    documents."""
+    documents. With it comes what the title model made of their titles, `like`, once it has (`_likened`)."""
     from libs.tenant.repository import TenantRepository  # noqa: PLC0415 - tenant reads matching's filters
 
     search = Search.of(TenantRepository(db).get_config(user.id))
     asked = [list(search.words), list(search.languages)]
     stored = user.fit_profile or {}
     changed = user.documents_changed_at or datetime.min.replace(tzinfo=UTC)
+    # One stored before a profile kept their titles has none to ask the title model about: made again.
     current = (stored.get("version") == VERSION and stored.get("search") == asked
-               and user.fit_profile_at is not None)
+               and user.fit_profile_at is not None and "titles" in (stored.get("profile") or {"titles": ()}))
     if current and user.fit_profile_at >= changed:
-        return stored.get("profile")
+        return _likened(db, user.id, stored.get("profile"))
     from libs.suggestions import documents_of  # noqa: PLC0415 - suggestions imports matching, which imports this
     made = person(documents_of(db, user.id), user.full_name, search)
     at = now()
@@ -359,7 +385,55 @@ def profile(db: Database, user: User) -> dict | None:
     user.fit_profile, user.fit_profile_at = kept, at
     logger.info("fit: profile of %s made from their documents (%s)", user.id,
                 "no text" if made is None else f"{len(made['vector'])} words")
-    return made
+    if made is None:
+        db[FitLike.COLLECTION].delete_one({"user_id": user.id})  # their titles go with their documents
+    return _likened(db, user.id, made)
+
+
+def _likened(db: Database, user_id: _uuid.UUID, made: dict | None) -> dict | None:
+    """Their profile with how like each reference title their titles are, `like`, where the describer has
+    worked it out (`liken`), and asked of it here where it has not been for these titles and these reference
+    titles. Until it is there their scores are the four signals': a page never waits for the model."""
+    if made is None:
+        return None
+    asked = hashlib.sha256(json.dumps([made["titles"], references()]).encode()).hexdigest()[:16]
+    kept = db[FitLike.COLLECTION].find_one({"user_id": user_id}, {"key": 1, "table": 1})
+    if kept is None or kept.get("key") != asked:
+        waiting = FitLike(user_id=user_id, key=asked, titles=made["titles"])
+        db[FitLike.COLLECTION].replace_one({"user_id": user_id}, waiting.to_doc(), upsert=True)
+        return made
+    return made if kept.get("table") is None else {**made, "like": list(kept["table"])}
+
+
+def liken(db: Database, titles, *, deadline: float) -> int:
+    """What the title model gives a score, made for whoever waits for theirs: for each person asked about
+    (`_likened`), how like each reference title their titles are; then, newest first until `deadline`
+    (`time.monotonic`), for each posting without one, the place of the reference title its own is most like.
+    `titles` is the model (`libs.titlemodel.Model`), which the describer alone holds, so it alone runs this.
+    A number made with other reference titles is let go first, and made again. How many it made."""
+    mine = references()
+    likes, kept, corpus = db[FitLike.COLLECTION], db[CorpusFit.COLLECTION], db[CorpusJob.COLLECTION]
+    kept.update_many({"tv": {"$nin": [None, mine]}}, {"$unset": {"tn": "", "tv": ""}})
+    # Their titles are kept until they are read, and no longer: the table is all a score needs, and the key
+    # says which titles it is of (owner, 2026-12-10: no personal data stored where it can be avoided).
+    people = sum(likes.update_one({"_id": asked["_id"], "key": asked["key"]}, {
+        "$set": {"table": titles.table(asked["titles"]), "made_at": now()},
+        "$unset": {"titles": ""}}).modified_count for asked in list(likes.find({"made_at": None})))
+    numbered = 0
+    while monotonic() < deadline:
+        ids = [row["_id"] for row in kept.find({"tv": None}, {"_id": 1}, sort=[("_id", -1)], limit=_BATCH)]
+        if not ids:
+            break
+        named = {row["_id"]: row["title"] for row in corpus.find({"_id": {"$in": ids}}, {"title": 1})}
+        distinct = list(dict.fromkeys(named.values()))
+        place = dict(zip(distinct, titles.numbers(distinct), strict=True))
+        # One whose posting is gone gets no number, and is not asked about again.
+        kept.bulk_write([UpdateOne({"_id": job}, {"$set": {"tn": place.get(named.get(job)), "tv": mine}})
+                         for job in ids], ordered=False)
+        numbered += len(ids)
+    if people or numbered:
+        logger.info("fit: the title model read the titles of %d person(s), %d posting(s)", people, numbered)
+    return people + numbered
 
 
 # ── their list's scores, kept to filter by ─────────────────────────────────────────────────────
@@ -452,6 +526,9 @@ def fill(db: Database, user_id: _uuid.UUID) -> None:
             # A posting whose features are older than `VERSION` is kept once `catch_up` has read it again.
             {"$match": {"_id": {"$in": [job for job in listed if job not in have]}, "fit_version": VERSION}},
             *JOINED,
+            # With the title model's table, a posting it has not numbered yet is scored without it, and with
+            # it once it has: kept then, so a card and the filter never show two scores for one job.
+            *([{"$match": {"fit.tn": {"$ne": None}}}] if made.get("like") else []),
             {"$project": {"_id": 0, "user_id": {"$literal": user_id}, "job_id": "$_id",
                           "fit": expression(made), "key": {"$literal": key(made)},
                           # Archived when it was found that long ago (`libs.corpus.archive._due`).
@@ -478,8 +555,8 @@ def shown(score: float) -> int:
 
 @cache
 def model() -> dict:
-    """The weights of the four signals and the steps from their sum to 1-10, fitted by
-    `scripts/cvlab/fit/model.py`."""
+    """The weights of the four signals and the steps from their sum to 1-10, and under `titled` those of
+    the five, for a pair the title model has read (`TITLED`): each fitted by `scripts/cvlab/fit/model.py`."""
     return json.loads((_HERE / "model.json").read_text(encoding="utf-8"))
 
 
@@ -504,19 +581,25 @@ def _weighted(positions: str, weights: str, values: list[float]) -> dict:
 
 
 SIGNALS = ("title", "cos", "up", "blocked")
+# With the title model's, for a person it has made a table for and a posting it has numbered.
+TITLED = (*SIGNALS, "like")
 
 
 def signals(made: dict) -> dict:
     """The four signals, as expressions over a posting's `fit`, for `$let`: how much of the job's title is
     their role (counting less while the texts are unalike), how alike the texts are, how many levels above
-    them the job is, and whether it needs a language they do not speak. `expression` weighs them;
+    them the job is, and whether it needs a language they do not speak. And `like`, where the title model has
+    read their titles: how like the posting's title they are, 0 to 1, their byte at the posting's number
+    (`liken`); None for a posting it has not numbered. `expression` weighs them;
     `scripts/cvlab/fit/model.py` fits the weights from these same expressions, so what is measured is what
     the site runs."""
     title, vector = _arrays(made)
+    like = {"$divide": [{"$arrayElemAt": [{"$literal": made.get("like")}, "$fit.tn"]}, 255]}
     return {"cos": _weighted("$fit.vh", "$fit.vw", vector),
             "title": _weighted("$fit.th", "$fit.tw", title),
             "up": {"$max": [0, {"$subtract": [{"$ifNull": ["$fit.level", made["level"]]}, made["level"]]}]},
-            "blocked": {"$cond": [{"$setIsSubset": [{"$ifNull": ["$fit.needs", []]}, made["spoken"]]}, 0, 1]}}
+            "blocked": {"$cond": [{"$setIsSubset": [{"$ifNull": ["$fit.needs", []]}, made["spoken"]]}, 0, 1]},
+            **({"like": like} if made.get("like") else {})}
 
 
 def gated(title: str, cos: str) -> dict:
@@ -528,18 +611,27 @@ def gated(title: str, cos: str) -> dict:
 def expression(made: dict, fitted: dict | None = None) -> dict:
     """How well each posting fits this person, 1 to 10 with a fraction that orders the ones that round alike,
     worked out by the database from the posting's `fit` (`job`); None for a posting not read yet. Pages show
-    it rounded. A job they cannot take shows at most `CEILING`. `fitted` is a model other than `model.json`,
-    for the evaluation that judges one before it is written."""
-    weights, steps = (fitted or model())["weights"], (fitted or model())["steps"]
+    it rounded. A job they cannot take shows at most `CEILING`. By the five signals where the title model has
+    read both their titles and the posting's, by the four where it has not. `fitted` is a model other than
+    `model.json`, for the evaluation that judges one before it is written."""
+    fitted = fitted or model()
+    score = _stepped(fitted, SIGNALS)
+    if made.get("like") and "titled" in fitted:
+        score = {"$cond": [{"$eq": ["$$like", None]}, score, _stepped(fitted["titled"], TITLED)]}
+    return {"$cond": [{"$eq": [{"$ifNull": ["$fit", None]}, None]}, None,
+                      {"$let": {"vars": {**signals(made), "barred": barred(made)}, "in": score}}]}
+
+
+def _stepped(fitted: dict, names: tuple[str, ...]) -> dict:
+    """These signals weighed, their sum stepped to 1-10 and held to `CEILING` for a job they cannot take:
+    over the variables `expression` sets."""
+    weights, steps = fitted["weights"], fitted["steps"]
     raw = {"$add": [weights["const"], {"$multiply": [weights["title"], gated("$$title", "$$cos")]},
-                    *({"$multiply": [weights[name], f"$${name}"]} for name in ("cos", "up", "blocked"))]}
+                    *({"$multiply": [weights[name], f"$${name}"]} for name in names[1:])]}
     calibrated = {"$switch": {"branches": [{"case": {"$lt": ["$$raw", upper]}, "then": value}
                                            for upper, value in steps[:-1]], "default": steps[-1][1]}}
-    shown = {"$cond": [barred(made), {"$min": [calibrated, CEILING]}, calibrated]}
-    return {"$cond": [{"$eq": [{"$ifNull": ["$fit", None]}, None]}, None, {"$let": {
-        "vars": signals(made),
-        "in": {"$let": {"vars": {"raw": raw},
-                        "in": {"$add": [shown, {"$multiply": [1e-3, "$$raw"]}]}}}}}]}
+    shown = {"$cond": ["$$barred", {"$min": [calibrated, CEILING]}, calibrated]}
+    return {"$let": {"vars": {"raw": raw}, "in": {"$add": [shown, {"$multiply": [1e-3, "$$raw"]}]}}}
 
 
 def barred(made: dict) -> dict:

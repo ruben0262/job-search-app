@@ -822,3 +822,156 @@ def test_their_search_is_read_with_their_documents_and_a_changed_search_changes_
     search("invoices", "backend engineer", "sales development representative")
     after = _shown(http)
     assert after[jobs["sales"]] > before[jobs["sales"]], (before, after)
+
+
+class _Titles:
+    """Stands in for the title model (`libs.titlemodel.Model`), whose packages the gates do not hold: two
+    reference titles, an engineer's at place 0 and every other at place 1. A person is like the first when a
+    title they gave is an engineer's."""
+
+    def __init__(self):
+        self.read: list[list[str]] = []
+
+    @staticmethod
+    def _engineers(title: str) -> bool:
+        return any(word in title.lower() for word in ("engineer", "wizard"))
+
+    def numbers(self, titles):
+        return [0 if self._engineers(title) else 1 for title in titles]
+
+    def table(self, titles):
+        self.read.append(list(titles))
+        return bytes([255 if any(map(self._engineers, titles)) else 0, 0])
+
+
+WIZARD = ("Platform Wizard", """Keep our systems running day and night, beside a backend engineer.
+Shifts and an on-call rota with a small team, in an office near the river with a canteen and a bike shed.
+Requirements: three years in a similar role, a calm head, and a liking for long quiet nights.""")
+
+
+def _wizard(db) -> int:
+    from libs.corpus.repository import CorpusRepository
+    from libs.db import insert
+    from libs.db.models import CorpusJob
+
+    job = insert(db, CorpusJob(url="https://example.com/wizard", source="test", title=WIZARD[0]))
+    CorpusRepository(db).set_description(job.id, WIZARD[1])
+    return job.id
+
+
+@needs_db
+def test_a_title_the_rules_cannot_read_is_a_better_fit_once_the_title_model_has_read_it(site):
+    """A job under a title that shares no word with theirs, and little of its text: the four signals leave it
+    low. Once the describer's model has read the titles they gave and the posting's, the card shows it higher,
+    and a job of another trade no higher. Nothing waits for the model: a page before it has run shows the
+    score of the four signals."""
+    from time import monotonic
+
+    http, db, user, jobs = site
+    wizard = _wizard(db)
+    _cv(db, user, BACKEND_CV)
+    before = _shown(http)
+    assert before[wizard] is not None and before[wizard] < before[jobs["backend"]], before
+    model = _Titles()
+    assert fit.liken(db, model, deadline=monotonic() + 10) == 1 + 3, "their titles, and the three postings'"
+    assert "backend engineer" in model.read[0] and "Backend Engineer" in model.read[0], (
+        "the words of their search and the role lines of their CV", model.read)
+    after = _shown(http)
+    assert after[wizard] > before[wizard], (before, after)
+    assert after[jobs["sales"]] <= before[jobs["sales"]], (before, after)
+    assert fit.liken(db, model, deadline=monotonic() + 10) == 0, "nothing waits once each has its own"
+
+
+@needs_db
+def test_the_filter_and_the_cards_agree_while_a_posting_waits_for_the_title_model_and_after(site):
+    """A person the model has read, and a posting it has not reached yet: its card shows the four signals'
+    score, and the filter must keep it by that same score, the first time and once their list's scores are
+    kept. Then the model reaches it, its card changes, and the filter follows: a score kept from before the
+    number would have gone on answering the filter with the old one."""
+    from time import monotonic
+
+    http, db, user, _ = site
+    _cv(db, user, BACKEND_CV)
+    _shown(http)
+    fit.liken(db, _Titles(), deadline=monotonic() + 10)
+    wizard = _wizard(db)  # found after the model's round: no number yet
+    for numbered in (False, True):
+        if numbered:
+            assert fit.liken(db, _Titles(), deadline=monotonic() + 10) == 1
+        shown = _shown(http)
+        for _ in range(2):  # the second time with what the first page kept
+            for at_least in range(1, 11):
+                kept = {job for job, score in shown.items() if score >= at_least}
+                assert _listed(http, at_least) == kept, (at_least, numbered, shown)
+    assert shown[wizard] > 1
+
+
+@needs_db
+def test_the_title_model_reads_a_changed_search_and_keeps_a_number_through_a_new_version(site, monkeypatch):
+    """Their titles are their CV's role lines and the words of their search: a word added to the search is
+    asked of the model again, and until it answers their scores are the four signals', never the answer for
+    the titles before. A posting's number stays when its features are made again by a new version, and one
+    made with other reference titles is not read, and is made again."""
+    from time import monotonic
+
+    from libs.db.models import CorpusFit, CorpusJob, UserConfig
+
+    http, db, user, _ = site
+    wizard = _wizard(db)
+    _cv(db, user, BACKEND_CV)
+    plain = _shown(http)
+    model = _Titles()
+    fit.liken(db, model, deadline=monotonic() + 10)
+    likened = _shown(http)
+    assert likened[wizard] > plain[wizard]
+
+    db[CorpusJob.COLLECTION].update_many({}, {"$set": {"fit_version": fit.VERSION - 1}})
+    assert fit.catch_up(db, deadline=monotonic() + 10) >= 3
+    assert _shown(http) == likened, "the number outlives a re-read of the posting"
+    db[CorpusFit.COLLECTION].update_one({"_id": wizard}, {"$set": {"tv": "other titles"}})
+    assert _shown(http)[wizard] == plain[wizard], "a place among other reference titles is not read"
+    assert fit.liken(db, model, deadline=monotonic() + 10) == 1
+    assert _shown(http) == likened
+
+    db[UserConfig.COLLECTION].update_one({"user_id": user.id}, {"$set": {"config": {
+        "sections": [{"platform": "all", "keywords": ["backend engineer", "sales development"]}],
+        "languages": ["en"]}}})
+    assert fit.liken(db, model, deadline=monotonic() + 10) == 0, "asked where their profile is read"
+    waiting = _shown(http)
+    assert fit.liken(db, model, deadline=monotonic() + 10) == 1 and "sales development" in model.read[-1]
+    assert _shown(http)[wizard] > waiting[wizard], "the four signals' score until the model has answered"
+
+
+def test_the_weights_and_the_evaluation_are_of_the_reference_titles_the_site_numbers_with():
+    """A posting's number is a place in `references.json`, and the five signals' weights were fitted on
+    people's likeness to those places (`scripts/cvlab/fit/model.py`, from `likes.json`). Change the list
+    without fitting again and every weight is of another list, with nothing to say so; and the describer's
+    image must make its vectors from this file, and say where the model is by the name the describer reads."""
+    from pathlib import Path
+
+    from services.harvester import describer
+
+    root = Path(__file__).resolve().parents[1]
+    likes = json.loads((FIT / "likes.json").read_text(encoding="utf-8"))
+    assert fit.model()["titled"]["references"] == fit.references() == likes["references"]
+    assert set(fit.model()["titled"]["weights"]) == {*fit.TITLED, "const"}
+    image = (root / "deploy" / "docker" / "Dockerfile.harvester").read_text(encoding="utf-8")
+    assert f"ENV {describer.TITLE_MODEL}=/opt/titles" in image
+    assert "COPY libs/fit/references.json /tmp/references.json" in image
+    assert "RUN python -m libs.titlemodel /opt/titles /tmp/references.json" in image
+
+
+def test_a_title_is_numbered_by_its_closest_reference_and_a_person_by_their_closest_title():
+    """The two things kept of the model's vectors (`libs.titlemodel`): for a posting, the place of the
+    reference title most like its own; for a person, a byte a reference title saying how like it the closest
+    of their titles is, nothing below 0 and 0 with no title at all."""
+    import numpy as np
+
+    from libs import titlemodel
+
+    references = np.array([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]], dtype=np.float32)
+    theirs = np.array([[0.6, 0.8], [1.0, 0.0]], dtype=np.float32)
+    assert titlemodel.nearest(theirs, references) == [1, 0]
+    assert list(titlemodel.likeness(theirs, references)) == [255, 204, 0]
+    assert list(titlemodel.likeness(theirs[:0], references)) == [0, 0, 0]
+    assert titlemodel.nearest(theirs[:0], references) == []
