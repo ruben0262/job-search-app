@@ -16,7 +16,12 @@ device keeps are in `libs.legal.disclosure`; the pages themselves in `libs.legal
 # - 2026-11-19: a Discord account may be linked: Discord and RoleLogic named, and Stripe receives its ID.
 # - 2026-12-02: a deleted account's short record, kept `deleted_account_keep_days` (owner: "that info should
 #   be retained, and then deleted after a certain period").
-LEGAL_VERSION = "2026-12-02"
+# - 2026-12-17: switching plans as Stripe's portal does it (`billing_routes.PORTAL_FEATURES`), when a locked
+#   price is kept and when it ends, discount and partner codes (Terms 8.4-8.10), and `PAY_WITHIN_DAYS` to pay
+#   one that failed. The Privacy Policy keeps a subscription's code, and the code of the partner's link an
+#   account signed up through. The Affiliate Terms are a page of their own, agreed with each affiliate in
+#   writing, not by the sign-up box.
+LEGAL_VERSION = "2026-12-17"
 
 # Each page's address on the site (`/terms` …) and its title. Here, with nothing imported, so the docgen
 # worker can know the public pages (`libs.pages`) without the sign-in code `documents` needs (argon2).
@@ -25,4 +30,7 @@ DOCUMENTS = {
     "privacy": "Privacy Policy",
     "cookies": "Cookie Policy",
     "data": "Data Use Policy",
+    # Public, linked from the Terms (8.10) and not from the footer (owner, 2026-12-17: "it can just exist
+    # somewhere ... the footer is full").
+    "affiliates": "Affiliate Terms",
 }

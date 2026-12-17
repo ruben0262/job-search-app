@@ -15,6 +15,7 @@ from libs.auth.sessions import revoke_all
 from libs.db import delete_account as erase_account
 from libs.db import get, now
 from libs.db.models import User
+from libs.legal import DOCUMENTS
 from libs.legal.documents import render
 from libs.obs import audit
 from services.api.auth_routes import _clear_session_cookies
@@ -28,16 +29,19 @@ router = APIRouter(tags=["account"])
 class LegalDocument(BaseModel):
     name: str
     title: str
-    # The version the sign-up box agrees to (`libs.legal.LEGAL_VERSION`), the same on all four.
+    # The version the sign-up box agrees to (`libs.legal.LEGAL_VERSION`), the same on every page.
     version: str
     markdown: str
 
 
+# The pages' addresses, as `libs.legal.DOCUMENTS` names them: a page added there is served here.
+LegalName = Literal[tuple(DOCUMENTS)]
+
+
 @router.get("/legal/{name}")
-def legal(name: Literal["terms", "privacy", "cookies", "data"],
-          db: Database = Depends(get_db)) -> LegalDocument:
-    """One of the four legal pages, filled in (`libs.legal.documents`). Public: sign-up links them before
-    anybody has an account."""
+def legal(name: LegalName, db: Database = Depends(get_db)) -> LegalDocument:
+    """One of the legal pages, filled in (`libs.legal.documents`). Public: sign-up links them before anybody
+    has an account."""
     return LegalDocument(**render(db, name))
 
 

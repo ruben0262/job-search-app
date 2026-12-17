@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ("terms", "privacy", "cookies", "data")
+PAGES = ("terms", "privacy", "cookies", "data", "affiliates")
 
 
 @pytest.fixture()

@@ -13905,7 +13905,7 @@
     },
     "/legal/{name}": {
       "get": {
-        "description": "One of the four legal pages, filled in (`libs.legal.documents`). Public: sign-up links them before\nanybody has an account.",
+        "description": "One of the legal pages, filled in (`libs.legal.documents`). Public: sign-up links them before anybody\nhas an account.",
         "operationId": "legal_legal__name__get",
         "parameters": [
           {
@@ -13917,7 +13917,8 @@
                 "terms",
                 "privacy",
                 "cookies",
-                "data"
+                "data",
+                "affiliates"
               ],
               "title": "Name",
               "type": "string"

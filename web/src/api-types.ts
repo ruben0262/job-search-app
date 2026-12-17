@@ -1959,8 +1959,8 @@ export interface paths {
         };
         /**
          * Legal
-         * @description One of the four legal pages, filled in (`libs.legal.documents`). Public: sign-up links them before
-         *     anybody has an account.
+         * @description One of the legal pages, filled in (`libs.legal.documents`). Public: sign-up links them before anybody
+         *     has an account.
          */
         get: operations["legal_legal__name__get"];
         put?: never;
@@ -8825,7 +8825,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                name: "terms" | "privacy" | "cookies" | "data";
+                name: "terms" | "privacy" | "cookies" | "data" | "affiliates";
             };
             cookie?: never;
         };

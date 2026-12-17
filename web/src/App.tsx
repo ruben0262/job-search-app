@@ -22,7 +22,7 @@ import { DOCUMENTS, DocumentsPage, HISTORY, IDENTITY, SAVED } from "./pages/Docu
 import { FILTERS, JobsPage } from "./pages/JobsPage";
 import { Onboarding } from "./pages/Onboarding";
 import { PlanPage } from "./pages/PlanPage";
-import { LEGAL_PAGES, LegalPage } from "./pages/LegalPage";
+import { LEGAL_PAGES, LegalPage, UNLISTED_LEGAL } from "./pages/LegalPage";
 import { ForgotPassword, ResetPassword } from "./pages/ResetPassword";
 import { ACCOUNT, SettingsPage } from "./pages/SettingsPage";
 import { SignIn } from "./pages/SignIn";
@@ -223,8 +223,8 @@ export function App() {
     if (y && tab) window.scrollTo(0, y);
   }, [path, tab]);
   // Public, and reachable signed out: signup and the landing page's foot link them before anybody has an account.
-  const legal = LEGAL_PAGES.find(([name]) => path === `/${name}`);
-  if (legal) return <LegalPage name={legal[0]} />;
+  const legal = [...LEGAL_PAGES.map(([name]) => name), ...UNLISTED_LEGAL].find((name) => path === `/${name}`);
+  if (legal) return <LegalPage name={legal} />;
   if (path === "/verify") return <Verify onDone={begin} />;
   if (path === "/forgot") return <ForgotPassword />;
   if (path === "/reset") return <ResetPassword onDone={reload} />;

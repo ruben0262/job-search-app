@@ -1,6 +1,7 @@
-"""The four legal pages — `terms.md`, `privacy.md`, `cookies.md` and `data.md` beside this file — with every
-name, period and limit filled in from where it is decided: who runs the site (`OPERATOR`), the site's settings
-in Admin, and the constants the code keeps. So no page can state a period the code does not keep.
+"""The legal pages — `terms.md`, `privacy.md`, `cookies.md`, `data.md` and `affiliates.md` beside this
+file — with every name, period and limit filled in from where it is decided: who runs the site
+(`OPERATOR`), the site's settings in Admin, and the constants the code keeps. So no page can state a period
+the code does not keep.
 
 The files are Markdown with `{name}` gaps (`facts`); a gap this module does not fill fails `render`, and
 `tests/test_legal.py` renders every page. A lawyer edits the files; the numbers stay the code's."""
@@ -18,6 +19,7 @@ from libs.db import BACKUP_KEEP_DAYS
 from libs.db.models.contact import CONTACT_KEEP_YEARS
 from libs.legal import DOCUMENTS, LEGAL_VERSION
 from libs.legal.disclosure import RECIPIENTS, STORED, span
+from libs.membership import COMMISSION_HOLD_DAYS, COMMISSION_PAY_DAYS, PAY_WITHIN_DAYS
 from libs.notify import site_url
 
 HERE = Path(__file__).parent
@@ -80,6 +82,9 @@ def facts(db: Database) -> dict[str, str]:
         "free_wait": hours("free_delay_hours"),
         "starter_wait": hours("starter_delay_hours"),
         "trial_days": str(settings.get(stored, "trial_days")),
+        "pay_within_days": str(PAY_WITHIN_DAYS),
+        "commission_hold_days": str(COMMISSION_HOLD_DAYS),
+        "commission_pay_days": str(COMMISSION_PAY_DAYS),
         "recipients": _table(("Who", "What for", "What they receive", "Where", "On whose terms"),
                              [(r.name, r.purpose, r.data, r.location, r.terms) for r in RECIPIENTS]),
         "stored": _table(("Name", "Kind", "Set by", "What it is for", "How long"),

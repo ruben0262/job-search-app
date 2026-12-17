@@ -1,4 +1,4 @@
-/** The four legal pages — Terms, Privacy, Cookies and Data use — as the server fills them in (`libs/legal`): the
+/** The legal pages — Terms, Privacy, Cookies, Data use and the Affiliate Terms — as the server fills them in (`libs/legal`): the
  * text and nothing else, a plain document (owner, 2026-11-18: "just really simple text on the page"), with a
  * way back for the installed app, which has no back button. Public: sign-up and the landing page's foot link
  * them before anybody has an account. Agreed to with sign-up's box and nowhere else. */
@@ -11,7 +11,10 @@ type Legal = Schema<"LegalDocument">;
 
 /** Each page's address (`/terms` …) and its name in a row of links. */
 export const LEGAL_PAGES = (["terms", "privacy", "cookies", "data"] as const).map((name) => [name, t.legal.names[name]] as const);
-export type LegalName = (typeof LEGAL_PAGES)[number][0];
+/** Served like them but in no row of links: the Affiliate Terms, linked from the Terms (owner, 2026-12-17: "it can
+ * just exist somewhere ... the footer is full"). */
+export const UNLISTED_LEGAL = ["affiliates"] as const;
+export type LegalName = (typeof LEGAL_PAGES)[number][0] | (typeof UNLISTED_LEGAL)[number];
 
 /** The four, as links: in the landing page's foot. In the app they are rows of the Help page. */
 export function LegalLinks() {

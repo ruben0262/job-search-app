@@ -224,6 +224,12 @@ COMMISSION_HOLD_DAYS = 30
 # And how long after a month's statement is final they are paid by (Affiliate Terms 4.2; owner, 2026-12-17).
 COMMISSION_PAY_DAYS = 15
 
+# How long a payment that failed may stay unpaid before the subscription ends, and its locked price with it
+# (owner, 2026-12-17; Terms 8.4, 8.6). Stripe does it, by a setting only its dashboard has ("Retry for up to 2
+# weeks", then "cancel the subscription": deploy/SERVER.md), so this is what the Terms say of that setting:
+# change the two together.
+PAY_WITHIN_DAYS = 14
+
 # A discount or an affiliate's code, as Stripe keeps it: capitals, digits, - and _. Admin makes them
 # (`services.api.codes_routes`), and an affiliate's link carries one to sign-up.
 CODE = r"^[A-Z0-9][A-Z0-9_-]{2,19}$"

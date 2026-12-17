@@ -44,7 +44,9 @@ This policy covers Mahoraga at {site}, the app you can install from it, and the 
 
 **Notifications.** The address your browser gives us when you turn notifications on, your Telegram chat, and the notices in Mahoraga's bell. *Legal basis:* contract. Your browser asks for your permission before it shows any notification, and you can turn notifications off at any time.
 
-**Payments.** For a paid plan: the plan, the state of your subscription, its trial and renewal dates, and the date and amount of your last payment, as Stripe reports them. Your card details go to Stripe and never reach us. *Legal basis:* contract, and our legal obligations under tax and accounting law (Article 6(1)(c)).
+**Payments.** For a paid plan: the plan, the price you pay, the state of your subscription, its trial and renewal dates, and the date and amount of your last payment, as Stripe reports them. Your card details go to Stripe and never reach us. *Legal basis:* contract, and our legal obligations under tax and accounting law (Article 6(1)(c)).
+
+**Discount codes and partner links.** If you sign up through a partner's link, the code in it, kept on your account. If you start a subscription with a code, which code it was and the day the subscription started, kept on your subscription at Stripe for as long as the subscription is kept there. *Why:* so the discount is applied as its code says, and, for a partner's code, to count the people who signed up through their link and work out what we owe that partner (Terms 8.10). A partner is told only totals, never who used their link or code. Following a partner's link stores nothing on your device. *Legal basis:* contract for the discount; for paying partners, our legitimate interest in paying them correctly (Article 6(1)(f)), and accounting law.
 
 **Messages to us.** What you write through a contact form or by email, your email address, and our replies. *Why:* to answer you, and to keep a record of complaints, as Hungarian consumer law requires. *Legal basis:* our legitimate interest in answering you (Article 6(1)(f)), and that legal obligation.
 

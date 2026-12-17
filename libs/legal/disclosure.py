@@ -39,9 +39,9 @@ RECIPIENTS = (
         name="Stripe",
         purpose="Takes the payments for Starter and Member, and runs the page where you change or cancel "
                 "them. Stripe also uses payment data to prevent fraud and to meet its own legal duties.",
-        data="Your email address, the plan you pick, and the card details you type into Stripe's own form, "
-             "which never reach us. If you link your Discord account, its ID, for RoleLogic (below). Nothing "
-             "about your searches, your CV or your documents.",
+        data="Your email address, the plan you pick, any discount code you use, and the card details you "
+             "type into Stripe's own form, which never reach us. If you link your Discord account, its ID, "
+             "for RoleLogic (below). Nothing about your searches, your CV or your documents.",
         location="Ireland and the United States",
         terms="Ours for billing; Stripe's own privacy policy for fraud prevention",
     ),

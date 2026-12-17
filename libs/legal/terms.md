@@ -8,6 +8,9 @@ Last updated {updated} · Version {version}
 > - We don't promise you a job or an interview. Job ads come from other websites, so we can't promise every one is accurate or still open.
 > - AI writes your CVs and cover letters, using the AI account you link. AI can make mistakes: read every document before you send it. What you send is your responsibility.
 > - Free costs nothing. Starter and Member are monthly subscriptions that renew until you cancel, and you can cancel at any time. Member starts with a free trial.
+> - The price you join a plan at stays the same for as long as that subscription runs. It ends when you cancel, or leave a failed payment unpaid for {pay_within_days} days. Switching plans or starting again is at the price of that day.
+> - Moving up to Member charges you Member's full price that day, and a new month starts. Moving down, or cancelling, happens at the end of the month you've paid for.
+> - A discount code takes off what Stripe's payment form says it does, for as long as it says.
 > - You can change your mind within 14 days of starting a paid plan and get your money back.
 > - We are responsible for what we get wrong, within the limits in section 14. Those limits never apply where the law does not allow them, and nothing in these terms takes away your rights as a consumer.
 > - We never sell your data and never show you adverts.
@@ -100,17 +103,41 @@ What each plan includes is shown on the pricing page and in Settings. Free shows
 
 8.3 **Member's free trial.** Member starts with {trial_days} days free, once per person. Stripe asks for your payment details when the trial starts, and charges you for the first month when the trial ends, unless you cancel before then. Cancelling during the trial costs nothing. Starter has no trial and is charged from its first day.
 
-8.4 **A price marked as locked.** If the plan you chose said its price was locked, the price you joined at won't go up for as long as that subscription continues. If your subscription ends and you start a new one, the price at that time applies.
+8.4 **A price marked as locked.** If the plan you chose said its price was locked, the price you joined at won't go up for as long as that subscription continues. It continues while you have free access (section 8.7), after a failed payment that is paid within {pay_within_days} days (section 8.6), if you book a switch to the other plan and call it off before it happens (section 8.8), and if you cancel and then resume it before the end of the month you've paid for (section 9.1). It stops being locked, and the price of that day applies to what comes next, when:
+
+- you switch to the other plan: the plan you move to is at its price on the day you confirm the switch, and that price is then locked in the same way (section 8.8);
+- the subscription ends: because you cancelled it and the month you paid for is over, because a payment failed and wasn't paid within {pay_within_days} days (section 8.6), because you withdrew (section 9.2), or because your account was deleted. A new subscription is at the price of the day you start it.
+
+A locked price is the price you joined at, not the lowest price there will ever be: if we lower a plan's price, the lower price is for subscriptions started after that. The locked price is the plan's own price, before any discount (section 8.9).
 
 8.5 **Other price changes.** For a plan that wasn't marked as locked, we may change the price for future months. We'll email you at least 30 days before. The new price applies from your first renewal after that. If you don't want to pay it, cancel before then.
 
-8.6 **If a payment fails.** The paid features stop until the payment goes through, and Stripe may try again. You can update your card or cancel in Settings, under Membership.
+8.6 **If a payment fails.** The paid features stop until the payment goes through. You have {pay_within_days} days from the day it was due. Stripe tries your card again during that time, and you can pay with another card, or cancel, in Settings, under Membership. Once it's paid, everything opens again and your price stays as it was. If it still isn't paid when the {pay_within_days} days are over, the subscription ends, its locked price with it, and your account stays open on the free plan. You don't owe us anything for the month you didn't pay for.
 
-8.7 **Free access.** We may sometimes let you use a paid plan without charge. While we do, Stripe doesn't charge you. When it ends, your subscription continues as before and is charged from its next renewal, unless you cancel.
+8.7 **Free access.** We may sometimes let you use a paid plan without charge. While we do, Stripe doesn't charge you. When it ends, your subscription continues as before, at the same price, and is charged from its next renewal, unless you cancel. A discount that lasts a number of months keeps counting them while you have free access.
+
+8.8 **Switching between Starter and Member.** You can switch in Settings, under Membership, or on the page that shows the plans. Both that page and Stripe's own confirmation screen show what you'll pay, and when, before you confirm.
+
+- **To a plan that costs more than you pay now** (usually Starter to Member): the switch happens straight away. You're charged the new plan's full monthly price that day, and a new month starts that day, which becomes your renewal date. We don't take anything off for the days left of the month you'd already paid for, and we don't refund them. If your free trial was still running, it ends. If the payment doesn't go through, you stay on the plan you had and owe nothing for the switch.
+- **To a plan that costs less than you pay now** (usually Member to Starter): the switch happens at the end of the month you've paid for, or of your free trial. You keep the plan you have until then, with everything in it. On that day you're charged the new plan's price, and every month from then on. Nothing is refunded for the change. Until that day you can call it off, on the page that shows the plans, and stay as you were at the same price.
+- **To the free plan:** that is cancelling (section 9.1).
+- Switching doesn't start a free trial. The plan you move to is at its price on the day you confirm (section 8.4). A discount carries over only to a plan its code was made for (section 8.9).
+- Section 9.2 applies to the new plan from the day a switch to it happens: you can withdraw from it within 14 days of that day, and we refund what you paid for it.
+
+8.9 **Discount codes.** We sometimes give out codes that take money off a plan, ourselves or through partners (section 8.10).
+
+- You type a code in Stripe's payment form when you start a subscription. If you signed up through a partner's link, the link's code is already in the form of your first subscription, if it still works and was made for that plan. Each subscription can have one code. A code can't be added after the subscription has started, or combined with another.
+- The payment form shows what the code takes off and for how long, before you pay: the first payment (for Member, the first one after the free trial), every payment in a number of months from the day the subscription starts, or every payment. That is what it takes off, and for that long.
+- A code may be only for some plans, only for people who have never paid us before, only for a number of uses, or only until a last day. The payment form says when a code can't be used.
+- The discount ends when its time is up, when the subscription ends, and when you switch to a plan the code wasn't made for. After that you pay the plan's own price, the one section 8.4 locks.
+- A code has no cash value and can't be exchanged for money. We may refuse a code, or end its discount, if it is used against its conditions, for example by opening another account to use a code meant for new customers again. If we end a discount, we'll tell you why.
+- If you withdraw (section 9.2), we refund what you actually paid.
+
+8.10 **Partner codes.** Some codes are given out by partners: people or businesses who recommend Mahoraga, for example in videos, articles or posts. When you use a partner's code, we pay that partner a share of what you pay us, under our [Affiliate Terms](/affiliates). It doesn't change what you pay. We tell a partner only totals, such as how many people signed up through their link, how many payments their codes brought and what they earned, never your name, your email address or anything else about you. Partners must say clearly that they're paid for recommending Mahoraga.
 
 ## 9. Cancelling, and changing your mind
 
-9.1 **Cancelling.** You can cancel a paid plan at any time in Settings, under Membership ("Manage membership"). It stays active until the end of the month you've paid for, nothing more is charged, and your account then stays open on the free plan, with everything in it. We don't refund the rest of a month you've started, except as section 9.2 or the law says.
+9.1 **Cancelling.** You can cancel a paid plan at any time in Settings, under Membership ("Manage membership"). It stays active until the end of the month you've paid for, nothing more is charged, and your account then stays open on the free plan, with everything in it. If you change your mind before that day, you can resume the subscription there, and it carries on as before, at the same price. We don't refund the rest of a month you've started, except as section 9.2 or the law says.
 
 9.2 **Your right to change your mind (withdrawal).** If you're a consumer, you can withdraw from a paid plan within 14 days of the day you started it, without giving a reason. Tell us clearly by email at [{email}](mailto:{email}) or by post to our address. You can use the form in Annex 1, but you don't have to. To meet the deadline, send your message before the 14 days end.
 
