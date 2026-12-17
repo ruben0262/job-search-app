@@ -149,6 +149,12 @@ class User(Document):
     # (owner, 2026-11-12; `POST /billing/free`). None: not picked, or picked the membership, whose
     # subscription says so (`libs.membership.choosing`).
     plan_chosen_at: datetime | None = None
+    # When an admin made them an affiliate (owner, 2026-12-17): they have the Affiliate page, and codes can be
+    # made for them (`services/api/codes_routes.py`). None: not one.
+    affiliate_at: datetime | None = None
+    # The affiliate's code in the link they signed up through (`/?code=ANNA20`): counted for that affiliate,
+    # as a total, and put in the payment form of their first subscription. None: they came without one.
+    joined_with: str | None = None
     created_at: datetime = field(default_factory=now)
     updated_at: datetime = field(default_factory=now)
 

@@ -143,6 +143,8 @@ class ReadyDashboard(BaseModel):
     # plan that is not the membership, and which way up its button names (owner, 2026-11-23).
     plan: Literal["free", "starter", "member"]
     wait_hours: int
+    # An admin made them an affiliate (`User.affiliate_at`): the menu has their page.
+    affiliate: bool
 
 
 class FeedSalary(BaseModel):
@@ -301,7 +303,8 @@ def dashboard(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curr
     return ReadyDashboard(stage="ready", is_admin=is_admin(user), name=user.full_name, member=member,
                           areas=areas, applied=applied, banners=_banners(user, plan),
                           job_filters=_job_filters(user), about=about_length(about.written(db, user_id)),
-                          plan=plan, wait_hours=wait_hours(db, plan))
+                          plan=plan, wait_hours=wait_hours(db, plan),
+                          affiliate=user.affiliate_at is not None)
 
 
 def _job_filters(user: User) -> JobFilters:

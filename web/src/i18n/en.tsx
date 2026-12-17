@@ -58,7 +58,7 @@ export const en = {
   places: {
     jobs: ["Jobs", "Jobs"], bookmarks: ["Saved", "Saved"], applied: ["Applied", "Applied"], map: ["Map", "Map"],
     words: ["My search", "Search"], documents: ["My documents", "Docs"], alerts: ["Alerts", "Alerts"],
-    admin: ["Admin", "Admin"], settings: ["Settings", "Settings"], help: ["Help and support", "Help"],
+    affiliate: ["Affiliate", "Affiliate"], admin: ["Admin", "Admin"], settings: ["Settings", "Settings"], help: ["Help and support", "Help"],
   } satisfies Record<string, [name: string, short: string]>,
 
   menu: {
@@ -78,6 +78,7 @@ export const en = {
       alerts: "New jobs sent to your phone or email",
       admin: "The site, its sources and its accounts",
       settings: "Your language, AI account, plan and password",
+      affiliate: "Your link, who joined and what you've earned",
       help: "Quick answers, or write to a person",
       discord: "Talk with members and the team",
       app: "New jobs on your lock screen",
@@ -281,6 +282,41 @@ export const en = {
     plan: "Plan",
   },
 
+  // The Affiliate page: for the accounts an admin made affiliates.
+  affiliate: {
+    title: "Your affiliate link",
+    lede: "Share it. When somebody joins with it and pays, you earn a share of each payment.",
+    terms: "The Affiliate Terms",
+    none: "Your link isn't made yet. We'll make it once we've agreed your share with you.",
+    failed: "Your links didn't load. Reload the page.",
+    copy: "Copy link",
+    copied: "Copied",
+    code: (code: string) => `Or they type ${code} when they pay.`,
+    takesOff: (percent: number, duration: string, months: number | null) => `They get ${percent}% off ${
+      duration === "repeating" ? `for ${months} ${months === 1 ? "month" : "months"}`
+        : duration === "once" ? "their first payment" : "every payment"}.`,
+    earns: (percent: number, months: number) => `You earn ${percent}% of what they pay${
+      months ? `, for ${months} ${months === 1 ? "month" : "months"}` : ", for as long as they pay"}.`,
+    ended: "This one has ended. You still earn on the people it brought.",
+    joined: "Signed up",
+    started: "Started a plan",
+    earnings: "What you've earned",
+    month: "Month",
+    reading: "Adding up the month…",
+    statementFailed: "The month didn't load. Reload the page.",
+    nothing: "No payments in this month.",
+    payments: "Payments that count",
+    paid: "What they came to, after tax",
+    earned: "You earned",
+    waiting: "Still waiting",
+    many: (n: number) => `${n} ${n === 1 ? "payment" : "payments"}`,
+    undone: "Refunded",
+    waits: (days: number, date: string) => `A payment counts once ${days} days have passed without a refund, so this `
+      + `month is final on ${date}.`,
+    final: (date: string) => `This month is final. We pay you by ${date}.`,
+    sent: (amount: string, date: string) => `We paid you ${amount} on ${date}.`,
+  },
+
   // Signing in and up, the emailed links, and the new password.
   auth: {
     checkEmail: "Check your email",
@@ -297,6 +333,9 @@ export const en = {
       {page("privacy", "Privacy")}, {page("cookies", "Cookie")} and {page("data", "Data Use")} policies.</>,
     working: "Working…",
     createAccount: "Create account",
+    // Come by an affiliate's link (`/?code=ANNA20`).
+    withCode: (code: string) => <>Your code is <strong>{code}</strong>. We save it with your account and use it at your
+      first payment, if it still works.</>,
     newHere: "New here? ",
     haveAccount: "Already have an account? ",
     createAnAccount: "Create an account",

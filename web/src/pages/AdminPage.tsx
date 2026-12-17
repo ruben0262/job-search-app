@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { api, type Schema } from "../api";
 import { keep, peek, readAhead, useKept } from "../kept";
 import { standingWord } from "../membership";
+import { AdminCodes } from "./AdminCodes";
 import { AdminStorage } from "./AdminStorage";
 import { AdminSubscriptions } from "./AdminSubscriptions";
 import { BinIcon, Error, Prompt, useAction } from "../ui";
@@ -40,12 +41,13 @@ const TABS: [Tab, string][] = [
   ["storage", "Storage"],
   ["accounts", "Accounts"],
   ["subscriptions", "Subscriptions"],
+  ["codes", "Codes"],
   ["outcomes", "Outcomes"],
   ["messages", "Messages"],
 ];
 
 type Tab = "health" | "settings" | "ai" | "corpus" | "pipeline" | "latency" | "storage" | "accounts"
-  | "subscriptions" | "outcomes" | "messages";
+  | "subscriptions" | "codes" | "outcomes" | "messages";
 
 /** The platform-wide settings, each one line and a dropdown: the key, its name, a line on it, its choices,
  * and how a choice is said. Whatever is set is offered too, so a value chosen before these still shows. */
@@ -389,6 +391,7 @@ export function AdminPage({ tab: asked }: { tab: string }) {
       {tab === "latency" ? <LatencyTab /> : null}
       {tab === "storage" ? <AdminStorage /> : null}
       {tab === "subscriptions" ? <AdminSubscriptions /> : null}
+      {tab === "codes" ? <AdminCodes /> : null}
       {tab === "outcomes" ? <OutcomesTab /> : null}
       {tab === "messages" ? <MessagesTab /> : null}
 

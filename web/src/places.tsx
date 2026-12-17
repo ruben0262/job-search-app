@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { t } from "./i18n";
 
 /** The places, in order, Settings last. `#/feed` is Jobs too: every alert links there. Admin is only listed
- * for an admin; the API refuses `/admin/*` to anybody else on its own. One menu draws them at every size (owner,
+ * for an admin and Affiliate for an affiliate; the API refuses theirs to anybody else on its own. One menu draws them at every size (owner,
  * 2026-12-03, `App.tsx`): a phone's bar along the bottom, those in `TABS` and their account for the rest; a rail of
  * them all down the side of a tablet; and a laptop's sidebar, each by its whole name. The landing page's
  * picture of the app draws the phone's bar. Each picture is the thing its page holds (a briefcase of jobs, a
@@ -19,6 +19,8 @@ export const PLACES: [key: string, label: string, icon: ReactNode, short: string
   ["documents", t.places.documents[0], <path key="i" d="M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18M9.8 12.5h5M9.8 16h5" />, t.places.documents[1]],
   // Waves going out, not a bell: the bell is the notifications' own, at the top (owner, 2026-12-03).
   ["alerts", t.places.alerts[0], <path key="i" d="M12 13.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM8.2 15.8a5.4 5.4 0 010-7.6M15.8 8.2a5.4 5.4 0 010 7.6M5.4 18.6a9.3 9.3 0 010-13.2M18.6 5.4a9.3 9.3 0 010 13.2" />, t.places.alerts[1]],
+  // Two links of a chain: theirs to share. Listed only for an account an admin made an affiliate.
+  ["affiliate", t.places.affiliate[0], <path key="i" d="M10.2 13.8a4 4 0 005.6 0l2.9-2.9a4 4 0 00-5.6-5.6l-1.3 1.3M13.8 10.2a4 4 0 00-5.6 0l-2.9 2.9a4 4 0 005.6 5.6l1.3-1.3" />, t.places.affiliate[1]],
   ["admin", t.places.admin[0], <path key="i" d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3z" />, t.places.admin[1]],
   ["settings", t.places.settings[0], <path key="i" d="M10.16 5.35L10.56 2.91L13.44 2.91L13.84 5.35L15.40 5.99L17.41 4.56L19.44 6.59L18.01 8.60L18.65 10.16L21.09 10.56L21.09 13.44L18.65 13.84L18.01 15.40L19.44 17.41L17.41 19.44L15.40 18.01L13.84 18.65L13.44 21.09L10.56 21.09L10.16 18.65L8.60 18.01L6.59 19.44L4.56 17.41L5.99 15.40L5.35 13.84L2.91 13.44L2.91 10.56L5.35 10.16L5.99 8.60L4.56 6.59L6.59 4.56L8.60 5.99ZM15 12a3 3 0 11-6 0 3 3 0 016 0z" />, t.places.settings[1]],
 ];

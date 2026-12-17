@@ -86,7 +86,7 @@ export function choose(language: Language): void {
   remember(language);
   switching = true;
   const path = window.location.pathname;
-  window.location.assign(path === "/" || named(path) ? home(language) : path + window.location.search);
+  window.location.assign((path === "/" || named(path) ? home(language) : path) + window.location.search);
 }
 
 // Any other page loaded after this one is shown as it always was.

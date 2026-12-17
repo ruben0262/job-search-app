@@ -5,6 +5,7 @@ import { ApiError, api, type Schema } from "../api";
 import { useKept } from "../kept";
 import { PLAN_NAMES, money, standingWord } from "../membership";
 import { day } from "../time";
+import { Error, useAction } from "../ui";
 
 type UserDetail = Schema<"AdminAccountDetail">;
 
@@ -70,6 +71,12 @@ export function AdminUserPage({ userId }: { userId: string }) {
       setSaving(null);
     }
   };
+
+  // Their own page with their links and what those earned (`/affiliate`), and codes can be made for them (Codes).
+  const affiliate = useAction(async () => {
+    await api.put(`/admin/users/${userId}/affiliate`, { on: !detail?.user.affiliate_at });
+    await account.reload();
+  });
 
   // The catalogue drives the form, so adding a ceiling is one entry in `libs.limits` rather than an entry.
   const [limitError, setLimitError] = useState<string | null>(null);
@@ -221,6 +228,17 @@ export function AdminUserPage({ userId }: { userId: string }) {
           Everything a membership gives, whatever Stripe says. A membership they pay for is held
           meanwhile: Stripe charges nothing while this is on, a trial runs out without a charge, and the payments
           start again from the next one when it is off.
+        </p>
+        <label className="switch" title="The Affiliate page, and codes made for them">
+          <input type="checkbox" role="switch" checked={Boolean(user.affiliate_at)}
+                 disabled={affiliate.busy} onChange={() => void affiliate.run()} />
+          <span>Affiliate{user.affiliate_at ? `, since ${day(user.affiliate_at)}` : ""}</span>
+        </label>
+        <Error>{affiliate.error}</Error>
+        <p className="muted small">
+          Their menu gets an Affiliate page: their link, how many joined and started a plan with it, and what they
+          earned. Turn it on once they have accepted the Affiliate Terms in writing, then make their code
+          in <a href="/admin/codes">Codes</a>. Off hides the page and ends no code: end it there.
         </p>
       </section>
 

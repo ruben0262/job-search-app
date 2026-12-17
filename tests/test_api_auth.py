@@ -116,6 +116,19 @@ def limited(client, monkeypatch):
 
 # ── the account-existence oracle ──────────────────────────────────────────────────────────────
 
+def test_an_affiliates_code_is_kept_from_the_link_and_never_stops_a_sign_up(client):
+    """Owner, 2026-12-17: people are counted for the affiliate whose link they signed up through. The code is
+    kept as Stripe keeps it, whatever else the address held is not and the sign-up goes on, and signing up
+    again without the link, which a confirmation email not found leads to, does not lose it."""
+    http, db, _ = client
+    email, other = _email(), _email()
+    assert _signup(http, email, code=" anna20 ").status_code == 202
+    assert _signup(http, email).status_code == 202
+    assert db["users"].find_one({"email": email})["joined_with"] == "ANNA20"
+    assert _signup(http, other, code="<b>you won</b>").status_code == 202
+    assert db["users"].find_one({"email": other})["joined_with"] is None
+
+
 def test_signup_answers_identically_for_a_new_and_an_existing_address(client):
     """Differing responses turn the endpoint into a way to test whether someone has an account here."""
     http, _db, _ = client

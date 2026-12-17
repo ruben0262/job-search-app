@@ -371,6 +371,7 @@ class AdminAccount(BaseModel):
     # The plan that makes their account (`libs.membership.tier`): what the site gives them.
     tier: Literal["free", "starter", "member"]
     free_access_at: datetime | None
+    affiliate_at: datetime | None
     stripe_customer_id: str | None
     subscription_id: str | None
     subscription_status: str | None
@@ -453,7 +454,8 @@ def user_detail(user_id: _uuid.UUID, db: Database = Depends(get_db),
             onboarded=user.onboarding_completed_at is not None, created_at=user.created_at,
             email_verified_at=user.email_verified_at, onboarding_completed_at=user.onboarding_completed_at,
             last_active_at=user.last_active_at, member=is_member(db, user.id), tier=tier(db, user.id),
-            free_access_at=user.free_access_at, stripe_customer_id=user.stripe_customer_id,
+            free_access_at=user.free_access_at, affiliate_at=user.affiliate_at,
+            stripe_customer_id=user.stripe_customer_id,
             subscription_id=user.subscription_id, subscription_status=user.subscription_status,
             plan_chosen_at=user.plan_chosen_at, trial_ends_at=user.trial_ends_at,
             period_ends_at=user.period_ends_at, cancels_at=user.cancels_at, last_paid_at=user.last_paid_at,
@@ -694,6 +696,23 @@ def set_free_access(user_id: _uuid.UUID, body: FreeAccess, db: Database = Depend
                                    {"$set": {"free_access_at": now() if body.on else None}})
     audit(logger, "admin.free_access", user=admin.id, subject=user_id, on=body.on)
     return {"status": "ok", "id": str(user_id), "free_access": body.on}
+
+
+class AffiliateFlag(BaseModel):
+    on: bool
+
+
+@router.put("/users/{user_id}/affiliate")
+def set_affiliate(user_id: _uuid.UUID, body: AffiliateFlag, db: Database = Depends(get_db),
+                  admin: User = Depends(require_admin)) -> dict:
+    """Make an account an affiliate, or stop (owner, 2026-12-17): it has the Affiliate page, and codes can be
+    made for it (`codes_routes`). Stopping takes the page away and ends no code."""
+    if get(db, User, user_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such user")
+    db[User.COLLECTION].update_one({"_id": user_id, **({"affiliate_at": None} if body.on else {})},
+                                   {"$set": {"affiliate_at": now() if body.on else None}})
+    audit(logger, "admin.affiliate", user=admin.id, subject=user_id, on=body.on)
+    return {"status": "ok", "id": str(user_id), "affiliate": body.on}
 
 
 class DeleteConfirmation(BaseModel):

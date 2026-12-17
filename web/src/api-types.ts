@@ -49,6 +49,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Codes
+         * @description Every code made here, newest first, with how often each was used, and who one can be made for.
+         */
+        get: operations["codes_admin_codes_get"];
+        put?: never;
+        /**
+         * Make
+         * @description A code, made at Stripe: a coupon for what it takes off, for how long and on which plans' products, and
+         *     the promotion code people type, with its limits and, for an affiliate's, their commission. One that was
+         *     ever made is refused, ended or not: an ended code's link and the people it brought stay its affiliate's.
+         *     Left half made by Stripe, the same asking finishes it (its idempotency keys).
+         */
+        post: operations["make_admin_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/codes/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Paid Out
+         * @description A code's month marked as paid to its affiliate, whose page says so, or not paid after all. The sum is
+         *     the final statement's, read from Stripe again here; a month that is not final, or earned nothing, is
+         *     refused. The whole month as it now stands.
+         */
+        put: operations["paid_out_admin_codes_paid_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/codes/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Statement
+         * @description What every affiliate earned on the payments made in a month, code by code.
+         */
+        get: operations["statement_admin_codes_statement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/codes/{code_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End
+         * @description A code nobody can use from now on. Who used it keeps its discount for as long as it was given, and an
+         *     affiliate's commission on them runs on (Affiliate Terms).
+         */
+        post: operations["end_admin_codes__code_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/contact": {
         parameters: {
             query?: never;
@@ -619,6 +709,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{user_id}/affiliate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Affiliate
+         * @description Make an account an affiliate, or stop (owner, 2026-12-17): it has the Affiliate page, and codes can be
+         *     made for it (`codes_routes`). Stopping takes the page away and ends no code.
+         */
+        put: operations["set_affiliate_admin_users__user_id__affiliate_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{user_id}/free-access": {
         parameters: {
             query?: never;
@@ -653,6 +764,46 @@ export interface paths {
          * @description Set one ceiling on one account, or clear it to unlimited.
          */
         put: operations["set_user_limit_admin_users__user_id__limits__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/affiliate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Codes
+         * @description Their codes, newest first: each one's link, how many signed up by it, and how many started a plan.
+         */
+        get: operations["my_codes_affiliate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/affiliate/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Statement
+         * @description What their codes earned on the payments made in a month, and what was paid out for it.
+         */
+        get: operations["my_statement_affiliate_statement_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2658,6 +2809,8 @@ export interface components {
         };
         /** AdminAccount */
         AdminAccount: {
+            /** Affiliate At */
+            affiliate_at: string | null;
             /** Billing Synced At */
             billing_synced_at: string | null;
             /** Cancels At */
@@ -2778,6 +2931,18 @@ export interface components {
             sources: components["schemas"]["Tally"][];
             /** Workplaces */
             workplaces: string[];
+        };
+        /** Affiliate */
+        Affiliate: {
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+        };
+        /** AffiliateFlag */
+        AffiliateFlag: {
+            /** On */
+            on: boolean;
         };
         /** AiAccount */
         AiAccount: {
@@ -3139,6 +3304,48 @@ export interface components {
         Checkout: {
             /** Client Secret */
             client_secret: string;
+        };
+        /** Code */
+        Code: {
+            /** Active */
+            active: boolean;
+            /** Affiliate */
+            affiliate: string | null;
+            /** Code */
+            code: string;
+            /** Commission Months */
+            commission_months: number | null;
+            /** Commission Percent */
+            commission_percent: number | null;
+            /** Duration */
+            duration: string;
+            /** Ends At */
+            ends_at: string | null;
+            /** First Time Only */
+            first_time_only: boolean;
+            /** Id */
+            id: string;
+            /** Joined */
+            joined: number;
+            /** Link */
+            link: string | null;
+            /** Max Uses */
+            max_uses: number | null;
+            /** Months */
+            months: number | null;
+            /** Percent Off */
+            percent_off: number;
+            /** Plans */
+            plans: string[];
+            /** Uses */
+            uses: number;
+        };
+        /** Codes */
+        Codes: {
+            /** Affiliates */
+            affiliates: components["schemas"]["Affiliate"][];
+            /** Codes */
+            codes: components["schemas"]["Code"][];
         };
         /** ColourChoice */
         ColourChoice: {
@@ -4254,6 +4461,37 @@ export interface components {
             /** Links */
             links: components["schemas"]["SavedLink"][];
         };
+        /** NewCode */
+        NewCode: {
+            /** Affiliate */
+            affiliate?: string | null;
+            /** Code */
+            code: string;
+            /** Commission Months */
+            commission_months?: number | null;
+            /** Commission Percent */
+            commission_percent?: number | null;
+            /**
+             * Duration
+             * @enum {string}
+             */
+            duration: "once" | "repeating" | "forever";
+            /**
+             * First Time Only
+             * @default false
+             */
+            first_time_only: boolean;
+            /** Last Day */
+            last_day?: string | null;
+            /** Max Uses */
+            max_uses?: number | null;
+            /** Months */
+            months?: number | null;
+            /** Percent Off */
+            percent_off: number;
+            /** Plans */
+            plans: ("member" | "starter")[];
+        };
         /**
          * NewPrice
          * @description A plan's price for people who join it from now on, in the smallest unit of its currency: 499 is
@@ -4362,10 +4600,51 @@ export interface components {
             /** Rejected */
             rejected: number;
         };
+        /**
+         * Owed
+         * @description What one code earned its affiliate in a month, in one currency, in its smallest unit.
+         */
+        Owed: {
+            /** Affiliate */
+            affiliate: string;
+            /** Code */
+            code: string;
+            /** Code Id */
+            code_id: string;
+            /** Commission */
+            commission: number;
+            /** Currency */
+            currency: string;
+            /** Paid */
+            paid: number;
+            /** Paid Out */
+            paid_out: number | null;
+            /** Paid Out At */
+            paid_out_at: string | null;
+            /** Payments */
+            payments: number;
+            /** Undone */
+            undone: number;
+            /** Waiting */
+            waiting: number;
+            /** Waiting Commission */
+            waiting_commission: number;
+        };
         /** PageEdit */
         PageEdit: {
             /** Body */
             body: string;
+        };
+        /** PaidOut */
+        PaidOut: {
+            /** Code Id */
+            code_id: string;
+            /** Currency */
+            currency: string;
+            /** Month */
+            month: string;
+            /** On */
+            on: boolean;
         };
         /** PasswordChange */
         PasswordChange: {
@@ -4720,6 +4999,8 @@ export interface components {
          */
         ReadyDashboard: {
             about: components["schemas"]["AboutLength"];
+            /** Affiliate */
+            affiliate: boolean;
             /** Applied */
             applied: number;
             /** Areas */
@@ -4959,6 +5240,8 @@ export interface components {
         };
         /** SignupRequest */
         SignupRequest: {
+            /** Code */
+            code?: string | null;
             /** Consent Version */
             consent_version?: string | null;
             /**
@@ -5114,6 +5397,27 @@ export interface components {
             worst: number | null;
             /** Zone */
             zone: string;
+        };
+        /** Statement */
+        Statement: {
+            /** Final */
+            final: boolean;
+            /**
+             * Final On
+             * Format: date
+             */
+            final_on: string;
+            /** Hold Days */
+            hold_days: number;
+            /** Month */
+            month: string;
+            /** Owed */
+            owed: components["schemas"]["Owed"][];
+            /**
+             * Pay By
+             * Format: date
+             */
+            pay_by: string;
         };
         /**
          * Step
@@ -5585,6 +5889,154 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    codes_admin_codes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Codes"];
+                };
+            };
+        };
+    };
+    make_admin_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Code"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paid_out_admin_codes_paid_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaidOut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Statement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    statement_admin_codes_statement_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Statement"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_admin_codes__code_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Code"];
                 };
             };
             /** @description Validation Error */
@@ -6416,6 +6868,43 @@ export interface operations {
             };
         };
     };
+    set_affiliate_admin_users__user_id__affiliate_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AffiliateFlag"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_free_access_admin_users__user_id__free_access_put: {
         parameters: {
             query?: never;
@@ -6476,6 +6965,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LimitsNow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_codes_affiliate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Code"][];
+                };
+            };
+        };
+    };
+    my_statement_affiliate_statement_get: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Statement"];
                 };
             };
             /** @description Validation Error */

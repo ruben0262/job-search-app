@@ -5277,6 +5277,16 @@ button.ai-provider {
   font-weight: 400;
 }
 
+/* An affiliate's link, read whole: it breaks where the screen ends and is never cut. */
+.affiliate-link {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.affiliate-link + .row {
+  margin-bottom: 1rem;
+}
+
 .sub-raw {
   margin: 0 0 1.25rem;
   border: 1px solid var(--hairline);

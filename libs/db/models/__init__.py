@@ -23,6 +23,7 @@ from libs.db.models.fit import FitScore
 from libs.db.models.notification import PushSubscription, UserNotification, VapidKey
 from libs.db.models.ops import ArchiveCopy, OpenAlert, StorageDay
 from libs.db.models.page import DrawnPage
+from libs.db.models.payout import Payout
 from libs.db.models.profile_file import PROFILE_FILE_KINDS, UserProfileFile
 from libs.db.models.queue import (
     CLAIM_TIMEOUT_MIN,
@@ -52,7 +53,7 @@ MODELS = (User, UserConfig, UserSecret, UserSession, AuthToken, MailSend, Corpus
           UserDocument, UserProfileFile, PlatformSetting, AiRequest, AtsToken, AtsEtag,
           BuiltDocument, LanePause, Lock, ContactMessage, Word, SweptPlace,
           CountryCount, CompanyLookup, UploadedFile, FitScore, Alert, AlertCursor, VapidKey, RateCount,
-          DrawnPage, Company, DeletedAccount, StorageDay, ArchiveCopy, OpenAlert, CountedMap)
+          DrawnPage, Company, DeletedAccount, StorageDay, ArchiveCopy, OpenAlert, CountedMap, Payout)
 
 __all__ = [
     "CHANNELS", "CLAIM_TIMEOUT_MIN", "DEFAULT_TITLE", "DOCUMENT_KINDS", "JOB_STATES", "LANES",
@@ -66,7 +67,7 @@ __all__ = [
     "CorpusFit", "CorpusJob", "CorpusText", "CountedMap", "CountryCount", "DeletedAccount", "DrawnPage",
     "FitScore",
     "LanePause", "Lock",
-    "MailSend", "OpenAlert", "PlatformSetting", "PushSubscription", "QueueJob", "RateCount",
+    "MailSend", "OpenAlert", "Payout", "PlatformSetting", "PushSubscription", "QueueJob", "RateCount",
     "SetupConversation", "SetupMessage", "StorageDay", "SweptPlace", "UploadedFile", "User", "UserConfig",
     "UserDocument",
     "UserJobState",

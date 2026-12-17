@@ -65,6 +65,7 @@ export const hu: Messages = {
     "You already have a membership. Manage it in Settings.": "Már van tagságod. A Beállításokban tudod kezelni.",
     "There's no membership to manage yet.": "Még nincs tagságod.",
     "There's no plan to change.": "Nincs módosítható csomagod.",
+    "This page is for our affiliates.": "Ez az oldal a partnereinknek készült.",
     // Jobs, alerts and documents.
     "Telegram stopped taking our messages.": "A Telegram már nem fogadja az üzeneteinket.",
     "no description for that job": "Ehhez az álláshoz nincs leírás.",
@@ -230,7 +231,8 @@ export const hu: Messages = {
   places: {
     jobs: ["Állások", "Állások"], bookmarks: ["Mentett", "Mentett"], applied: ["Jelentkezések", "Beadva"],
     map: ["Térkép", "Térkép"], words: ["Keresésem", "Keresés"], documents: ["Dokumentumaim", "Fájlok"],
-    alerts: ["Állásfigyelők", "Figyelők"], admin: ["Admin", "Admin"], settings: ["Beállítások", "Beállítások"],
+    alerts: ["Állásfigyelők", "Figyelők"], affiliate: ["Partnerprogram", "Partner"],
+    admin: ["Admin", "Admin"], settings: ["Beállítások", "Beállítások"],
     help: ["Súgó és támogatás", "Súgó"],
   },
 
@@ -251,6 +253,7 @@ export const hu: Messages = {
       alerts: "Szólunk, amint megjelenik egy új állás",
       admin: "Az oldal, a források és a fiókok",
       settings: "Nyelv, AI-fiók, csomag és jelszó",
+      affiliate: "A linked, a csatlakozók és a kereseted",
       help: "Gyors válaszok és üzenet a csapatnak",
       discord: "Beszélgess a tagokkal és a csapattal",
       app: "Új állások a zárolási képernyőn",
@@ -445,6 +448,39 @@ export const hu: Messages = {
     plan: "Csomag",
   },
 
+  affiliate: {
+    title: "Partnerlinked",
+    lede: "Oszd meg. Ha valaki ezzel csatlakozik és fizet, minden fizetéséből részesedsz.",
+    terms: "Partneri feltételek (angolul)",
+    none: "A linked még nem készült el. Elkészítjük, amint megbeszéltük a részesedésedet.",
+    failed: "A linkjeid nem töltődtek be. Töltsd újra az oldalt.",
+    copy: "Link másolása",
+    copied: "Másolva",
+    code: (code: string) => `Fizetéskor kóddal is beírható: ${code}`,
+    takesOff: (percent: number, duration: string, months: number | null) => `${percent}% kedvezményt kapnak ${
+      duration === "repeating" ? `${months} hónapig`
+        : duration === "once" ? "az első fizetésükre" : "minden fizetésükre"}.`,
+    earns: (percent: number, months: number) => `Minden fizetésük ${percent}%-a a tiéd${
+      months ? ` ${months} hónapig` : ""}.`,
+    ended: "Ez a link már nem működik. Akik ezzel jöttek, azok után továbbra is részesedsz.",
+    joined: "Regisztráltak",
+    started: "Előfizettek",
+    earnings: "Kereseted",
+    month: "Hónap",
+    reading: "A hónap összesítése…",
+    statementFailed: "Ez a hónap nem töltődött be. Töltsd újra az oldalt.",
+    nothing: "Ebben a hónapban nem volt fizetés.",
+    payments: "Beszámított fizetések",
+    paid: "Összegük adó nélkül",
+    earned: "Részesedésed",
+    waiting: "Még függőben",
+    many: (n: number) => `${n} fizetés`,
+    undone: "Visszatérítve",
+    waits: (days: number, date: string) => `Egy fizetés akkor számít bele, ha ${days} napig nem térítik vissza. `
+      + `A hónap lezárul: ${date}`,
+    final: (date: string) => `Ez a hónap lezárult. Az utalás határideje: ${date}`,
+    sent: (amount: string, date: string) => `Kifizettük: ${amount}, ${date}`,
+  },
   auth: {
     checkEmail: "Nézd meg a postafiókodat",
     signupSent: (email: ReactNode) => <>Ha ez a cím regisztrálható, küldtünk ide egy megerősítő linket:{" "}
@@ -461,6 +497,8 @@ export const hu: Messages = {
       és az {page("data", "Adathasználati szabályzatot")} (angol nyelvűek).</>,
     working: "Folyamatban…",
     createAccount: "Fiók létrehozása",
+    withCode: (code: string) => <>Kódod: <strong>{code}</strong>. Elmentjük a fiókodhoz és az első fizetésednél
+      használjuk, ha még érvényes.</>,
     newHere: "Új vagy itt? ",
     haveAccount: "Már van fiókod? ",
     createAnAccount: "Hozz létre egy fiókot",

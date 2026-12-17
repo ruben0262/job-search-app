@@ -198,6 +198,18 @@
       },
       "AdminAccount": {
         "properties": {
+          "affiliate_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Affiliate At"
+          },
           "billing_synced_at": {
             "anyOf": [
               {
@@ -449,6 +461,7 @@
           "member",
           "tier",
           "free_access_at",
+          "affiliate_at",
           "stripe_customer_id",
           "subscription_id",
           "subscription_status",
@@ -689,6 +702,37 @@
           "last_alert_at"
         ],
         "title": "AdminUsage",
+        "type": "object"
+      },
+      "Affiliate": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "Affiliate",
+        "type": "object"
+      },
+      "AffiliateFlag": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AffiliateFlag",
         "type": "object"
       },
       "AiAccount": {
@@ -1746,6 +1790,171 @@
           "client_secret"
         ],
         "title": "Checkout",
+        "type": "object"
+      },
+      "Code": {
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "affiliate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Affiliate"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "commission_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Months"
+          },
+          "commission_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Percent"
+          },
+          "duration": {
+            "title": "Duration",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "first_time_only": {
+            "title": "First Time Only",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "joined": {
+            "title": "Joined",
+            "type": "integer"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "max_uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Uses"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "percent_off": {
+            "title": "Percent Off",
+            "type": "number"
+          },
+          "plans": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Plans",
+            "type": "array"
+          },
+          "uses": {
+            "title": "Uses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "active",
+          "percent_off",
+          "duration",
+          "months",
+          "plans",
+          "uses",
+          "max_uses",
+          "ends_at",
+          "first_time_only",
+          "affiliate",
+          "commission_percent",
+          "commission_months",
+          "link",
+          "joined"
+        ],
+        "title": "Code",
+        "type": "object"
+      },
+      "Codes": {
+        "properties": {
+          "affiliates": {
+            "items": {
+              "$ref": "#/components/schemas/Affiliate"
+            },
+            "title": "Affiliates",
+            "type": "array"
+          },
+          "codes": {
+            "items": {
+              "$ref": "#/components/schemas/Code"
+            },
+            "title": "Codes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "codes",
+          "affiliates"
+        ],
+        "title": "Codes",
         "type": "object"
       },
       "ColourChoice": {
@@ -5010,6 +5219,132 @@
         "title": "NameAndLinks",
         "type": "object"
       },
+      "NewCode": {
+        "properties": {
+          "affiliate": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Affiliate"
+          },
+          "code": {
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{2,19}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "commission_months": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Months"
+          },
+          "commission_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commission Percent"
+          },
+          "duration": {
+            "enum": [
+              "once",
+              "repeating",
+              "forever"
+            ],
+            "title": "Duration",
+            "type": "string"
+          },
+          "first_time_only": {
+            "default": false,
+            "title": "First Time Only",
+            "type": "boolean"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "max_uses": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Uses"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "maximum": 36.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "percent_off": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Percent Off",
+            "type": "integer"
+          },
+          "plans": {
+            "items": {
+              "enum": [
+                "member",
+                "starter"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Plans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "percent_off",
+          "duration",
+          "plans"
+        ],
+        "title": "NewCode",
+        "type": "object"
+      },
       "NewPrice": {
         "description": "A plan's price for people who join it from now on, in the smallest unit of its currency: 499 is\n4.99.",
         "properties": {
@@ -5310,6 +5645,90 @@
         "title": "OutcomeRow",
         "type": "object"
       },
+      "Owed": {
+        "description": "What one code earned its affiliate in a month, in one currency, in its smallest unit.",
+        "properties": {
+          "affiliate": {
+            "title": "Affiliate",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "code_id": {
+            "title": "Code Id",
+            "type": "string"
+          },
+          "commission": {
+            "title": "Commission",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "paid": {
+            "title": "Paid",
+            "type": "integer"
+          },
+          "paid_out": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Out"
+          },
+          "paid_out_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Out At"
+          },
+          "payments": {
+            "title": "Payments",
+            "type": "integer"
+          },
+          "undone": {
+            "title": "Undone",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "waiting_commission": {
+            "title": "Waiting Commission",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "affiliate",
+          "code_id",
+          "code",
+          "currency",
+          "payments",
+          "paid",
+          "commission",
+          "waiting",
+          "waiting_commission",
+          "undone",
+          "paid_out",
+          "paid_out_at"
+        ],
+        "title": "Owed",
+        "type": "object"
+      },
       "PageEdit": {
         "properties": {
           "body": {
@@ -5323,6 +5742,37 @@
           "body"
         ],
         "title": "PageEdit",
+        "type": "object"
+      },
+      "PaidOut": {
+        "properties": {
+          "code_id": {
+            "pattern": "^promo_\\w+$",
+            "title": "Code Id",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[a-z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "month": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code_id",
+          "month",
+          "currency",
+          "on"
+        ],
+        "title": "PaidOut",
         "type": "object"
       },
       "PasswordChange": {
@@ -6314,6 +6764,10 @@
           "about": {
             "$ref": "#/components/schemas/AboutLength"
           },
+          "affiliate": {
+            "title": "Affiliate",
+            "type": "boolean"
+          },
           "applied": {
             "title": "Applied",
             "type": "integer"
@@ -6384,7 +6838,8 @@
           "job_filters",
           "about",
           "plan",
-          "wait_hours"
+          "wait_hours",
+          "affiliate"
         ],
         "title": "ReadyDashboard",
         "type": "object"
@@ -6921,6 +7376,18 @@
       },
       "SignupRequest": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "consent_version": {
             "anyOf": [
               {
@@ -7444,6 +7911,49 @@
           "red_after_min"
         ],
         "title": "StageRow",
+        "type": "object"
+      },
+      "Statement": {
+        "properties": {
+          "final": {
+            "title": "Final",
+            "type": "boolean"
+          },
+          "final_on": {
+            "format": "date",
+            "title": "Final On",
+            "type": "string"
+          },
+          "hold_days": {
+            "title": "Hold Days",
+            "type": "integer"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "owed": {
+            "items": {
+              "$ref": "#/components/schemas/Owed"
+            },
+            "title": "Owed",
+            "type": "array"
+          },
+          "pay_by": {
+            "format": "date",
+            "title": "Pay By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "hold_days",
+          "final_on",
+          "pay_by",
+          "final",
+          "owed"
+        ],
+        "title": "Statement",
         "type": "object"
       },
       "Step": {
@@ -8766,6 +9276,198 @@
         ]
       }
     },
+    "/admin/codes": {
+      "get": {
+        "description": "Every code made here, newest first, with how often each was used, and who one can be made for.",
+        "operationId": "codes_admin_codes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Codes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Codes",
+        "tags": [
+          "codes"
+        ]
+      },
+      "post": {
+        "description": "A code, made at Stripe: a coupon for what it takes off, for how long and on which plans' products, and\nthe promotion code people type, with its limits and, for an affiliate's, their commission. One that was\never made is refused, ended or not: an ended code's link and the people it brought stay its affiliate's.\nLeft half made by Stripe, the same asking finishes it (its idempotency keys).",
+        "operationId": "make_admin_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Code"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make",
+        "tags": [
+          "codes"
+        ]
+      }
+    },
+    "/admin/codes/paid": {
+      "put": {
+        "description": "A code's month marked as paid to its affiliate, whose page says so, or not paid after all. The sum is\nthe final statement's, read from Stripe again here; a month that is not final, or earned nothing, is\nrefused. The whole month as it now stands.",
+        "operationId": "paid_out_admin_codes_paid_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaidOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Statement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Paid Out",
+        "tags": [
+          "codes"
+        ]
+      }
+    },
+    "/admin/codes/statement": {
+      "get": {
+        "description": "What every affiliate earned on the payments made in a month, code by code.",
+        "operationId": "statement_admin_codes_statement_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Statement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Statement",
+        "tags": [
+          "codes"
+        ]
+      }
+    },
+    "/admin/codes/{code_id}/end": {
+      "post": {
+        "description": "A code nobody can use from now on. Who used it keeps its discount for as long as it was given, and an\naffiliate's commission on them runs on (Affiliate Terms).",
+        "operationId": "end_admin_codes__code_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code_id",
+            "required": true,
+            "schema": {
+              "pattern": "^promo_\\w+$",
+              "title": "Code Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Code"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End",
+        "tags": [
+          "codes"
+        ]
+      }
+    },
     "/admin/contact": {
       "get": {
         "description": "Every contact message, newest first.",
@@ -10017,6 +10719,62 @@
         ]
       }
     },
+    "/admin/users/{user_id}/affiliate": {
+      "put": {
+        "description": "Make an account an affiliate, or stop (owner, 2026-12-17): it has the Affiliate page, and codes can be\nmade for it (`codes_routes`). Stopping takes the page away and ends no code.",
+        "operationId": "set_affiliate_admin_users__user_id__affiliate_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AffiliateFlag"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Set Affiliate Admin Users  User Id  Affiliate Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Affiliate",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/users/{user_id}/free-access": {
       "put": {
         "description": "Give an account everything a membership gives without paying, or stop: over whatever Stripe says. A\nsubscription they have stops charging while it is on and starts again when it is off (`hold_billing`).",
@@ -10133,6 +10891,76 @@
         "summary": "Set User Limit",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/affiliate": {
+      "get": {
+        "description": "Their codes, newest first: each one's link, how many signed up by it, and how many started a plan.",
+        "operationId": "my_codes_affiliate_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Code"
+                  },
+                  "title": "Response My Codes Affiliate Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Codes",
+        "tags": [
+          "affiliate"
+        ]
+      }
+    },
+    "/affiliate/statement": {
+      "get": {
+        "description": "What their codes earned on the payments made in a month, and what was paid out for it.",
+        "operationId": "my_statement_affiliate_statement_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Statement"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Statement",
+        "tags": [
+          "affiliate"
         ]
       }
     },

@@ -36,10 +36,12 @@ export const CHEVRON = <svg className="chevron" viewBox="0 0 24 24" aria-hidden=
 /** What each row of the account's sheet is for, in a line under its name: a page says what it does. */
 const WHAT = t.menu.what;
 
-export function Menu({ section, admin, applied, asking, asked, name, plan, onAdmin, onSignedOut }: {
+export function Menu({ section, admin, affiliate, applied, asking, asked, name, plan, onAdmin, onSignedOut }: {
   /** The place open: its first word of the address (`App.tsx`). */
   section: string;
   admin: boolean;
+  /** An admin made them an affiliate: their page is in the menu. */
+  affiliate: boolean;
   /** How many jobs they marked as applied, beside Applied in a laptop's sidebar. */
   applied: number;
   /** About you says too little: a red dot on My documents (owner, 2026-11-22), and on a phone on their account,
@@ -55,15 +57,17 @@ export function Menu({ section, admin, applied, asking, asked, name, plan, onAdm
   onSignedOut: () => void;
 }) {
   const [open, setOpen] = useState<Open>(null);
-  const places = PLACES.filter(([key]) => key !== "settings" && (key !== "admin" || admin));
+  const places = PLACES.filter(([key]) => key !== "settings" && (key !== "admin" || admin)
+    && (key !== "affiliate" || affiliate));
   const settings = PLACES.find(([key]) => key === "settings") as Place;
   const discord = useSocials().some((social) => social.network === "discord");
   // The account's sheet on a phone, in groups: the places off its bar, My documents first since it left the bar
   // (owner, 2026-12-12), then My search and Alerts (owner, 2026-12-11: "My search and alerts should be first, and
-  // the rest should be grouped accordingly"); then the account's own, an admin's Admin with it.
-  const off = places.filter(([key]) => !TABS.includes(key) && key !== "admin");
+  // the rest should be grouped accordingly"); then the account's own, with an affiliate's page and an admin's Admin.
+  const own = ["affiliate", "admin"];
+  const off = places.filter(([key]) => !TABS.includes(key) && !own.includes(key));
   const finding = [...off.filter(([key]) => key === "documents"), ...off.filter(([key]) => key !== "documents")];
-  const account = [settings, ...places.filter(([key]) => key === "admin")];
+  const account = [settings, ...places.filter(([key]) => own.includes(key))];
   const close = () => setOpen(null);
   return (
     <nav className="menu" aria-label={t.menu.places}>

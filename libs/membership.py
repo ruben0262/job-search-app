@@ -216,6 +216,18 @@ def jobs_as_of(db: Database, user: User, delay: int | None = None) -> datetime |
 # Where the plans' prices were kept before Admin had them (`prices_from_environment`).
 PRICES_FROM_ENV = {MEMBER: "STRIPE_PRICE_ID", STARTER: "STRIPE_STARTER_PRICE_ID"}
 
+# How long a payment from somebody who joined with an affiliate's code must stand, neither refunded nor
+# disputed, before it earns the affiliate's commission (owner, 2026-12-17: "30 days later, if kept"): past the
+# 14 days anybody may withdraw in (Terms 9.2). The Affiliate Terms say it from here
+# (`libs.legal.documents.facts`), and Admin's statement counts by it (`services.api.codes_routes`).
+COMMISSION_HOLD_DAYS = 30
+# And how long after a month's statement is final they are paid by (Affiliate Terms 4.2; owner, 2026-12-17).
+COMMISSION_PAY_DAYS = 15
+
+# A discount or an affiliate's code, as Stripe keeps it: capitals, digits, - and _. Admin makes them
+# (`services.api.codes_routes`), and an affiliate's link carries one to sign-up.
+CODE = r"^[A-Z0-9][A-Z0-9_-]{2,19}$"
+
 
 def prices_from_environment(db: Database) -> int:
     """The plans' prices, kept in `server.env` until 2026-12-17, moved into Admin's setting

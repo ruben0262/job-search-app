@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
@@ -41,6 +42,7 @@ from libs.mail import (
     send_within_cap,
     verification_email,
 )
+from libs.membership import CODE
 from libs.notify import site_url
 from libs.notify.admins import NEW_ACCOUNT, tell_admins
 from libs.secrets import redacting
@@ -123,6 +125,15 @@ class SignupRequest(BaseModel):
     # account (owner, 2026-11-12; the Terms since 2026-11-18).
     consent_version: str | None = Field(None, max_length=16)
     plan: Plan = "free"
+    # The affiliate's code in the link they came by (`User.joined_with`).
+    code: str | None = Field(None, max_length=256)
+
+    @field_validator("code")
+    @classmethod
+    def _a_code(cls, value: str | None) -> str | None:
+        """The code as it is kept, or none: an address with anything else in it never stops a sign-up."""
+        kept = (value or "").strip().upper()
+        return kept if re.match(CODE, kept) else None
 
 
 class LoginRequest(BaseModel):
@@ -187,14 +198,16 @@ def signup(body: SignupRequest, request: Request, background: BackgroundTasks,
     password_hash = hash_password(body.password)
     try:
         user_id = insert(db, User(email=email, password_hash=password_hash, status="pending_verification",
-                                  processing_consent_at=now(), processing_consent_version=LEGAL_VERSION)).id
+                                  processing_consent_at=now(), processing_consent_version=LEGAL_VERSION,
+                                  joined_with=body.code)).id
         tell_admins(db, NEW_ACCOUNT, email)
     except DuplicateKeyError:
         # One write, so an address confirmed a moment ago is not given a new password by it.
         waiting = db[User.COLLECTION].find_one_and_update(
             {"email": email, "status": "pending_verification"},
             {"$set": {"password_hash": password_hash, "processing_consent_at": now(),
-                      "processing_consent_version": LEGAL_VERSION, "updated_at": now()}}, {"_id": 1})
+                      "processing_consent_version": LEGAL_VERSION, "updated_at": now(),
+                      **({"joined_with": body.code} if body.code else {})}}, {"_id": 1})
         if waiting is None:
             # Confirmed already, and told so in their inbox with the way in, where it was told nothing: the
             # page says the same to everybody, and people who had confirmed signed up again and waited for an

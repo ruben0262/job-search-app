@@ -161,8 +161,10 @@ def sync(db: Database, user: User) -> User:
     try:
         found = _stripe().v1.subscriptions.list(params={
             "customer": user.stripe_customer_id, "status": "all", "limit": 20,
-            # A switch booked for the end of the month (`_next_price`).
-            "expand": ["data.latest_invoice", "data.schedule"]}).data
+            # Its discount and its latest invoice's: the promotion code it was started with (`_code_of`).
+            # And a switch booked for the end of the month (`_next_price`).
+            "expand": ["data.latest_invoice", "data.discounts", "data.latest_invoice.discounts",
+                       "data.schedule"]}).data
     except stripe.InvalidRequestError as exc:
         if (exc.code, exc.param) != ("resource_missing", "customer"):
             raise
@@ -182,7 +184,7 @@ def sync(db: Database, user: User) -> User:
                      user.id, len(running), ", ".join(running))
     fields: dict = {"billing_synced_at": started}
     if current := min(found, key=_rank, default=None):
-        _keep_discord(user, current)
+        _keep_marks(user, current)
         items = current.items.data
         fields.update(
             subscription_id=current.id, subscription_status=current.status, currency=current.currency,
@@ -258,24 +260,50 @@ def tell_discord(user: User) -> None:
         client.v1.subscriptions.update(user.subscription_id, params={"metadata": _discord(user)})
 
 
-def _keep_discord(user: User, subscription: stripe.Subscription) -> None:
-    """A running subscription without their Discord account, told it: one a payment form opened before they
-    linked it started, or one changed at Stripe. Not told, it is said, and told at Stripe's next word."""
-    metadata = getattr(subscription, "metadata", None)
-    held = (metadata.to_dict() if metadata is not None else {}).get(DISCORD_KEY) or ""
-    if subscription.status not in ONGOING or held == (user.discord_id or ""):
-        return
-    try:
-        _stripe().v1.subscriptions.update(subscription.id, params={"metadata": _discord(user)})
-        logger.info("billing: Stripe told %s's Discord account on %s", user.id, subscription.id)
-    except stripe.StripeError as exc:
-        logger.warning("billing: Stripe was not told %s's Discord account on %s (%s)", user.id,
-                       subscription.id, exc)
+# What the site writes on a subscription besides Discord's: the promotion code it was started with, and when
+# it started, kept after the code's discount has ended, so each invoice after carries them
+# (`parent.subscription_details.metadata`) for the affiliate's statement (`codes_routes.statement`).
+CODE_KEY, CODE_SINCE_KEY = "promotion_code", "promotion_code_since"
+
+# On each code this site makes, the plans it is for (`codes_routes`), which marks it as the site's.
+PLANS_KEY = "plans"
 
 
 def _metadata_of(held: object) -> dict:
     metadata = getattr(held, "metadata", None)
     return metadata.to_dict() if metadata is not None else {}
+
+
+def _code_of(subscription: stripe.Subscription) -> str | None:
+    """The promotion code a subscription has, as Stripe shows it while its discount lasts: on the
+    subscription, or on its latest invoice, which keeps a once-only code's after it has left the
+    subscription."""
+    invoice = subscription.latest_invoice
+    billed = (getattr(invoice, "discounts", None) or []) if isinstance(invoice, stripe.Invoice) else []
+    discounts = [*(getattr(subscription, "discounts", None) or []), *billed]
+    return next((code for each in discounts
+                 if isinstance(code := getattr(each, "promotion_code", None), str)), None)
+
+
+def _keep_marks(user: User, subscription: stripe.Subscription) -> None:
+    """A running subscription told what it lacks: their Discord account (one a payment form opened before they
+    linked it started, or one changed at Stripe), and, once, the promotion code it was started with. Not told,
+    it is said, and told at Stripe's next word."""
+    held = _metadata_of(subscription)
+    wanted = {DISCORD_KEY: user.discord_id or ""}
+    if not held.get(CODE_KEY) and (code := _code_of(subscription)):
+        since = getattr(subscription, "start_date", None) or subscription.created
+        wanted |= {CODE_KEY: code, CODE_SINCE_KEY: str(since)}
+    changed = {key: value for key, value in wanted.items() if (held.get(key) or "") != value}
+    if subscription.status not in ONGOING or not changed:
+        return
+    try:
+        _stripe().v1.subscriptions.update(subscription.id, params={"metadata": changed})
+        logger.info("billing: Stripe told %s on %s for %s", ", ".join(sorted(changed)), subscription.id,
+                    user.id)
+    except stripe.StripeError as exc:
+        logger.warning("billing: Stripe was not told %s on %s for %s (%s)", ", ".join(sorted(changed)),
+                       subscription.id, user.id, exc)
 
 
 def price_id(db: Database | settings.Snapshot, which: str) -> str:
@@ -532,9 +560,28 @@ def checkout(request: Request, which: Literal["member", "starter"] = Query("memb
             "redirect_on_completion": "if_required",
             "return_url": site_url(f"/?{BACK}"),
         }
-        session = client.v1.checkout.sessions.create(params=form)
+        session = _form_with_code(client, user, which, form)
     audit(logger, "billing.checkout", user=user.id, plan=which, trial_days=days)
     return Checkout(client_secret=session.client_secret)
+
+
+def _form_with_code(client: stripe.StripeClient, user: User, which: str,
+                    form: dict) -> stripe.checkout.Session:
+    """The payment form, with the affiliate's code they signed up through already in it, on their first
+    subscription, while that code can be used and is for this plan. Otherwise with Stripe's own box to type a
+    code in: Stripe has one or the other. A code never stops a payment form: one Stripe refuses is left
+    out."""
+    if user.joined_with and user.subscription_id is None:
+        found = client.v1.promotion_codes.list(params={
+            "code": user.joined_with, "active": True, "limit": 1}).data
+        if found and which in _metadata_of(found[0]).get(PLANS_KEY, "").split(","):
+            try:
+                return client.v1.checkout.sessions.create(params={
+                    **form, "discounts": [{"promotion_code": found[0].id}]})
+            except stripe.InvalidRequestError as exc:
+                logger.warning("billing: Stripe refused %s in the form for %s (%s); opening it without",
+                               user.joined_with, user.id, exc.user_message)
+    return client.v1.checkout.sessions.create(params={**form, "allow_promotion_codes": True})
 
 
 @router.post("/free")

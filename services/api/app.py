@@ -21,6 +21,8 @@ from services.api.alert_routes import router as alert_router
 from services.api.auth_routes import router as auth_router
 from services.api.billing_routes import router as billing_router
 from services.api.billing_routes import setup_problems
+from services.api.codes_routes import mine as affiliate_router
+from services.api.codes_routes import router as codes_router
 from services.api.contact_routes import router as contact_router
 from services.api.dashboard_routes import router as dashboard_router
 from services.api.discord_routes import router as discord_router
@@ -73,6 +75,8 @@ app.include_router(ai_account_router)
 app.include_router(document_router)
 app.include_router(onboarding_router)
 app.include_router(pricing_router)
+app.include_router(codes_router)
+app.include_router(affiliate_router)
 app.include_router(push_router)
 app.include_router(saved_router)
 app.include_router(dashboard_router)

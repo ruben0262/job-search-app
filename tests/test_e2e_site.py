@@ -3687,9 +3687,12 @@ def _starter_without_a_trial(page, cards) -> None:
 
 
 def test_sign_up_confirm_sign_in_and_reset_the_password(site, capsys):
-    """The whole way in, as a new person goes: sign up, open the emailed link, sign out and back in,
-    forget the password, set a new one from the emailed link, and sign in with it while the old one is
-    refused."""
+    """The whole way in, as a new person goes: an affiliate's link (owner, 2026-12-17), whose code is still
+    theirs through the landing page and sign-up loaded again; sign up, open the emailed link, sign out and
+    back in, forget the password, set a new one from the emailed link, and sign in with it while the old one
+    is refused."""
+    from libs.db import database
+
     base, _, _ = site
     email = f"jordan.{uuid.uuid4().hex[:8]}@example.com"
     old, new = "correct-horse-battery-9", "a-new-pass-phrase-7"
@@ -3709,9 +3712,13 @@ def test_sign_up_confirm_sign_in_and_reset_the_password(site, capsys):
             page.get_by_label("Password").fill(password)
             page.get_by_role("button", name="Sign in").click()
 
-        page.goto(f"{base}/#/signup")
+        page.goto(f"{base}/?code=ANNA20")
+        page.locator('a[href="/signup"]').first.click()
+        expect(page.get_by_label("Email")).to_be_visible()
+        page.reload()
         step("sign up", lambda: _fill_sign_up(page, email, old),
              page.get_by_role("heading", name="Check your email"))
+        assert database().users.find_one({"email": email})["joined_with"] == "ANNA20"
         step("confirm", lambda: page.goto(_emailed(capsys, "verify")),
              page.get_by_role("heading", name="Choose your plan"))
         step("plan", lambda: page.get_by_role("button", name="Start free").click(), mine)

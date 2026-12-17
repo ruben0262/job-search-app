@@ -14,6 +14,12 @@ import { go } from "../route";
 
 type Picked = "free" | "starter" | "member";
 
+/** The affiliate's code in the link this visit began with, `/?code=ANNA20`: read as the site's script starts and kept
+ * in memory on the way to sign-up, then in sign-up's own address, so loading that again keeps it. Nothing is stored
+ * on the device. Only what looks like a code, as it is shown on the page. */
+const invitedBy = /^[A-Z0-9_-]{3,20}$/.exec(
+  new URLSearchParams(window.location.search).get("code")?.trim().toUpperCase() ?? "")?.[0] ?? null;
+
 /** The plan the address asks for: the landing page's Member card is `/signup?plan=member`, its Starter card
  * `?plan=starter`; anything else is free. Carried by the email link (`Verify`) to the plan page, which opens
  * on that plan's checkout. */
@@ -46,11 +52,20 @@ export function SignIn({
     void api.get<Schema<"LegalDocument">>("/legal/terms").then((body) => setPolicy(body.version)).catch(() => undefined);
   }, [mode]);
 
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (mode !== "up" || !invitedBy || query.has("code")) return;
+    query.set("code", invitedBy);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?${query}`);
+  }, [mode]);
+
   const submit = useAction(async () => {
     if (mode === "up") {
       if (!agreed) throw new ApiError(0, t.auth.tickBox);
       if (!policy) throw new ApiError(0, t.auth.termsFailed);
-      await api.post("/auth/signup", { email, password: chosen.check(), consent_version: policy, plan: picked });
+      await api.post("/auth/signup", {
+        email, password: chosen.check(), consent_version: policy, plan: picked, code: invitedBy,
+      });
       setSent(true);
       return;
     }
@@ -102,6 +117,7 @@ export function SignIn({
             />
           </Field>
         )}
+        {mode === "up" && invitedBy ? <p className="facts">{t.auth.withCode(invitedBy)}</p> : null}
         {mode === "up" ? (
           <label className="agree">
             <input type="checkbox" checked={agreed} required onChange={(event) => setAgreed(event.target.checked)} />

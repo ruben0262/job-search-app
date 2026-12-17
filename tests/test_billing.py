@@ -16,7 +16,7 @@ import os
 import re
 import time
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, parse_qsl, urlsplit
 
 import httpx
@@ -70,6 +70,12 @@ class FakeStripe(stripe.HTTPClient):
         # The account's portal, activated at Stripe, as every portal page opens it: its features as last set.
         self.portal: dict | None = {"id": "bpc_1", "object": "billing_portal.configuration",
                                     "is_default": True}
+        self.coupons: dict[str, dict] = {}
+        self.codes: dict[str, dict] = {}
+        self.refunds: list[dict] = []
+        self.disputes: list[dict] = []
+        # Codes Stripe refuses in a payment form, though its list has them: used up a moment ago.
+        self.used_up: set[str] = set()
 
     def book(self, subscription: dict, price: str) -> None:
         """The switch Stripe's portal books for the end of the month: a schedule of two steps, the price now
@@ -163,6 +169,10 @@ class FakeStripe(stripe.HTTPClient):
             _metadata(subscription["metadata"], params)
             return _answer(200, subscription)
         if (method, path) == ("GET", "/v1/invoices"):
+            if "subscription" not in params:
+                return _list("/v1/invoices", [
+                    each for each in self.invoices if each["status"] == params.get("status")
+                    and int(params["created[gte]"]) <= each.get("created", 0) < int(params["created[lt]"])])
             return _list("/v1/invoices", [each for each in self.invoices
                                           if each["subscription"] == params.get("subscription")
                                           and each["status"] == params.get("status")])
@@ -183,6 +193,12 @@ class FakeStripe(stripe.HTTPClient):
             self.sessions[found[1]]["status"] = "expired"
             return _answer(200, self.sessions[found[1]])
         if (method, path) == ("POST", "/v1/checkout/sessions"):
+            if params.get("discounts[0][promotion_code]") in self.used_up:
+                return _answer(400, {"error": {"type": "invalid_request_error",
+                                               "message": "This promotion code is inactive."}})
+            if "discounts[0][promotion_code]" in params and "allow_promotion_codes" in params:
+                return _answer(400, {"error": {"type": "invalid_request_error", "message": (
+                    "You may only specify one of these parameters: allow_promotion_codes, discounts.")}})
             made = {"id": f"cs_{len(self.sessions) + 1}", "object": "checkout.session", "status": "open",
                     "customer": params.get("customer"), "ui_mode": params.get("ui_mode")}
             made["client_secret"] = f"{made['id']}_secret"
@@ -196,8 +212,8 @@ class FakeStripe(stripe.HTTPClient):
             return answer
         raise AssertionError(f"the site asked Stripe for something this fake does not know: {method} {path}")
 
-    def _catalogue(self, method: str, path: str, params: dict):  # noqa: PLR0911 - one per endpoint
-        """Prices, products and the portal's settings; None for anything else."""
+    def _catalogue(self, method: str, path: str, params: dict):  # noqa: PLR0911, PLR0912 - one per endpoint
+        """Prices, products, the portal's settings, codes, refunds and disputes; None for anything else."""
         if method == "GET" and (found := re.fullmatch(r"/v1/prices/(\w+)", path)):
             if found[1] in self.missing:
                 return _answer(404, {"error": {"type": "invalid_request_error", "code": "resource_missing",
@@ -226,6 +242,44 @@ class FakeStripe(stripe.HTTPClient):
             self.portal["features"] = {key: value for key, value in params.items()
                                        if key.startswith("features")}
             return _answer(200, self.portal)
+        if (method, path) == ("POST", "/v1/coupons"):
+            made = {"id": f"co_{len(self.coupons) + 1}", "object": "coupon", "name": params.get("name"),
+                    "percent_off": float(params["percent_off"]), "duration": params["duration"],
+                    "duration_in_months": int(params["duration_in_months"])
+                    if "duration_in_months" in params else None,
+                    "applies_to": {"products": [value for key, value in sorted(params.items())
+                                                if key.startswith("applies_to[products]")]},
+                    "metadata": _metadata({}, params)}
+            self.coupons[made["id"]] = made
+            return _answer(200, made)
+        if (method, path) == ("POST", "/v1/promotion_codes"):
+            if any(each["code"] == params["code"] and each["active"] for each in self.codes.values()):
+                return _answer(400, {"error": {"type": "invalid_request_error", "message": (
+                    "An active promotion code with `code: " + params["code"] + "` already exists.")}})
+            made = {"id": f"promo_{len(self.codes) + 1}", "object": "promotion_code", "active": True,
+                    "code": params["code"], "created": int(time.time()), "customer": None,
+                    "expires_at": int(params["expires_at"]) if "expires_at" in params else None,
+                    "max_redemptions": int(params["max_redemptions"])
+                    if "max_redemptions" in params else None,
+                    "metadata": _metadata({}, params), "times_redeemed": 0,
+                    "promotion": {"type": "coupon", "coupon": self.coupons[params["promotion[coupon]"]]},
+                    "restrictions": {"first_time_transaction":
+                                     params.get("restrictions[first_time_transaction]") == "true"}}
+            self.codes[made["id"]] = made
+            return _answer(200, made)
+        if (method, path) == ("GET", "/v1/promotion_codes"):
+            return _list("/v1/promotion_codes", sorted(
+                (each for each in self.codes.values() if params.get("code") in (None, each["code"])
+                 and params.get("active") in (None, str(each["active"]).lower())),
+                key=lambda each: each["id"], reverse=True))
+        if method in ("GET", "POST") and (found := re.fullmatch(r"/v1/promotion_codes/(\w+)", path)):
+            if "active" in params:
+                self.codes[found[1]]["active"] = params["active"] == "true"
+            return _answer(200, self.codes[found[1]])
+        if (method, path) == ("GET", "/v1/refunds"):
+            return _list("/v1/refunds", self.refunds)
+        if (method, path) == ("GET", "/v1/disputes"):
+            return _list("/v1/disputes", self.disputes)
         return None
 
     def close(self) -> None:
@@ -509,9 +563,10 @@ def test_a_free_account_adds_no_job_by_its_link_and_keeps_the_ones_it_added(db, 
 
 
 def test_the_form_is_for_the_plan_asked_and_stripes_price_says_which_plan(db, http, fake):
-    """Two prices at Stripe, one a plan. The form opens for the one asked; which plan a subscription is for is
-    read off its price, never taken from the page; and a price on neither plan's product is the plan the site
-    sold it as, or the membership's, as every subscription was before there were two."""
+    """Two prices at Stripe, one a plan. The form opens for the one asked, and takes a discount code; which
+    plan a subscription is for is read off its price, never taken from the page; and a price on neither plan's
+    product is the plan the site sold it as, or the membership's, as every subscription was before there were
+    two."""
     newcomer = person(db)
     sign_in(http, newcomer)
     assert http.post("/billing/checkout?plan=starter").status_code == 404, "no Starter plan without its price"
@@ -524,6 +579,7 @@ def test_the_form_is_for_the_plan_asked_and_stripes_price_says_which_plan(db, ht
     assert form["line_items[0][price]"] == STARTER_PRICE
     assert form["subscription_data[metadata][plan]"] == "starter"
     assert "subscription_data[trial_period_days]" not in form, "Starter has no free trial"
+    assert form["allow_promotion_codes"] == "true", "a box for a code in Stripe's form"
     assert http.post("/billing/checkout").status_code == 200
     assert fake.calls("POST", "/v1/checkout/sessions")[-1]["line_items[0][price]"] == "price_test"
 
@@ -679,6 +735,245 @@ def test_a_switch_to_starter_waits_for_the_end_of_the_month_and_can_be_called_of
     assert stayed.status_code == 200, stayed.text
     assert (stayed.json()["tier"], stayed.json()["next"]) == ("member", None)
     assert running["schedule"] is None and running["items"]["data"][0]["price"]["id"] == "price_test"
+
+
+def affiliate_of(db, **fields) -> User:
+    """Somebody an admin made an affiliate."""
+    return person(db, affiliate_at=now(), **fields)
+
+
+def anna20(whose: User) -> dict:
+    """An affiliate's code, as Admin's form sends it."""
+    return {"code": " anna20 ", "percent_off": 20, "duration": "repeating", "months": 3, "plans": ["member"],
+            "max_uses": 50, "first_time_only": True, "affiliate": str(whose.id), "commission_percent": 30,
+            "commission_months": 2}
+
+
+# The same, as a plain discount of nobody's.
+PLAIN = {"code": "PLAIN10", "affiliate": None, "commission_percent": None, "commission_months": None}
+
+
+def test_admin_makes_a_code_at_stripe_for_the_plans_it_names_and_ends_it(db, http, fake):
+    """Owner, 2026-12-17: codes are made in Admin, and Stripe is told every part of one: what it takes off,
+    for how long, on which plans only, how often and by whom, and for an affiliate's, whose it is and what
+    they earn. A code made at Stripe by hand is not the site's and is not listed. One that cannot be what it
+    says is refused, and one ended can no longer be used, nor made again for somebody else: its link and the
+    people it brought stay its affiliate's. Only an account Admin made an affiliate has one."""
+    admin, anna = person(db, email=ADMIN), affiliate_of(db)
+    code_of_hers = anna20(anna)
+    sign_in(http, admin)
+    unsold = http.post("/admin/codes", json={**code_of_hers, "plans": ["starter"]})
+    assert unsold.status_code == 400, "no Starter price to take it off"
+    assert http.post("/admin/codes", json=anna20(person(db))).status_code == 400, "not an affiliate"
+    for wrong in ({"months": None}, {"duration": "once"}, {"commission_percent": None},
+                  {"last_day": "2020-01-01"}, {"code": "a b"}, {"percent_off": 101}):
+        assert http.post("/admin/codes", json={**code_of_hers, **wrong}).status_code == 422, wrong
+    assert fake.calls("POST", "/v1/coupons") == []
+
+    made = http.post("/admin/codes", json=code_of_hers)
+    assert made.status_code == 200, made.text
+    code = made.json()
+    assert (code["code"], code["affiliate"], code["commission_percent"], code["active"]) == (
+        "ANNA20", anna.email, 30, True)
+    assert code["link"] == "https://jobs.example/?code=ANNA20"
+    [coupon] = fake.calls("POST", "/v1/coupons")
+    assert (coupon["percent_off"], coupon["duration"], coupon["duration_in_months"]) == (
+        "20", "repeating", "3")
+    assert [value for key, value in coupon.items() if key.startswith("applies_to")] == ["prod_test"]
+    [promo] = fake.calls("POST", "/v1/promotion_codes")
+    assert (promo["code"], promo["max_redemptions"], promo["restrictions[first_time_transaction]"]) == (
+        "ANNA20", "50", "true")
+    assert promo["metadata[commission_months]"] == "2"
+    assert promo["metadata[affiliate]"] == str(anna.id), "whose, by their account and never a name or address"
+
+    fake.codes["promo_by_hand"] = {**fake.codes[code["id"]], "id": "promo_by_hand", "metadata": {}}
+    listed = http.get("/admin/codes").json()
+    assert [each["id"] for each in listed["codes"]] == [code["id"]]
+    assert listed["affiliates"] == [{"id": str(anna.id), "email": anna.email}]
+    ended = http.post(f"/admin/codes/{code['id']}/end")
+    assert ended.status_code == 200 and ended.json()["active"] is False
+    assert http.post("/admin/codes/sub_1/end").status_code == 422, "only a code"
+    assert http.post("/admin/codes", json=anna20(affiliate_of(db))).status_code == 400, "made before"
+    sign_in(http, person(db))
+    assert http.get("/admin/codes").status_code == 404
+
+
+def test_a_subscription_started_with_a_code_is_marked_with_it_after_its_discount_has_gone(db, http, fake):
+    """What an affiliate earns is counted from the subscription their code started (Affiliate Terms): the
+    subscription is marked with the code and when it started, once, while Stripe still shows the discount,
+    here a once-only one on the latest invoice, so every invoice after carries it."""
+    started = int(time.time()) - 40 * DAY
+    user = person(db, stripe_customer_id="cus_9")
+    running = fake.subscribe("cus_9", "active", invoice={
+        **paid(499, started + 7 * DAY),
+        "discounts": [{"id": "di_1", "object": "discount", "promotion_code": "promo_7", "start": started}]})
+    running["start_date"] = started
+    sign_in(http, user)
+    http.post("/billing/refresh")
+    assert running["metadata"] == {"promotion_code": "promo_7", "promotion_code_since": str(started)}
+
+    told = len(fake.calls("POST", f"/v1/subscriptions/{running['id']}"))
+    running["latest_invoice"] = paid(499, started + 37 * DAY)
+    http.post("/billing/refresh")
+    assert running["metadata"]["promotion_code"] == "promo_7", "kept after the discount has gone"
+    assert len(fake.calls("POST", f"/v1/subscriptions/{running['id']}")) == told, "told once"
+
+
+def test_an_affiliates_link_puts_their_code_in_the_first_payment_form(db, http, fake):
+    """Owner, 2026-12-17: somebody who signed up through an affiliate's link does not have to know the code:
+    their first payment form has it, for a plan it is for. Otherwise the form keeps Stripe's box to type one
+    in: the other plan, a subscription they had before, a code ended or used up. A code never stops a payment
+    form from opening."""
+    sell(db, starter=STARTER_PRICE)
+    anna = affiliate_of(db)
+    sign_in(http, person(db, email=ADMIN))
+    code = http.post("/admin/codes", json=anna20(anna)).json()["id"]
+
+    def form(user: User, plan: str = "member") -> tuple[str | None, str | None]:
+        sign_in(http, user)
+        answer = http.post(f"/billing/checkout?plan={plan}")
+        assert answer.status_code == 200, answer.text
+        made = next(params for params in reversed(fake.calls("POST", "/v1/checkout/sessions"))
+                    if params.get("discounts[0][promotion_code]") not in fake.used_up)
+        return made.get("discounts[0][promotion_code]"), made.get("allow_promotion_codes")
+
+    came = person(db, joined_with="ANNA20")
+    assert form(came) == (code, None)
+    assert form(came, "starter") == (None, "true"), "the code is Member's only"
+    assert form(person(db)) == (None, "true")
+    fake.customers["cus_old"] = {"id": "cus_old", "object": "customer"}
+    ended = fake.subscribe("cus_old", "canceled", ended_at=int(time.time()) - DAY)
+    assert form(person(db, joined_with="ANNA20", stripe_customer_id="cus_old", subscription_id=ended["id"],
+                       subscription_status="canceled")) == (None, "true"), "their first only"
+    fake.used_up.add(code)
+    assert form(came) == (None, "true"), "refused by Stripe, and the form opens without it"
+    fake.used_up.clear()
+    fake.codes[code]["active"] = False
+    assert form(came) == (None, "true")
+
+
+def invoiced(fake, at: datetime, amount: int, *, code: str | None = None, since: datetime | None = None,
+             discount: str | None = None, tax: int = 0, customer: str = "cus_1") -> str:
+    """A paid invoice of a subscription, as the statement reads it: the marks its subscription had then, the
+    discounts it had, its tax; and the payment it was paid with, whose id is returned."""
+    stamp, intent = int(at.timestamp()), f"pi_{len(fake.invoices) + 1}"
+    marks = {"promotion_code": code, "promotion_code_since": str(int(since.timestamp()))} if code else {}
+    fake.invoices.append({
+        "id": f"in_{len(fake.invoices) + 1}", "object": "invoice", "status": "paid", "customer": customer,
+        "subscription": "sub_1", "created": stamp, "amount_paid": amount, "currency": "gbp",
+        "status_transitions": {"paid_at": stamp},
+        "parent": {"type": "subscription_details",
+                   "subscription_details": {"subscription": "sub_1", "metadata": marks}},
+        "discounts": [{"id": f"di_{stamp}", "object": "discount", "promotion_code": discount}]
+        if discount else [],
+        "total_taxes": [{"amount": tax, "tax_behavior": "inclusive"}] if tax else [],
+        "payments": {"object": "list", "url": "/v1/invoice_payments", "has_more": False, "data": [
+            {"id": f"inpay_{stamp}", "object": "invoice_payment",
+             "payment": {"type": "payment_intent", "payment_intent": intent}}]}})
+    return intent
+
+
+def test_an_affiliate_earns_on_each_payment_their_code_brought_once_it_has_stood_thirty_days(
+        db, http, fake, monkeypatch):
+    """Owner, 2026-12-17: recurring commission, "30 days later, if kept". Of the payments made in a month, an
+    affiliate earns their rate on each made by a subscription their code started, less its tax, within the
+    months their commission lasts: counted once it has stood 30 days without a refund or a dispute, waiting
+    until then, and never if one came inside them, nor on a subscription of their own. The month is final 30
+    days after it ends. Their own page says the same as Admin's, theirs alone, and that it was paid once an
+    admin says so, which only a final month can be."""
+    from services.api import codes_routes
+
+    def on(day: str) -> datetime:
+        return datetime.fromisoformat(day).replace(tzinfo=UTC)
+
+    monkeypatch.setattr(codes_routes, "now", lambda: on("2027-01-05"))
+    admin = person(db, email=ADMIN)
+    earner, other = affiliate_of(db, stripe_customer_id="cus_anna"), affiliate_of(db)
+    sign_in(http, admin)
+    anna = http.post("/admin/codes", json=anna20(earner)).json()["id"]
+    assert http.post("/admin/codes", json={**anna20(earner), **PLAIN}).status_code == 200
+    joined = on("2027-01-10")
+    invoiced(fake, on("2027-02-05"), 1000, code=anna, since=joined, tax=200)        # 800 earns 240
+    invoiced(fake, on("2027-02-03"), 299, discount=anna)                            # first, before marked: 90
+    late = invoiced(fake, on("2027-02-25"), 1000, code=anna, since=joined)          # waiting: 300
+    refunded = invoiced(fake, on("2027-02-10"), 1000, code=anna, since=joined)      # refunded inside 30 days
+    invoiced(fake, on("2027-02-12"), 1000)                                          # no code
+    invoiced(fake, on("2027-02-13"), 1000, code=anna, since=joined, customer="cus_anna")  # her own
+    invoiced(fake, on("2027-02-15"), 1000, code=anna, since=on("2026-12-01"))       # after its two months
+    invoiced(fake, on("2027-01-31"), 1000, code=anna, since=joined)                 # another month
+    fake.refunds += [{"id": "re_1", "object": "refund", "payment_intent": refunded,
+                      "created": int(on("2027-02-20").timestamp())},
+                     {"id": "re_2", "object": "refund", "payment_intent": late,
+                      "created": int(on("2027-04-10").timestamp())}]
+
+    monkeypatch.setattr(codes_routes, "now", lambda: on("2027-03-20"))
+    month = http.get("/admin/codes/statement?month=2027-02").json()
+    assert (month["final"], month["final_on"]) == (False, "2027-03-31")
+    [owed] = month["owed"]
+    assert (owed["affiliate"], owed["code"], owed["currency"]) == (earner.email, "ANNA20", "gbp")
+    assert (owed["payments"], owed["paid"], owed["commission"]) == (2, 1099, 330)
+    assert (owed["waiting"], owed["waiting_commission"], owed["undone"]) == (1, 300, 1)
+    sent = {"code_id": anna, "month": "2027-02", "currency": "gbp", "on": True}
+    assert http.put("/admin/codes/paid", json=sent).status_code == 400, "not final yet"
+
+    monkeypatch.setattr(codes_routes, "now", lambda: on("2027-04-01"))
+    month = http.get("/admin/codes/statement?month=2027-02").json()
+    assert month["final"] is True
+    [owed] = month["owed"]
+    assert (owed["payments"], owed["commission"], owed["waiting"]) == (3, 630, 0), "a refund after 30 days"
+    assert http.get("/admin/codes/statement?month=2027-13").status_code == 422
+
+    sign_in(http, earner)
+    assert http.get("/affiliate/statement?month=2027-02").json() == month, "hers is Admin's"
+    assert owed["paid_out"] is None
+    sign_in(http, admin)
+    for _twice in range(2):
+        [paid] = http.put("/admin/codes/paid", json=sent).json()["owed"]
+        assert paid["paid_out"] == 630
+    assert http.put("/admin/codes/paid", json={**sent, "month": "2027-01"}).status_code == 200
+    assert http.put("/admin/codes/paid", json={**sent, "month": "2026-12"}).status_code == 400, "nothing owed"
+    sign_in(http, earner)
+    [hers] = http.get("/affiliate/statement?month=2027-02").json()["owed"]
+    assert hers["paid_out"] == 630 and hers["paid_out_at"] is not None
+    sign_in(http, other)
+    assert http.get("/affiliate/statement?month=2027-02").json()["owed"] == []
+    sign_in(http, admin)
+    [not_paid] = http.put("/admin/codes/paid", json={**sent, "on": False}).json()["owed"]
+    assert not_paid["paid_out_at"] is None
+
+
+def test_an_affiliate_sees_their_link_and_how_many_it_brought_and_nobody_else_has_the_page(db, http, fake):
+    """Owner, 2026-12-17: "users that we give permissions to be able to be an affiliate can see how many
+    people signed up on their links". The switch is an admin's and puts the page in their menu. Counted are
+    the people who confirmed their email, as a number and never who they are."""
+    admin, anna = person(db, email=ADMIN), searching(db)
+    sign_in(http, anna)
+    assert http.get("/dashboard").json()["affiliate"] is False
+    assert http.get("/affiliate").status_code == 403
+    assert http.get("/affiliate/statement?month=2027-02").status_code == 403
+    assert http.put(f"/admin/users/{anna.id}/affiliate", json={"on": True}).status_code == 404
+
+    sign_in(http, admin)
+    assert http.put(f"/admin/users/{anna.id}/affiliate", json={"on": True}).status_code == 200
+    code = http.post("/admin/codes", json=anna20(anna)).json()["id"]
+    assert http.post("/admin/codes", json={**anna20(affiliate_of(db)), "code": "BEN15"}).status_code == 200
+    came = [person(db, joined_with="ANNA20", email_verified_at=now()) for _ in range(2)]
+    person(db, joined_with="ANNA20", status="pending_verification")
+    person(db, joined_with="BEN15", email_verified_at=now())
+    fake.codes[code]["times_redeemed"] = 1
+
+    sign_in(http, anna)
+    assert http.get("/dashboard").json()["affiliate"] is True
+    answer = http.get("/affiliate")
+    [link] = answer.json()
+    assert (link["link"], link["joined"], link["uses"]) == ("https://jobs.example/?code=ANNA20", 2, 1)
+    assert (link["percent_off"], link["commission_percent"], link["commission_months"]) == (20, 30, 2)
+    assert not any(each.email in answer.text or str(each.id) in answer.text for each in came)
+
+    sign_in(http, admin)
+    http.put(f"/admin/users/{anna.id}/affiliate", json={"on": False})
+    sign_in(http, anna)
+    assert http.get("/affiliate").status_code == 403
 
 
 def test_starter_is_alerted_of_a_job_when_its_own_list_has_it(db):

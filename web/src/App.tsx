@@ -14,6 +14,7 @@ import { MEMBERSHIP, backFromStripe } from "./membership";
 import { forgetKept, keep, peek, readAhead } from "./kept";
 import { forgetPhoto } from "./photo";
 import { ADDED, AddJobPage } from "./pages/AddJobPage";
+import { AffiliatePage } from "./pages/AffiliatePage";
 import { ALERTS, AlertsPage } from "./pages/AlertsPage";
 import { BOOKMARKED, BookmarksPage } from "./pages/BookmarksPage";
 import { APPLIED, AppliedPage } from "./pages/AppliedPage";
@@ -177,7 +178,8 @@ export function App() {
   const Visitors = useLanding(session.state === "out");
   const [path = "/", query = ""] = route.split("?");
   // The place the address is in: its first word. `/`, `/jobs` and anything unknown are Jobs.
-  const section = ["bookmarks", "applied", "map", "words", "alerts", "documents", "admin", "settings", "help"]
+  const section = ["bookmarks", "applied", "map", "words", "alerts", "documents", "affiliate", "admin", "settings",
+                   "help"]
     .find((name) => path === `/${name}` || path.startsWith(`/${name}/`)) ?? "jobs";
   // Every other tab's first read, once, so the first visit to each draws at once too. Not the jobs list: Jobs
   // is where everybody lands, and it reads that itself. After its first answer, not beside it: the list was the
@@ -281,8 +283,9 @@ export function App() {
           <span className="topbar-title">{title}</span>
           <NotificationBell about={dashboard.about} areas={dashboard.areas} />
         </header>
-        <Menu section={section} admin={dashboard.is_admin} applied={dashboard.applied} asking={asking}
-              asked={asked} name={dashboard.name} plan={dashboard.plan} onSignedOut={reload}
+        <Menu section={section} admin={dashboard.is_admin} affiliate={dashboard.affiliate}
+              applied={dashboard.applied} asking={asking} asked={asked} name={dashboard.name}
+              plan={dashboard.plan} onSignedOut={reload}
               onAdmin={() => void admin().then((pages) => readAhead(pages.ADMIN_READS))} />
         {/* No fade between places: it began each one invisible, and switching tabs showed nothing for
             a moment (owner, 2026-11-03). Each page draws at once from what it read last (`kept.ts`). */}
@@ -311,6 +314,8 @@ export function App() {
             <SettingsPage onSignedOut={reload} />
           ) : section === "help" ? (
             <HelpPage />
+          ) : section === "affiliate" && dashboard.affiliate ? (
+            <AffiliatePage />
           ) : section === "admin" ? (
             <Suspense fallback={<p className="muted">{t.common.loading}</p>}>
               {/* `/admin/users/<id>` is its own page, not a panel that unfolds inside the list. */}
