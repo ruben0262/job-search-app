@@ -824,6 +824,64 @@ def test_their_search_is_read_with_their_documents_and_a_changed_search_changes_
     assert after[jobs["sales"]] > before[jobs["sales"]], (before, after)
 
 
+MECHANICAL_CV = """Jordan Lee
+Mechanical Engineer                                         2019 - present
+Hartwell Pumps Ltd, Sheffield
+- Design pump casings and gearboxes; tolerance stack-ups and stress calculations on new parts.
+- Run prototype tests, write test reports and hand designs over to production with drawings.
+Graduate Mechanical Engineer                                2017 - 2019
+Education: MEng Mechanical Engineering, 2017. Languages: English (native)"""
+# Two Hungarian adverts for a development engineer, a title both trades use: one designs parts, one programs.
+DESIGNING = ("Fejlesztőmérnök", """Feladatok: mechanikai termékek és rendszerek tervezése és kialakítása,
+műszaki tervek és rajzok készítése és módosítása rajzoló szoftverrel, szilárdsági számítások, prototípusok
+tesztelése, a gyártás, az üzembe helyezés és a javítás műszaki támogatása. Elvárás: felsőfokú műszaki
+végzettség, a mechanika és a tervezési elvek ismerete, legalább három év tapasztalat.""")
+PROGRAMMING = ("Fejlesztőmérnök", """Feladatok: webes alkalmazások programozása és tesztelése, adatbázisok
+és szerverek frissítése, informatikai hibák elhárítása és a kollégák kiszolgálása. Elvárás: felsőfokú
+informatikai végzettség, legalább három év szakmai tapasztalat, jó kommunikáció a csapattal és az
+ügyfelekkel.""")
+ACROSS = fit.Search(words=("mechanical engineer",), languages=("en", "hu"))
+
+
+@needs_db
+def test_across_languages_an_advert_of_their_own_work_stands_above_another_trades_under_one_title(db):
+    """An engineer whose CV is in English and who ticked Hungarian. Their words are English, so a Hungarian
+    advert shares next to none of them, whatever work it describes: their own work showed 4 here (2026-12-18).
+    ESCO's Hungarian words for the jobs their CV names, what those jobs are and the skills they need, make it
+    a fair fit, and leave the advert that programs a poor one."""
+    made = fit.person({"cv": [MECHANICAL_CV]}, "Jordan Lee", ACROSS)
+    scores = _scores(db, made, {"designing": DESIGNING, "programming": PROGRAMMING}, "hu")
+    assert fit.shown(scores["designing"]) >= 6 and fit.shown(scores["programming"]) <= 2, scores
+
+
+@needs_db
+def test_a_profile_kept_by_the_previous_version_is_made_again_on_the_next_read(site):
+    """A profile is made again when what makes one changes (`PROFILE_VERSION`), not only when what reads a
+    posting does: otherwise everyone keeps the profile they had until they change a document, and the words
+    above reach nobody. The one kept is stood in for by another person's, so only a profile made again can
+    show the number the CV gives."""
+    from libs.corpus.repository import CorpusRepository
+    from libs.db import insert, now
+    from libs.db.models import CorpusJob, User, UserConfig
+
+    http, db, user, _ = site
+    listed = fit.Search(words=("fejlesztőmérnök",), languages=ACROSS.languages)  # the advert's word: listed
+    db[UserConfig.COLLECTION].update_one({"user_id": user.id}, {"$set": {"config": {
+        "sections": [{"platform": "all", "keywords": list(listed.words)}],
+        "languages": list(listed.languages)}}})
+    job = insert(db, CorpusJob(url="https://example.com/fejlesztomernok", source="test", title=DESIGNING[0]))
+    CorpusRepository(db).set_description(job.id, DESIGNING[1])
+    _cv(db, user, MECHANICAL_CV)
+    fresh = fit.shown(_scores(db, fit.person({"cv": [MECHANICAL_CV]}, "Jordan Lee", listed), {"j": DESIGNING},
+                              "hu")["j"])
+    db.fit_scratch.drop()
+    kept = fit.person({"cv": [BACKEND_CV]}, "Jordan Lee", listed)
+    assert fit.shown(_scores(db, kept, {"j": DESIGNING}, "hu")["j"]) != fresh, "nothing to tell apart"
+    db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"fit_profile_at": now(), "fit_profile": {
+        "version": fit.VERSION, "search": [list(listed.words), list(listed.languages)], "profile": kept}}})
+    assert _shown(http)[job.id] == fresh
+
+
 class _Titles:
     """Stands in for the title model (`libs.titlemodel.Model`), whose packages the gates do not hold: two
     reference titles, an engineer's at place 0 and every other at place 1. A person is like the first when a

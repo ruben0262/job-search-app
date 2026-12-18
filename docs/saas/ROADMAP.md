@@ -3921,12 +3921,30 @@ work, or opening and closing sessions faster, would help):
       of texts each have one (CHANGELOG 2026-12-18). Whether people are emailed of the new version (Terms
       19.1) is still the owner's. Checked end to end the same day with the real model (CHANGELOG
       2026-12-18): it works as built, and good fits across languages still show about 1.25 below the
-      readers. **Waiting for the owner.** (30) *Which gap to research first*, each measured on the bench
-      before anything is built: the texts' likeness across languages (an English CV against Hungarian ads
-      reads 0.05 to 0.17, and it weighs most), for which the research's second signal from the same model,
-      the posting's title against the lines the person wrote, read as a job's skills
-      (`scripts/cvlab/fit/research/taught.py`, `title_signals`), is the first candidate; or a title whose job is in
-      brackets, which loses it to its reference title. (26) *The re-read at the deploy*: wait the days, or one long
+      readers. (30) answered the same day: the texts' likeness across languages first. **Measured**
+      (`scripts/cvlab/out/fit/work/2026-12-18-across/`, not in the repository): for good fits it reads
+      0.10 to 0.11 across languages and 0.18 to 0.20 within one, while the title signals read the same.
+      The research's second title-model signal had already measured nothing (+0.003). Chosen on the 75 by
+      leaving one out, then judged on the 27: weighing the likeness apart across languages, with or without
+      a constant, makes it worse (good fits' bias -1.25 to -1.81), because the 75's cross-language pairs are
+      mostly poor fits (21 good, 70 poor) and the 27's mostly good (57, 33). ESCO's description and
+      essential skills of their own occupations, in each language they speak and do not write in, added to
+      their word profile at half weight: across languages good fits' bias -1.25 to -0.89, shown 7+ 41 to
+      44 of 57, poor ones 0 of 33 still; in one language nothing moved (92 of 137, 4 of 178); order paired
+      by person -0.001 ± 0.002. About a third of the gap, on seven people. Their own skills from ESCO
+      (`research/skills.py`) added nothing on the 75 and were not judged. (31) answered the same day ("yes build the
+      bridge"): built (CHANGELOG 2026-12-18), matching the measurement to within one pair: across languages
+      good fits' bias -0.86, shown 7+ 44 of 57. Every profile is made again on its next use
+      (`PROFILE_VERSION`) and no posting is read again. **Waiting for the owner.** (32) *More pairs across
+      languages to fit and judge on*: the 75 hold 24 good ones, too few for any weight to learn the case.
+      (33) *ESCO's credit line*: ESCO's terms ask a service that uses it to publish "This service uses the
+      ESCO classification of the European Commission." (esco.ec.europa.eu, About ESCO, FAQ), and a changed
+      version to be marked as one. Nothing on the site says so, since step one (190fc78, not pushed). Where
+      it goes, a legal page or the footer, is the owner's, before the push. (34) *Jobs read into a CV that
+      it does not name*: an English mechanical engineer's CV gave "paper engineer" (weight 1) and, with "pump
+      housings" in a line, "housing manager" (0.6) (`occupations.held`). Their ESCO words now join the
+      profile at those weights too. Not measured.
+      (26) *The re-read at the deploy*: wait the days, or one long
       `fit.catch_up` run by hand on the server, about six hours of one core? Step two reads no posting
       again: it gives each a number from its title, newest first, and until then scores it by the four
       signals. (27) *The scripts that fetched ESCO's tables* are with the research's

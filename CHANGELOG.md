@@ -14,6 +14,50 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-18 — the match score reads a person's own work in the languages they speak and do not write (committed, not pushed)
+
+**Why.** With the title model, good fits across languages still showed about 1.25 below the readers (the entry
+"Checked end to end" below). A person's words are only theirs, so a Hungarian advert shares next to none of an
+English CV's words, whatever work it describes: for good fits the texts' likeness read 0.10 across languages
+against 0.19 within one. The owner: "research and measure the cross-language fix first", then "yes build the
+bridge, run the gates and commit".
+
+- **What it does.** ESCO's description of each job a person's documents name, and the names of the skills
+  ESCO says that job cannot be done without, in each language they speak and do not write in, join their word
+  profile at half weight (`fit.BRIDGE`). Rules and a public table: nothing reads a person and a posting
+  together, and their title words are untouched. Russian, Ukrainian and Belarusian, which ESCO lacks, keep
+  the job names only.
+- **The file.** `libs/fit/described.zip`, 27 languages, 8.6 MB (LZMA; deflate made 12.6 MB), made by
+  `python -m libs.fit described` from the ESCO tables `occupations.zip` was made from, the same bytes each
+  time. A language is read when first needed (16 ms) and the last four are held, 10.9 MB.
+- **Every profile is made again once; no posting is read again.** `fit.PROFILE_VERSION` (2), beside
+  `VERSION`, which stays 5: a profile kept with another is made again on its next use. It replaces the check
+  that a kept profile has `titles`, a second way of asking the same question.
+- **Measured** on the 27 held out (`scripts/cvlab/fit/model.py held`; the split across languages by
+  `scripts/cvlab/out/fit/work/2026-12-18-bridge/across.py`, not in the repository). With the title model:
+  rho 0.751 to 0.750, good fits shown 7+ 133 to 135 of 194, poor ones 4 of 211 and the mean error 1.48 both
+  unchanged. Across languages (a posting in a language none of their documents is in: 136 pairs, seven
+  people): good fits' bias -1.25 to -0.86, shown 7+ 41 to 44 of 57, poor ones 0 of 33 still. **What did not
+  move or went back:** rho; within one language good fits 92 to 91 of 137, poor 4 of 178 still; the order,
+  paired by person, -0.001 ± 0.002 (better for 6, worse for 9) in the research the build repeats to within one
+  pair on every figure. About a third of the gap across languages.
+- **Not built, measured worse:** weighing the likeness apart across languages, with or without a constant
+  (good fits' bias -1.25 to -1.81, because the 75 people it is fitted on have mostly poor fits across
+  languages, 21 good and 70 poor); the bridge at full weight (a poor fit shown 7+, order -0.005 ± 0.004);
+  ESCO's skills read from their own documents (nothing on the 75).
+- **The weights fitted again** (`model.py write`): small moves, the title model's 4.27 to 4.34 and the texts'
+  likeness 9.35 to 9.29.
+- **What it costs**, over the bench's 102 people (41 of them get a bridge): a profile 62 to 68 ms (median),
+  its words 164 to 211 (median; at most 1,895) and its stored size 5.3 to 7.1 KB (median; at most 39.8 KB).
+  A page's request is the same size: the score sends 8,192 positions whatever a profile holds.
+- **Tests**, each shown failing on f91df24: an engineer with an English CV who ticked Hungarian sees a
+  Hungarian design-engineer advert as 6 or more (it showed 4) and a programming one under the same title as 2
+  or less; a profile kept by the previous version is made again on the next read (the card showed the kept
+  one's 7, not the CV's 8). `tests/test_map.py`'s hand-written kept profile carries `profile_version`.
+- **Not run here:** the images, which Docker refuses this account. Each takes the file with `COPY libs`.
+- **Found on the way, not changed:** ESCO's terms ask a service that uses it to say so, and nothing on the
+  site does (ROADMAP 52 (33)).
+
 ## 2026-12-18 — the legal pages say what the match score uses, and the title model gets a processor of its own (committed, not pushed)
 
 **Why.** With the title model (the entry below), five sentences of the legal pages were no longer true:

@@ -40,6 +40,9 @@ from libs.fit.roles import CV_KINDS, role_phrases
 from libs.fit.text import NEGATION, NOISE, STOP
 
 _DATA = pathlib.Path(__file__).parent / "occupations.zip"
+# ESCO's words for each occupation, a file a language: its description and the names of its essential skills
+# (`described`, made by `python -m libs.fit described`).
+_DESCRIBED = _DATA.with_name("described.zip")
 # A name found in a text weighs at least this share of the best name found there, or it is not kept.
 COVER = 0.34
 # How many occupations a text keeps.
@@ -274,12 +277,15 @@ def held(documents: Mapping[str, Sequence[str]], name: str | None = None) -> dic
     return found
 
 
-def elsewhere(documents: Mapping[str, Sequence[str]], searched: Sequence[str],
-              name: str | None = None) -> dict[str, list[tuple[str, float]]]:
-    """The names of the occupations a person's documents name, in each language they search in and do not
-    write in, each with its occupation's weight."""
-    mine = held(documents, name)
-    written = {tongue.of(text) or "en" for texts in documents.values() for text in texts or ()}
+def written(documents: Mapping[str, Sequence[str]]) -> set[str]:
+    """The languages a person's documents are written in."""
+    return {tongue.of(text) or "en" for texts in documents.values() for text in texts or ()}
+
+
+def elsewhere(mine: Mapping[int, float], written: set[str],
+              searched: Sequence[str]) -> dict[str, list[tuple[str, float]]]:
+    """The names of the occupations a person's documents name (`held`), in each language they search in and
+    do not write in (`written`), each with its occupation's weight."""
     out: dict[str, list[tuple[str, float]]] = {}
     for language in dict.fromkeys(searched):
         if language in written or (table := names(language)) is None:
@@ -291,4 +297,32 @@ def elsewhere(documents: Mapping[str, Sequence[str]], searched: Sequence[str],
                     best[label] = max(best.get(label, 0.0), weight)
         if best:
             out[language] = sorted(best.items(), key=lambda item: (-item[1], item[0]))
+    return out
+
+
+@lru_cache(maxsize=_HELD)
+def _described(language: str) -> list[str] | None:
+    """Each occupation's words in this language, in the table's order, as one text: about a megabyte a
+    language, held while it is one of the last `_HELD` asked for."""
+    with zipfile.ZipFile(_DESCRIBED) as kept:
+        if f"{language}.json" not in kept.namelist():
+            return None
+        return json.loads(kept.read(f"{language}.json"))
+
+
+def described(mine: Mapping[int, float], languages: Sequence[str]) -> dict[str, Counter]:
+    """ESCO's words for the occupations a person's documents name (`held`), in each of these languages: what
+    its description says the job is and the names of the skills it cannot be done without. Each word counted
+    as often as it comes, by its occupation's weight. A Hungarian advert for their job says these words, and
+    their English CV does not (`libs.fit.person`)."""
+    out: dict[str, Counter] = {}
+    for language in languages:
+        if not mine or (rows := _described(language)) is None:
+            continue
+        tally: Counter = Counter()
+        for at, weight in mine.items():
+            for word in rows[at].split():
+                tally[word] += weight
+        if tally:
+            out[language] = tally
     return out

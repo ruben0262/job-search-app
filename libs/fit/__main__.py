@@ -4,6 +4,8 @@
     common [descriptions.json]    common.json, counted over the corpus of MONGODB_DB
     occupations <table.json>      occupations.zip, the job names of `libs.fit.occupations`
     tongues <skill.json>          tongues.json, the words that tell Icelandic, Irish and Maltese
+    described <table.json> <description.json> <skill.json>
+                                  described.zip, ESCO's words for each job (`occupations.described`)
 
 The three files they read are ESCO's (the European Commission's classification of occupations and skills,
 v1.2, reused with its source named as its licence asks), fetched from its public service; the table of
@@ -26,7 +28,7 @@ from libs.db import database
 from libs.db.models import CorpusJob
 from libs.fit import _BATCH, _HERE, _OWN_COUNT, CAP
 from libs.fit.occupations import cut, forms
-from libs.fit.text import words, working_text
+from libs.fit.text import NOISE, words, working_text
 from libs.fit.tongue import _SPELT
 
 # A word tells one of the three languages when it is in at least this many of the language's skill names and
@@ -98,6 +100,37 @@ def occupations(table: str) -> None:
           f"{(_HERE / 'occupations.zip').stat().st_size // 1024} KB")
 
 
+def described(table: str, descriptions: str, skills: str) -> None:
+    """ESCO's words for each occupation, a file a language, in the order of the table `occupations.zip` was
+    made from: its description and the preferred names of its essential skills, cut as a text's words are
+    (`words`), the everyday ones left out (`NOISE`), each as often as it comes, so that the site cuts
+    nothing. A language written with its country ("en-us") is left to its own ("en")."""
+    rows = json.loads(Path(table).read_text(encoding="utf-8"))
+    about = json.loads(Path(descriptions).read_text(encoding="utf-8"))
+    named = {row["uri"]: row["pref"] for row in json.loads(Path(skills).read_text(encoding="utf-8"))}
+    by_language: dict[str, list[str]] = defaultdict(lambda: [""] * len(rows))
+    for at, row in enumerate(rows):
+        found: dict[str, list[str]] = defaultdict(list)
+        for language, text in about.get(row["uri"], {}).items():
+            found[language].append(text)
+        for uri in row.get("essential") or ():
+            for language, label in named.get(uri, {}).items():
+                found[language].append(label)
+        for language, said in found.items():
+            if "-" not in language:
+                by_language[language][at] = " ".join(word for text in said for word in words(text)
+                                                     if word not in NOISE)
+    kept_in = _HERE / "described.zip"
+    # LZMA: 8.6 MB against deflate's 12.6 MB (2026-12-18).
+    with zipfile.ZipFile(kept_in, "w", zipfile.ZIP_LZMA) as kept:
+        for language in sorted(by_language):
+            kept.writestr(zipfile.ZipInfo(f"{language}.json", (1980, 1, 1, 0, 0, 0)),
+                          json.dumps(by_language[language], ensure_ascii=False, separators=(",", ":")),
+                          zipfile.ZIP_LZMA)
+    print(f"described.zip: {len(rows)} occupations in {len(by_language)} languages, "
+          f"{kept_in.stat().st_size // 1024} KB")
+
+
 def tongues(skills: str) -> None:
     """The words that tell Icelandic, Irish and Maltese (`libs.fit.tongue`): those in at least `OFTEN` of
     the language's skill names and in no other language's."""
@@ -117,4 +150,5 @@ def tongues(skills: str) -> None:
 
 
 if __name__ == "__main__":
-    {"common": common, "occupations": occupations, "tongues": tongues}[sys.argv[1]](*sys.argv[2:])
+    {"common": common, "occupations": occupations, "tongues": tongues,
+     "described": described}[sys.argv[1]](*sys.argv[2:])

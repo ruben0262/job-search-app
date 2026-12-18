@@ -91,6 +91,11 @@ logger = logging.getLogger(__name__)
 # posting (`CorpusFit`) rather than in it, read the same (2026-11-28). 5: a word as its first five letters, a
 # table of everyday words for every language, My search and the names of jobs in a profile (2026-12-17).
 VERSION = 5
+# What a person's profile is made by, apart from what reads a posting (`VERSION`): moved, every profile is
+# made again on its next use (`profile`), and no posting is read again. 2: the job titles they give, for the
+# title model, and ESCO's words for their own occupations in the languages they speak and do not write
+# (2026-12-18).
+PROFILE_VERSION = 2
 # Postings written per round trip by `catch_up`.
 _BATCH = 500
 # The positions a word can take in the arrays a request sends: 8,192 measured the same as exact words (0.673
@@ -104,6 +109,10 @@ CAP = 3.5
 # A title word they have but not in a role of theirs counts this much of one they have held; a word they said
 # they have not got (About you: "I have never used Spark") counts against them, this much.
 ELSEWHERE, NEGATED = 0.4, 0.5
+# How much ESCO's words for their own occupations, in the languages they speak and do not write, weigh in
+# their word profile against their own words (`person`): 0.5 measured better than 1.0, which let poor fits
+# in, on the 75 people and on the 27 held out (2026-12-18).
+BRIDGE = 0.5
 # A title that matches counts fully only when their texts are at least this alike.
 GATE = 0.02
 # The most a job scores that they cannot take: one requiring a credential they hold no part of, one open only
@@ -257,14 +266,14 @@ class Search(NamedTuple):
                    tuple(str(code).lower() for code in config.get("languages") or []))
 
 
-def _theirs(documents: Mapping[str, Sequence[str]], name: str | None,
+def _theirs(documents: Mapping[str, Sequence[str]], mine: Mapping[int, float], written: set[str],
             search: Search) -> dict[str, list[tuple[str, float]]]:
     """The job titles read into a profile beside their documents, by language, each with its weight: the
     names of the jobs their documents name, in the languages they search in and do not write in
     (`occupations.elsewhere`); and the words of their search, whole, in the first language they ticked (their
     documents' own with none ticked). Their own words last: a word is weighed as a word of the first language
     it is read in, a name's language is known and a typed word's is a guess."""
-    found = occupations.elsewhere(documents, search.languages, name)
+    found = occupations.elsewhere(mine, written, search.languages)
     if typed := [(word, 1.0) for word in search.words if _head(word)]:
         first = search.languages[0] if search.languages else next(
             (tongue.of(text) for kind in documents for text in documents[kind] or () if text), None) or "en"
@@ -282,7 +291,12 @@ def person(documents: Mapping[str, Sequence[str]], name: str | None = None,
     their words weighted by count and rarity, as a unit vector. `level`: 0 (a trainee) to 4 (a head), from
     their years and the titles they held. `spoken`: the languages their documents are in or name, and those
     they ticked. `titles`: the job titles they gave, whole, for the title model (`liken`): the role lines
-    of their CVs, then the words of their search."""
+    of their CVs, then the words of their search.
+
+    Their words are only theirs, so an advert in another language shares few of them however well it fits:
+    the texts' likeness of a good fit read half as much across languages (2026-12-18). So ESCO's words for
+    the occupations their documents name, in each language they speak and do not write, join their word
+    profile at `BRIDGE` (`occupations.described`); never their titles."""
     texts = [text for kind in documents for text in (documents[kind] or ()) if text]
     if not texts:
         return None
@@ -295,7 +309,8 @@ def person(documents: Mapping[str, Sequence[str]], name: str | None = None,
             read_.document(kind, text, tongue.of(text) or "en")
     spoken = set(facts.languages) | languages_spoken(texts) | read_.spoken | set(search.languages)
     # Read after their documents, as words of theirs: each name a line of a text in its language.
-    theirs = _theirs(documents, name or facts.name, search)
+    mine, own = occupations.held(documents, name or facts.name), occupations.written(documents)
+    theirs = _theirs(documents, mine, own, search)
     for language, found in theirs.items():
         read_.document("search", "\n".join(label for label, _ in found), language)
     counts = read_.counts
@@ -319,6 +334,11 @@ def person(documents: Mapping[str, Sequence[str]], name: str | None = None,
     vector = {word: (1 + math.log(count)) * rarity(word, read_.language_of.get(word))
               for word, count in counts.items() if word not in NOISE}
     norm = math.sqrt(sum(value * value for value in vector.values())) or 1.0
+    vector = {word: value / norm for word, value in vector.items()}
+    if bridge := _bridge(occupations.described(mine, sorted((spoken | set(theirs)) - own))):
+        vector = {word: vector.get(word, 0.0) + BRIDGE * bridge.get(word, 0.0) for word in vector | bridge}
+        norm = math.sqrt(sum(value * value for value in vector.values())) or 1.0
+        vector = {word: value / norm for word, value in vector.items()}
     # The CV reader's years, the one answer to how long they have worked: a reader of nine languages beside it
     # measured +0.011, inside the noise, and was a second answer to one question (2026-11-16).
     years = facts.years
@@ -326,9 +346,20 @@ def person(documents: Mapping[str, Sequence[str]], name: str | None = None,
     held_levels = [level_ for each in facts.jobs[:2] if (level_ := title_level(each.title)) is not None]
     if held_levels and max(held_levels) >= 3:
         level = max(level, *held_levels)
-    return {"title": title, "vector": {word: round(value / norm, 5) for word, value in vector.items()},
+    return {"title": title, "vector": {word: round(value, 5) for word, value in vector.items()},
             "level": level, "spoken": sorted(spoken | set(theirs)), **requirements.person(documents),
             "titles": list(dict.fromkeys([*lines, *search.words]))}
+
+
+def _bridge(found: Mapping[str, Counter]) -> dict[str, float]:
+    """ESCO's words for their occupations (`occupations.described`) as a unit vector, weighed as their own
+    words are, by count and by rarity in the language each is in."""
+    values: Counter = Counter()
+    for language, tally in found.items():
+        for word, count in tally.items():
+            values[word] += (1 + math.log(1 + count)) * rarity(word, language)
+    norm = math.sqrt(sum(value * value for value in values.values())) or 1.0
+    return {word: value / norm for word, value in values.items()}
 
 
 class _Read:
@@ -363,24 +394,24 @@ class _Read:
 def profile(db: Database, user: User) -> dict | None:
     """Their profile as stored, made again first when their documents changed since (`documents_changed_at`,
     which every upload, switch, deletion and About you stamps), when the words or languages of their search
-    are not the ones it was made with, or when `VERSION` moved; a new name or link changes no score and makes
-    none again (owner, 2026-11-16). The one writer of `users.fit_profile`, so it cannot be stale. None with no
-    documents. With it comes what the title model made of their titles, `like`, once it has (`_likened`)."""
+    are not the ones it was made with, or when `VERSION` or `PROFILE_VERSION` moved; a new name or link
+    changes no score and makes none again (owner, 2026-11-16). The one writer of `users.fit_profile`, so it
+    cannot be stale. None with no documents. With it comes what the title model made of their titles, `like`,
+    once it has (`_likened`)."""
     from libs.tenant.repository import TenantRepository  # noqa: PLC0415 - tenant reads matching's filters
 
     search = Search.of(TenantRepository(db).get_config(user.id))
     asked = [list(search.words), list(search.languages)]
     stored = user.fit_profile or {}
     changed = user.documents_changed_at or datetime.min.replace(tzinfo=UTC)
-    # One stored before a profile kept their titles has none to ask the title model about: made again.
-    current = (stored.get("version") == VERSION and stored.get("search") == asked
-               and user.fit_profile_at is not None and "titles" in (stored.get("profile") or {"titles": ()}))
+    current = (stored.get("version") == VERSION and stored.get("profile_version") == PROFILE_VERSION
+               and stored.get("search") == asked and user.fit_profile_at is not None)
     if current and user.fit_profile_at >= changed:
         return _likened(db, user.id, stored.get("profile"))
     from libs.suggestions import documents_of  # noqa: PLC0415 - suggestions imports matching, which imports this
     made = person(documents_of(db, user.id), user.full_name, search)
     at = now()
-    kept = {"version": VERSION, "search": asked, "profile": made}
+    kept = {"version": VERSION, "profile_version": PROFILE_VERSION, "search": asked, "profile": made}
     db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"fit_profile": kept, "fit_profile_at": at}})
     user.fit_profile, user.fit_profile_at = kept, at
     logger.info("fit: profile of %s made from their documents (%s)", user.id,
