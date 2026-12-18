@@ -21,7 +21,10 @@ device keeps are in `libs.legal.disclosure`; the pages themselves in `libs.legal
 #   one that failed. The Privacy Policy keeps a subscription's code, and the code of the partner's link an
 #   account signed up through. The Affiliate Terms are a page of their own, agreed with each affiliate in
 #   writing, not by the sign-up box.
-LEGAL_VERSION = "2026-12-17"
+# - 2026-12-18: the match score is worked out by fixed rules and by a small job-title model run on our own
+#   server (`libs.titlemodel`), no longer "not by AI": the Privacy Policy (3), the Terms (5) and the Data
+#   Use Policy (its short version and 3.2). No outside AI service sees anybody's data for it.
+LEGAL_VERSION = "2026-12-18"
 
 # Each page's address on the site (`/terms` …) and its title. Here, with nothing imported, so the docgen
 # worker can know the public pages (`libs.pages`) without the sign-in code `documents` needs (argon2).

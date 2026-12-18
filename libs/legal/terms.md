@@ -62,7 +62,7 @@ In these terms, "we", "us" and "our" mean the operator named above, and "you" me
 5.1 Mahoraga:
 
 - collects job ads from public job boards and companies' own career pages, and shows you the ones that match the words, places, languages and ways of working you choose;
-- gives each job a match score, worked out by fixed rules from your CV and the job ad, if your plan includes it;
+- gives each job a match score, worked out from your documents and your search by fixed rules and by a small job-title model that runs on our own server, if your plan includes it;
 - sends you alerts by notification, Telegram or email, if your plan includes them and you turn them on;
 - writes CVs and cover letters for the jobs you choose, with the AI account you link, if your plan includes them, and checks that each one can be read by the systems employers use to sort applications;
 - keeps track of the jobs you skip, save and apply for.

@@ -14,6 +14,30 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-18 — the legal pages say what the match score uses, and the title model gets a processor of its own (committed, not pushed)
+
+**Why.** With the title model (the entry below), five sentences of the legal pages were no longer true:
+they said the match score was fixed rules and "not AI", and that AI was used for one thing. The owner chose
+the wording (2026-12-18: "yes change the legal sentences to that wording"). The same day: "add more processor
+to the model or describer so they are separate".
+
+- **The legal pages.** The Privacy Policy (3), the Terms (5) and the Data Use Policy (3.2, and its short
+  version) now say the score is worked out "by fixed rules and by a small job-title model that runs on our own
+  server", that no outside AI service sees anybody's data and that nothing learns from it. The short version's
+  "AI is used for one thing" now says "Outside AI": the CVs and letters are still the only use of an AI
+  service. `LEGAL_VERSION` 2026-12-17 to 2026-12-18, with its line, because 2026-12-17 was already pushed and
+  a stored agreement must name the text it was given to. Nothing sends people an email when the version
+  moves: Terms 19.1 promises one 30 days ahead for a change that affects them, and whether this is one is
+  the owner's call.
+- **The describer's processors** go from one to two. The model reads on one thread
+  (`libs.titlemodel.THREADS`), so it takes one processor at most and the reading of texts keeps the other:
+  the two no longer compete. The VM has four, and every container's `cpus` is a ceiling, not a reservation.
+
+**Gates** (the last commit and these files alone, in a scratch worktree): contracts 2 kept, ruff clean, schema
+ok, the API's contract current, the site builds; `affected: 56 of 96 test files`, 1,408 passed, none skipped;
+no test reaches the changelog and the roadmap. A first run failed once in the sitemap test that counts every
+`time.sleep` of its process, as it did under load on 2026-12-17; it passed alone and in the second run.
+
 ## 2026-12-17, night — the title model: a fifth signal, from a small model made for job titles that the describer alone runs; on the 27 held-out people the order goes from 0.67 to 0.75 of the readers' and poor fits shown as good ones from 16 of 211 to 4 (committed, not pushed)
 
 **Why.** Step one's rules read words. A job under a title other than the person's own shares few words with

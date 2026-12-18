@@ -3916,12 +3916,10 @@ work, or opening and closing sessions faster, would help):
       step one's four. On the 27 held out: rank agreement 0.670 to 0.751, off by 1.73 to 1.48, poor fits
       shown 7 or more 16 to 4 of 211; good fits shown 7 or more did not move (134 to 133 of 194). Paired by
       person, +0.080 ± 0.016, better for 24 of 27. The image was not built on the laptop (no Docker access).
-      **Waiting for the owner.** (28) *The legal pages say the score uses no AI* (Privacy Policy, Terms,
-      Data use: its summary line and 3.2). With the title model that is no longer exactly so, and they must
-      change before step two is pushed: the wording, and whether the policies' version moves, are the
-      owner's. (29) *The describer's one processor* is shared by the model and the reading of texts: if
-      its tick line shows fewer texts read after the deploy, a second processor, and two threads for the
-      model (`libs.titlemodel.THREADS`)? (26) *The re-read at the deploy*: wait the days, or one long
+      (28) and (29) answered 2026-12-18: the legal pages reworded as the owner chose (`LEGAL_VERSION`
+      2026-12-18), and the describer given a second processor, so the model's one thread and the reading
+      of texts each have one (CHANGELOG 2026-12-18). Whether people are emailed of the new version (Terms
+      19.1) is still the owner's. **Waiting for the owner.** (26) *The re-read at the deploy*: wait the days, or one long
       `fit.catch_up` run by hand on the server, about six hours of one core? Step two reads no posting
       again: it gives each a number from its title, newest first, and until then scores it by the four
       signals. (27) *The scripts that fetched ESCO's tables* are with the research's

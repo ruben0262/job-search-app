@@ -30,7 +30,8 @@ import numpy as np
 # The most of a title the model reads, in its own pieces of words, and how many titles it reads at once: as
 # every number kept for it was measured (`scripts/cvlab/fit/research/titles_run.py`).
 TOKENS, BATCH = 64, 64
-# The describer's container has one processor (`deploy/compose.yml`): more threads than that take turns.
+# One of the describer's two processors (`deploy/compose.yml`), the other left to its reading of texts
+# (owner, 2026-12-18: "so they are separate").
 THREADS = 1
 REFERENCES = "references.npy"
 # How like a title is, 0 to 1, as one byte.

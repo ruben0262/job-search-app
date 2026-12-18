@@ -100,9 +100,11 @@ services:
     volumes:
       - ../logs:/var/log/jobsearch
     dns: *web_names
-    # The title model is held here, about 1.3 GB of it, beside the texts' own reading (owner, 2026-12-17).
+    # The title model is held here, 1.6 GB of it, beside the texts' own reading (owner, 2026-12-17); and a
+    # processor of its own, so it never slows the reading (owner, 2026-12-18): its one thread
+    # (`libs.titlemodel.THREADS`) takes one of the two, the reading keeps the other.
     mem_limit: 2500m
-    cpus: 1
+    cpus: 2
 
   # The company boards the ATS sources poll: each company in deploy/scripts/ats_companies.txt looked for
   # on every ATS, and the boards that list jobs stored in `ats_tokens`. A one-shot behind `tools`, like
