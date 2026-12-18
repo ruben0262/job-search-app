@@ -23,7 +23,10 @@ device keeps are in `libs.legal.disclosure`; the pages themselves in `libs.legal
 #   writing, not by the sign-up box.
 # - 2026-12-18: the match score is worked out by fixed rules and by a small job-title model run on our own
 #   server (`libs.titlemodel`), no longer "not by AI": the Privacy Policy (3), the Terms (5) and the Data
-#   Use Policy (its short version and 3.2). No outside AI service sees anybody's data for it.
+#   Use Policy (its short version and 3.2). No outside AI service sees anybody's data for it. The same day,
+#   after it was pushed, ESCO's credit line in the Data Use Policy (3.2), as ESCO's terms ask of a service
+#   that uses it (owner: "add the ESCO line to the legals"). The version kept: the line changes nothing a
+#   person agrees to, and a new one would date every page tomorrow (`documents.facts`, "updated").
 LEGAL_VERSION = "2026-12-18"
 
 # Each page's address on the site (`/terms` …) and its title. Here, with nothing imported, so the docgen

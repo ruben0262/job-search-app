@@ -14,6 +14,21 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-18 — ESCO credited in the Data Use Policy (committed, not pushed)
+
+**Why.** The match score has used ESCO's tables since step one (190fc78): the names of jobs in every European
+language, and now what each job is and the skills it needs (the entry below). ESCO's terms ask a service that
+uses it to publish "This service uses the ESCO classification of the European Commission." (esco.ec.europa.eu,
+About ESCO, FAQ), and nothing on the site did. The owner: "add the ESCO line to the legals, no footer mention
+is necessary".
+
+- **Where.** The Data Use Policy, 3.2, where the match score is explained, word for word as ESCO asks, after
+  the sentence that says how the score is worked out. Once is what ESCO asks; no other page and no footer.
+- **`LEGAL_VERSION` stays 2026-12-18**, although that text was pushed earlier the same day. The line changes
+  nothing a person agrees to or how their data is used, and a new version would show tomorrow's date as every
+  page's "updated" (`libs.legal.documents.facts`). Said in the version's history line, so that it can be
+  reversed by moving the version to 2026-12-19.
+
 ## 2026-12-18 — the match score reads a person's own work in the languages they speak and do not write (committed, not pushed)
 
 **Why.** With the title model, good fits across languages still showed about 1.25 below the readers (the entry

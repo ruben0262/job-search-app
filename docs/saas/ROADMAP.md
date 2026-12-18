@@ -3939,8 +3939,9 @@ work, or opening and closing sessions faster, would help):
       languages to fit and judge on*: the 75 hold 24 good ones, too few for any weight to learn the case.
       (33) *ESCO's credit line*: ESCO's terms ask a service that uses it to publish "This service uses the
       ESCO classification of the European Commission." (esco.ec.europa.eu, About ESCO, FAQ), and a changed
-      version to be marked as one. Nothing on the site says so, since step one (190fc78, not pushed). Where
-      it goes, a legal page or the footer, is the owner's, before the push. (34) *Jobs read into a CV that
+      version to be marked as one. Nothing on the site said so, since step one (190fc78). Answered the same day
+      ("add the ESCO line to the legals, no footer mention is necessary"): the Data Use Policy 3.2
+      (CHANGELOG 2026-12-18). (34) *Jobs read into a CV that
       it does not name*: an English mechanical engineer's CV gave "paper engineer" (weight 1) and, with "pump
       housings" in a line, "housing manager" (0.6) (`occupations.held`). Their ESCO words now join the
       profile at those weights too. Not measured.

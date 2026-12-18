@@ -28,7 +28,7 @@ The Privacy Policy sets out your rights over your personal data and the legal ba
 
 3.1 A job joins your list when one of your words is in it, none of your excluded words is in its title or company, and it is in a place, language and way of working you chose. These are fixed rules, the same for everyone, that you can see and change in My search.
 
-3.2 The match score, from 1 to 10, compares the job ad with your CV and your search. It is worked out by fixed rules (the role, your experience and skills, and what the job requires) and by a small job-title model that runs on our own server and compares the job's title with the titles in your CV and your search. No outside AI service sees your data, and nothing learns from it. It only sorts and filters your own list, and only you see it.
+3.2 The match score, from 1 to 10, compares the job ad with your CV and your search. It is worked out by fixed rules (the role, your experience and skills, and what the job requires) and by a small job-title model that runs on our own server and compares the job's title with the titles in your CV and your search. This service uses the ESCO classification of the European Commission. No outside AI service sees your data, and nothing learns from it. It only sorts and filters your own list, and only you see it.
 
 3.3 No employer sees your match scores, your search or your list, and nothing in Mahoraga decides anything about you. You decide what to apply for.
 
