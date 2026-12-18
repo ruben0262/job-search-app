@@ -33,6 +33,30 @@ to the model or describer so they are separate".
   (`libs.titlemodel.THREADS`), so it takes one processor at most and the reading of texts keeps the other:
   the two no longer compete. The VM has four, and every container's `cpus` is a ceiling, not a reservation.
 
+**Checked end to end, the same day** (`scripts/cvlab/out/fit/work/2026-12-18-check/`, not in the repository),
+the laptop on mains:
+
+- **The describer's loop with the real model**, on a scratch copy of the dev copy's 4,754 open Hungarian
+  postings (3,855 titles): every posting numbered in 175 s on one thread, 22 titles a second, 1.65 GB held and
+  1.9 GB at the peak. Titles repeat about one time in five there, so two million postings take about 20 hours.
+- **Through the API**, a mechanical engineer (`mech-graduate`) searching Hungary in English and Hungarian:
+  their table made in 0.1 s and their titles deleted once read; every "Match N+" filter listed exactly the cards
+  showing N or more, before the table and after, with nothing kept and with their scores kept; a posting with
+  no number showed its score from before; the first page 207 ms with the table (1.3 s the first time, the
+  profile made cold).
+- **The image's step**, `python -m libs.titlemodel` into an empty folder: the 16,384 vectors identical to the
+  ones every number was measured on (largest difference 0), in 4 min 45 s on eight threads.
+- **Not good enough yet, for the complaint this began with.** That engineer's best Hungarian jobs show 4 and
+  5. The intern job is open only to students, so 4 is meant. But the texts' likeness, which weighs most, is
+  near nothing between an English CV and Hungarian ads (0.05 to 0.17); and "Műszaki szakelőadó II.
+  (Gépészmérnök / Járműmérnök)" takes the number of the reference title "Műszaki szakelőadó II.", which loses
+  the job in brackets (likeness 0.41). On the 27 held out, pairs whose posting is in another language than the
+  CV (136 pairs, 7 people; German, Czech, Polish and English postings): off by 1.73 to 1.37, bias −1.11 to
+  −0.57, good fits shown 7 or more 34 to 41 of 57, and good fits still shown 1.25 below the readers. In the
+  same language (428 pairs, 21 people): off by 1.73 to 1.52, bias +0.46 to 0.00, poor fits shown 7 or more 15
+  to 4 of 178, but good fits shown 7 or more 100 to 92 of 137. The model is better across languages and
+  stricter within one; the overall 134 to 133 hid that split (ROADMAP 52 (30)).
+
 **Gates** (the last commit and these files alone, in a scratch worktree): contracts 2 kept, ruff clean, schema
 ok, the API's contract current, the site builds; `affected: 56 of 96 test files`, 1,408 passed, none skipped;
 no test reaches the changelog and the roadmap. A first run failed once in the sitemap test that counts every

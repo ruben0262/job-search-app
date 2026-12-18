@@ -3919,7 +3919,14 @@ work, or opening and closing sessions faster, would help):
       (28) and (29) answered 2026-12-18: the legal pages reworded as the owner chose (`LEGAL_VERSION`
       2026-12-18), and the describer given a second processor, so the model's one thread and the reading
       of texts each have one (CHANGELOG 2026-12-18). Whether people are emailed of the new version (Terms
-      19.1) is still the owner's. **Waiting for the owner.** (26) *The re-read at the deploy*: wait the days, or one long
+      19.1) is still the owner's. Checked end to end the same day with the real model (CHANGELOG
+      2026-12-18): it works as built, and good fits across languages still show about 1.25 below the
+      readers. **Waiting for the owner.** (30) *Which gap to research first*, each measured on the bench
+      before anything is built: the texts' likeness across languages (an English CV against Hungarian ads
+      reads 0.05 to 0.17, and it weighs most), for which the research's second signal from the same model,
+      the posting's title against the lines the person wrote, read as a job's skills
+      (`scripts/cvlab/fit/research/taught.py`, `title_signals`), is the first candidate; or a title whose job is in
+      brackets, which loses it to its reference title. (26) *The re-read at the deploy*: wait the days, or one long
       `fit.catch_up` run by hand on the server, about six hours of one core? Step two reads no posting
       again: it gives each a number from its title, newest first, and until then scores it by the four
       signals. (27) *The scripts that fetched ESCO's tables* are with the research's
