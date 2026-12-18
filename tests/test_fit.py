@@ -439,6 +439,36 @@ def test_a_posting_read_by_an_older_version_shows_no_score_until_it_is_read_agai
 
 
 @needs_db
+def test_a_re_read_asks_the_database_for_each_posting_about_once(db, monkeypatch):
+    """After a new `VERSION` every posting is read again, newest first, a batch at a time. Each batch asked
+    from the newest again, so the database stepped over every posting already read before it found the next:
+    the work grew with the square, some 4 billion postings read for production's 2 million (2026-12-18).
+    Counted by the database's own profiler, over a run of 300 postings in batches of 30."""
+    from datetime import timedelta
+    from time import monotonic
+
+    from libs.db import now
+    from libs.db.models import CorpusJob
+
+    monkeypatch.setattr(fit, "_BATCH", 30)
+    at = now()
+    db[CorpusJob.COLLECTION].insert_many([
+        {"_id": i, "url": f"https://example.com/{i}", "source": "test", "title": "Staff Nurse",
+         "described_at": at, "first_seen_at": at - timedelta(minutes=i), "fit_version": fit.VERSION - 1}
+        for i in range(1, 301)])
+    db.command("profile", 2)
+    try:
+        assert fit.catch_up(db, deadline=monotonic() + 60) == 300
+    finally:
+        db.command("profile", 0)
+    read = sum(row.get("docsExamined", 0) for row in db["system.profile"].find(
+        {"ns": f"{db.name}.{CorpusJob.COLLECTION}", "op": "query"}))
+    db["system.profile"].drop()
+    assert db[CorpusJob.COLLECTION].count_documents({"fit_version": fit.VERSION}) == 300
+    assert read <= 400, read
+
+
+@needs_db
 def test_a_plan_with_match_scores_sees_one_on_every_job_its_own_trade_highest(site):
     http, db, user, jobs = site
     _cv(db, user, BACKEND_CV)

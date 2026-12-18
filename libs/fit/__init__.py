@@ -188,11 +188,18 @@ def catch_up(db: Database, *, deadline: float) -> int:
     until `deadline` (`time.monotonic`): a column nothing writes is the feature missing (CLAUDE.md §6). Run
     after each harvest pass, beside `libs.corpus.terms.catch_up`."""
     corpus, given, asked = db[CorpusJob.COLLECTION], 0, Counter()
+    # Each batch from where the last one stopped, and not from the newest again: the database walks the
+    # postings newest first, and from the top it stepped over every one already read again before it found
+    # the next. Measured on the dev copy, 70% read again: 43,130 postings for a batch of 500 (2026-12-18).
+    after: dict = {}
     while monotonic() < deadline:
-        rows = list(corpus.find({"described_at": {"$ne": None}, "fit_version": {"$ne": VERSION}},
-                                {"title": 1, "language": 1}, sort=[("first_seen_at", -1)]).limit(_BATCH))
+        rows = list(corpus.find({"described_at": {"$ne": None}, "fit_version": {"$ne": VERSION}, **after},
+                                {"title": 1, "language": 1, "first_seen_at": 1},
+                                sort=[("first_seen_at", -1)]).limit(_BATCH))
         if not rows:
             break
+        # At or before it: those of its moment already read are no longer asked for, and the rest still are.
+        after = {"first_seen_at": {"$lte": rows[-1].get("first_seen_at")}}
         text = texts(db, (row["_id"] for row in rows))
         made = {row["_id"]: job(row["title"], text.get(row["_id"]), row.get("language")) for row in rows}
         # The features first, then the version that says they are there. One written inside the posting by a

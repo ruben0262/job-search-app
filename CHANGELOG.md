@@ -14,6 +14,29 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-18 — the re-read after a new `VERSION` reads each posting about once (committed, not pushed)
+
+**Why.** `VERSION` 5, pushed earlier the same day, leaves every stored posting without a score until
+`fit.catch_up` reads it again, and the owner's 7+ jobs fell from 300-500 to 86 meanwhile. Each batch of that
+re-read asked for the newest postings not read again yet, and the database walked from the newest, stepping
+over every posting already read before it found the next: the work grew with the square of the postings. The
+owner: "yes fix the re-read, run the gates and commit".
+
+- **The change.** Within a run, each batch asks from the moment the last one stopped at (`first_seen_at` at or
+  before it). One read in this run is no longer asked for, so none is missed and none read twice. A run still
+  starts from the newest, so each harvest run's slot steps once over those already read.
+- **Measured** on the dev copy's postings in a scratch local database
+  (`scripts/cvlab/out/fit/work/2026-12-18-bridge/queue.py` and `queue2.py`, not in the repository): one batch
+  of 500 read 500 postings at the start, 18,763 with 30% read again and 43,130 with 70%. A whole run over
+  50,571 postings read 2,878,881 before (56.9 each) and 60,979 now (1.2 each). For production's 2 million or
+  so, about 4 billion before and about 2 million now in one run: estimated, not measured there.
+- **Not changed:** what is read and its order, newest first; the 90 s each harvest run gives it
+  (`TERMS_BUDGET_SECONDS`); the query when nothing is behind, one key of the `fit_queue` index.
+- **Test**, failing on 5e788f7: a re-read of 300 postings in batches of 30 reads at most 400, counted by the
+  database's own profiler. It read 1,950; now 310.
+- **The run by hand** (ROADMAP 52 (26)) is now one pass, about six hours of one core. Not run here: Docker
+  refuses this account, and the server is the owner's.
+
 ## 2026-12-18 — ESCO credited in the Data Use Policy (committed, not pushed)
 
 **Why.** The match score has used ESCO's tables since step one (190fc78): the names of jobs in every European

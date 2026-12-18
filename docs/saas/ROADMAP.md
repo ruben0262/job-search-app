@@ -3945,8 +3945,13 @@ work, or opening and closing sessions faster, would help):
       it does not name*: an English mechanical engineer's CV gave "paper engineer" (weight 1) and, with "pump
       housings" in a line, "housing manager" (0.6) (`occupations.held`). Their ESCO words now join the
       profile at those weights too. Not measured.
-      (26) *The re-read at the deploy*: wait the days, or one long
-      `fit.catch_up` run by hand on the server, about six hours of one core? Step two reads no posting
+      (26) *The re-read at the deploy*: deployed 2026-12-18 with no run by hand, so it goes on in the
+      harvest's 90 s slots, newest first, for days, and a job not read again shows no score: the owner's 7+
+      count fell from 300-500 to 86. Each batch read every posting already read again before it, fixed the
+      same day (CHANGELOG 2026-12-18). The run by hand, about six hours of one core, is now one pass:
+      `deploy/compose.sh run -d --rm --entrypoint python harvester -c "from time import monotonic; from
+      libs.db import database; from libs import fit; print(fit.catch_up(database(), deadline=monotonic() +
+      8 * 3600))"`. Whether to run it is the owner's. Step two reads no posting
       again: it gives each a number from its title, newest first, and until then scores it by the four
       signals. (27) *The scripts that fetched ESCO's tables* are with the research's
       work files, outside the repository: bring them in? (23) *Credentials and languages asked for, in the other languages*: the
