@@ -3,6 +3,8 @@
  * box itself, all from the one count the server keeps (`libs.documents.about`), until it has more than `enough`
  * words. Each says why in a line: everything the site does for them is read from it, with their CV. The note
  * over the box stays after that (owner, 2026-12-10): what the text is used for, and how to get more into it. */
+import { useState } from "react";
+
 import type { Schema } from "./api";
 import { t } from "./i18n";
 
@@ -35,16 +37,29 @@ export function nudge(about: AboutLength, areas: string[]): { title: string; bod
     : { title: t.about.tellUs, body: why };
 }
 
-/** The note over the box on My documents: what About you is used for, so the more it says the better, and a
- * suggestion for getting more into it (owner, 2026-12-10). While it says too little the note asks for more,
- * behind the menu's red dot. */
+/** The note over the box on My documents: what About you is used for, so the more it says the better (owner,
+ * 2026-12-10), what helps most, and a question to copy into an AI they already use, which writes it with them
+ * (owner, 2026-12-21). While it says too little the note asks for more, behind the menu's red dot. */
 export function AboutNudge({ about, areas }: { about: AboutLength; areas: string[] }) {
   const asking = needsMore(about) ? nudge(about, areas) : null;
+  const [copied, setCopied] = useState(false);
   return (
     <div className={`about-nudge${asking ? " asking" : ""}`}>
       {asking ? <strong>{asking.title}</strong> : null}
       <span>{asking ? asking.body : t.about.context(usesOf(areas))}</span>
-      <span className="about-tip"><strong>{t.about.suggestion}</strong> {t.about.suggest}</span>
+      <div className="about-help">
+        <strong>{t.about.helps}</strong>
+        <ul>{t.about.kinds.map((kind) => <li key={kind}>{kind}</li>)}</ul>
+        <p><strong>{t.about.quick}:</strong> {t.about.quickHow}</p>
+        <div className="about-copy">
+          <button type="button" className="secondary small" onClick={() => {
+            void navigator.clipboard?.writeText(t.about.ask).then(() => setCopied(true));
+          }}>
+            {copied ? t.about.copied : t.about.copy}
+          </button>
+          <p className="muted">{t.about.check}</p>
+        </div>
+      </div>
     </div>
   );
 }

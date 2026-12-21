@@ -6342,12 +6342,43 @@ input[type="checkbox"]:disabled {
   grid-column: 2;
 }
 
-.about-nudge .about-tip {
+/* What helps most, and a question to copy into an AI they already use (owner, 2026-12-21). */
+.about-help {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
   color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.5;
 }
 
-.about-tip strong {
+.about-nudge.asking .about-help {
+  grid-column: 2;
+}
+
+.about-help ul,
+.about-help p {
+  margin: 0;
+}
+
+.about-help ul {
+  padding-left: 1.1rem;
+}
+
+.about-help strong {
   color: var(--accent-text);
+}
+
+/* The button and the line to read the answer first share a row where both fit; on a phone the line goes under. */
+.about-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.85rem;
+}
+
+.about-copy p {
+  flex: 1 1 16rem;
 }
 
 /* Its words as they are typed: a bar that fills up to what is enough and turns green past it, red over the most

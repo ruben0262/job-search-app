@@ -401,7 +401,7 @@ export function AboutYou({ onSaved, focus = false }: {
   if (text === null || !data) return null;
   return (
     <div className="about-you">
-      <Field label={t.documents.aboutYou} hint={t.documents.aboutHint}>
+      <Field label={t.documents.aboutYou}>
         <textarea ref={box} value={text} onChange={(event) => setText(event.target.value)}
                   onBlur={() => void saving.now()} />
       </Field>

@@ -14,6 +14,36 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-21 — About you says what helps most, with a question to copy into an AI they already use (committed, not pushed)
+
+**Why.** Round A×C on the bench (2026-12-20, `scripts/cvlab/out/round-ac/`, not in the repository) wrote CVs and
+letters for the same people from their usual About you and from a deeper one. The deeper one raised CVs on both
+reviewers (made-up people, 10 pairs: +2.8 ± 1.0 on Claude's read, +1.9 ± 0.9 on GPT's) and letters on Claude's
+hiring manager's read (+6.1 ± 1.2 over 14 pairs; GPT's read of the letters not run, its plan at its limit), with
+no invented number, no AI-language hit and no more lines not theirs. What it added was three kinds of detail. The
+owner: "encourage the user to add more context in the about you section using an AI summary of all that they
+might have done, experience, and so on ... and explain why that is important in the app ... lets make that panel
+first before implementing anything", then, of the draft: "yes commit it and drop the old hint, perhaps if we can
+reduce some space that is better".
+
+- **The change.** The note over the box on My documents keeps its line on what About you is used for, and adds
+  what helps most (work outside a job; how they did it and what changed, with numbers; what they have not done
+  yet or only tried, so it is never claimed) and the quick way: a button that copies a question for ChatGPT or
+  Claude, which asks them what it does not know one question at a time and writes it in the first person, only
+  what is true, without their address or phone. Under it, a line to read its answer before pasting it. The site
+  runs no AI for it (CLAUDE.md §0) and spends nothing on their plan.
+- **Removed**: the one-line suggestion it replaces (`about.suggestion`, `about.suggest`, `.about-tip`), and the
+  box's own hint (`documents.aboutHint`, "What your CV leaves out: …"), which the panel now says.
+- **Space.** The button and the read-first line share a row where both fit: on a desktop the panel went from
+  328 to 300 px and the box's two hint lines are gone. On a 360 px phone the line goes under the button as before,
+  and nothing spills sideways in English or Hungarian.
+- **Hungarian** written with the `hungarian` skill: hu_lint 0 errors. Its one warning on the new words is kept: the
+  question's list reads as one 70-word sentence, and it is a list pasted into an AI.
+- **Test**: the About you walk taps the button, sees it change and reads a question of more than three lines off
+  the clipboard. It fails on 4977354, where there is no button.
+- **Not measured**: what people's own AIs write from the question, and whether more people get past the 150
+  words with it. The second can be counted from About you's word counts once it is live.
+
 ## 2026-12-21 — a place set apart by spaces on the contact line is read (committed, not pushed)
 
 **Why.** Comparing the owner's previous app with this one (2026-12-20), none of the CVs made from the owner's

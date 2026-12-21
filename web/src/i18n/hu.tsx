@@ -697,8 +697,6 @@ export const hu: Messages = {
     removeBody: "Törlődik a dokumentumaid közül. Ha újra kell, töltsd fel ismét.",
     removeIt: "Eltávolítás",
     aboutYou: "Rólad",
-    aboutHint: "Ami kimaradt az önéletrajzodból: projektek, tapasztalat, versenyek, eredmények, kutatás, a mindennapi "
-      + "munkád és bármi más.",
     words: (n: number) => `${n.toLocaleString("hu")} szó`,
     over: (count: string, most: string) =>
       `${count}. Legfeljebb ${most} szó lehet. Rövidíts rajta egy kicsit a mentéshez.`,
@@ -772,9 +770,28 @@ export const hu: Messages = {
             write: "megírjuk az önéletrajzaidat és motivációs leveleidet" },
     why: (uses: string, enough: number) => `Arra használjuk, hogy ${uses}. Írj ${enough} szónál többet.`,
     context: (uses: string) => `Amit ide írsz, azt arra használjuk, hogy ${uses}. Minél többet írsz, annál jobb.`,
-    suggestion: "Tipp:",
-    suggest: "egy AI, amit már használsz (például a ChatGPT vagy a Claude), össze tudja foglalni a munkádat, a "
-      + "projektjeidet és az eredményeidet. Másold be ide.",
+    helps: "Ezek segítenek a legtöbbet",
+    kinds: [
+      "Amit munkán kívül csináltál: projektek, önkéntesség, mellékállás, versenyek.",
+      "Hogyan végezted a munkádat és mi változott tőle. A számok sokat segítenek.",
+      "Amit még nem csináltál vagy csak kipróbáltál. Így sosem írjuk rólad, hogy csináltad.",
+    ],
+    quick: "A leggyorsabb út",
+    quickHow: "Kérd meg az AI-t, amit már használsz (például a ChatGPT-t vagy a Claude-ot), hogy írja meg veled. "
+      + "Másold ki a kérdésünket, illeszd be oda, aztán a válaszát másold ide.",
+    copy: "Kérdés másolása",
+    copied: "Kimásolva",
+    ask: "Egy álláskereső oldal „Rólad” részét töltöm ki. Ebből írja meg az önéletrajzaimat és a motivációs "
+      + "leveleimet. Segíts megírni. Használd, amit már tudsz rólam, és kérdezz egyesével, amíg meg nem tudod:\n"
+      + "- minden munkahelyemet: mit csináltam, hogyan csináltam és mi változott tőle, számokkal, ahol tudom\n"
+      + "- amit a munkáimon kívül csináltam: projektek, önkéntesség, mellékállás, versenyek\n"
+      + "- a végzettségemet, a bizonyítványaimat, az eszközöket, amiket használok, és a nyelveket, amiket beszélek\n"
+      + "- milyen állást szeretnék legközelebb, és miért\n"
+      + "- amit még nem csináltam vagy csak kipróbáltam\n"
+      + "Aztán írd meg az egészet egyes szám első személyben, egyszerű mondatokban. Csak azt írd le, amit "
+      + "elmondtam vagy biztosan tudsz rólam. A címemet és a telefonszámomat hagyd ki.",
+    check: "Mielőtt beilleszted, olvasd el a válaszát. Ebből írjuk az önéletrajzaidat. Húzz ki belőle mindent, "
+      + "ami nem igaz.",
     addMore: "Írj többet magadról",
     written: (n: number, why: string) => `Eddig ${n} szót írtál. ${why}`,
     tellUs: "Mesélj magadról",

@@ -537,8 +537,6 @@ export const en = {
     removeBody: "It is deleted from your documents. Upload it again to use it again.",
     removeIt: "Remove it",
     aboutYou: "About you",
-    aboutHint: "What your CV leaves out: projects, the whole story of your experience, competitions, what you do day "
-      + "to day, achievements, research and so on.",
     words: (n: number) => `${n.toLocaleString()} ${n === 1 ? "word" : "words"}`,
     over: (count: string, most: string) => `${count}. The most is ${most}, so make it a little shorter to save it.`,
     enough: (count: string, most: string) => `${count}. That is enough to work with. You can write up to ${most}.`,
@@ -608,9 +606,30 @@ export const en = {
     why: (uses: string, enough: number) => `We use it to ${uses}. Give us more than ${enough} words of detail.`,
     context: (uses: string) =>
       `What you write here is the context we use to ${uses}. The more you write, the better.`,
-    suggestion: "Suggestion:",
-    suggest: "an AI you already use, like ChatGPT or Claude, can summarise your work, projects and achievements. "
-      + "Copy it and paste it in here.",
+    // What made CVs and letters better when a person said more (the bench, 2026-12-20), and the quick way to say
+    // it: a question for an AI they already use, which asks them what it does not know (owner, 2026-12-21).
+    helps: "What helps most",
+    kinds: [
+      "What you did outside a job: projects, volunteering, side work, competitions.",
+      "How you did your work, and what changed because of it. Numbers help.",
+      "What you have not done yet or only tried, so we never say you have.",
+    ],
+    quick: "The quick way",
+    quickHow: "Ask an AI you already use, like ChatGPT or Claude, to write it with you. Copy our question, paste it "
+      + "there, then paste its answer here.",
+    copy: "Copy the question",
+    copied: "Copied",
+    ask: "I'm filling in the \"About you\" part of a job site. It writes my CVs and cover letters from it. Help me "
+      + "write it. Use what you already know about me, and ask me questions one at a time until you have:\n"
+      + "- every job I've had: what I did, how I did it and what changed because of it, with numbers where I know "
+      + "them\n"
+      + "- what I've done outside my jobs: projects, volunteering, side work, competitions\n"
+      + "- my education, certificates, the tools I use and the languages I speak\n"
+      + "- the job I want next, and why\n"
+      + "- anything I haven't done yet or have only tried\n"
+      + "Then write it all in the first person, in plain sentences. Only write what I've told you or what you know "
+      + "is true. Leave out my address and phone number.",
+    check: "Read its answer before you paste it. We write your CVs from it, so take out anything that is not true.",
     addMore: "Add more about yourself",
     written: (n: number, why: string) => `You have written ${n} ${n === 1 ? "word" : "words"}. ${why}`,
     tellUs: "Tell us about yourself",

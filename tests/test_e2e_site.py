@@ -970,11 +970,14 @@ def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
     red dot on My documents, a note pinned at the top of the bell that takes them to the box, ready to type
     in, and one over the box. The box counts the words as they are typed, and keeps itself (2026-12-04): left,
     it is saved, and past 150 the asking goes. The note over the box stays, with what the text is used for and
-    a suggestion for getting more into it (owner, 2026-12-10)."""
+    a suggestion for getting more into it (owner, 2026-12-10): a question to copy into an AI they already use
+    (owner, 2026-12-21)."""
     base, email, _ = site
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
-        page = browser.new_context(**STILL, viewport={"width": 1280, "height": 900}).new_page()
+        context = browser.new_context(**STILL, viewport={"width": 1280, "height": 900})
+        context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+        page = context.new_page()
         _sign_up(page, base, email, capsys)
         _onboard(page)
         dot = page.locator(".menu .place", has_text="My documents").locator(".place-dot")
@@ -990,7 +993,11 @@ def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
         box = page.get_by_role("textbox", name="About you")
         expect(box).to_be_focused()
         expect(page.locator(".about-nudge.asking")).to_contain_text("Tell us about yourself")
-        expect(page.locator(".about-nudge .about-tip")).to_be_visible()
+        copy = page.locator(".about-nudge .about-help button")
+        said = copy.inner_text()
+        copy.click()
+        expect(copy).not_to_have_text(said)
+        assert len(page.evaluate("navigator.clipboard.readText()").splitlines()) > 3, "the question, copied"
 
         meter = page.locator(".word-meter")
         box.fill("I run night shifts in a warehouse. " * 10)
@@ -1003,7 +1010,7 @@ def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
         expect(meter).to_contain_text("175 words. That is enough to work with.")
         box.blur()
         expect(page.locator(".about-nudge.asking")).to_have_count(0)
-        expect(page.locator(".about-nudge .about-tip")).to_be_visible()
+        expect(page.locator(".about-nudge .about-help")).to_be_visible()
         expect(dot).to_have_count(0)
         page.locator(".bell-wrap > button.bell").click()
         expect(page.get_by_role("dialog", name="Notifications").locator(".bell-row.pinned")).to_have_count(0)
