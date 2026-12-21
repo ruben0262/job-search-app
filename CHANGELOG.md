@@ -14,6 +14,23 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-21 — a place set apart by spaces on the contact line is read (committed, not pushed)
+
+**Why.** Comparing the owner's previous app with this one (2026-12-20), none of the CVs made from the owner's
+uploads named where they live in the header. A PDF's text sets the parts of a contact line apart with runs of
+spaces ("London, United Kingdom  +44 …  name@…"), and `libs/documents/read._place` split a line only on a bar,
+a dot or a spaced dash, so the whole line was one part and never a place. The owner: "fix the one line cv header
+problem too".
+
+- **The change.** The line with their email is also split on a run of spaces or a tab. Only that line: a
+  justified paragraph's words are spaced the same way, and split everywhere a summary's "clients in Paris and
+  Berlin" gave Paris as where they live.
+- **Measured** on the 107 panel CVs and the 3 CVs uploaded to the dev copy: the 3 uploads went from no place to
+  theirs (London, United Kingdom; Budapest, Hungary; London, United Kingdom), and no other CV changed, the same
+  as splitting every line.
+- **Test**, failing on 437041a: a place set apart by spaces or a tab on the email's line is where they are, and
+  a city in a justified paragraph is not (that case fails against a split on every line).
+
 ## 2026-12-18 — the re-read after a new `VERSION` reads each posting about once (committed, not pushed)
 
 **Why.** `VERSION` 5, pushed earlier the same day, leaves every stored posting without a score until

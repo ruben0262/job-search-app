@@ -514,9 +514,14 @@ def _place(zone: list[str]) -> str | None:
     """Where they are, from the top of their CV: a part of a line that names a country or a place we know,
     as they wrote it, or the town an address ends on before its postcode ("Downend, Bristol BS16" is
     Bristol, and a street is never taken with it). Of eleven CVs from people who are not in IT this found
-    one, as most write their town with its postcode (2026-11-14)."""
+    one, as most write their town with its postcode (2026-11-14).
+
+    A PDF's text sets the parts of a contact line apart with runs of spaces ("London, United Kingdom
+    +44 …  name@…"), and every CV uploaded to the dev copy lost its place that way (2026-12-21). Only the
+    line with their email is split on them: a justified paragraph's words are spaced the same way."""
     for line in zone:
-        for each in re.split(rf"[|·•]|\s[{_DASH}]\s", line):
+        spaced = r"|\s{2,}|\t" if "@" in line else ""
+        for each in re.split(rf"[|·•]|\s[{_DASH}]\s{spaced}", line):
             part = _PLACE_LABEL.sub("", each).strip()
             if "@" in part:
                 continue

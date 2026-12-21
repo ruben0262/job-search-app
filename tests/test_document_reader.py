@@ -86,6 +86,23 @@ def test_a_town_written_with_its_postcode_is_where_they_are_and_a_street_is_neve
     assert facts.location == place
 
 
+@pytest.mark.parametrize(("header", "place"), [
+    ("London, United Kingdom  +44 7700 900123  alex@example.com  LinkedIn  GitHub", "London, United Kingdom"),
+    ("Budapest, Hungary\t+36 30 123 4567\talex@example.com", "Budapest, Hungary"),
+    # A justified paragraph spaces its words the same way: a city in it is not where they live.
+    ("+44 7700 900123  alex@example.com\nBackend  developer  for  clients  in  Paris  and  Berlin.", None),
+])
+def test_a_place_set_apart_by_spaces_on_the_line_with_their_email_is_where_they_are(header, place):
+    """A PDF's text sets the parts of a contact line apart with runs of spaces, not a bar or a dot, and every
+    CV uploaded to the dev copy had no place for it: the CVs made from them had none in their header
+    (2026-12-21)."""
+    text = f"Alex Morgan\n{header}\n\nEXPERIENCE\nDeveloper, Northwind, 2020 - 2024"
+
+    facts = read({"cv": text}, today=TODAY)
+
+    assert facts.location == place
+
+
 def test_a_cv_typed_in_lower_case_is_read_line_by_line():
     """A line starting in lower case was taken for the end of the line above, so a CV typed without
     capitals was four long lines: no name, no sections, and a job in Poland as where they live."""
