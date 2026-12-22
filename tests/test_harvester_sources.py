@@ -23,6 +23,17 @@ def _read(batches) -> list[JobLink]:
     return [job for batch in batches for job in batch]
 
 
+def _count_its_sleeps(monkeypatch, slept: list[float]) -> None:
+    """Every pause the boards' reader takes, into `slept`, and nobody else's: `time.sleep` itself is the whole
+    process's, where pymongo's monitor of a database another test opened sleeps half a second at a time, and
+    was counted as the board's (2026-12-22: [10, 10, 0.5, 0.5, ...] for one page's 10)."""
+    from types import SimpleNamespace
+
+    from services.harvester.sources import http_apis
+
+    monkeypatch.setattr(http_apis, "time", SimpleNamespace(sleep=slept.append))
+
+
 def _kinds(link: JobLink) -> list[str]:
     """Full-time, part-time, a contract: what a job is stored as from what its board said, before its text
     is read (`libs.corpus.employment`)."""
@@ -376,7 +387,7 @@ def test_arbeitnow_is_read_whole_its_order_being_rough(monkeypatch):
     monkeypatch.setattr(http_apis, "make_shared_client",
                         lambda **_: httpx.Client(transport=httpx.MockTransport(api)))
     slept: list[float] = []
-    monkeypatch.setattr(http_apis.time, "sleep", slept.append)
+    _count_its_sleeps(monkeypatch, slept)
     cfg = {"since": now - timedelta(hours=1), "max_age_hours": 24}
     jobs = _read(http_apis.gather_arbeitnow(cfg, logging.getLogger("test")))
 
@@ -1825,7 +1836,7 @@ def test_each_board_read_from_its_sitemaps_places_its_jobs_in_their_country(monk
 
     asked = _sitemap_read(monkeypatch, site)
     slept: list[float] = []
-    monkeypatch.setattr(http_apis.time, "sleep", slept.append)
+    _count_its_sleeps(monkeypatch, slept)
     jobs = _read(REGISTRY[board].adapter({"max_age_hours": 48}, logging.getLogger("test")))
 
     assert [job.url for job in jobs] == [listed] + ([] if spec.listings else [other])
