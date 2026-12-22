@@ -33,7 +33,17 @@ from starlette.concurrency import run_in_threadpool
 from libs import settings
 from libs.db import find, find_one, get, now
 from libs.db.models import User
-from libs.membership import MEMBER, ONGOING, PAID, PRICES_FROM_ENV, STARTER, is_member, tier, trial_days
+from libs.membership import (
+    MEMBER,
+    ONGOING,
+    PAID,
+    PRICES_FROM_ENV,
+    STARTER,
+    is_member,
+    tier,
+    trial_days,
+    trial_for,
+)
 from libs.notify import site_url
 from libs.notify.admins import MEMBER_LEFT, NEW_MEMBER, PAYMENT_FAILED, tell_admins
 from libs.obs import audit
@@ -405,12 +415,6 @@ def _customer(db: Database, user: User) -> User:
 def _linked(user: User) -> dict[str, str]:
     """Their Discord account for a customer or subscription being made, if they linked one before it."""
     return {DISCORD_KEY: user.discord_id} if user.discord_id else {}
-
-
-def trial_for(db: Database, user: User, which: str = MEMBER) -> int:
-    """The free days their payment form for this plan starts with: the plan's own (`libs.membership.TRIALS`,
-    none for Starter), if they never had a subscription."""
-    return trial_days(db, which) if user.subscription_id is None else 0
 
 
 class Plan(BaseModel):

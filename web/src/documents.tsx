@@ -6,8 +6,9 @@
  * The buttons show for everyone (owner, 2026-11-10). Pressed without what a document needs (`libs.documents.needs`),
  * a sheet asks for it there and then, their AI account first and then the CV or cover letter it is written from,
  * and the document is begun once it is in (2026-12-04: a toast sent them to Settings for the account and setting
- * up asked for a letter). Pressed by a free account, a toast is the way to a membership, which the documents come
- * with (owner, 2026-11-12). The server puts each in the bell too.
+ * up asked for a letter). On a plan without them, the button is locked and opens the pop-up of every locked
+ * thing (owner, 2026-12-22), as a refusal does where the page did not know (owner, 2026-11-12: the documents come
+ * with a membership). The server puts each refusal in the bell too.
  *
  * One record of the builds for the whole site, not one per button (owner, 2026-11-19: "it doesn't just
  * disappear, otherwise they'll keep clicking it"): a card that leaves the page as its job moves to Applied,
@@ -19,6 +20,7 @@ import { useState, useSyncExternalStore } from "react";
 import { AiAccounts, InUse } from "./aiaccounts";
 import { ApiError, api, type Schema } from "./api";
 import { said, t } from "./i18n";
+import { openLocked } from "./membership";
 import { notificationsChanged } from "./notifications";
 import { ahead, openDocument } from "./opened";
 import { Files, useDocuments } from "./pages/DocumentsPage";
@@ -122,9 +124,10 @@ async function begin(ask: Ask): Promise<ApiError | null> {
     const refusal = caught instanceof ApiError ? caught : new ApiError(0, "");
     // The first thing missing, their AI account before the file.
     const need = refusal.status === 409 ? (refusal.data as { missing?: string[] } | undefined)?.missing?.[0] : null;
+    // Their plan has no documents, as the page did not know yet: the pop-up every locked thing opens.
     if (refusal.status === 402) {
       notificationsChanged();
-      toast({ text: refusal.detail, links: [{ href: "/upgrade", label: t.membership.become }] });
+      openLocked("cvs");
     } else if (need) {
       notificationsChanged();
       wanted.set({ ask, need });

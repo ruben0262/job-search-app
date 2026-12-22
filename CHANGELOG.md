@@ -14,7 +14,53 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
-## 2026-12-22 — the way up at the head of Jobs is a button anybody notices (committed, not pushed)
+## 2026-12-22 — what a plan lacks is shown, locked, with a pop-up and the menu's way up; the count is of the last day
+
+**Why.** The owner: "instead of what we put as there are x amount of jobs waiting for you that's new, we could put a
+24h mark on it"; "reveal the filters of the entire system to the free and starter users but disable them and say
+its available for members only ... same with the menu items ... nor can anyone mess with the site to unblock
+them"; "in the menu both mobile and desktop we could encourage users to upgrade ... wrapped in 7 day free trial";
+then "a popup that is visible on desktop and mobile phone when users click buttons or pages that they have no
+access too, including the filters", "add a job match score to each job as well, we just don't post the number its
+just /10 instead", "a small lock works on those pages i'd even do it to alerts as well".
+
+- **What they already saw.** Free and Starter had every page and every button: the menu listed Alerts, Map, Add
+  a job and My documents, the CV and letter buttons were on every card, and each locked page or refused button said
+  "comes with a membership". The server refused each whatever the page drew (402 for documents, alerts and Add a
+  job; no score worked out for a plan without it), and still does. What was missing was a sign before the tap.
+- **The count at the head of Jobs** (`/feed/waiting`) is of the jobs a member's list gained in the last 24 hours
+  and theirs has not (`WAITING_HOURS`), or of the whole wait where an operator makes it shorter: "413 new jobs in
+  the last 24 hours". It was the whole wait, a week's for Free. Not shorter, measured on production that
+  afternoon on the four free accounts set up: 119-413 in 24 hours, 47-211 in 6, 6-54 in one; a count of none
+  hides the button, and the last hour at night would. One account set up on 2026-12-16 had 0 everywhere: nothing
+  matches its search at all, its Jobs page empty (told to the owner).
+- **Locked, not hidden** (`membership.tsx`: `lacks`, `openLocked`, `LockedSheet`): a lock on Alerts in the menu
+  (Free), on Add a job (Free and Starter), on the CV and Cover letter buttons of every card, open job and Applied
+  row (Free and Starter), and on the Score filter, which Free now sees; "Match ?/10" on every card of a plan
+  without scores, the number never sent, drawn as a member's tag in grey at a tag's size (owner: "the same as in
+  member but grey and no score"; a tag is out of the 44 px rule for buttons, which first drew it fat). Nothing
+  else grows. Each tap opens one pop-up, `Prompt` (a small box in the middle of a
+  laptop, at the foot of a phone): what it is in a line, the way up, "Not now". A locked menu place is a button,
+  as `route.ts` takes a link's tap before the page hears of it. A refused document (402) opens it too, where it was
+  a toast. The pages behind (Alerts, Add a job) are unchanged by address.
+- **The menu's way up**: the way-up button alone (owner, of a first look with a box and a line over it: "only a
+  button and not contianer"), the whole width of a laptop's sidebar over the theme and first in a phone's Account
+  sheet; a tablet's rail has its picture alone. It says "Try 7 days free" with a present (owner: "wrap that in free
+  7 days ... as a present or icon") to whoever a first membership would give free days
+  (`libs.membership.trial_for`, moved from `billing_routes` so the dashboard and the payment form ask the one rule;
+  the dashboard carries `trial_days`), and so does every way-up button; Starter's says "Move up to Member" with the
+  bolt, charged at once.
+- **Kept and changed by the owner's word**: the 2026-12-11 rule of one reminder, on Jobs only, now has the menu's
+  beside it ("upgrades are not everywhere, its on the jobs page and the menu"). Not "Start landing interviews": a
+  promise of an outcome, which MESSAGING.md and the owner's "sell only what is exactly true" rule out.
+- **Hungarian**: hu_lint 0 errors, 1 warning kept (the comma closing "mennyire illik hozzád 10-ből" before "és"
+  is the grammar's); the new phrases on the native reader's list (ROADMAP 65); at 320 px nothing spills sideways.
+- **Tests**: `test_billing`'s count is of the last day and of a shorter wait (failed on the week's count before);
+  the free account's walk in `test_e2e_site` goes through the lock on Alerts in the Account sheet to the pop-up
+  and back to Jobs, the card's score without a number, and the CV button's pop-up to the plans.
+- **Not measured**: whether more people move up. Admin's Subscriptions counts trials begun.
+
+## 2026-12-22 — the way up at the head of Jobs is a button anybody notices
 
 **Why.** The owner: the count of new jobs waiting "is actually good, but its not very easy to see or spot on phone
 nor on desktop ... i do like that more than telling them what that is ... maybe we can make it slightly more

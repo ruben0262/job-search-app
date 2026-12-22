@@ -1800,11 +1800,11 @@ export interface paths {
         };
         /**
          * Waiting
-         * @description What a plan that waits is waiting for (owner, 2026-11-23: "they are seeing x old posts but if they
-         *     upgrade they get to see it instantly"): the jobs a member's list would have now and theirs does not, the
-         *     ones that reached it after their list's moment (`jobs_as_of`), counted by the Jobs list's own read with no
-         *     wait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so a page asks once,
-         *     after the list has answered; 0 at once for a plan that does not wait.
+         * @description What a plan that waits is missing (owner, 2026-11-23: "they are seeing x old posts but if they upgrade
+         *     they get to see it instantly"): the jobs a member's list gained in the last day (`WAITING_HOURS`) and
+         *     theirs does not have yet, or in the whole of their wait where it is shorter, counted by the Jobs list's
+         *     own read with no wait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so
+         *     a page asks once, after the list has answered; 0 at once for a plan that does not wait.
          */
         get: operations["waiting_feed_waiting_get"];
         put?: never;
@@ -5127,6 +5127,8 @@ export interface components {
              * @constant
              */
             stage: "ready";
+            /** Trial Days */
+            trial_days: number;
             /** Wait Hours */
             wait_hours: number;
         };
@@ -5889,6 +5891,8 @@ export interface components {
         };
         /** Waiting */
         Waiting: {
+            /** Hours */
+            hours: number;
             /** Jobs */
             jobs: number;
         };

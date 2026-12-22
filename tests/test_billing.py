@@ -1078,21 +1078,24 @@ def test_starter_sees_each_job_three_days_late_and_the_operator_sets_how_late(db
     assert http.get("/feed").json()["delay_hours"] == 12
 
 
-def test_a_plan_that_waits_is_told_how_many_of_its_jobs_members_see_now(db, http):
-    """Owner, 2026-11-23: "they are seeing x old posts but if they upgrade they get to see it instantly". The
-    count is of the jobs a member with the same search has now and their list does not have yet: a week's for
-    Free, three days' for Starter; none for a member, who waits for nothing. Counted by the Jobs list's own
-    read with no wait, so it is exactly what moving up would add to their list."""
-    today, two_days, five_days, nine_days = (insert(db, posting(days)).id for days in (0.1, 2, 5, 9))
+def test_a_plan_that_waits_is_told_how_many_new_jobs_of_the_last_day_members_see_now(db, http):
+    """Owner, 2026-11-23: "they are seeing x old posts but if they upgrade they get to see it instantly"; and
+    2026-12-22: "a 24h mark on it ... to see how many new jobs in the last 24h". The count is of the jobs a
+    member with the same search got in the last day and their list does not have yet, Free's and Starter's
+    alike; of the whole wait where an operator makes it shorter than that; none for a member, who waits for
+    nothing. Counted by the Jobs list's own read with no wait, so it is exactly what moving up adds to their
+    list."""
+    hour, half_day, two_days, nine_days = (insert(db, posting(days)).id for days in (0.04, 0.5, 2, 9))
 
     sign_in(http, searching(db))
-    assert http.get("/feed/waiting").json() == {"jobs": 3}
-    assert listed(http) & {today, two_days, five_days, nine_days} == {nine_days}, "not the three it counts"
+    assert http.get("/feed/waiting").json() == {"jobs": 2, "hours": 24}, "of the last day, not of the week"
+    assert listed(http) & {hour, half_day, two_days, nine_days} == {nine_days}, "not the two it counts"
     sign_in(http, on_starter(db))
-    assert http.get("/feed/waiting").json() == {"jobs": 2}
-    assert listed(http) & {today, two_days, five_days, nine_days} == {five_days, nine_days}
+    assert http.get("/feed/waiting").json() == {"jobs": 2, "hours": 24}
+    settings.put(db, "starter_delay_hours", 6)
+    assert http.get("/feed/waiting").json() == {"jobs": 1, "hours": 6}, "what a member has and their list not"
     sign_in(http, searching(db, subscription_status="active"))
-    assert http.get("/feed/waiting").json() == {"jobs": 0}
+    assert http.get("/feed/waiting").json() == {"jobs": 0, "hours": 0}
 
 
 def test_the_operator_sets_how_far_behind_a_free_account_is(db, http):

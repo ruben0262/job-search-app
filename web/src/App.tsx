@@ -10,7 +10,7 @@ import { HelpPage } from "./help";
 import { t } from "./i18n";
 import { InstallSheet, useAsked } from "./install";
 import { forgetMarks } from "./marks";
-import { MEMBERSHIP, backFromStripe } from "./membership";
+import { LockedSheet, MEMBERSHIP, backFromStripe } from "./membership";
 import { forgetKept, keep, peek, readAhead } from "./kept";
 import { forgetPhoto } from "./photo";
 import { ADDED, AddJobPage } from "./pages/AddJobPage";
@@ -336,6 +336,7 @@ export function App() {
       <AskForMissing />
       <OpenDocument />
       <InstallSheet asked={asked} />
+      <LockedSheet />
     </>
   );
 }

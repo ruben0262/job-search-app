@@ -26,7 +26,7 @@ from libs.documents import about
 from libs.documents.saved import for_jobs
 from libs.matching import Match, norm, offers, page
 from libs.matching import narrowing as narrowed
-from libs.membership import FREE, PLANS, choosing, is_admin, jobs_as_of, tier, wait_hours
+from libs.membership import FREE, PLANS, choosing, is_admin, jobs_as_of, tier, trial_for, wait_hours
 from libs.obs import audit
 from libs.onboarding import onboarding_state
 from libs.settings import HARVEST_SOURCES, list_most, snapshot
@@ -143,6 +143,10 @@ class ReadyDashboard(BaseModel):
     # plan that is not the membership, and which way up its button names (owner, 2026-11-23).
     plan: Literal["free", "starter", "member"]
     wait_hours: int
+    # The free days a membership would start with for them (`libs.membership.trial_for`), which the menu's way
+    # up offers (owner, 2026-12-22: "wrapped in 7 day free trial"): none on Starter, or after any
+    # subscription.
+    trial_days: int
     # An admin made them an affiliate (`User.affiliate_at`): the menu has their page.
     affiliate: bool
 
@@ -303,7 +307,7 @@ def dashboard(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curr
     return ReadyDashboard(stage="ready", is_admin=is_admin(user), name=user.full_name, member=member,
                           areas=areas, applied=applied, banners=_banners(user, plan),
                           job_filters=_job_filters(user), about=about_length(about.written(db, user_id)),
-                          plan=plan, wait_hours=wait_hours(db, plan),
+                          plan=plan, wait_hours=wait_hours(db, plan), trial_days=trial_for(db, user),
                           affiliate=user.affiliate_at is not None)
 
 
@@ -485,26 +489,36 @@ def feed(*, db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
                 cut=found.cut, match_scores=mine is not None)
 
 
+# How far back the count of what a plan that waits is missing reaches (owner, 2026-12-22: "a 24h mark on it
+# ... to see how many new jobs in the last 24h"). Not shorter: measured on production that afternoon, the four
+# free accounts set up had 119-413 such jobs in 24 hours and 6-54 in one, and a count of none hides the
+# button.
+WAITING_HOURS = 24
+
+
 class Waiting(BaseModel):
-    # How many jobs a member with their words and filters sees now that their own list does not have yet.
+    # How many jobs a member with their words and filters sees now that their own list does not have yet, of
+    # those that reached a member's list in the last `hours`.
     jobs: int
+    hours: int
 
 
 @router.get("/feed/waiting")
 def waiting(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(current_user)) -> Waiting:
-    """What a plan that waits is waiting for (owner, 2026-11-23: "they are seeing x old posts but if they
-    upgrade they get to see it instantly"): the jobs a member's list would have now and theirs does not, the
-    ones that reached it after their list's moment (`jobs_as_of`), counted by the Jobs list's own read with no
-    wait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so a page asks once,
-    after the list has answered; 0 at once for a plan that does not wait."""
+    """What a plan that waits is missing (owner, 2026-11-23: "they are seeing x old posts but if they upgrade
+    they get to see it instantly"): the jobs a member's list gained in the last day (`WAITING_HOURS`) and
+    theirs does not have yet, or in the whole of their wait where it is shorter, counted by the Jobs list's
+    own read with no wait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so
+    a page asks once, after the list has answered; 0 at once for a plan that does not wait."""
     user, plan, stored = get(db, User, user_id), tier(db, user_id), snapshot(db)
     delay = wait_hours(stored, plan)
-    if not delay:
-        return Waiting(jobs=0)
+    hours = min(WAITING_HOURS, delay)
+    if not hours:
+        return Waiting(jobs=0, hours=0)
     found = page(db, user, since=None, scan=list_most(stored), wanted={}, order="best", offset=0, limit=0,
-                 found_after=jobs_as_of(db, user, delay), counts=True, delay=0,
+                 found_after=jobs_as_of(db, user, hours), counts=True, delay=0,
                  windows=platform_windows(stored))
-    return Waiting(jobs=found.arrived or 0)
+    return Waiting(jobs=found.arrived or 0, hours=hours)
 
 
 def bookmarked(db: Database, user_id: _uuid.UUID, ids: list[int]) -> set[int]:

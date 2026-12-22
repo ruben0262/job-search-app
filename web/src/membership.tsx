@@ -1,14 +1,14 @@
 /** The membership (Stripe, owner 2026-11-11): Stripe's own checkout inside the site's page (owner, 2026-11-12:
  * "it needs to be stripes payment page"), Stripe's portal behind a button, and where a membership stands in
  * words. Stripe decides all of it (`billing_routes.py`); this says it. */
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Stripe, StripeEmbeddedCheckout } from "@stripe/stripe-js";
 
-import { ApiError, api, type Membership, type Plan, type Schema } from "./api";
+import { ApiError, DASHBOARD, api, type Dashboard, type Membership, type Plan, type Schema } from "./api";
 import { count, locale, t } from "./i18n";
-import { useKept } from "./kept";
+import { peek, useKept } from "./kept";
 import { day } from "./time";
-import { Card, Error, useAction } from "./ui";
+import { Card, Error, Prompt, useAction } from "./ui";
 
 /** What Settings and the membership page read, as `kept.ts` keeps it. */
 export const MEMBERSHIP = "/billing";
@@ -17,18 +17,91 @@ export const WAITING = "/feed/waiting";
 
 /** A bolt: each job the moment it is found. */
 const BOLT = "M13.3 2.5L5 13.6h6.2l-1.4 7.9 8.3-11.2h-6.2z";
+/** A present: the free days a first membership starts with (owner, 2026-12-22: "wrap that in free 7 days ... as a
+ * present or icon"). */
+const GIFT = "M3.5 8h17v4h-17zM5 12v8.5h14V12M12 8v12.5M12 8C10.5 5 7.5 4.5 7.5 6.25S9.5 8 12 8zm0 0c1.5-3 4.5-3.5 "
+  + "4.5-1.75S14.5 8 12 8z";
 /** A lock: what comes with the membership. */
 const LOCK = "M7.5 10.5V8a4.5 4.5 0 019 0v2.5M5.5 10.5h13v9.5h-13z";
 
-/** The way up to the membership, drawn the same wherever it is (owner, 2026-11-23: "upgrading the design of
- * the becoming a member button all over the site"): a pill in the purple running into pink, with a bolt for a
- * job seen the moment it is found, never taken for a page's own main button. Free becomes a member; Starter
- * moves up. */
-export function MemberButton({ starter = false, small = false }: { starter?: boolean; small?: boolean }) {
+/** Their account as the site last read it, once it is set up: what a page locks by. None on a page with no
+ * account, the landing page's phone among them, which locks nothing. */
+function ready() {
+  const dashboard = peek<Dashboard>(DASHBOARD);
+  return dashboard?.stage === "ready" ? dashboard : null;
+}
+
+/** What a plan may lack that its pages show all the same, locked (owner, 2026-12-22: "reveal the filters of the
+ * entire system to the free and starter users but disable them and say its available for members only"): each an
+ * area of `libs.membership.AREAS`, and each refused by the server whatever a page draws. */
+export type Locked = "alerts" | "match_scores" | "cvs" | "add_job";
+
+/** Whether their plan lacks this area (`libs.membership.PLANS`). */
+export function lacks(area: Locked | "covers"): boolean {
+  const dashboard = ready();
+  return dashboard !== null && !dashboard.areas.includes(area);
+}
+
+/** The pop-up a locked thing opens, whichever was tapped (owner, 2026-12-22: "a popup that is visible on desktop
+ * and mobile phone when users click buttons or pages that they have no access too"): one for the whole site. */
+let locked: Locked | null = null;
+const lockedListeners = new Set<() => void>();
+const lockedChanged = () => lockedListeners.forEach((listener) => listener());
+const lockedWatched = (listener: () => void) => {
+  lockedListeners.add(listener);
+  return () => void lockedListeners.delete(listener);
+};
+
+export function openLocked(area: Locked): void {
+  locked = area;
+  lockedChanged();
+}
+
+/** What the locked thing is, in a line, and the way up: a small box in the middle of a laptop's screen, at the foot
+ * of a phone's (`Prompt`). */
+export function LockedSheet() {
+  const area = useSyncExternalStore(lockedWatched, () => locked);
+  if (!area) return null;
+  const close = () => {
+    locked = null;
+    lockedChanged();
+  };
+  const [title, line] = t.membership.locked[area];
   return (
-    <a className={small ? "member-button small" : "member-button"} href="/upgrade">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={BOLT} /></svg>
-      {starter ? t.membership.moveUp : t.membership.become}
+    <Prompt title={title} onClose={close}>
+      <p className="locked-line">{LOCKED}{line}</p>
+      <div className="row">
+        <MemberButton starter={ready()?.plan === "starter"} onClick={close} />
+        <button type="button" className="secondary" onClick={close}>{t.membership.notNow}</button>
+      </div>
+    </Prompt>
+  );
+}
+
+/** The lock drawn on a thing their plan lacks. */
+export const LOCKED = <svg className="lock" viewBox="0 0 24 24" aria-hidden="true"><path d={LOCK} /></svg>;
+
+/** The way up to the membership, drawn the same wherever it is (owner, 2026-11-23: "upgrading the design of
+ * the becoming a member button all over the site"): a pill in the purple, with a bolt for a job seen the moment
+ * it is found, never taken for a page's own main button. Free becomes a member, with a present for the free days a
+ * first membership starts with where there are some (owner, 2026-12-22: "wrapped in 7 day free trial"); Starter
+ * moves up, charged at once. In the menu too, a button alone (owner, 2026-12-22: "only a button and not
+ * contianer"). */
+export function MemberButton({ starter = false, small = false, className = "", onClick }: {
+  starter?: boolean;
+  small?: boolean;
+  className?: string;
+  /** Tapped: a sheet it is in shuts as the page changes. */
+  onClick?: () => void;
+}) {
+  const trial = starter ? 0 : ready()?.trial_days ?? 0;
+  return (
+    <a className={["member-button", small && "small", className].filter(Boolean).join(" ")} href="/upgrade"
+       onClick={onClick}>
+      <svg className={trial ? "gift" : undefined} viewBox="0 0 24 24" aria-hidden="true">
+        <path d={trial ? GIFT : BOLT} />
+      </svg>
+      {starter ? t.membership.moveUp : trial ? t.membership.tryFree(trial) : t.membership.become}
     </a>
   );
 }
@@ -44,14 +117,13 @@ export function MemberLock({ starter = false, children }: { starter?: boolean; c
   );
 }
 
-/** How many of their jobs a member sees now: nothing until it is known, or when there are none. On the upgrade
- * page, and at the head of Jobs as the way there (`href`): the one reminder of a plan that waits, where the jobs
- * are, and only while some wait (owner, 2026-12-11: an upgrade on every page "can become annoying"). The way
- * there says what a tap does (owner, 2026-12-22: "more noticable or ancouraging for users to click"). */
+/** How many of the last day's new jobs a member has that they do not (owner, 2026-12-22: "a 24h mark"): nothing
+ * until it is known, or when there are none. On the upgrade page, and at the head of Jobs as the way there
+ * (`href`), saying what a tap does (owner, 2026-12-22: "more noticable or ancouraging for users to click"). */
 export function Waiting({ href }: { href?: string }) {
   const { data } = useKept<Schema<"Waiting">>(WAITING);
   if (!data?.jobs) return null;
-  const words = t.membership.waiting(count(data.jobs));
+  const words = t.membership.waiting(count(data.jobs), data.hours);
   if (!href) return <span className="waiting">{words}</span>;
   return (
     <a className="waiting" href={href}>

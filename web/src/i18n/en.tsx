@@ -109,6 +109,9 @@ export const en = {
     matchTitle: "How well this job fits your CV, cover letter and About you, from 1 to 10",
     matchLabel: (fit: number) => `Match score: ${fit} out of 10`,
     match: (fit: number) => `Match ${fit}/10`,
+    // On a plan without match scores (owner, 2026-12-22: "we just don't post the number its just /10 instead").
+    matchLocked: "Match ?/10",
+    matchLockedLabel: "Match score, with a membership",
     remote: "Remote",
     posted: (age: string) => `Posted ${age}`,
     found: (age: string) => `Found ${age}`,
@@ -209,8 +212,17 @@ export const en = {
   membership: {
     moveUp: "Move up to Member",
     become: "Become a member",
-    waiting: (n: string) => <><b>{n}</b> new {n === "1" ? "job" : "jobs"} waiting</>,
+    waiting: (n: string, hours: number) => <><b>{n}</b> new {n === "1" ? "job" : "jobs"} in the last {span(hours)}</>,
     unlock: "Unlock",
+    notNow: "Not now",
+    tryFree: (days: number) => `Try ${days} ${days === 1 ? "day" : "days"} free`,
+    // What a locked thing is, when it is tapped: its name over the pop-up, and what it does in a line.
+    locked: {
+      alerts: ["Alerts", "New jobs sent to your phone or Telegram the moment they're found."],
+      match_scores: ["Match scores", "How well each job fits you, out of 10, on every job and as a filter."],
+      cvs: ["CVs and cover letters", "A CV and a cover letter made for each job, from your own CV."],
+      add_job: ["Add a job", "Bring in a job you found anywhere else, and make its CV and letter here."],
+    } satisfies Record<string, [title: string, line: string]>,
     givenByTeam: "A membership, given by the team.",
     givenOnHold: "A membership, given by the team. Your own is on hold meanwhile, and nothing is charged for it.",
     trial: (starter: boolean): string => (starter ? "Starter, free trial" : "Free trial"),

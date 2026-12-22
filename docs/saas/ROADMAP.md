@@ -4671,6 +4671,13 @@ work, or opening and closing sessions faster, would help):
       reader: the button's "Feloldás" beside "2 új állás vár"; Settings' "Napi e-mail" and "Új állások
       e-mailben minden reggel"; the page the email's link opens, "Leiratkozás a napi e-mailről" and its button
       "Leiratkozás".
+    - **What a plan lacks, locked, and the menu's way up, in Hungarian** (2026-12-22), for the native reader: the
+      count "az elmúlt 24 órában" (it wraps to two lines inside the button at 320 px); the way-up button's
+      "Próbáld ki 7 napig ingyen"; the pop-up's lines, "Szólunk a telefonodon vagy
+      Telegramon, amint megjelenik egy új állás.", "Minden állásnál látod, mennyire illik hozzád 10-ből, és
+      szűrhetsz is rá.", "Minden álláshoz külön önéletrajz és motivációs levél a saját önéletrajzodból.", "Máshol
+      talált állást is hozzáadhatsz. Az önéletrajzot és a levelet itt készíted el hozzá."; the card's
+      "Illeszkedés ?/10".
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap

@@ -10,6 +10,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import type { Schema } from "./api";
 import { nameOf, t } from "./i18n";
+import { LOCKED } from "./membership";
 import { Sheet, Words } from "./ui";
 
 export type Offers = Schema<"Offers">;
@@ -268,19 +269,21 @@ export function SitesSection({ narrow, set, offers }: {
 const FIT_STEPS = [5, 6, 7, 8, 9];
 
 /** How well a job fits their CV (owner, 2026-11-16: "a score or above it"): numbers, not words, each in its
- * colour on the cards' line from red to green, the one picked filled. */
-export function ScoreSection({ fit, set, hint = t.finder.scoreHint }: {
+ * colour on the cards' line from red to green, the one picked filled. `locked` on a plan without match scores:
+ * drawn with a lock, every step opening what `set` opens. */
+export function ScoreSection({ fit, set, hint = t.finder.scoreHint, locked = false }: {
   fit: number | null;
   set: (fit: number | null) => void;
   hint?: string;
+  locked?: boolean;
 }) {
   return (
-    <section className="filter-group">
-      <h3>{t.finder.score}</h3>
+    <section className={locked ? "filter-group locked" : "filter-group"}>
+      <h3>{t.finder.score}{locked ? LOCKED : null}</h3>
       <p className="filter-hint">{hint}</p>
       <div className="score-steps" role="group" aria-label={t.finder.score}>
         {[null, ...FIT_STEPS].map((at) => (
-          <button key={at ?? "any"} type="button" aria-pressed={fit === at}
+          <button key={at ?? "any"} type="button" aria-pressed={locked ? undefined : fit === at}
                   aria-label={at === null ? t.finder.anyScore : t.finder.scoreAtLeast(at)}
                   className={`chip score-step${at === null ? " any" : ""}${fit === at ? " on" : ""}`}
                   style={at === null ? undefined : { "--fit": at } as CSSProperties}

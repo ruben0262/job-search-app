@@ -6877,6 +6877,10 @@
             "title": "Stage",
             "type": "string"
           },
+          "trial_days": {
+            "title": "Trial Days",
+            "type": "integer"
+          },
           "wait_hours": {
             "title": "Wait Hours",
             "type": "integer"
@@ -6894,6 +6898,7 @@
           "about",
           "plan",
           "wait_hours",
+          "trial_days",
           "affiliate"
         ],
         "title": "ReadyDashboard",
@@ -9166,13 +9171,18 @@
       },
       "Waiting": {
         "properties": {
+          "hours": {
+            "title": "Hours",
+            "type": "integer"
+          },
           "jobs": {
             "title": "Jobs",
             "type": "integer"
           }
         },
         "required": [
-          "jobs"
+          "jobs",
+          "hours"
         ],
         "title": "Waiting",
         "type": "object"
@@ -13445,7 +13455,7 @@
     },
     "/feed/waiting": {
       "get": {
-        "description": "What a plan that waits is waiting for (owner, 2026-11-23: \"they are seeing x old posts but if they\nupgrade they get to see it instantly\"): the jobs a member's list would have now and theirs does not, the\nones that reached it after their list's moment (`jobs_as_of`), counted by the Jobs list's own read with no\nwait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so a page asks once,\nafter the list has answered; 0 at once for a plan that does not wait.",
+        "description": "What a plan that waits is missing (owner, 2026-11-23: \"they are seeing x old posts but if they upgrade\nthey get to see it instantly\"): the jobs a member's list gained in the last day (`WAITING_HOURS`) and\ntheirs does not have yet, or in the whole of their wait where it is shorter, counted by the Jobs list's\nown read with no wait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so\na page asks once, after the list has answered; 0 at once for a plan that does not wait.",
         "operationId": "waiting_feed_waiting_get",
         "responses": {
           "200": {

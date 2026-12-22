@@ -3047,10 +3047,11 @@ def _staying_a_member(page, base: str) -> None:
 
 
 def _the_way_up(page, base: str) -> None:
-    """For a plan that waits, one reminder, at the head of their jobs and only there (owner, 2026-12-11: on
-    every page it "can become annoying"): how many of theirs a member sees now (the two jobs the site found
-    today), the way to the plans. Their other pages ask nothing."""
-    waiting = page.locator(".page-head").get_by_role("link", name="2 new jobs waiting")
+    """For a plan that waits, one reminder on a page, at the head of their jobs and only there (owner,
+    2026-12-11: on every page it "can become annoying"): how many of the last day's jobs a member sees now and
+    they do not (the two jobs the site found today; owner, 2026-12-22: "a 24h mark"), the way to the plans.
+    Their other pages ask nothing; the menu's own way up is the menu's."""
+    waiting = page.locator(".page-head").get_by_role("link", name="2 new jobs in the last 24 hours")
     expect(waiting).to_have_attribute("href", "/upgrade")
     page.goto(f"{base}/#/bookmarks")
     expect(page.locator("main h1")).to_be_visible()
@@ -3580,16 +3581,17 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
         expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
         _the_way_up(page, base)
         expect(page.get_by_label("Posted").locator("option")).to_have_text(["Any time", "Last 2 weeks"])
+        _what_their_plan_lacks_is_locked(page)
         _applying(page, page.locator("article.job-card").first)
+        # Their plan makes no documents: the button is locked, and tapped, the pop-up and its way up.
         page.get_by_role("button", name="Make my CV").click()
-        notice = page.locator(".toast").filter(has_text="CVs and cover letters comes with a membership.")
-        expect(notice).to_be_visible()
-        notice.get_by_role("link", name="Become a member").click()
+        locked = page.get_by_role("dialog", name="CVs and cover letters")
+        locked.get_by_role("link", name="Try 7 days free").click()
         expect(page.get_by_role("heading", name="Become a member")).to_be_visible()
         expect(page.get_by_text("Payments aren't set up yet.")).to_be_visible()
         # How many of their jobs a member sees now, and the way to pay in sight on a phone without a scroll
         # (owner, 2026-12-11: "the option to upgrade should be instantly there").
-        expect(page.locator(".upgrade-lede .waiting")).to_have_text("2 new jobs waiting")
+        expect(page.locator(".upgrade-lede .waiting")).to_have_text("2 new jobs in the last 24 hours")
         expect(page.locator(".upgrade-pay")).to_be_in_viewport()
         # The way back at the top, to the page they came from (owner, 2026-11-12), not a link at the foot.
         page.get_by_role("button", name="← Back").click()
@@ -4461,6 +4463,23 @@ def _card(page, title: str):
 def _applied_sent(response) -> bool:
     """The server's answer to a job marked as applied: once it has come, the mark is kept there."""
     return response.request.method == "PUT" and _path(response.url).endswith("/applied")
+
+
+def _what_their_plan_lacks_is_locked(page) -> None:
+    """Owner, 2026-12-22: what a plan lacks is shown all the same with a lock, and tapped, a pop-up says what
+    it is with the way up, which offers the free days a first membership starts with, as the menu's own way up
+    does; Alerts is the pop-up, not a page. Each job's match score is there without its number, which the
+    server never works out for a plan without scores."""
+    expect(page.locator("article.job-card .tag.match").first).not_to_contain_text(re.compile(r"\d/10"))
+    page.get_by_role("button", name="Account").click()
+    sheet = page.get_by_role("dialog", name="Account")
+    expect(sheet.get_by_role("link", name="Try 7 days free")).to_have_attribute("href", "/upgrade")
+    sheet.get_by_role("button", name=re.compile("^Alerts")).click()
+    locked = page.get_by_role("dialog", name="Alerts")
+    expect(locked.get_by_role("link", name="Try 7 days free")).to_have_attribute("href", "/upgrade")
+    expect(page).to_have_url(re.compile(r"/jobs$"))
+    locked.get_by_role("button", name="Not now").click()
+    expect(locked).to_have_count(0)
 
 
 def _applying(page, card) -> None:

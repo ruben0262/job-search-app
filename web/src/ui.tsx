@@ -200,7 +200,9 @@ function useSink(dialog: RefObject<HTMLDialogElement | null>): void {
  * the second click of a double click on the button that opened it, which lands outside it and shut it again). Its
  * answers are its last `.row`, the one that does it first: on a phone, one under another at the foot of the
  * screen; wider, in a small box in the middle, the one that does it at the right. Only for what cannot be taken
- * back (a delete), or only with a password (signing out): anything else is asked in its place on the page. */
+ * back (a delete), or only with a password (signing out), and for what a plan lacks (owner, 2026-12-22: "a popup
+ * ... when users click buttons or pages that they have no access too"): anything else is asked in its place on the
+ * page. */
 export function Prompt({ title, onClose, dismissable = true, children }: {
   title: string;
   onClose: () => void;

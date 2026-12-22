@@ -12,6 +12,7 @@ import { api } from "./api";
 import { DiscordSheet } from "./discord";
 import { t } from "./i18n";
 import { DOWN, openInstall } from "./install";
+import { LOCKED, type Locked, MemberButton, lacks, openLocked } from "./membership";
 import { usePhoto } from "./photo";
 import { HELP, PERSON, PLACES, TABS } from "./places";
 import { useBack } from "./route";
@@ -35,6 +36,12 @@ export const CHEVRON = <svg className="chevron" viewBox="0 0 24 24" aria-hidden=
 
 /** What each row of the account's sheet is for, in a line under its name: a page says what it does. */
 const WHAT = t.menu.what;
+
+/** The places a plan may lack, by what they need (`libs.membership.AREAS`): shown with a lock, and tapped, the
+ * pop-up that says what they are instead of a page that says the same (owner, 2026-12-22: "a small lock works on
+ * those pages i'd even do it to alerts as well, since there's not much to look at there"). */
+const NEEDS: Record<string, Locked> = { alerts: "alerts" };
+const lockOf = (key: string): Locked | null => (NEEDS[key] && lacks(NEEDS[key]) ? NEEDS[key] : null);
 
 export function Menu({ section, admin, affiliate, applied, asking, asked, name, plan, onAdmin, onSignedOut }: {
   /** The place open: its first word of the address (`App.tsx`). */
@@ -75,10 +82,14 @@ export function Menu({ section, admin, affiliate, applied, asking, asked, name, 
         {places.map((place) => (
           <PlaceLink key={place[0]} place={place} section={section} inMore={!TABS.includes(place[0])}
                      count={place[0] === "applied" ? applied : 0} dot={place[0] === "documents" && asking}
+                     locked={lockOf(place[0])}
                      onPointerEnter={place[0] === "admin" ? onAdmin : undefined} />
         ))}
       </div>
       <div className="menu-foot">
+        {/* The way up, for a plan that is not the membership (owner, 2026-12-22: "in the menu both mobile and
+            desktop we could encourage users to upgrade"). */}
+        {plan !== "member" ? <MemberButton starter={plan === "starter"} className="menu-way-up" /> : null}
         <ThemeSwitch />
         <Account name={name} plan={plan} here={section === "settings" || section === "help"}
                  open={open === "account"} setOpen={setOpen}>
@@ -126,17 +137,31 @@ export function Menu({ section, admin, affiliate, applied, asking, asked, name, 
               </button>
             </div>
           ) : null}
+          {plan !== "member" ? <MemberButton starter={plan === "starter"} className="menu-way-up" onClick={close} />
+            : null}
           {[finding, account].map((group) => (
             <div key={group[0]![0]} className="more-group">
-              {group.map(([key, label, icon]) => (
-                <a key={key} href={`/${key}`} className="more-row" aria-current={key === section ? "page" : undefined}
-                   onClick={close}>
-                  <Row icon={icon} name={label} what={WHAT[key]} />
-                  {key === "documents" && asking
-                    ? <i className="place-dot" role="img" aria-label={t.menu.aboutNeedsMore} /> : null}
-                  {CHEVRON}
-                </a>
-              ))}
+              {group.map(([key, label, icon]) => {
+                const locked = lockOf(key);
+                return locked ? (
+                  <button key={key} type="button" className="more-row" aria-haspopup="dialog" onClick={() => {
+                    close();
+                    openLocked(locked);
+                  }}>
+                    <Row icon={icon} name={label} what={WHAT[key]} />
+                    {LOCKED}
+                    {CHEVRON}
+                  </button>
+                ) : (
+                  <a key={key} href={`/${key}`} className="more-row"
+                     aria-current={key === section ? "page" : undefined} onClick={close}>
+                    <Row icon={icon} name={label} what={WHAT[key]} />
+                    {key === "documents" && asking
+                      ? <i className="place-dot" role="img" aria-label={t.menu.aboutNeedsMore} /> : null}
+                    {CHEVRON}
+                  </a>
+                );
+              })}
             </div>
           ))}
           <div className="more-group">
@@ -252,24 +277,37 @@ export function SignOut({ onClose, onSignedOut }: { onClose: () => void; onSigne
  * for. Which of them shows is the stylesheet's, by the width of the screen. The place open, tapped again, goes back
  * to its top (`route.ts`). */
 function PlaceLink({ place: [key, label, icon, short], section, inMore = false, count = 0, dot = false,
-                     onPointerEnter }: {
+                     locked = null, onPointerEnter }: {
   place: Place;
   section: string;
   /** Off a phone's bar: in the account's sheet there. */
   inMore?: boolean;
   count?: number;
   dot?: boolean;
+  /** What their plan lacks of it: a lock, and tapped, the pop-up instead of the page. */
+  locked?: Locked | null;
   onPointerEnter?: () => void;
 }) {
   const on = section === key;
-  return (
-    <a href={`/${key}`} className={`place${inMore ? " in-more" : ""}${on ? " on" : ""}`}
-       aria-current={on ? "page" : undefined} onPointerEnter={onPointerEnter}>
+  const className = `place${inMore ? " in-more" : ""}${on ? " on" : ""}`;
+  const inside = (
+    <>
       <svg className="place-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>
       <span className="place-name">{label}</span>
       <span className="place-short">{short}</span>
+      {locked ? LOCKED : null}
       {count ? <span className="place-count">{count}</span> : null}
       {dot ? <i className="place-dot" role="img" aria-label={t.menu.aboutNeedsMore} /> : null}
+    </>
+  );
+  // A button, not a link: the site takes a link's tap before anything else hears of it (`route.ts`).
+  return locked ? (
+    <button type="button" className={className} aria-haspopup="dialog" onClick={() => openLocked(locked)}>
+      {inside}
+    </button>
+  ) : (
+    <a href={`/${key}`} className={className} aria-current={on ? "page" : undefined} onPointerEnter={onPointerEnter}>
+      {inside}
     </a>
   );
 }

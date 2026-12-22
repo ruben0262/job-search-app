@@ -14,7 +14,7 @@ import { textsAhead } from "../jobtext";
 import { JobView } from "../jobview";
 import { keep, keepOnDevice, peek, useKept } from "../kept";
 import { type Mark, bookmark, bookmarked, mark as record, send, unsent } from "../marks";
-import { Waiting } from "../membership";
+import { LOCKED, Waiting, lacks, openLocked } from "../membership";
 import { POLL_MS } from "../notifications";
 import { PLACES } from "../places";
 import { openDocument } from "../opened";
@@ -358,6 +358,8 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   // The jobs that reached their list since it was read. Not the ones that left meanwhile (owner, 2026-12-05: the
   // button "should not show how many jobs have disappeared").
   const fresh = news;
+  // Add a job, or on a plan without it the pop-up that says what it is (owner, 2026-12-22).
+  const addJob = () => (lacks("add_job") ? openLocked("add_job") : go("/add"));
   const card = (job: Job, isFocus = false) => (
     <JobCard key={job.id} job={job} focus={isFocus} done={marked.get(job.id)} onMark={onMark}
              fresh={seenUntil !== null && job.described_at !== null && job.described_at > seenUntil} />
@@ -387,7 +389,9 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
           {/* On a plan that waits, how many of their jobs a member sees now, the way to the plans: asked once the
               list has its answer, as it costs a read of their list. */}
           {dashboard.plan !== "member" && dashboard.wait_hours && feed !== null ? <Waiting href="/upgrade" /> : null}
-          <button type="button" className="secondary small add-job" onClick={() => go("/add")}>{t.jobs.addJob}</button>
+          <button type="button" className="secondary small add-job" onClick={addJob}>
+            {t.jobs.addJob}{lacks("add_job") ? LOCKED : null}
+          </button>
         </div>
         <p className="lede">{t.jobs.lede}</p>
       </div>
@@ -397,7 +401,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       <Finder query={query} onQuery={(q) => set({ q })} label={t.jobs.search} on={on.length}
               onOpen={() => setChoosing(true)}
               after={<button type="button" className="secondary add-job" aria-label={t.menu.addJob}
-                             onClick={() => go("/add")}>{PLUS}</button>}>
+                             onClick={addJob}>{PLUS}</button>}>
         {/* "Posted" and the time picked side by side, each as wide as its words ("Megjelenés" is twice "Posted"),
             the browser's own list over the whole of it; every time is laid in the same place and only the one picked
             is seen, so the box is as wide as the longest and does not move as another is picked. The time first:
@@ -508,7 +512,10 @@ function JobFilters({ filters, set, clear, on, scoring, offers, words, showing: 
   const fit = scoring ? filters.min_fit ?? null : null;
   return (
     <FilterSheet on={on} clear={clear} showing={back} onClose={onClose}>
-      {scoring ? <ScoreSection fit={fit} set={(min_fit) => set({ min_fit })} /> : null}
+      {/* A plan without match scores sees the filter all the same, locked (owner, 2026-12-22: "idk if for example
+          job match score filters are on filters or not"). */}
+      {scoring ? <ScoreSection fit={fit} set={(min_fit) => set({ min_fit })} />
+        : lacks("match_scores") ? <ScoreSection fit={null} set={() => openLocked("match_scores")} locked /> : null}
       <WhereSection narrow={filters} set={set} offers={offers} />
       <MoreFilters on={folded(filters) + picked.length + (atLeast > 1 ? 1 : 0) + (made === false ? 1 : 0)}>
         {words.length > 1 ? (
@@ -655,17 +662,25 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
     <div className="job-actions"><div className="job-bar">{apply}{skip}</div></div>
   );
   // Who, where and when, then what is worth a glance, each in a tag: how well it fits, whether it is new, the
-  // pay.
+  // pay. A plan without match scores is shown the tag without its number, as a member's but grey (owner,
+  // 2026-12-22: "we just don't post the number its just /10 instead", "the same as in member but grey and no
+  // score"), which the server never works out for it.
+  const hidden = lacks("match_scores");
   const head = (
     <>
       <Where job={job} />
-      {job.fit != null || fresh || job.salary ? (
+      {job.fit != null || hidden || fresh || job.salary ? (
         <p className="job-tags">
           {job.fit != null ? (
             <span className="tag match" style={{ "--fit": job.fit } as CSSProperties}
                   title={t.card.matchTitle} aria-label={t.card.matchLabel(job.fit)}>
               {t.card.match(job.fit)}
             </span>
+          ) : hidden ? (
+            <button type="button" className="tag match locked" aria-label={t.card.matchLockedLabel}
+                    onClick={() => openLocked("match_scores")}>
+              {t.card.matchLocked}
+            </button>
           ) : null}
           {fresh ? <span className="tag new">{t.card.new}</span> : null}
           {job.salary ? <span className="tag">{money(job.salary)}</span> : null}
@@ -802,6 +817,17 @@ export function MakeDocument({ doc, kind, title, existing }: {
             {MORE_PICTURES.again}
           </button>
         )}
+      </span>
+    );
+  }
+  // Locked on a plan without documents: tapped, the pop-up, and nothing is asked of the server.
+  if (lacks(kind === "cv" ? "cvs" : "covers")) {
+    return (
+      <span className="make">
+        <button type="button" className="secondary small to-make locked" aria-label={t.card.make[kind]}
+                title={t.card.make[kind]} onClick={() => openLocked("cvs")}>
+          {LOCKED}{label}
+        </button>
       </span>
     );
   }

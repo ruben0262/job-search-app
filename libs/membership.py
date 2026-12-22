@@ -199,6 +199,13 @@ def trial_days(db: Database | settings.Snapshot, plan: str) -> int:
     return int(settings.get(db, TRIALS[plan])) if plan in TRIALS else 0
 
 
+def trial_for(db: Database | settings.Snapshot, user: User, plan: str = MEMBER) -> int:
+    """The free days their payment form for this plan starts with, which the menu's way up offers too (owner,
+    2026-12-22: "wrapped in 7 day free trial"): the plan's own (`TRIALS`, none for Starter), if they never had
+    a subscription."""
+    return trial_days(db, plan) if user.subscription_id is None else 0
+
+
 def delay_hours(db: Database, user: User) -> int:
     """How long after it is found a job reaches this account's list, in hours (owner, 2026-11-12: "only jobs
     that have passed the 7 day mark should appear for them"; 2026-11-16: Starter "once they are 3 days

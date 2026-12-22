@@ -1541,6 +1541,110 @@ a.waiting::after {
   }
 }
 
+/* What a plan lacks, shown all the same with a lock (owner, 2026-12-22: "reveal ... but disable them and say its
+   available for members only"): tapped, the pop-up that says what it is (`LockedSheet`). */
+.lock {
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* In the menu: at its picture's top right on a phone's bar and a tablet's rail, as the red dot sits; after its
+   name in a laptop's sidebar and a phone's sheet. */
+.place > .lock {
+  position: absolute;
+  top: 0.35rem;
+  left: calc(50% + 0.45rem);
+  width: 0.8rem;
+  height: 0.8rem;
+  color: var(--dim);
+}
+
+.more-row > .lock {
+  width: 1rem;
+  height: 1rem;
+  color: var(--dim);
+}
+
+@media (min-width: 1024px) and (min-height: 500px) {
+  .place > .lock {
+    position: static;
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+}
+
+/* The match tag without its number: a member's, grey (owner, 2026-12-22: "should just look the same as in member
+   but grey and no score"), at a tag's size, not a button's. A document's button: as it is, quieter. */
+.job-tags .tag.match.locked {
+  color: var(--dim);
+  cursor: pointer;
+}
+
+.to-make.locked {
+  color: var(--muted);
+}
+
+/* The filter by score on a plan without it: there to see, its steps paler. */
+.filter-group.locked h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.filter-group.locked .score-step {
+  opacity: 0.55;
+}
+
+/* The pop-up (`LockedSheet`): what the locked thing does in a line, after its lock in the purple. */
+.locked-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.locked-line .lock {
+  color: var(--accent-text);
+  transform: translateY(0.12em);
+}
+
+/* The present on the way up while it offers free days: drawn in lines, where the bolt is filled. */
+.member-button svg.gift {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The menu's way up, a button alone (owner, 2026-12-22: "only a button and not contianer"): the whole width of a
+   laptop's sidebar over the theme, and first in a phone's Account sheet. A tablet's rail has room for its picture. */
+.member-button.menu-way-up {
+  width: 100%;
+}
+
+@media (min-width: 600px) and (max-width: 1023px), (max-height: 499px) {
+  .member-button.menu-way-up {
+    align-self: center;
+    width: var(--control);
+    margin-bottom: 0.5rem;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .member-button.menu-way-up svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+}
+
 /* ── onboarding ──────────────────────────────────────────────────────────────────────────────
  *
  * **No card, no border, no panel.** A form that is already one question per page does not need a
@@ -2582,8 +2686,10 @@ td.num {
    word of it: a thumb's height there pushed its line away from the one above ("Read it all"). A round
    one is out of it, or it is drawn an oval; a sheet's Close reaches a thumb by its `::before` instead. A job's
    title too, a tap on which is a tap on its card: a title of one line stood in 44px, 22 of them empty, on every
-   card (2026-12-12). */
-.app main:not(.admin) :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, .calendar-day, .dot, .title),
+   card (2026-12-12). And a tag that is a button, the match score a plan lacks: a tag's size, as a member's is
+   (owner, 2026-12-22: "the design should not really change or have fatter containers"). */
+.app main:not(.admin) :is(button, .button):not(.theme-toggle, .swatch, .sheet .close, .calendar-day, .dot, .title,
+    .tag),
 .wizard :is(button, .button):not(.theme-toggle, .swatch, .sheet .close) {
   min-height: var(--control);
 }
