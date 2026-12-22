@@ -5,6 +5,7 @@ import { api, type Schema } from "../api";
 import { keep, peek, readAhead, useKept } from "../kept";
 import { standingWord } from "../membership";
 import { AdminCodes } from "./AdminCodes";
+import { AdminEmails } from "./AdminEmails";
 import { AdminStorage } from "./AdminStorage";
 import { AdminSubscriptions } from "./AdminSubscriptions";
 import { BinIcon, Error, Prompt, useAction } from "../ui";
@@ -34,6 +35,7 @@ const WRITTEN_NAMES: Record<string, string> = { cv: "CV", cover: "Cover letter",
 const TABS: [Tab, string][] = [
   ["health", "Health"],
   ["settings", "Settings"],
+  ["emails", "Emails"],
   ["ai", "AI"],
   ["corpus", "Corpus"],
   ["pipeline", "Pipeline"],
@@ -46,7 +48,7 @@ const TABS: [Tab, string][] = [
   ["messages", "Messages"],
 ];
 
-type Tab = "health" | "settings" | "ai" | "corpus" | "pipeline" | "latency" | "storage" | "accounts"
+type Tab = "health" | "settings" | "emails" | "ai" | "corpus" | "pipeline" | "latency" | "storage" | "accounts"
   | "subscriptions" | "codes" | "outcomes" | "messages";
 
 /** The platform-wide settings, each one line and a dropdown: the key, its name, a line on it, its choices,
@@ -68,8 +70,6 @@ const PLATFORM: [string, string, string, number[], (n: number) => string][] = [
    [7, 14, 30, 60, 90], (n) => `${n} days`],
   ["document_keep_hours", "Documents kept for", "A CV or letter waiting to be downloaded.",
    [1, 6, 24], (n) => (n === 1 ? "1 hour" : `${n} hours`)],
-  ["email_digest_hour", "Daily email at", "In each person's own time.",
-   [6, 7, 8, 9, 10, 12, 18], (n) => `${n}:00`],
 ];
 
 /**
@@ -386,6 +386,7 @@ export function AdminPage({ tab: asked }: { tab: string }) {
         </div>
       ) : null}
 
+      {tab === "emails" && settings ? <AdminEmails settings={settings} busy={busy} save={put} /> : null}
       {tab === "corpus" ? <CorpusTab /> : null}
       {tab === "pipeline" ? <PipelineTab /> : null}
       {tab === "latency" ? <LatencyTab /> : null}

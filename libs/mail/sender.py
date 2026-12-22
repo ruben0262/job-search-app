@@ -35,7 +35,7 @@ class EmailSender(Protocol):
     where nothing was sent."""
 
     def send(self, to: str, subject: str, body: str, *, reply_to: str | None = None,
-             html: str | None = None) -> str | None: ...
+             html: str | None = None, headers: dict[str, str] | None = None) -> str | None: ...
 
 
 class SmtpSender:
@@ -47,7 +47,7 @@ class SmtpSender:
         self._from = sender
 
     def send(self, to: str, subject: str, body: str, *, reply_to: str | None = None,
-             html: str | None = None) -> str:
+             html: str | None = None, headers: dict[str, str] | None = None) -> str:
         message = EmailMessage()
         message["From"] = self._from
         message["To"] = to
@@ -60,6 +60,9 @@ class SmtpSender:
         message["Message-ID"] = f"<{own}@{domain}>"
         if reply_to:
             message["Reply-To"] = reply_to
+        # An email to a list says how to leave it (`libs.mail.unsubscribe.headers`).
+        for name, value in (headers or {}).items():
+            message[name] = value
         message.set_content(body)
         if html:
             # The text first and the HTML as its alternative: a client shows the last one it can.
@@ -86,10 +89,13 @@ class ConsoleSender:
 
     def __init__(self) -> None:
         self.sent: list[tuple[str, str, str]] = []
+        # Each email's HTML and headers, beside `sent`, for a test that reads them.
+        self.extras: list[tuple[str | None, dict[str, str]]] = []
 
     def send(self, to: str, subject: str, body: str, *, reply_to: str | None = None,
-             html: str | None = None) -> None:
+             html: str | None = None, headers: dict[str, str] | None = None) -> None:
         self.sent.append((to, subject, body))
+        self.extras.append((html, dict(headers or {})))
         if urlparse(site_url()).hostname not in LOCAL_HOSTS:
             logger.error("email to %s was not sent, and SMTP is not configured: %s", to, subject)
             return

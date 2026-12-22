@@ -11,9 +11,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 from html import escape
-from itertools import groupby
+
+from libs.notify import site_url
 
 BRAND = "Mahoraga"
+# The app's icon beside the name at the top of every email, so it is plain who it is from (owner, 2026-12-22:
+# "a mini logo ... so they know what site its from"): the file the site already serves as its icon
+# (`web/public`), so it needs no file of its own and is never older than the site's. The name stays text
+# beside it, for a mail app that does not show pictures.
+LOGO = "/icon-192.png"
 # The site's purple (`web/src/styles.css`, `--accent`), white on it 5:1.
 ACCENT = "#8b3dff"
 INK = "#0f1013"
@@ -21,6 +27,7 @@ MUTED = "#5b5d66"
 LINE = "#e7e7ec"
 EMAIL_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 _FOOTER = f"{BRAND} · The job search that runs itself"
+BRAND_HI = "Hi,"
 
 # The emails that sign a person up, in the language of the page they asked from (owner, 2026-12-05: everything
 # else the platform writes to people stays English), informal as the site is. Each language has every word.
@@ -148,9 +155,11 @@ def _small(text: str) -> str:
 
 
 def _page(*, preview: str, heading: str, body: str, footer: str, language: str = "en") -> str:
-    """One email: the name at the top, a white card with the heading and what it says, a small footer."""
-    dot = (f'<span style="display:inline-block;width:12px;height:12px;margin-right:8px;border-radius:50%;'
-           f'background:{ACCENT}"></span>')
+    """One email: the icon and the name at the top, a white card with the heading and what it says, a small
+    footer."""
+    logo = (f'<img src="{escape(site_url(LOGO))}" width="28" height="28" alt="" style="display:inline-block;'
+            'width:28px;height:28px;margin-right:10px;border:0;border-radius:7px;vertical-align:middle">'
+            f'<span style="vertical-align:middle">{BRAND}</span>')
     title = (f'<h1 style="margin:0 0 14px;color:{INK};font:700 26px/1.2 {EMAIL_FONT};letter-spacing:-0.02em">'
              f"{escape(heading)}</h1>")
     foot = f'style="padding:20px 8px 0;color:{MUTED};font:12px/1.6 {EMAIL_FONT};text-align:center"'
@@ -168,7 +177,7 @@ def _page(*, preview: str, heading: str, body: str, footer: str, language: str =
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7">
 <tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
-<tr><td style="padding:0 4px 18px;font:700 18px/1 {EMAIL_FONT};color:{INK}">{dot}{BRAND}</td></tr>
+<tr><td style="padding:0 4px 18px;font:700 18px/1 {EMAIL_FONT};color:{INK}">{logo}</td></tr>
 <tr><td style="padding:36px 32px;border:1px solid {LINE};border-radius:20px;background:#ffffff">
 {title}
 {body}
@@ -262,6 +271,27 @@ def existing_account_email(sign_in: str, reset: str, ttl: timedelta,
     return w["existing_subject"], text, html
 
 
+def receipt_email(reference: str) -> tuple[str, str]:
+    """Subject and text of the receipt for a message written to us (`services.api.contact_routes`). It
+    repeats none of their words: anybody can type anybody's address on the landing page, and a receipt that
+    carried them would let the form send strangers whatever somebody typed."""
+    return (f"We got your message ({reference})",
+            f"Thank you for writing to Mahoraga. We got your message, reference {reference}, and a person "
+            "will answer it within 30 days, usually much sooner.\n\nIf you didn't write to us, you can "
+            "ignore this email.")
+
+
+def _list_footer(why: str, unsubscribe: str, settings: str) -> str:
+    """The foot of an email to the list: why it came, and how to stop it in one tap or in Settings."""
+    link = f'style="color:{MUTED}"'
+    return (f'{escape(why)} <a href="{escape(unsubscribe)}" {link}>Stop these emails</a> · '
+            f'<a href="{escape(settings)}" {link}>Email settings</a><br>{_FOOTER}')
+
+
+def _list_text(why: str, unsubscribe: str, settings: str) -> list[str]:
+    return ["", why, f"Stop these emails: {unsubscribe}", f"Or switch them off in Settings: {settings}"]
+
+
 @dataclass(frozen=True)
 class DigestJob:
     """One job as the daily email lists it."""
@@ -270,17 +300,10 @@ class DigestJob:
     where: str
     # "LinkedIn"
     board: str
-    # The words of theirs it has: why it is in the email.
+    # The words of theirs it has: why it is on their Jobs page.
     words: tuple[str, ...]
     # The job on the site.
     url: str
-    # The alert that caught it, which the email lists it under.
-    alert: str = ""
-
-
-def _digest_heading(alert: str) -> str:
-    return (f'<tr><td style="padding:20px 0 4px;color:{INK};font:700 13px/1.4 {EMAIL_FONT};'
-            f'letter-spacing:.02em;text-transform:uppercase">{escape(alert)}</td></tr>')
 
 
 def _digest_row(job: DigestJob) -> str:
@@ -300,33 +323,51 @@ def _digest_row(job: DigestJob) -> str:
             + "</td></tr>")
 
 
-def digest_email(jobs: list[DigestJob], *, total: int, site: str, settings: str) -> tuple[str, str, str]:
-    """Subject, text and HTML of the daily email: `jobs` listed under the alert that caught each, in the order
-    given, out of `total` caught since the last one, with the rest on the site."""
+def digest_email(jobs: list[DigestJob], *, total: int, site: str, unsubscribe: str,
+                 settings: str) -> tuple[str, str, str]:
+    """Subject, text and HTML of the daily email: `jobs`, the best first, of the `total` new on their Jobs
+    page (`site`) since the last one, with the rest there."""
     plural = "s" if total != 1 else ""
     subject = f"{total} new job{plural} for you"
-    more = total - len({job.url for job in jobs})
+    more = total - len(jobs)
+    why = "You get this email once a day when there are new jobs on your Jobs page."
 
-    lines, rows = [f"Your alerts found {total} new job{plural}:", ""], ""
-    for alert, caught in groupby(jobs, key=lambda job: job.alert):
-        if alert:
-            lines += [alert.upper(), ""]
-            rows += _digest_heading(alert)
-        for job in caught:
-            lines += [f"• {job.title}" + (f" — {job.where}" if job.where else ""), f"  {job.url}", ""]
-            rows += _digest_row(job)
-    if more > 0:
-        lines.append(f"And {more} more on the site: {site}")
-    lines += ["", f"Choose which alerts send this email: {settings}"]
+    lines = [f"{total} new job{plural} on your Jobs page:", ""]
+    for job in jobs:
+        lines += [f"• {job.title}" + (f" — {job.where}" if job.where else ""), f"  {job.url}", ""]
+    lines.append(f"And {more} more: {site}" if more > 0 else f"Your Jobs page: {site}")
+    lines += _list_text(why, unsubscribe, settings)
 
     table = ('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
-             f'style="margin-top:8px">{rows}</table>')
+             f'style="margin-top:8px">{"".join(_digest_row(job) for job in jobs)}</table>')
     html = _page(
-        preview=f"Your alerts found {total} new job{plural}.",
+        preview=f"{total} new job{plural} on your Jobs page.",
         heading=subject,
-        body=(_para("Found since your last email, under the alert that found each. The green words are why.")
-              + table + _button(f"See all {total} on the site" if more > 0 else "Open your alerts", site)),
-        footer=(f"You get this email once a day because an alert of yours sends to it. "
-                f'<a href="{escape(settings)}" style="color:{MUTED}">Change that on the Alerts page</a>.'
-                f"<br>{_FOOTER}"))
+        body=(_para("New on your Jobs page. The green words are why each one is there.")
+              + table + _button(f"See all {total} on your Jobs page" if more > 0 else "Open your Jobs page",
+                                site)),
+        footer=_list_footer(why, unsubscribe, settings))
     return subject, "\n".join(lines), html
+
+
+def review_email(*, maker: str, listed_as: str, review: str, unsubscribe: str,
+                 settings: str) -> tuple[str, str, str]:
+    """Subject, text and HTML of the one email that asks for a review (`libs.mail.review`): on `review`, the
+    page for one at Trustpilot, where the app is listed under its `maker`'s name as Trustpilot spells it
+    (`listed_as`). Short, so nobody is put off reading it (owner, 2026-12-22)."""
+    subject = "Tell us what we can do better"
+    ask = ("We'd love a quick, honest review of your experience with Mahoraga so far. It helps us make it "
+           "better.")
+    whose = (f"Mahoraga is made by {maker}, so on Trustpilot you'll find it under the {listed_as} name. Just "
+             "mention Mahoraga in your review.")
+    once = "We ask this once, and won't ask again."
+    why = "You get this email because you have a Mahoraga account."
+    text = "\n".join([BRAND_HI, "", ask, "", whose, "", f"Write a quick review: {review}", "", once,
+                      *_list_text(why, unsubscribe, settings)])
+    html = _page(
+        preview="A minute on Trustpilot, good or bad.",
+        heading=subject,
+        body=(_para(escape(ask)) + _para(escape(whose)) + _button("Write a quick review", review)
+              + _link_in_full(review) + _small(escape(once))),
+        footer=_list_footer(why, unsubscribe, settings))
+    return subject, text, html

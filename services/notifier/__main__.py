@@ -1,5 +1,6 @@
 """The `notify` lane worker, its two transports (Telegram and Web Push), and the sweep that feeds it: the
-alerts' pass over new jobs (`libs.alerts.route`) and the daily emails that are due."""
+alerts' pass over new jobs (`libs.alerts.route`), and the emails to the list that are due (`libs.mail.daily`,
+`libs.mail.review`)."""
 from __future__ import annotations
 
 import logging
@@ -11,11 +12,9 @@ from time import monotonic
 from libs.alerts import EVERY_SECONDS, route
 from libs.db import database, ensure_schema, get
 from libs.db.models import QueueJob, User
-from libs.mail import sender_from_env
-from libs.notify.digest import send_digest
+from libs.mail import daily, review, sender_from_env
 from libs.notify.push import private_key, send
 from libs.obs import configure
-from libs.queue.queue import dispatch_due_digests
 from libs.queue.worker import run_worker
 from libs.secrets import SecretStore, install, redacting
 from libs.settings import PLATFORM_TICK_MIN
@@ -35,8 +34,8 @@ _said = monotonic()
 
 
 def _dispatch(db) -> None:
-    """The sweep: the alerts' pass, which queues whoever it caught a job for, and anybody whose daily email is
-    due."""
+    """The sweep: the alerts' pass, which queues whoever it caught a job for, and anybody whose daily email or
+    request for a review is due."""
     global _said  # noqa: PLW0603
     done = route(db)
     _tally.update(passes=1, read=done.read, caught=done.caught)
@@ -45,8 +44,10 @@ def _dispatch(db) -> None:
                     _tally["passes"])
         _tally.clear()
         _said = monotonic()
-    if emails := dispatch_due_digests(db):
+    if emails := daily.dispatch(db):
         logger.info("sweep: enqueued %d daily email(s)", emails)
+    if asks := review.dispatch(db):
+        logger.info("sweep: enqueued %d request(s) for a review", asks)
 
 
 _MAILER = None
@@ -62,12 +63,12 @@ def _mailer():
 
 def handle(db, job: QueueJob) -> None:
     """One person's run, through their own Telegram bot and every browser they subscribed — or their
-    daily email, when that is what was queued."""
-    if (job.payload or {}).get("digest"):
-        user = get(db, User, job.user_id)
-        if user is not None:
-            send_digest(db, _mailer(), user)
-        return
+    daily email or request for a review, when that is what was queued."""
+    for kind, email in (("digest", daily), ("review", review)):
+        if (job.payload or {}).get(kind):
+            if (user := get(db, User, job.user_id)) is not None:
+                email.send(db, _mailer(), user)
+            return
     key = private_key(db)
     with SecretStore(db).use(job.user_id, "telegram_bot") as secret, redacting(key):
         token = secret.reveal() if secret else ""
@@ -82,9 +83,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if "--tick" in (argv if argv is not None else sys.argv[1:]):
         db = database()
-        done, emails = route(db), dispatch_due_digests(db)
-        logger.info("dispatcher: %d job(s) read and %d caught by alerts, %d daily email(s) enqueued",
-                    done.read, done.caught, emails)
+        done, emails, asks = route(db), daily.dispatch(db), review.dispatch(db)
+        logger.info("dispatcher: %d job(s) read and %d caught by alerts, %d daily email(s) and %d request(s) "
+                    "for a review enqueued", done.read, done.caught, emails, asks)
         return 0
 
     # The dispatcher runs inside the worker, not on its own timer.

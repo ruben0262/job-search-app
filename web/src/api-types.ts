@@ -29,6 +29,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account/daily-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Daily Email
+         * @description The switch in Settings: on the list, or off it.
+         */
+        put: operations["daily_email_account_daily_email_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/account/password": {
         parameters: {
             query?: never;
@@ -197,6 +217,47 @@ export interface paths {
         get: operations["countries_admin_countries_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Emails
+         * @description Every email the platform sends to people (`libs.mail.catalogue.EMAILS`).
+         */
+        get: operations["emails_admin_emails_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/emails/{key}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test
+         * @description Send the email `key` names to the admin who asked, as they would get it (`catalogue.sample`): only ever
+         *     to their own address, so the button cannot send anybody else anything.
+         */
+        post: operations["test_admin_emails__key__test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2736,6 +2797,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave
+         * @description Take the account a link names off the list, without signing in: the button on the page the email's
+         *     "Stop these emails" opens, and a mail app's own Unsubscribe button (`List-Unsubscribe`), whose body says
+         *     nothing more and is not read.
+         */
+        post: operations["leave_unsubscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2755,6 +2838,8 @@ export interface components {
         };
         /** AccountOut */
         AccountOut: {
+            /** Daily Email */
+            daily_email: boolean;
             /** Email */
             email: string;
             /** Telegram Status */
@@ -2982,7 +3067,7 @@ export interface components {
          */
         AlertIn: {
             /** Channels */
-            channels?: ("bell" | "push" | "telegram" | "email")[];
+            channels?: ("bell" | "push" | "telegram")[];
             /**
              * City
              * @default []
@@ -3025,7 +3110,7 @@ export interface components {
         /** AlertOut */
         AlertOut: {
             /** Channels */
-            channels: ("bell" | "push" | "telegram" | "email")[];
+            channels: ("bell" | "push" | "telegram")[];
             /**
              * City
              * @default []
@@ -3079,7 +3164,7 @@ export interface components {
         /** AlertSaved */
         AlertSaved: {
             /** Channels */
-            channels: ("bell" | "push" | "telegram" | "email")[];
+            channels: ("bell" | "push" | "telegram")[];
             /**
              * City
              * @default []
@@ -3671,6 +3756,17 @@ export interface components {
              * @enum {string}
              */
             state: "saving" | "saved" | "failed";
+        };
+        /** EmailRow */
+        EmailRow: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Switch */
+            switch: string | null;
+            /** When */
+            when: string;
         };
         /**
          * Employment
@@ -4545,6 +4641,11 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["FeedSource"][];
         };
+        /** OnList */
+        OnList: {
+            /** Daily Email */
+            daily_email: boolean;
+        };
         /** OnboardingDashboard */
         OnboardingDashboard: {
             /** Areas */
@@ -4866,6 +4967,8 @@ export interface components {
             proxy_exits: number;
             /** Read Everywhere */
             read_everywhere: number;
+            /** Review Email */
+            review_email: number;
             /** Source Freshness Hours */
             source_freshness_hours: {
                 [key: string]: number;
@@ -5724,6 +5827,11 @@ export interface components {
             /** Photo */
             photo: boolean;
         };
+        /** TestSent */
+        TestSent: {
+            /** To */
+            to: string;
+        };
         /**
          * TypedJob
          * @description A job as the person wrote it in, where its page would not say all of it.
@@ -5854,6 +5962,39 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    daily_email_account_daily_email_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnList"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnList"];
                 };
             };
             /** @description Validation Error */
@@ -6127,6 +6268,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CountryChart"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    emails_admin_emails_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailRow"][];
+                };
+            };
+        };
+    };
+    test_admin_emails__key__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestSent"];
                 };
             };
             /** @description Validation Error */
@@ -9983,6 +10175,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Templates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_unsubscribe_post: {
+        parameters: {
+            query: {
+                u: string;
+                t: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnList"];
                 };
             };
             /** @description Validation Error */

@@ -75,7 +75,7 @@ export const en = {
     what: {
       documents: "Your CVs, letters and About you",
       words: "The words that find your jobs",
-      alerts: "New jobs sent to your phone or email",
+      alerts: "New jobs sent to your phone or Telegram",
       admin: "The site, its sources and its accounts",
       settings: "Your language, AI account, plan and password",
       affiliate: "Your link, who joined and what you've earned",
@@ -777,9 +777,13 @@ export const en = {
        + "PDF. If something is missing, the button tells you what."],
       ["How do I get new jobs on my phone?",
        "Alerts come with a paid plan. On the Alerts page, make an alert for the words, companies or places you "
-       + "want, then turn on notifications on this phone or connect Telegram. An alert can also send one email each "
-       + "morning. All are optional, and your Jobs page fills up either way. On a phone, tap “Get the app” first: on "
-       + "an iPhone, notifications only arrive through the app."],
+       + "want, then turn on notifications on this phone or connect Telegram. Both are optional, and your Jobs page "
+       + "fills up either way. On a phone, tap “Get the app” first: on an iPhone, notifications only arrive through "
+       + "the app."],
+      ["Will you email me new jobs?",
+       "Yes, on every plan. Each morning we send one short email with the new jobs on your Jobs page, and none on "
+       + "days with nothing new. To stop it, tap “Stop these emails” at the bottom of the email, or switch it off in "
+       + "Settings. You can switch it back on there any time."],
       ["What do I get on each plan?",
        "Free shows you the jobs for your words. Starter adds alerts and a match score on each job. Member adds a CV "
        + "and a cover letter made for each job. Free and Starter see new jobs later than members, who see each one "
@@ -911,7 +915,8 @@ export const en = {
   settings: {
     loading: "Loading your settings…",
     title: "Settings",
-    lede: "The AI that writes your CVs and cover letters, your plan, the site's language and your account.",
+    lede: "The AI that writes your CVs and cover letters, your plan, your daily email, the site's language and your "
+      + "account.",
     ai: "Your AI accounts",
     account: "Your account",
     signOut: "Sign out",
@@ -928,6 +933,22 @@ export const en = {
     typePassword: "Type your password to confirm",
     forGood: "Delete it for good",
     keep: "Keep it",
+    dailyEmail: "Daily email",
+    dailyEmailOn: "Email me new jobs each morning",
+    dailyEmailWhy: "One short email a day with the new jobs on your Jobs page. None on days with nothing new.",
+  },
+
+  // The page "Stop these emails" in an email opens, signed in or not.
+  unsubscribe: {
+    title: "Stop the daily email?",
+    lede: "You'll stop getting our email of new jobs. Emails about your account, like a link to set a new password, "
+      + "still come.",
+    stop: "Stop the emails",
+    stopping: "Stopping…",
+    doneTitle: "You're off the list",
+    done: "No more daily emails from us. Your Jobs page still fills up as before.",
+    again: "Changed your mind? Switch it back on in Settings.",
+    settings: "Open Settings",
   },
 
   alerts: {
@@ -936,7 +957,6 @@ export const en = {
       bell: ["Here on the site", "Under the bell at the top", "the site"],
       push: ["Your phone or browser", "A notification, the moment a job matches", "your phone"],
       telegram: ["Telegram", "Through a Telegram bot of your own", "Telegram"],
-      email: ["Morning email", "One email a day with what it found", "a morning email"],
     } satisfies Record<string, [name: string, hint: string, short: string]>,
     failed: "Your alerts did not load. Refresh the page.",
     loading: "Loading your alerts…",

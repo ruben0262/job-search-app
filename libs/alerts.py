@@ -1,5 +1,6 @@
-"""Alerts: named searches a person follows, each sending what it finds to the bell, their phone, Telegram or
-the daily email (owner, 2026-11-17). Starter and Member have them (`libs.membership`).
+"""Alerts: named searches a person follows, each sending what it finds to the bell, their phone or Telegram
+(owner, 2026-11-17). Starter and Member have them (`libs.membership`). The daily email is everybody's, of
+their Jobs page (`libs.mail.daily`), and no alert's since 2026-12-22.
 
 An alert is the person's Jobs list with words of its own, narrowed by the filters every list has (owner,
 2026-12-08: "configured the same way as the filters are on the jobs page"): its words start as My search's
@@ -285,17 +286,23 @@ def paused_for_existing(db: Database) -> int:
 
 def alerts_for_existing(db: Database) -> int:
     """"My search" for every account from before alerts were named, once ever (its counter, `next_ids`, says
-    so after), so nobody's alerts stop: sent where theirs went, the daily email too if it was on (the
-    `email_alerts` switch it replaces). How many were made."""
+    so after), so nobody's alerts stop. How many were made."""
     if next_ids(db, "alerts.for_existing")[0] != 1:
         return 0
     made = 0
-    for row in db[User.COLLECTION].find({}, {"email_alerts": 1}):
-        if not db[Alert.COLLECTION].count_documents({"user_id": row["_id"]}, limit=1):
-            emailed = ["email"] if row.get("email_alerts") else []
-            first_alert(db, row["_id"], ["bell", "push", "telegram", *emailed])
+    for user_id in db[User.COLLECTION].distinct("_id"):
+        if not db[Alert.COLLECTION].count_documents({"user_id": user_id}, limit=1):
+            first_alert(db, user_id)
             made += 1
     return made
+
+
+def no_email_channel(db: Database) -> int:
+    """The daily email taken off every alert that sent to it (owner, 2026-12-22): it is everybody's now, with
+    the new jobs on their Jobs page (`libs.mail.daily`), and switched off in Settings. Run by the deploy's
+    schema step; how many alerts."""
+    return db[Alert.COLLECTION].update_many({"channels": "email"},
+                                            {"$pull": {"channels": "email"}}).modified_count
 
 
 def reshaped(db: Database) -> int:

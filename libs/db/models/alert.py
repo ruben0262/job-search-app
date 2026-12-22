@@ -10,10 +10,11 @@ from pymongo import IndexModel
 
 from libs.db import Document, now
 
-# Where an alert can send a job: the bell on the site, this person's browsers and phones (Web Push), their
-# Telegram chat, and the daily email, which lists what each alert with it found (owner, 2026-11-17: email
-# stays one a day, grouped by alert, or the address is flagged).
-CHANNELS = ("bell", "push", "telegram", "email")
+# Where an alert can send a job: the bell on the site, this person's browsers and phones (Web Push) and their
+# Telegram chat. The daily email was one until 2026-12-22, when it became everybody's, with the new jobs on
+# their Jobs page (owner: "remove it"; `libs.mail.daily`); `libs.alerts.no_email_channel` took it off every
+# alert.
+CHANNELS = ("bell", "push", "telegram")
 
 
 @dataclass(kw_only=True)

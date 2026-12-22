@@ -1,5 +1,5 @@
-/** Settings: AI writing, your plan and your account. Help, Discord and the legal pages are on the Help page and in
- * the menu (2026-12-04); alerts are a page of their own (owner, 2026-11-17). */
+/** Settings: AI writing, your plan, the daily email and your account. Help, Discord and the legal pages are on the
+ * Help page and in the menu (2026-12-04); alerts are a page of their own (owner, 2026-11-17). */
 import { useState } from "react";
 
 import { AiAccounts } from "../aiaccounts";
@@ -17,7 +17,7 @@ type Account = Schema<"AccountOut">;
 export const ACCOUNT = "/account";
 
 export function SettingsPage({ onSignedOut }: { onSignedOut: () => void }) {
-  const { data: account } = useKept<Account>(ACCOUNT);
+  const { data: account, set } = useKept<Account>(ACCOUNT);
   const [leaving, setLeaving] = useState(false);
 
   const said = t.settings;
@@ -34,6 +34,9 @@ export function SettingsPage({ onSignedOut }: { onSignedOut: () => void }) {
 
       <MembershipCard />
 
+      <DailyEmail on={account.daily_email}
+                  onTurned={(daily_email) => set((now) => now && { ...now, daily_email })} />
+
       <Card title={t.language.label}>
         <LanguagePicker />
       </Card>
@@ -48,6 +51,26 @@ export function SettingsPage({ onSignedOut }: { onSignedOut: () => void }) {
         {leaving ? <SignOut onClose={() => setLeaving(false)} onSignedOut={onSignedOut} /> : null}
       </Card>
     </>
+  );
+}
+
+/** The daily email of new jobs, which everybody starts with and leaves here or from the email itself (owner,
+ * 2026-12-22): its one switch (`libs/mail/unsubscribe.py`). */
+function DailyEmail({ on, onTurned }: { on: boolean; onTurned: (on: boolean) => void }) {
+  const turn = useAction(async (next: boolean) => {
+    const answer = await api.put<Schema<"OnList">>("/account/daily-email", { daily_email: next });
+    onTurned(answer.daily_email);
+  });
+  const said = t.settings;
+  return (
+    <Card title={said.dailyEmail}>
+      <label className="pick">
+        <input type="checkbox" role="switch" checked={on} disabled={turn.busy} onChange={() => void turn.run(!on)} />
+        <span>{said.dailyEmailOn}</span>
+      </label>
+      <p className="small muted">{said.dailyEmailWhy}</p>
+      <Error>{turn.error}</Error>
+    </Card>
   );
 }
 

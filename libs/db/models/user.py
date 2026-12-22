@@ -77,9 +77,15 @@ class User(Document):
     telegram_bot_name: str | None = None
     # When their chat was connected: alerts start from then, not with every match already waiting.
     telegram_connected_at: datetime | None = None
-    # When their daily email was last sent (`libs.notify.digest`): one a day, since every email shares the
-    # mailbox's daily cap with sign-up mail (owner, 2026-11-01). Which alerts it lists is theirs to say.
+    # When their daily email was last sent (`libs.mail.daily`): one a day, since every email shares the
+    # mailbox's daily cap with sign-up mail (owner, 2026-11-01).
     email_digest_at: datetime | None = None
+    # When they left the list: no daily email and no request for a review (owner, 2026-12-22: everybody gets
+    # the daily email, and leaves it from the email or Settings). None: on it, as every account starts. The
+    # emails about their account (a confirmation link, a new password) go whatever this says.
+    unsubscribed_at: datetime | None = None
+    # When they were asked for a review on Trustpilot (`libs.mail.review`), which is once.
+    review_asked_at: datetime | None = None
     # The old profile schema: nothing reads it (tests/test_columns_have_producers.py, KNOWN_UNWRITTEN).
     profile: dict | None = None
     documents_changed_at: datetime | None = None

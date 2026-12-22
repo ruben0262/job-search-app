@@ -909,7 +909,7 @@ def test_each_sign_up_says_which_browser_asked_and_the_id_its_email_left_with(cl
     class Handed:
         """Answers as the real mailer does: with the id it gave the email."""
 
-        def send(self, to, subject, body, *, reply_to=None, html=None):
+        def send(self, to, subject, body, *, reply_to=None, html=None, headers=None):
             return "<IQ6AA3RdXirFrFu0HEbmPhlL@flow-solutions.xyz>"
 
     app.dependency_overrides[deps.get_mailer] = Handed

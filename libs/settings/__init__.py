@@ -182,8 +182,11 @@ DEFAULT_DELETED_ACCOUNT_KEEP_DAYS = 30
 SUPPORT_EMAIL = "hello@flow-solutions.xyz"
 
 # The hour of a person's own day (their timezone) their daily email of new jobs goes out, at the
-# notifier's next sweep after it.
+# notifier's next sweep after it (`libs.mail.daily`).
 DEFAULT_EMAIL_DIGEST_HOUR = 8
+# Whether the request for a review goes (`libs.mail.review`): 1 on, 0 off. Off until the owner has read it
+# (owner, 2026-12-22: "before we enable the review collecting email, let me confirm the wording").
+DEFAULT_REVIEW_EMAIL = 0
 
 
 # How long one harvest cycle may spend before it must stop and let the next tick have the box.
@@ -378,6 +381,7 @@ DEFAULTS: dict[str, object] = {
     "archive_copy_every_days": DEFAULT_ARCHIVE_COPY_EVERY_DAYS,
     "deleted_account_keep_days": DEFAULT_DELETED_ACCOUNT_KEEP_DAYS,
     "email_digest_hour": DEFAULT_EMAIL_DIGEST_HOUR,
+    "review_email": DEFAULT_REVIEW_EMAIL,
     "trial_days": DEFAULT_TRIAL_DAYS,
     "free_delay_hours": DEFAULT_FREE_DELAY_HOURS,
     "starter_delay_hours": DEFAULT_STARTER_DELAY_HOURS,

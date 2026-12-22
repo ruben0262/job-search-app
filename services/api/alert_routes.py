@@ -15,7 +15,7 @@ from libs import fit, limits
 from libs.alerts import last_read, tidy_names, tidy_words, would_have_found
 from libs.corpus.terms import learn
 from libs.db import find, find_one, get, insert, now
-from libs.db.models import Alert, PushSubscription, User, UserJobState
+from libs.db.models import CHANNELS, Alert, PushSubscription, User, UserJobState
 from libs.matching import green_words
 from libs.membership import has
 from libs.obs import audit
@@ -47,7 +47,7 @@ class AlertIn(Narrowing):
     # In place of My search's countries, with its continents and towns, as for words: None, My search's.
     country: list[CountryCode] | None = Field(None, max_length=250)
     min_fit: int | None = Field(None, ge=1, le=10)
-    channels: list[Literal["bell", "push", "telegram", "email"]] = Field(
+    channels: list[Literal[CHANNELS]] = Field(
         default_factory=lambda: ["bell", "push", "telegram"])
     on: bool = True
 
@@ -215,5 +215,8 @@ def _saved(db: Database, alert: Alert, found: dict | None) -> AlertSaved:
 
 def _out(alert: Alert, found: dict | None) -> AlertOut:
     found = found or {"n": 0, "last": None}
-    return AlertOut(**{key: value for key, value in alert.to_doc().items() if key not in ("_id", "user_id")},
-                    id=alert.id, found=found["n"], last_found_at=found["last"])
+    shown = {key: value for key, value in alert.to_doc().items() if key not in ("_id", "user_id")}
+    # A place no alert sends to now, on one the code before saved while a deploy ran (the daily email, which
+    # `libs.alerts.no_email_channel` took off every alert): not said, and gone at the alert's next save.
+    shown["channels"] = [way for way in alert.channels if way in CHANNELS]
+    return AlertOut(**shown, id=alert.id, found=found["n"], last_found_at=found["last"])

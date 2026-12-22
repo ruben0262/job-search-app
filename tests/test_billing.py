@@ -1580,13 +1580,14 @@ def test_an_admin_deleting_an_account_ends_its_membership_too(db, http, fake):
     assert get(db, User, gone.id) is None
 
 
-def test_alerts_and_the_daily_email_are_members_and_the_harvest_is_everybodys(db, monkeypatch):
+def test_alerts_are_members_and_the_daily_email_and_the_harvest_everybodys(db, monkeypatch):
     """Alerts come with a membership (owner, 2026-11-12: "no alerts on free") and with Starter (2026-11-16); a
-    free account's words are still searched for, or its list a week behind would have nothing in it."""
+    free account's words are still searched for, or its list a week behind would have nothing in it, and it
+    gets the daily email like everybody (owner, 2026-12-22)."""
     from libs.alerts import route
     from libs.corpus.terms import learn
     from libs.db.models import AlertCursor
-    from libs.queue.queue import dispatch_due_digests
+    from libs.mail import daily
     from libs.tenant.repository import TenantRepository
 
     monkeypatch.setenv("ADMIN_EMAILS", ADMIN)
@@ -1600,7 +1601,7 @@ def test_alerts_and_the_daily_email_are_members_and_the_harvest_is_everybodys(db
     for each in (paying, starter, lapsed, let_in, operator):
         insert(db, UserConfig(user_id=each.id, config={"sections": []}))
         insert(db, Alert(user_id=each.id, name="Engineers", words=["engineer"], created_at=each.created_at,
-                         channels=["bell", "telegram", "email"]))
+                         channels=["bell", "telegram"]))
     learn(db, ["engineer"])
     # Something new for those words, read before Starter's three days, so every plan with alerts hears of it.
     read = now() - timedelta(days=4)
@@ -1614,10 +1615,10 @@ def test_alerts_and_the_daily_email_are_members_and_the_harvest_is_everybodys(db
         "user_id", {"lane": "notify", "payload.digest": {"$ne": True}}))
     assert notified == {paying.id, starter.id, let_in.id, operator.id}
 
-    monkeypatch.setattr("libs.queue.queue.due", lambda *_args, **_kwargs: True)
-    dispatch_due_digests(db)
+    monkeypatch.setattr("libs.mail.daily.due", lambda *_args, **_kwargs: True)
+    daily.dispatch(db)
     emailed = set(db[QueueJob.COLLECTION].distinct("user_id", {"lane": "notify", "payload.digest": True}))
-    assert emailed == {paying.id, starter.id, let_in.id, operator.id}
+    assert emailed == {paying.id, starter.id, lapsed.id, let_in.id, operator.id}
 
     assert set(TenantRepository(db).active_configs()) == {paying.id, starter.id, lapsed.id, let_in.id,
                                                           operator.id}

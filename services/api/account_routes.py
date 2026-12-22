@@ -115,6 +115,8 @@ def _set(db: Database, user_id: _uuid.UUID, **fields) -> None:
 class AccountOut(BaseModel):
     email: str
     telegram_status: str
+    # Whether they are on the list for the daily email (`libs.mail.unsubscribe`): its switch.
+    daily_email: bool
 
 
 @router.get("/account")
@@ -123,4 +125,5 @@ def account(db: Database = Depends(get_db),
     """What the settings page shows, minus anything secret. Their name and links are on
     `/onboarding/identity`, their words on `/onboarding/review`."""
     user = get(db, User, user_id)
-    return AccountOut(email=user.email, telegram_status=user.telegram_status)
+    return AccountOut(email=user.email, telegram_status=user.telegram_status,
+                      daily_email=user.unsubscribed_at is None)

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import os
 import secrets as _stdlib_secrets
 from dataclasses import dataclass
@@ -159,6 +161,26 @@ class KeyRing:
     def needs_rewrap(self, blob: bytes) -> bool:
         """True if this DEK was wrapped by a retired KEK. Drives rotation; never fails a read."""
         return WrappedDek.unpack(blob).key_id != self._primary
+
+    # ── signed links ─────────────────────────────────────────────────────────────────────────
+
+    def sign(self, message: str) -> str:
+        """A tag saying this platform wrote `message`, for a link that works without signing in (an
+        email's unsubscribe link, `libs.mail.unsubscribe`). Made with the primary KEK and checked against
+        every key held (`signed`), so a link still works after a rotation for as long as its key is kept
+        for reading."""
+        return f"{self._primary}.{self._tag(self._primary, message)}"
+
+    def signed(self, message: str, tag: str) -> bool:
+        """Whether `tag` is one `sign` made for `message`."""
+        key_id, _, mac = tag.partition(".")
+        return key_id in self._keys and hmac.compare_digest(mac, self._tag(key_id, message))
+
+    def _tag(self, key_id: str, message: str) -> str:
+        # A key of its own made from the KEK, so a tag says nothing about the key that wraps the DEKs.
+        key = hmac.new(self._keys[key_id], b"signed links", hashlib.sha256).digest()
+        mac = hmac.new(key, message.encode("utf-8"), hashlib.sha256).digest()[:16]
+        return base64.urlsafe_b64encode(mac).rstrip(b"=").decode("ascii")
 
 
 # ── the inner layer: a secret under a DEK ────────────────────────────────────────────────────

@@ -18,7 +18,7 @@ from pymongo.database import Database
 from libs import settings
 from libs.db import find, get, insert, now
 from libs.db.models import ContactMessage, User
-from libs.mail import EmailSender, MailError, send_within_cap
+from libs.mail import EmailSender, MailError, receipt_email, send_within_cap
 from libs.membership import has
 from libs.obs import audit
 from services.api.admin_routes import require_admin
@@ -104,14 +104,9 @@ def contact(body: ContactRequest, request: Request, db: Database = Depends(get_d
                        message.id, user_id or "a visitor", exc_info=True)
     # The person's receipt, by email and at once: Hungary's consumer protection act has a complaint made
     # through a website's form acknowledged so (Fgytv. 17/A. § (6a), since 2025-07-23), and any message may be
-    # one. It repeats none of their words: anybody can type anybody's address on the landing page, and a
-    # receipt that carried them would let the form send strangers whatever somebody typed.
+    # one.
     try:
-        send_within_cap(db, mailer, email, f"We got your message ({reference})",
-                        f"Thank you for writing to Mahoraga. We got your message, reference {reference}, "
-                        "and a person will answer it within 30 days, usually much sooner.\n\n"
-                        "If you didn't write to us, you can ignore this email.",
-                        purpose="contact")
+        send_within_cap(db, mailer, email, *receipt_email(reference), purpose="contact")
     except MailError:
         logger.warning("contact: the receipt for message %s did not go to its sender", message.id,
                        exc_info=True)

@@ -58,6 +58,9 @@ export const hu: Messages = {
     "your session has expired": "Lejárt a munkameneted.",
     "that password is not correct": "Nem jó a jelszó.",
     "the new password must be different from the current one": "Az új jelszó nem lehet a mostani.",
+    // Leaving the daily email from its link.
+    "That link doesn't work. Sign in and switch the daily email off in Settings.":
+      "Ez a link nem működik. Jelentkezz be és kapcsold ki a napi e-mailt a Beállításokban.",
     // The membership.
     "Payments aren't set up yet. Try again later.": "A fizetés még nincs beállítva. Próbáld újra később.",
     "That plan is not on offer.": "Ez a csomag nem választható.",
@@ -938,9 +941,12 @@ export const hu: Messages = {
       ["Új állások a telefonodon",
        "Az állásfigyelők a fizetős csomagokkal járnak. Az Állásfigyelők oldalon hozz létre egyet a szavaidra, "
        + "cégekre vagy helyekre. Utána kapcsold be az értesítéseket ezen a telefonon vagy kapcsold össze a "
-       + "Telegramot. Egy állásfigyelő reggelente e-mailt is küldhet. Egyik sem kötelező: az Állások oldalad "
-       + "enélkül is megtelik. Telefonon előbb kattints az „Alkalmazás telepítése” gombra, mert iPhone-on csak "
-       + "az alkalmazásban kapsz értesítést."],
+       + "Telegramot. Egyik sem kötelező: az Állások oldalad enélkül is megtelik. Telefonon előbb kattints az "
+       + "„Alkalmazás telepítése” gombra, mert iPhone-on csak az alkalmazásban kapsz értesítést."],
+      ["Új állások e-mailben",
+       "Minden csomaggal jár. Reggelente küldünk egy rövid e-mailt az Állások oldalad új állásaival. Ha nincs új, "
+       + "aznap nem küldünk. A leiratkozáshoz kattints az e-mail alján a „Stop these emails” linkre vagy kapcsold "
+       + "ki a Beállításokban. Ott bármikor újra bekapcsolhatod."],
       ["A csomagok",
        "Az Ingyenes csomaggal látod a szavaidhoz illő állásokat. Az Alap ehhez állásfigyelőket és illeszkedési "
        + "pontszámot ad minden állásnál. A Tagsággal minden álláshoz önéletrajzot és motivációs levelet is "
@@ -1076,7 +1082,8 @@ export const hu: Messages = {
   settings: {
     loading: "Beállításaid betöltése…",
     title: "Beállítások",
-    lede: "Az AI, ami az önéletrajzaidat és motivációs leveleidet írja, a csomagod, az oldal nyelve és a fiókod.",
+    lede: "Az AI, ami az önéletrajzaidat és motivációs leveleidet írja, a csomagod, a napi e-mail, az oldal nyelve "
+      + "és a fiókod.",
     ai: "AI-fiókjaid",
     account: "Fiókod",
     signOut: "Kijelentkezés",
@@ -1093,6 +1100,21 @@ export const hu: Messages = {
     typePassword: "A megerősítéshez írd be a jelszavadat",
     forGood: "Végleges törlés",
     keep: "Megtartom",
+    dailyEmail: "Napi e-mail",
+    dailyEmailOn: "Új állások e-mailben minden reggel",
+    dailyEmailWhy: "Naponta egy rövid e-mail az Állások oldalad új állásaival. Ha nincs új, nem küldünk semmit.",
+  },
+
+  unsubscribe: {
+    title: "Leiratkozás a napi e-mailről",
+    lede: "Nem küldünk többé e-mailt az új állásokról. A fiókodat érintő e-maileket továbbra is megkapod, például "
+      + "az új jelszó linkjét.",
+    stop: "Leiratkozás",
+    stopping: "Leiratkozás…",
+    doneTitle: "Leiratkoztál",
+    done: "Nem küldünk több napi e-mailt. Az Állások oldalad továbbra is megtelik.",
+    again: "Meggondoltad magad? A Beállításokban újra bekapcsolhatod.",
+    settings: "Beállítások",
   },
 
   alerts: {
@@ -1100,7 +1122,6 @@ export const hu: Messages = {
       bell: ["Itt az oldalon", "A csengő alatt az oldal tetején", "az oldalra"],
       push: ["A telefonodra vagy a böngésződbe", "Értesítés, amint egy állás megfelel", "a telefonodra"],
       telegram: ["Telegram", "A saját Telegram-botodon", "Telegramra"],
-      email: ["Reggeli e-mail", "Naponta egy e-mail a találatokkal", "reggeli e-mailben"],
     },
     failed: "Az állásfigyelőid nem töltődtek be. Frissítsd az oldalt.",
     loading: "Állásfigyelőid betöltése…",

@@ -17,7 +17,7 @@ from libs.auth.sessions import ACCESS_TTL, REFRESH_TTL
 from libs.auth.tokens import RESET_TTL, VERIFICATION_TTL
 from libs.db import BACKUP_KEEP_DAYS
 from libs.db.models.contact import CONTACT_KEEP_YEARS
-from libs.legal import DOCUMENTS, LEGAL_VERSION
+from libs.legal import DOCUMENTS, LEGAL_VERSION, OPERATOR
 from libs.legal.disclosure import RECIPIENTS, STORED, span
 from libs.membership import COMMISSION_HOLD_DAYS, COMMISSION_PAY_DAYS, PAY_WITHIN_DAYS
 from libs.notify import site_url
@@ -31,20 +31,6 @@ DATABASE_COPY_MONTHS = 12
 
 # What a detail the operator has not filled in yet reads as, where the law wants it said.
 NOT_SET = "[not filled in yet]"
-
-# Who runs the site, as the law requires it be said before anybody signs up or pays (Hungary's e-commerce
-# act, the EU's consumer rights rules, the GDPR): the Terms and the Privacy Policy name them. Here since
-# 2026-12-05, as Admin had them (owner: "we can actually write the legal details into the files"); one left
-# empty reads as `NOT_SET`. `hosting` is the hosting provider's name, address and email (Ekertv. 4. § h)).
-OPERATOR: dict[str, str] = {
-    "name": "FlowSolutions",
-    "address": "",
-    "registration": "",
-    "tax_number": "",
-    "phone": "",
-    "hosting": "FlowSolutions, 60 Southend Road, hello@flow-solutions.xyz",
-}
-
 
 def render(db: Database, name: str) -> dict:
     """One page, filled in: `name` is a key of `DOCUMENTS`."""

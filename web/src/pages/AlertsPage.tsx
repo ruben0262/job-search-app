@@ -49,7 +49,7 @@ function blank(page: Page): Draft {
 const ALERT = MENU.find(([key]) => key === "alerts")?.[2];
 
 /** Where an alert can send, said as a person would: on the form, a hint under it, and on the card. */
-const CHANNELS = (["bell", "push", "telegram", "email"] as const satisfies Channel[])
+const CHANNELS = (["bell", "push", "telegram"] as const satisfies Channel[])
   .map((way) => [way, ...t.alerts.channels[way]] as const);
 
 export function AlertsPage({ onChanged, query, jobFilters }: {

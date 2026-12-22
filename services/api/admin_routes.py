@@ -25,7 +25,6 @@ from libs.corpus.geo import COUNTRIES
 from libs.corpus.repository import DESCRIBE_MAX_FAILURES, CorpusRepository
 from libs.db import delete_account, find, get, now
 from libs.db.models import (
-    Alert,
     BuiltDocument,
     CorpusJob,
     DeletedAccount,
@@ -494,8 +493,8 @@ def _usage(db: Database, user: User) -> AdminUsage:
     cvs = [row for row in documents if row["kind"] == "cv"]
     made = Counter(row["kind"] for row in db[BuiltDocument.COLLECTION].find({"user_id": user.id},
                                                                              {"kind": 1}))
-    emailed = db[Alert.COLLECTION].count_documents({"user_id": user.id, "on": True, "channels": "email"}) > 0
-    alerts = [name for name, on in (("email", emailed),
+    # The daily email, which everybody on the list gets (`libs.mail.daily`).
+    alerts = [name for name, on in (("email", user.unsubscribed_at is None),
                                     ("Telegram", user.telegram_status == "connected"),
                                     ("browser", count(PushSubscription.COLLECTION) > 0)) if on]
     nothing = dict.fromkeys(("applied", *applications.STAGES, applications.REJECTED), 0)

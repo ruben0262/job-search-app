@@ -27,6 +27,7 @@ from services.api.contact_routes import router as contact_router
 from services.api.dashboard_routes import router as dashboard_router
 from services.api.discord_routes import router as discord_router
 from services.api.document_routes import router as document_router
+from services.api.email_routes import router as email_router
 from services.api.guard import Guard
 from services.api.link_routes import router as link_router
 from services.api.map_routes import router as map_router
@@ -73,6 +74,7 @@ app.include_router(storage_router)
 app.include_router(alert_router)
 app.include_router(ai_account_router)
 app.include_router(document_router)
+app.include_router(email_router)
 app.include_router(onboarding_router)
 app.include_router(pricing_router)
 app.include_router(codes_router)

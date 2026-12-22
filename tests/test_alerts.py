@@ -510,12 +510,12 @@ def test_what_is_read_of_everybody_at_once_leaves_each_persons_profile_in_the_da
     how it was asked: both read the account, and neither is sent those two."""
     from pymongo import MongoClient, monitoring
 
+    from libs.mail import daily
     from libs.matching import Ask, on_lists
-    from libs.queue.queue import dispatch_due_digests
 
     user, word = _person(db, alert=False, fit_profile={"version": 1, "skills": ["welding"] * 200},
                          suggestions={"green": ["welder"], "red": [], "dismissed": []})
-    _alert(db, user, channels=["email"])
+    _alert(db, user)
     job = _posting(db, word)
     sent: list[dict] = []
 
@@ -534,13 +534,12 @@ def test_what_is_read_of_everybody_at_once_leaves_each_persons_profile_in_the_da
                           event_listeners=[Accounts()])[db.name]
     try:
         assert on_lists(counted, {user.id: Ask(user.id, [job.id])}) == {user.id: {job.id}}
-        dispatch_due_digests(counted)
+        daily.dispatch(counted)
     finally:
         counted.client.close()
 
     mine = [row for row in sent if row["_id"] == user.id]
     assert len(mine) == 2, "the premise: each of the two read this account"
-    assert all("email" in row for row in mine), "and read the account itself"
     assert not [key for row in mine for key in ("fit_profile", "suggestions") if key in row]
 
 
@@ -1442,19 +1441,18 @@ def test_somebody_elses_alert_is_not_there(api):
 @needs_db
 def test_every_account_from_before_named_alerts_keeps_its_alerts_once(db):
     """Nobody's alerts stop on the day they became named (`libs.alerts.alerts_for_existing`): each account
-    gets My search, sending where theirs went, the daily email too if it was on; and it happens once ever."""
+    gets My search, and it happens once ever. The daily email it once carried over is everybody's now
+    (`libs.mail.daily`)."""
     from libs.alerts import alerts_for_existing
     from libs.db.models import User
 
-    emailed = insert(db, User(email=f"{uuid.uuid4()}@example.com", password_hash="x"))
-    db[User.COLLECTION].update_one({"_id": emailed.id}, {"$set": {"email_alerts": True}})
-    plain = insert(db, User(email=f"{uuid.uuid4()}@example.com", password_hash="x"))
+    one = insert(db, User(email=f"{uuid.uuid4()}@example.com", password_hash="x"))
+    two = insert(db, User(email=f"{uuid.uuid4()}@example.com", password_hash="x"))
 
     assert alerts_for_existing(db) == 2
-    [(mine, theirs)] = [(_alerts(db, emailed), _alerts(db, plain))]
-    assert [(alert.name, alert.words, alert.channels) for alert in mine] == [
-        ("My search", None, ["bell", "push", "telegram", "email"])]
-    assert [alert.channels for alert in theirs] == [["bell", "push", "telegram"]]
+    for user in (one, two):
+        assert [(alert.name, alert.words, alert.channels) for alert in _alerts(db, user)] == [
+            ("My search", None, ["bell", "push", "telegram"])]
     insert(db, User(email=f"{uuid.uuid4()}@example.com", password_hash="x"))
     assert alerts_for_existing(db) == 0, "once ever: an account made later gets its own at sign-up"
 

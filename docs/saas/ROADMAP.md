@@ -5101,6 +5101,28 @@ work, or opening and closing sessions faster, would help):
     - **For the owner: the count runs up from 0 each time Jobs opens**, coming back to it from another tab too. Kept
       as built; once a visit is a small change if wanted.
 
+74. **One daily email for everybody, a way off the list, and a request for a review** (owner, 2026-12-22: "daily
+    messages about jobs to people that have signed up, even on the free plan"; "ask users after 3 days ... to
+    leave us a review on trustpilot"). Built: CHANGELOG 2026-12-22. For the owner:
+    - **Read the review request** sent to the address you gave, and say what to change. It stays off until you
+      switch it on in Admin → Emails, after the deploy. The daily email has its own "Send me a test" there.
+    - **The Terms and the Privacy Policy** say less than the site now does. Proposed, not applied: Terms 5,
+      "sends you alerts by notification or Telegram, if your plan includes them and you turn them on, and once a
+      day an email of the new jobs on your Jobs page, which you can switch off in Settings or from the email;";
+      the Privacy Policy's Zoho line (`libs/legal/disclosure.py`), "the daily email of new jobs, unless you
+      switch it off, a one-time request for a review". Whether that is a new `LEGAL_VERSION`, with its 30 days'
+      notice (Terms 19.1), is yours.
+    - **For the lawyer's read** (Phase 12, 6): whether a request for a public review counts as advertising by
+      email, which Hungarian law (Grt. 6. §) allows only with consent given beforehand. Every one has the way off
+      the list; none is sent to anybody already off it.
+    - **On the first morning after the deploy**, every account on the list with something new on its Jobs page
+      since the day before gets its first daily email: up to the 22 active accounts of 2026-12-22, where 1 got
+      one before.
+    - **Set in code, and why** (CLAUDE.md §5): three days before the review request (`ASK_AFTER`), 20 jobs an
+      email (`DIGEST_LIMIT`), 50 emails a day kept for sign-up mail (`KEPT_FOR_ACCOUNTS`), the Trustpilot page
+      and the name it lists the app under (`REVIEW_URL`, `LISTED_AS`). Left in code: each is your decision of
+      2026-12-22 or follows from the mailbox's cap, and none is expected to change often. Any can move to Admin.
+
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 
 **Why.** The owner's decision: users, their logins and everything stored about them live in MongoDB

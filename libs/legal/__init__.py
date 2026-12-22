@@ -40,3 +40,18 @@ DOCUMENTS = {
     # somewhere ... the footer is full").
     "affiliates": "Affiliate Terms",
 }
+
+# Who runs the site, as the law requires it be said before anybody signs up or pays (Hungary's e-commerce
+# act, the EU's consumer rights rules, the GDPR): the Terms and the Privacy Policy name them (`documents`),
+# and the request for a review names the maker (`libs.mail.review`). Here since 2026-12-05, as Admin had them
+# (owner: "we can actually write the legal details into the files"); one left empty reads as
+# `documents.NOT_SET`. `hosting` is the hosting provider's name, address and email (Ekertv. 4. § h)). In this
+# file, with nothing imported, so the notifier can name the maker without the sign-in code (argon2).
+OPERATOR: dict[str, str] = {
+    "name": "FlowSolutions",
+    "address": "",
+    "registration": "",
+    "tax_number": "",
+    "phone": "",
+    "hosting": "FlowSolutions, 60 Southend Road, hello@flow-solutions.xyz",
+}

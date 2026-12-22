@@ -13,7 +13,8 @@ once done. Then every account from before memberships began is given free access
 once ever (`libs.alerts.alerts_for_existing`): before the prune, which removes the switch it reads. And every
 alert of an account that had paused them all is switched off, once ever (`libs.alerts.paused_for_existing`),
 the pause having gone. And every alert stored before 2026-12-08 is put in the shape of a list's filters
-(`libs.alerts.reshaped`), before the prune, which removes the old fields it reads. And every company board
+(`libs.alerts.reshaped`), before the prune, which removes the old fields it reads, and the daily email taken
+off every alert, since it is everybody's (`libs.alerts.no_email_channel`). And every company board
 given up before a failed poll was told from a missing board is asked again, once ever
 (`libs.corpus.ats.revive_all_once`), and Teamtailor's stored validators, which its boards are no longer
 asked with, are removed, once ever (`libs.corpus.ats.forget_teamtailor_tags_once`). And every stored posting's
@@ -34,7 +35,7 @@ from __future__ import annotations
 
 import sys
 
-from libs.alerts import alerts_for_existing, paused_for_existing, reshaped
+from libs.alerts import alerts_for_existing, no_email_channel, paused_for_existing, reshaped
 from libs.corpus.archive import workday_elsewhere_once
 from libs.corpus.ats import forget_teamtailor_tags_once, revive_all_once
 from libs.corpus.repository import (
@@ -64,6 +65,7 @@ def main() -> int:
             (alerts_for_existing, "alerts: {} account(s) given their My search alert"),
             (paused_for_existing, "alerts: every alert switched off for {} account(s) that had paused them"),
             (reshaped, "alerts: {} alert(s) given the filters a list has"),
+            (no_email_channel, "alerts: {} alert(s) no longer send to the daily email, which is everybody's"),
             (revive_all_once, "ats_tokens: {} board(s) given up before 2026-11-20 are asked again"),
             (forget_teamtailor_tags_once,
              "ats_etags: {} Teamtailor validator(s) removed, its boards being read whole"),

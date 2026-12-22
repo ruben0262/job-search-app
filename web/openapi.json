@@ -27,6 +27,10 @@
       },
       "AccountOut": {
         "properties": {
+          "daily_email": {
+            "title": "Daily Email",
+            "type": "boolean"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -38,7 +42,8 @@
         },
         "required": [
           "email",
-          "telegram_status"
+          "telegram_status",
+          "daily_email"
         ],
         "title": "AccountOut",
         "type": "object"
@@ -816,8 +821,7 @@
               "enum": [
                 "bell",
                 "push",
-                "telegram",
-                "email"
+                "telegram"
               ],
               "type": "string"
             },
@@ -949,8 +953,7 @@
               "enum": [
                 "bell",
                 "push",
-                "telegram",
-                "email"
+                "telegram"
               ],
               "type": "string"
             },
@@ -1121,8 +1124,7 @@
               "enum": [
                 "bell",
                 "push",
-                "telegram",
-                "email"
+                "telegram"
               ],
               "type": "string"
             },
@@ -2949,6 +2951,41 @@
           "state"
         ],
         "title": "EditStatus",
+        "type": "object"
+      },
+      "EmailRow": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "switch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Switch"
+          },
+          "when": {
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "when",
+          "switch"
+        ],
+        "title": "EmailRow",
         "type": "object"
       },
       "Employment": {
@@ -5497,6 +5534,19 @@
         "title": "Offers",
         "type": "object"
       },
+      "OnList": {
+        "properties": {
+          "daily_email": {
+            "title": "Daily Email",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "daily_email"
+        ],
+        "title": "OnList",
+        "type": "object"
+      },
       "OnboardingDashboard": {
         "properties": {
           "areas": {
@@ -6407,6 +6457,10 @@
             "title": "Read Everywhere",
             "type": "integer"
           },
+          "review_email": {
+            "title": "Review Email",
+            "type": "integer"
+          },
           "source_freshness_hours": {
             "additionalProperties": {
               "type": "integer"
@@ -6465,6 +6519,7 @@
           "archive_copy_every_days",
           "deleted_account_keep_days",
           "email_digest_hour",
+          "review_email",
           "trial_days",
           "free_delay_hours",
           "starter_delay_hours",
@@ -8941,6 +8996,19 @@
         "title": "Templates",
         "type": "object"
       },
+      "TestSent": {
+        "properties": {
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "TestSent",
+        "type": "object"
+      },
       "TypedJob": {
         "description": "A job as the person wrote it in, where its page would not say all of it.",
         "properties": {
@@ -9229,6 +9297,48 @@
         "summary": "Account",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/account/daily-email": {
+      "put": {
+        "description": "The switch in Settings: on the list, or off it.",
+        "operationId": "daily_email_account_daily_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnList"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Daily Email",
+        "tags": [
+          "email"
         ]
       }
     },
@@ -9691,6 +9801,75 @@
         "summary": "Countries",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/admin/emails": {
+      "get": {
+        "description": "Every email the platform sends to people (`libs.mail.catalogue.EMAILS`).",
+        "operationId": "emails_admin_emails_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmailRow"
+                  },
+                  "title": "Response Emails Admin Emails Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Emails",
+        "tags": [
+          "email"
+        ]
+      }
+    },
+    "/admin/emails/{key}/test": {
+      "post": {
+        "description": "Send the email `key` names to the admin who asked, as they would get it (`catalogue.sample`): only ever\nto their own address, so the button cannot send anybody else anything.",
+        "operationId": "test_admin_emails__key__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test",
+        "tags": [
+          "email"
         ]
       }
     },
@@ -15744,6 +15923,60 @@
         "summary": "Choose Template",
         "tags": [
           "templates"
+        ]
+      }
+    },
+    "/unsubscribe": {
+      "post": {
+        "description": "Take the account a link names off the list, without signing in: the button on the page the email's\n\"Stop these emails\" opens, and a mail app's own Unsubscribe button (`List-Unsubscribe`), whose body says\nnothing more and is not read.",
+        "operationId": "leave_unsubscribe_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "u",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "title": "U",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "t",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "title": "T",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leave",
+        "tags": [
+          "email"
         ]
       }
     }

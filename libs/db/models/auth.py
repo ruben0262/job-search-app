@@ -53,7 +53,8 @@ class AuthToken(Document):
     created_at: datetime = field(default_factory=now)
 
 
-MAIL_PURPOSES = ("verify_email", "reset_password", "notice", "contact", "digest")
+# "test": an email an admin sent themselves from Admin → Emails (`libs.mail.catalogue`).
+MAIL_PURPOSES = ("verify_email", "reset_password", "notice", "contact", "digest", "review", "test")
 # How long a sent email stays counted: only the last day is ever read (`libs.mail.quota.WINDOW`), and a week
 # says what was sent lately to somebody looking. None ever left.
 MAIL_COUNT_KEEP_DAYS = 7

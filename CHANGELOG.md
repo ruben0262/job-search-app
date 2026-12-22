@@ -14,6 +14,73 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-22 — one daily email of new jobs for everybody, a way off the list, and a request for a review (committed, not pushed)
+
+**Why.** The owner: "send daily messages about jobs to people that have signed up, even on the free plan ... in
+the settings or on the email allow users to sign off of the list ... if in the future they want to enable it,
+they can clearly in the settings menu ... its also something that will remind them of mahoraga too so they come
+back"; then "ask users after 3 days, after they set up their profile to leave us a review on trustpilot", saying
+the app belongs to FlowSolutions, and "before we enable the review collecting email, let me confirm the wording,
+and the layout"; and "lets make sure we add an email section so we can find these things in the code easily".
+
+- **The daily email** goes to every account on the list, free included, at the hour Admin sets
+  (`email_digest_hour`, in their own time zone): what is new on their Jobs page since the last one, up to 20
+  cards (`DIGEST_LIMIT`) with their green words, and a button to the rest. A free account's jobs are the ones its
+  Jobs page shows, a week late (`libs.membership.delay_hours`), so the email never shows what the page holds
+  back. Nothing new, no email. Before, only an alert ticked "Morning email" sent one: 1 account of 31 in
+  production on 2026-12-22.
+- **The alerts' "Morning email" tick is gone** (the owner's choice, of the ways put to them): one daily email,
+  one switch. Alerts send to the site, the phone and Telegram. `python -m libs.db` takes "email" off every alert
+  (one in production) and the API refuses it. The email is no longer grouped by alert.
+- **The list.** Every account starts on it (`User.unsubscribed_at` empty). One switch in Settings ("Email me new
+  jobs each morning") takes them off and puts them back. Every list email has "Stop these emails", a page with
+  one button (mail scanners open links, and a page that unsubscribed on opening would be pressed by them), and
+  the one-click headers mail apps show as Unsubscribe (RFC 8058). Both are signed with a key derived from
+  `SECRETS_KEK`, so nobody can make the link of another account, and a link keeps working through a key rotation
+  while the old key is kept. Off the list, neither the daily email nor the review request goes; the emails an
+  account needs (sign-in links, password resets, receipts) still do.
+- **The review request**: one email, three days after setup is finished and at the time of day it was, asking
+  for a quick, honest review on Trustpilot (`libs.mail.review.REVIEW_URL`) because it helps make Mahoraga
+  better. It says the app is made by FlowSolutions (`OPERATOR`, as the legal pages name it), listed on
+  Trustpilot as Flow Solutions, and asks them to mention Mahoraga in it. Once per account, marked before it is
+  sent, so a failure never sends two. **Off** (`review_email` = 0) until the owner switches it on in Admin →
+  Emails. The maker's name is read where the legal pages read it, `OPERATOR`, now in `libs/legal/__init__.py`
+  beside `DOCUMENTS`, which imports nothing: from `documents` it brought argon2 into the notifier, whose image
+  has none (`tests/test_entrypoints.py` caught it). Two previews went to the address the owner gave; on the first the owner asked for a better title, a
+  statement in place of the question, no line about other job seekers, the line to mention Mahoraga, "Write a
+  quick review" on the button, and a small logo (owner: "keep it short and easy to read, so people are not
+  disencouraged").
+- **The app's icon beside the name** at the top of every email, the sign-up ones included: the site's own
+  `/icon-192.png`, so it needs no file of its own. The name stays text beside it, for mail apps that hold
+  pictures back.
+- **Nothing given for a review.** The owner asked about a day or more of membership for one. Trustpilot forbids
+  it ("You shouldn't provide incentives like discounts, monetary rewards, loyalty points, gifts, coupons,
+  referral bonuses and the like when asking for reviews", Guidelines for Businesses), removes reviews it finds
+  were rewarded and acts against the business; and a reviewer's profile does not give their email, so a review
+  cannot be matched to an account. Not built.
+- **The email section.** `libs/mail/__init__.py` lists every email the platform sends, its template and the
+  module that sends it. `libs/mail/catalogue.py` holds the same list for Admin → Emails, a new tab with the daily
+  email's hour (moved from Platform), the review request's switch, and "Send me a test" for each email, which
+  sends only to the signed-in admin's own address (the daily one from their own last day of jobs).
+- **The cap.** List emails stop 50 short of the mailbox's 400 a day (`KEPT_FOR_ACCOUNTS`), so sign-up and reset
+  emails always have room. Production sent at most 12 a day in the week before.
+- **Removed**: `libs/notify/digest.py` and `dispatch_due_digests` in `libs/queue` (replaced by
+  `libs/mail/daily.py`), `tests/test_email_digest.py` (replaced by `tests/test_emails.py`), the alerts' email
+  channel and its label in both languages, and the Alerts menu line's "or email".
+- **Hungarian** with the `hungarian` skill: hu_lint 0 errors, 0 warnings. The emails stay English, as every
+  email but the sign-up ones does.
+- **Tests**: `tests/test_emails.py` (16) and the Telegram walk, now with the switch and the link. Everybody on
+  the list is queued, free included, and nobody off it; once a day; a free account gets its jobs a week late and
+  only those since the last email; the link and the one-click post take an account off without signing in, and a
+  forged link or another account's is refused; the review request goes once, after three days, only when
+  switched on; every email's icon is a file the site serves; the cap keeps its reserve; Admin's test goes only
+  to the admin. They fail at dcb52ba, where there is no `libs.mail.daily` and the sweep queued nobody without an
+  emailing alert. Gates:
+  every test file (a file deleted), 2,284 passed, 5 skipped (Stripe's test keys, not set here), contracts 2 kept.
+- **Not changed, for the owner** (ROADMAP 74): the Terms (5, "sends you alerts by notification, Telegram or
+  email") and the Privacy Policy's line on Zoho ("the daily email of new jobs if an alert of yours sends one")
+  now say less than the site does. No prompt was touched.
+
 ## 2026-12-21 — About you says what helps most, with a question to copy into an AI they already use (committed, not pushed)
 
 **Why.** Round A×C on the bench (2026-12-20, `scripts/cvlab/out/round-ac/`, not in the repository) wrote CVs and

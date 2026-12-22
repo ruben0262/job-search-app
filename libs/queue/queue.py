@@ -10,13 +10,9 @@ from pymongo import ReturnDocument
 from pymongo.database import Database
 from pymongo.errors import BulkWriteError
 
-from libs import settings
-from libs.db import find, next_ids, now
-from libs.db.models import Alert, LanePause, QueueJob, User
+from libs.db import next_ids, now
+from libs.db.models import LanePause, QueueJob
 from libs.db.models.queue import CLAIM_TIMEOUT_MIN, LANES, MAX_ATTEMPTS
-from libs.db.models.user import LIGHT
-from libs.membership import having
-from libs.notify.digest import due
 
 logger = logging.getLogger(__name__)
 
@@ -118,23 +114,6 @@ def sweep_expired(db: Database, lane: str | None = None) -> int:
         recovered += db[QueueJob.COLLECTION].update_many(
             expired, {"$set": {"state": "ready", "claimed_at": None, "claimed_by": None}}).modified_count
     return recovered
-
-
-def dispatch_due_digests(db: Database) -> int:
-    """Enqueue a daily email for everyone whose is due (`libs.notify.digest.due`): an alert of theirs sends
-    to it. On the same sweep as the alerts, so it has no clock of its own; the `digest` dedup key keeps it to
-    one at a time."""
-    hour = settings.get(db, "email_digest_hour")
-    emailed = db[Alert.COLLECTION].distinct("user_id", {"on": True, "channels": "email"})
-    enqueued = 0
-    # Without their profiles: every account with an emailing alert was read whole on each sweep, ten
-    # seconds apart, 19 KB each to look at two fields.
-    for user in find(db, User, {"$and": [{"_id": {"$in": emailed}, "status": "active"},
-                                         having("alerts")]}, projection=LIGHT):
-        if due(db, user, hour) and enqueue(db, "notify", user.id, payload={"digest": True},
-                                           dedup_key="digest") is not None:
-            enqueued += 1
-    return enqueued
 
 
 def _set(db: Database, job: QueueJob, **fields) -> None:

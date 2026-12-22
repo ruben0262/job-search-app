@@ -27,6 +27,7 @@ import { ForgotPassword, ResetPassword } from "./pages/ResetPassword";
 import { ACCOUNT, SettingsPage } from "./pages/SettingsPage";
 import { SignIn } from "./pages/SignIn";
 import { UpgradePage } from "./pages/UpgradePage";
+import { Unsubscribe } from "./pages/Unsubscribe";
 import { Verify } from "./pages/Verify";
 import { REVIEW, WordsPage } from "./pages/WordsPage";
 import { NotificationBell } from "./notifications";
@@ -228,6 +229,7 @@ export function App() {
   if (path === "/verify") return <Verify onDone={begin} />;
   if (path === "/forgot") return <ForgotPassword />;
   if (path === "/reset") return <ResetPassword onDone={reload} />;
+  if (path === "/unsubscribe") return <Unsubscribe />;
 
   if (session.state === "loading") return <main className="centered">{t.common.loading}</main>;
   if (session.state === "down") {

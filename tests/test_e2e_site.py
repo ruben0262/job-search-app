@@ -3410,14 +3410,14 @@ def _made_documents(page, user_id, job_id: int) -> None:
     assert kept.count_documents({"user_id": user_id}) == 4
 
 
-def test_telegram_is_three_steps_with_no_chat_id_and_the_morning_email_is_one_tick(site, capsys,
-                                                                                    monkeypatch):
+def test_telegram_is_three_steps_with_no_chat_id_and_the_daily_email_one_switch(site, db, capsys,
+                                                                                 monkeypatch):
     """Their own bot, set up inside the alert that sends to Telegram (owner, 2026-11-19): paste its token,
     press Start in it, and the form says it is connected by itself; until then the alert's card says Telegram
     is not connected, with the button that connects it. Reached from the offer at the top of the jobs once
     setting up is done (2026-12-04; it was setting up's last screen). Telegram's Bot API is the stand-in from
-    the alerts tests; everything else is the real site. The morning email is an alert's own (owner,
-    2026-11-17): one tick on My search."""
+    the alerts tests; everything else is the real site. The daily email is everybody's (owner, 2026-12-22): on
+    from the start, one switch in Settings, and one button on the page its email's link opens."""
     from libs import telegram as bot_api
     from libs.secrets import generate_key
     from tests.test_alerts import FakeTelegram
@@ -3463,14 +3463,37 @@ def test_telegram_is_three_steps_with_no_chat_id_and_the_morning_email_is_one_ti
         form.get_by_label("Telegram").check()
         expect(form.get_by_role("button", name="Disconnect")).to_be_visible()
 
-        expect(mine).not_to_contain_text("a morning email")
-        form.get_by_label("Morning email").check()
         form.get_by_role("button", name="Save", exact=True).click()
-        expect(mine).to_contain_text("a morning email")
+        expect(mine).to_contain_text("Telegram")
         expect(mine).not_to_contain_text(unset)
-        page.reload()
-        expect(mine).to_contain_text("a morning email")
+
+        monkeypatch.setenv("PUBLIC_URL", base)
+        _the_daily_email_is_one_switch(page, base, db.users.find_one({"email": email})["_id"])
         browser.close()
+
+
+def _the_daily_email_is_one_switch(page, base: str, user_id) -> None:
+    """On from the start and switched in Settings; and the link in the email, opened, takes them off the list
+    in one tap, which Settings then says."""
+    from libs.mail.unsubscribe import page_link
+
+    page.goto(f"{base}/settings")
+    daily = page.get_by_role("switch", name="Email me new jobs each morning")
+    expect(daily).to_be_checked()
+    # Turned when the server says so, as the photo's switch is: clicked, then waited for.
+    daily.click()
+    expect(daily).not_to_be_checked()
+    expect(daily).to_be_enabled()
+    page.reload()
+    expect(daily).not_to_be_checked()
+    daily.click()
+    expect(daily).to_be_checked()
+    expect(daily).to_be_enabled()
+    page.goto(page_link(user_id))
+    page.get_by_role("button", name="Stop the emails").click()
+    expect(page.get_by_role("link", name="Open Settings")).to_be_visible()
+    page.goto(f"{base}/settings")
+    expect(daily).not_to_be_checked()
 
 
 def _emailed(capsys, route: str) -> str:
