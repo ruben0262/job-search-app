@@ -46,12 +46,18 @@ export function MemberLock({ starter = false, children }: { starter?: boolean; c
 
 /** How many of their jobs a member sees now: nothing until it is known, or when there are none. On the upgrade
  * page, and at the head of Jobs as the way there (`href`): the one reminder of a plan that waits, where the jobs
- * are, and only while some wait (owner, 2026-12-11: an upgrade on every page "can become annoying"). */
+ * are, and only while some wait (owner, 2026-12-11: an upgrade on every page "can become annoying"). The way
+ * there says what a tap does (owner, 2026-12-22: "more noticable or ancouraging for users to click"). */
 export function Waiting({ href }: { href?: string }) {
   const { data } = useKept<Schema<"Waiting">>(WAITING);
   if (!data?.jobs) return null;
   const words = t.membership.waiting(count(data.jobs));
-  return href ? <a className="waiting" href={href}>{words}</a> : <span className="waiting">{words}</span>;
+  if (!href) return <span className="waiting">{words}</span>;
+  return (
+    <a className="waiting" href={href}>
+      {words} <span className="waiting-go">{t.membership.unlock}</span>
+    </a>
+  );
 }
 
 /** Whether this page was opened by Stripe sending them back (`billing_routes.BACK`). Taken off the address,

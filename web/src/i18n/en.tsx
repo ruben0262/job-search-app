@@ -210,6 +210,7 @@ export const en = {
     moveUp: "Move up to Member",
     become: "Become a member",
     waiting: (n: string) => <><b>{n}</b> new {n === "1" ? "job" : "jobs"} waiting</>,
+    unlock: "Unlock",
     givenByTeam: "A membership, given by the team.",
     givenOnHold: "A membership, given by the team. Your own is on hold meanwhile, and nothing is charged for it.",
     trial: (starter: boolean): string => (starter ? "Starter, free trial" : "Free trial"),

@@ -4667,6 +4667,10 @@ work, or opening and closing sessions faster, would help):
       "Partnerprogram", "Partnerlinked", "Minden fizetésük 30%-a a tiéd 2 hónapig.", "Regisztráltak",
       "Előfizettek", "Kereseted", "Beszámított fizetések", "Összegük adó nélkül", "Részesedésed", "Még függőben",
       "Visszatérítve", "A hónap lezárul: …", "Az utalás határideje: …", "Kifizettük: …".
+    - **The way up at the head of Jobs, and the daily email, in Hungarian** (2026-12-22), for the native
+      reader: the button's "Feloldás" beside "2 új állás vár"; Settings' "Napi e-mail" and "Új állások
+      e-mailben minden reggel"; the page the email's link opens, "Leiratkozás a napi e-mailről" and its button
+      "Leiratkozás".
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap

@@ -14,6 +14,24 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-22 — the way up at the head of Jobs is a button anybody notices (committed, not pushed)
+
+**Why.** The owner: the count of new jobs waiting "is actually good, but its not very easy to see or spot on phone
+nor on desktop ... i do like that more than telling them what that is ... maybe we can make it slightly more
+flashy, not flashing but its more noticable or ancouraging for users to click or to upgrade"; of the screenshots,
+"yes commit the button".
+
+- **The change.** On a plan that waits, "2 new jobs waiting" at the head of Jobs was a small pale pill in small
+  print beside "Add a job". It is now a button of the brand's purple at a control's height (`--control`): the count
+  in a white circle, the words, and "Unlock ›" for what a tap does. On a phone it is as wide as the page, under the
+  title. Still, as the site is; the upgrade page's own count keeps the pill.
+- **Hungarian**: "Feloldás" beside "2 új állás vár", hu_lint 0 errors, 0 warnings; on the native reader's list
+  (ROADMAP 65). At 320 px it is 288 px wide and nothing spills sideways.
+- **Not measured**: whether more people tap it. The upgrade page's opens from Jobs can be counted once it is live.
+- **Tests**: no new one: what it does (a link to the plans with the count) is walked as before, and the browser
+  walk of every size checks it fits. Gates: affected 14 of 96 test files, 389 passed, none skipped, contracts 2
+  kept.
+
 ## 2026-12-22 — the legal pages say what the emails now are (committed and pushed)
 
 **Why.** The daily email went to everybody and the alerts stopped emailing (below), so the Terms and the Privacy

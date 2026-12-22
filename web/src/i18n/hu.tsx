@@ -381,6 +381,7 @@ export const hu: Messages = {
     moveUp: "Váltás Tagságra",
     become: "Legyél tag",
     waiting: (n: string) => <><b>{n}</b> új állás vár</>,
+    unlock: "Feloldás",
     givenByTeam: "A csapattól kapott tagság.",
     givenOnHold: "A csapattól kapott tagság. A saját előfizetésed addig szünetel és nem fizetsz érte.",
     trial: (starter: boolean) => (starter ? "Alap, ingyenes kipróbálás" : "Ingyenes kipróbálás"),

@@ -1460,7 +1460,7 @@ button[disabled] {
 }
 
 /* How many of their jobs a member sees now (`Waiting`): a green light beside it, as for something live. At the head
-   of Jobs it is the way to the plans, with an arrow. */
+   of Jobs it is the way to the plans (`a.waiting`, below). */
 .waiting {
   display: inline-flex;
   flex: none;
@@ -1484,16 +1484,61 @@ button[disabled] {
   background: var(--score);
 }
 
-a.waiting::after {
-  content: "›";
+.waiting b {
+  color: var(--ink);
+}
+
+/* At the head of Jobs, the way to the plans as a button of the brand's purple: the count in white, and the word for
+   what a tap does (owner, 2026-12-22: "not very easy to see or spot on phone nor on desktop ... more noticable or
+   encouraging", "not flashing"). Still, as the site is. A phone's is as wide as the page, under the title. */
+a.waiting {
+  min-height: var(--control);
+  gap: 0.6rem;
+  padding: 0 1rem 0 0.4rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-control);
 }
 
 a.waiting:hover {
-  background: rgba(var(--accent-rgb), 0.24);
+  filter: brightness(1.08);
 }
 
-.waiting b {
-  color: var(--ink);
+a.waiting::before {
+  content: none;
+}
+
+a.waiting b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--control) - 0.75rem);
+  height: calc(var(--control) - 0.75rem);
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-ink);
+  color: var(--accent);
+}
+
+a.waiting .waiting-go {
+  margin-left: auto;
+  padding-left: 0.4rem;
+}
+
+a.waiting::after {
+  content: "›";
+  font-size: var(--text-lg);
+}
+
+@media (max-width: 720px) {
+  .page-head > .row:has(> a.waiting) {
+    justify-self: stretch;
+    margin-top: 0.5rem;
+  }
+
+  a.waiting {
+    flex: 1;
+  }
 }
 
 /* ── onboarding ──────────────────────────────────────────────────────────────────────────────
