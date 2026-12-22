@@ -14,6 +14,21 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-22 — About you takes up to 15,000 words (committed, not pushed)
+
+**Why.** The owner: "lets expand the about you to at max 15,000 words instead of 5000 words". On production
+that day four people had an About you, the longest 4,046 words: one was near the old limit.
+
+- **The change.** `about.MOST_WORDS` from 5,000 to 15,000, the one number the API refuses above and the page
+  shows. Nothing else cuts it: the text is stored up to `extract.MAX_TEXT_CHARS` (300,000 characters), and
+  15,000 words of prose are some 90,000 to 140,000.
+- **What it costs.** Every CV and cover letter is written from all of About you, so a full one adds some 20,000
+  tokens to each, on the person's own AI plan, and a little time before the writing starts. Not measured: no
+  one has written that much yet.
+- **Test**: the save test now says 15,000 and the 15,001st word refused; it fails at the old limit, where
+  15,000 words were refused. Gates: affected 47 of 96 test files, 1,088 passed, none
+  skipped, contracts 2 kept.
+
 ## 2026-12-22 — one daily email of new jobs for everybody, a way off the list, and a request for a review (committed, not pushed)
 
 **Why.** The owner: "send daily messages about jobs to people that have signed up, even on the free plan ... in

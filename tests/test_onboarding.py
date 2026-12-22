@@ -282,16 +282,15 @@ def test_about_you_says_how_many_words_it_has_against_what_is_enough_and_the_mos
 
 @needs_db
 def test_about_you_takes_up_to_the_most_words_and_keeps_what_was_saved(api):
-    """Owner, 2026-11-22: "there should be a high word limit on it ... so people can type away". As many words
-    as the most are saved; one more is refused with what to do, and what was saved stays."""
-    from libs.documents import about
-
+    """Owner, 2026-11-22: "there should be a high word limit on it ... so people can type away"; and
+    2026-12-22: "at max 15,000 words instead of 5000". As many words as that are saved; one more is refused
+    with what to do, and what was saved stays."""
     http, _db, _user = api
-    most = " ".join(["shift"] * about.MOST_WORDS)
+    most = " ".join(["shift"] * 15_000)
     assert http.put("/onboarding/history", json={"text": most}).status_code == 200
     refused = http.put("/onboarding/history", json={"text": f"{most} lead"})
     assert refused.status_code == 422
-    assert f"{about.MOST_WORDS:,}" in refused.json()["detail"], "it says the most it takes"
+    assert "15,000" in refused.json()["detail"], "it says the most it takes"
     assert http.get("/onboarding/history").json()["text"] == most, "what was saved stays"
 
 

@@ -17,8 +17,9 @@ from libs.db.models import UserDocument
 # fine").
 ENOUGH_WORDS = 150
 # The most it takes, set high so anybody can write all they want (owner, 2026-11-22: "a high word limit ... so
-# people can type away"): some ten pages. Every CV and cover letter is written from all of it.
-MOST_WORDS = 5_000
+# people can type away"; 2026-12-22: "at max 15,000 words instead of 5000"): some thirty pages, well inside
+# what is stored (`extract.MAX_TEXT_CHARS`). Every CV and cover letter is written from all of it.
+MOST_WORDS = 15_000
 
 
 def words(text: str) -> int:
