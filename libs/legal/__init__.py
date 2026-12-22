@@ -27,7 +27,10 @@ device keeps are in `libs.legal.disclosure`; the pages themselves in `libs.legal
 #   after it was pushed, ESCO's credit line in the Data Use Policy (3.2), as ESCO's terms ask of a service
 #   that uses it (owner: "add the ESCO line to the legals"). The version kept: the line changes nothing a
 #   person agrees to, and a new one would date every page tomorrow (`documents.facts`, "updated").
-LEGAL_VERSION = "2026-12-18"
+# - 2026-12-22: the daily email of new jobs goes to everybody, switched off in Settings or from the email, and
+#   once a request for a review; alerts no longer email (Terms 5, the Privacy Policy's Emails and its line on
+#   Zoho). The owner: "you can push the new terms and conditions too and other legals".
+LEGAL_VERSION = "2026-12-22"
 
 # Each page's address on the site (`/terms` …) and its title. Here, with nothing imported, so the docgen
 # worker can know the public pages (`libs.pages`) without the sign-in code `documents` needs (argon2).

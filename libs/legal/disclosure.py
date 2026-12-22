@@ -49,7 +49,8 @@ RECIPIENTS = (
     Recipient(
         name="Zoho Mail",
         purpose="Sends our emails: the link to confirm your address or set a new password, the daily email "
-                "of new jobs if an alert of yours sends one, and our replies to you.",
+                "of new jobs (unless you switch it off), a one-time request for a review, and our replies to "
+                "you.",
         data="Your email address and what the email says.",
         location="European Union",
         terms="Ours: Zoho's data processing agreement",

@@ -14,6 +14,31 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-22 — the legal pages say what the emails now are (committed and pushed)
+
+**Why.** The daily email went to everybody and the alerts stopped emailing (below), so the Terms and the Privacy
+Policy described less than the site does. The owner, of the wording in ROADMAP 74: "you can push the new terms
+and conditions too and other legals that's fine as well"; and of the review request: "that email for the review
+is perfect ... we can use it for real".
+
+- **Terms 5.1**: alerts by notification or Telegram; and a new line, the new jobs on the Jobs page emailed once a
+  day, switched off in Settings or from the email.
+- **Privacy Policy 3, Emails** (new): what is sent (the daily email, and once a request for a review on
+  Trustpilot), what is used for it, how to switch it off, that account emails still go, and the legal basis:
+  contract for the daily email, legitimate interest for the review request. Nothing is offered for a review and
+  Trustpilot receives nothing from us. **Zoho**'s line in its recipients: the daily email unless switched off,
+  and the request for a review.
+- **`LEGAL_VERSION` 2026-12-22**, as on 2026-12-18 for a change of the same kind: every page dated that day, and
+  sign-up agrees to it. Existing accounts were not emailed 30 days ahead (Terms 19.1; the Privacy Policy, 15):
+  there is still no tool to email everybody (Phase 12, 8).
+- **The review request stays off** in the deploy (`review_email` = 0): the owner switches it on in Admin →
+  Emails when it is to go. On production that day it would go at once to the 10 accounts that finished setup 3
+  days or more before; the 12 that confirmed their address and never set up do not get one.
+- **Gates**: affected 49 of 96 test files, 1,102 passed, none skipped, contracts 2 kept; after the sitemap
+  test of the harvester (`tests/test_harvester_sources.py`) was made to count only its reader's pauses: it
+  patched the whole process's `time.sleep` and counted pymongo's half-second waits as a board's ([10, 10, 0.5,
+  ...] for one page's 10). Run after the database tests, it failed 3 of 3 before and passed 3 of 3 after.
+
 ## 2026-12-22 — About you takes up to 15,000 words (committed, not pushed)
 
 **Why.** The owner: "lets expand the about you to at max 15,000 words instead of 5000 words". On production

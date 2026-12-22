@@ -5104,14 +5104,12 @@ work, or opening and closing sessions faster, would help):
 74. **One daily email for everybody, a way off the list, and a request for a review** (owner, 2026-12-22: "daily
     messages about jobs to people that have signed up, even on the free plan"; "ask users after 3 days ... to
     leave us a review on trustpilot"). Built: CHANGELOG 2026-12-22. For the owner:
-    - **Read the review request** sent to the address you gave, and say what to change. It stays off until you
-      switch it on in Admin → Emails, after the deploy. The daily email has its own "Send me a test" there.
-    - **The Terms and the Privacy Policy** say less than the site now does. Proposed, not applied: Terms 5,
-      "sends you alerts by notification or Telegram, if your plan includes them and you turn them on, and once a
-      day an email of the new jobs on your Jobs page, which you can switch off in Settings or from the email;";
-      the Privacy Policy's Zoho line (`libs/legal/disclosure.py`), "the daily email of new jobs, unless you
-      switch it off, a one-time request for a review". Whether that is a new `LEGAL_VERSION`, with its 30 days'
-      notice (Terms 19.1), is yours.
+    - **Done: the review request approved** (owner, 2026-12-22: "perfect ... we can use it for real"), after two
+      previews. **For the owner: switch it on in Admin → Emails** when it is to go; it goes within a minute to
+      everybody on the list who finished setup 3 days or more before (10 accounts that day), then to each new one
+      3 days after setup. The 12 accounts that confirmed and never set up get none: say if they should.
+    - **Done 2026-12-22: the Terms (5.1) and the Privacy Policy (3, Emails; Zoho's line)**, `LEGAL_VERSION`
+      2026-12-22. Existing accounts were not emailed 30 days ahead (Phase 12, 8: no tool to email everybody).
     - **For the lawyer's read** (Phase 12, 6): whether a request for a public review counts as advertising by
       email, which Hungarian law (Grt. 6. §) allows only with consent given beforehand. Every one has the way off
       the list; none is sent to anybody already off it.
