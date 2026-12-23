@@ -7,7 +7,7 @@ import { ApiError, DASHBOARD, api, type Dashboard } from "./api";
 import { sayBackFromDiscord } from "./discord";
 import { AskForMissing, Making, forgetBuilds, resumeBuilds } from "./documents";
 import { HelpPage } from "./help";
-import { t } from "./i18n";
+import { bare, t } from "./i18n";
 import { InstallSheet, useAsked } from "./install";
 import { forgetMarks } from "./marks";
 import { LockedSheet, MEMBERSHIP, backFromStripe } from "./membership";
@@ -254,7 +254,7 @@ export function App() {
       return <SignIn key={mode} onSignedIn={begin} mode={mode} />;
     }
     // A section of it at its own address (`/how`), keyed so that each starts as a page does, at its top.
-    const only = sectionAt(path);
+    const only = sectionAt(bare(path));
     return Visitors ? <Visitors key={only ?? "landing"} only={only} /> : null;
   }
 

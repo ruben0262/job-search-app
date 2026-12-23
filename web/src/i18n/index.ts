@@ -8,6 +8,7 @@
  * search engine lists it), else the one chosen before on this browser, else English. Chosen again, the page is
  * loaded again in it: the words are read once, before any page's code runs (the `await` below), so a list built
  * as a file loads is in the right language too. */
+import { sectionAt } from "../landing/sections";
 import { en, type Messages } from "./en";
 
 export const LANGUAGES = ["en", "hu"] as const;
@@ -46,14 +47,21 @@ function remember(language: Language): void {
   }
 }
 
-/** The language a landing page's address names, `/hu`; English is `/` and names none. */
+/** The language a landing page's address names, `/hu` or a section's `/hu/how`; English is `/` and names none. */
 export function named(path: string): Language | null {
   const first = path.split("/")[1];
   return first !== "en" && isLanguage(first) ? first : null;
 }
 
-/** The landing page's address in a language. */
-export const home = (language: Language) => (language === "en" ? "/" : `/${language}`);
+/** A landing address without the language it names: `/hu/how` is `/how`, and `/hu` is `/`. */
+export function bare(path: string): string {
+  const language = named(path);
+  return language ? path.slice(language.length + 1) || "/" : path;
+}
+
+/** A landing address in a language: `/how` in Hungarian is `/hu/how`, and `/` is `/hu`. */
+export const inLanguage = (language: Language, path: string) =>
+  language === "en" ? path : `/${language}${path === "/" ? "" : path}`;
 
 // Arriving at `/hu` is choosing Hungarian: the pages after it, signing up, are in it too.
 const addressed = named(window.location.pathname);
@@ -78,7 +86,8 @@ export const t: Messages = words;
 export const locale: string | undefined = lang === "en" ? undefined : lang;
 document.documentElement.lang = lang;
 
-/** Read the site in another language, from here on: the landing page at its address, any other page again, faded
+/** Read the site in another language, from here on: the landing page or its section at its address in it (an
+ * address naming a language that is neither, the landing page), any other page again, faded
  * into from this one where the browser can (`styles.css`), not blank between them. Loaded again as a visit to the
  * same address: a reload is never faded. */
 let switching = false;
@@ -86,7 +95,10 @@ export function choose(language: Language): void {
   remember(language);
   switching = true;
   const path = window.location.pathname;
-  window.location.assign((path === "/" || named(path) ? home(language) : path) + window.location.search);
+  const rest = bare(path);
+  const to = rest === "/" || sectionAt(rest) ? inLanguage(language, rest) : named(path) ? inLanguage(language, "/")
+    : path;
+  window.location.assign(to + window.location.search);
 }
 
 // Any other page loaded after this one is shown as it always was.

@@ -22,34 +22,71 @@ from libs.legal import DOCUMENTS
 LANDINGS = tuple(landing(language) for language in LANGUAGES)
 
 # The landing page's sections that are pages of their own too (owner, 2026-12-23: "so we have /what
-# /how /contact and so on ... and we scan it in seo as well properly"), each with the title and the
-# description its head says, in English as the landing page's head is. The site draws each
+# /how /contact and so on ... and we scan it in seo as well properly"; "for hun we can make the pages as
+# well"), each in every language the landing page is, at the landing page's address in that language and the
+# section's own (`/how`, `/hu/how`), with the title and the description its head says. The site draws each
 # (`web/src/landing/sections.ts`). Not the hero, which is the landing page itself, nor the map, the scroll
-# behind it, whose address is the app's Map tab. The prices are at /plans, since /pricing is their data,
-# and a crawler that asks for anything is given the data at an address the API answers
-# (`services/api/guard.py`).
+# behind it, whose address is the app's Map tab. The plans are at /plans, since /pricing is their data, and a
+# crawler that asks for anything is given the data at an address the API answers (`services/api/guard.py`).
 SECTIONS = {
-    "/what": ("What it is",
-              "Every job site, one list for you. Mahoraga reads them all and keeps only the jobs that "
-              "fit, so you stop checking sites one by one."),
-    "/how": ("How it works",
-             "You apply, Mahoraga does the rest: new jobs the moment they're posted, a match score on "
-             "each and a CV made for every job. Hours of searching, done for you."),
-    "/why": ("Mahoraga, ChatGPT or job sites",
-             "ChatGPT and job sites leave the searching and the rewriting to you. Mahoraga does both, so you "
-             "apply first, with a CV made for the job."),
-    "/demo": ("See it working",
-              "Your Jobs page at work: a job going from found to applied, and a notification on your "
-              "phone the moment a job you want is posted."),
-    "/plans": ("Pricing",
+    "/what": {
+        "en": ("What it is",
+               "Every job site, one list for you. Mahoraga reads them all and keeps only the jobs that "
+               "fit, so you stop checking sites one by one."),
+        "hu": ("Miről szól",
+               "Minden állásoldal egy listában. Mindet átnézzük helyetted és csak a hozzád illő állásokat "
+               "tartjuk meg. Nem kell többé egyenként végigjárnod az oldalakat."),
+    },
+    "/how": {
+        "en": ("How it works",
+               "You apply, Mahoraga does the rest: new jobs the moment they're posted, a match score on each "
+               "and a CV made for every job. Hours of searching, done for you."),
+        "hu": ("Így működik",
+               "Jelentkezz, a többit mi intézzük: új állások, amint megjelennek, illeszkedés minden "
+               "álláshoz és mindegyikhez szabott önéletrajz."),
+    },
+    "/why": {
+        "en": ("Mahoraga, ChatGPT or job sites",
+               "ChatGPT and job sites leave the searching and the rewriting to you. Mahoraga does both, so "
+               "you apply first, with a CV made for the job."),
+        "hu": ("Mahoraga, ChatGPT vagy állásoldalak",
+               "A ChatGPT és az állásoldalak rád hagyják a keresgélést és az átírást. A Mahoraga mindkettőt "
+               "elvégzi, így elsőként jelentkezel, álláshoz szabott önéletrajzzal."),
+    },
+    "/demo": {
+        "en": ("See it working",
+               "Your Jobs page at work: a job going from found to applied, and a notification on your phone "
+               "the moment a job you want is posted."),
+        "hu": ("Működés közben",
+               "Ez az Állások oldalad: egy állás útja a megtalálástól a jelentkezésig és egy értesítés a "
+               "telefonodon, amint megjelenik egy neked való állás."),
+    },
+    "/plans": {
+        "en": ("Plans",
                "Start free, with jobs from every job site. Upgrade to see more new jobs the moment they're "
                "posted, with notifications and a CV made for each job."),
-    "/contact": ("Contact", "Got a question? Ask us. A person reads every message and replies by email."),
+        "hu": ("Csomagok",
+               "Kezdd el ingyen, minden állásoldal állásaival. Nagyobb csomaggal több új állást látsz "
+               "azonnal, értesítést kapsz és minden álláshoz szabott önéletrajzot."),
+    },
+    "/contact": {
+        "en": ("Contact", "Got a question? Ask us. A person reads every message and replies by email."),
+        "hu": ("Kapcsolat", "Kérdezz bátran. Minden üzenetet elolvasunk és e-mailben válaszolunk."),
+    },
 }
+
+
+def in_language(language: str, path: str) -> str:
+    """A landing address in a language: `/how` in Hungarian is `/hu/how`, as `/` is `/hu`."""
+    return landing(language) if path == "/" else landing(language).rstrip("/") + path
+
+
+# Each section's page in each language, by its address: the section and the language it is in.
+SECTION_PAGES = {in_language(language, path): (path, language) for path in SECTIONS for language in LANGUAGES}
 
 # The pages anybody may read and a search engine may list: the landing pages, their sections and the legal
 # pages. Every other address is somebody's own page, or none, and is said to be for no index.
-PUBLIC = (*LANDINGS, *SECTIONS, *(f"/{name}" for name in DOCUMENTS))
+PUBLIC = (*LANDINGS, *SECTION_PAGES, *(f"/{name}" for name in DOCUMENTS))
 
 # The site's code, as a page names it. Vite names the file by what is in it, so it says which deploy a
 # page was drawn by.

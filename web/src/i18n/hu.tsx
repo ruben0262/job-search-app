@@ -1333,7 +1333,7 @@ export const hu: Messages = {
     sections: "Részek",
     dock: {
       top: ["Mahoraga", "Fel"], map: ["Térkép", "Térkép"], what: ["Miről szól", "Mi ez"],
-      how: ["Így működik", "Hogyan"], live: ["Működés közben", "Demó"], price: ["Árak", "Árak"],
+      how: ["Így működik", "Hogyan"], live: ["Működés közben", "Demó"], price: ["Csomagok", "Csomagok"],
       ask: ["Kapcsolat", "Kapcsolat"],
     },
     signIn: "Belépés",

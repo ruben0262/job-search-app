@@ -4711,6 +4711,18 @@ work, or opening and closing sessions faster, would help):
       önéletrajzot a tagsággal készíthetsz minden álláshoz."; the stand-in review's "Az értesítéseknek köszönhetem.";
       then the bell at the top "Újdonságok" (its count "{n} olvasatlan újdonság"), and the match score's card line
       "Szűrés illeszkedés szerint", the score and its filter in one.
+    - **The landing's pages in Hungarian, and its plans named Csomagok** (2026-12-23, at the close), for the native
+      reader: each page's title and the line a search engine shows under it (`libs/pages.py` `SECTIONS`): "Miről
+      szól" with "Minden állásoldal egy listában. Mindet átnézzük helyetted és csak a hozzád illő állásokat tartjuk
+      meg. Nem kell többé egyenként végigjárnod az oldalakat."; "Így működik" with "Jelentkezz, a többit mi
+      intézzük: új állások, amint megjelennek, illeszkedés minden álláshoz és mindegyikhez szabott önéletrajz.";
+      "Mahoraga, ChatGPT vagy állásoldalak" with "A ChatGPT és az állásoldalak rád hagyják a keresgélést és az
+      átírást. A Mahoraga mindkettőt elvégzi, így elsőként jelentkezel, álláshoz szabott önéletrajzzal.";
+      "Működés közben" with "Ez az Állások oldalad: egy állás útja a megtalálástól a jelentkezésig és egy értesítés
+      a telefonodon, amint megjelenik egy neked való állás."; "Csomagok" with "Kezdd el ingyen, minden állásoldal
+      állásaival. Nagyobb csomaggal több új állást látsz azonnal, értesítést kapsz és minden álláshoz szabott
+      önéletrajzot."; "Kapcsolat" with "Kérdezz bátran. Minden üzenetet elolvasunk és e-mailben válaszolunk."; and
+      the menu's "Csomagok", where it was "Árak".
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap

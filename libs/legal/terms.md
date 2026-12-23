@@ -68,7 +68,7 @@ In these terms, "we", "us" and "our" mean the operator named above, and "you" me
 - writes CVs and cover letters for the jobs you choose, with the AI account you link, if your plan includes them, and checks that each one can be read by the systems employers use to sort applications;
 - keeps track of the jobs you skip, save and apply for.
 
-What each plan includes is shown on the pricing page and in Settings. Free shows {free_share} as soon as we find it, and every new job {free_wait} after we find it; Starter shows {starter_share} as soon as we find it, and every new job {starter_wait} after. Which new jobs are shown at once is decided by a number each job is given at random, never by how well it fits you. A membership shows every new job as soon as we find it.
+What each plan includes is shown on the plans page and in Settings. Free shows {free_share} as soon as we find it, and every new job {free_wait} after we find it; Starter shows {starter_share} as soon as we find it, and every new job {starter_wait} after. Which new jobs are shown at once is decided by a number each job is given at random, never by how well it fits you. A membership shows every new job as soon as we find it.
 
 5.2 **You apply on each job's own website.** Mahoraga is not an employer, a recruiter or an employment agency. We don't send applications for you, we don't share your details with employers, and we take no part in any employer's decision.
 
@@ -98,7 +98,7 @@ What each plan includes is shown on the pricing page and in Settings. Free shows
 
 ## 8. Plans, prices and payment
 
-8.1 **Prices.** The prices of Starter and Member are shown on the pricing page and in Stripe's payment form before you pay, in the currency shown there. They are final prices and include any VAT that applies.
+8.1 **Prices.** The prices of Starter and Member are shown on the plans page and in Stripe's payment form before you pay, in the currency shown there. They are final prices and include any VAT that applies.
 
 8.2 **Payment.** Stripe takes the payments for us. Your card details go to Stripe and never reach us. You pay at the start of each monthly period. Your subscription renews automatically every month, on the same day, until you cancel it.
 
@@ -159,7 +159,7 @@ You agree not to:
 
 ## 11. Our part of the deal
 
-11.1 We provide Mahoraga with reasonable care and skill, as described in these terms and on the pricing page. If you're a consumer, the law also requires Mahoraga to match its description and be fit for the purposes described, and gives you rights if it doesn't, including having the problem fixed, a price reduction or ending the agreement. Those rights are not limited by these terms.
+11.1 We provide Mahoraga with reasonable care and skill, as described in these terms and on the plans page. If you're a consumer, the law also requires Mahoraga to match its description and be fit for the purposes described, and gives you rights if it doesn't, including having the problem fixed, a price reduction or ending the agreement. Those rights are not limited by these terms.
 
 11.2 Mahoraga depends on the internet, on other websites and on companies such as Cloudflare, Stripe, AI providers and Telegram. We aim to keep it available, but we can't promise it will always be available or free of errors. We may pause it briefly for maintenance or to deal with a problem.
 

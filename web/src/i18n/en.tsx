@@ -1162,7 +1162,7 @@ export const en = {
     sections: "Sections",
     dock: {
       top: ["Mahoraga", "Top"], map: ["Map", "Map"], what: ["What it is", "What"], how: ["How it works", "How"],
-      live: ["See it working", "See"], price: ["Pricing", "Price"], ask: ["Contact", "Contact"],
+      live: ["See it working", "See"], price: ["Plans", "Plans"], ask: ["Contact", "Contact"],
     } satisfies Record<string, [name: string, short: string]>,
     signIn: "Sign in",
     startFree: "Start free",

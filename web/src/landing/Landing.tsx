@@ -11,7 +11,7 @@ import { Fragment, Suspense, lazy, useEffect, useRef, useState, type CSSProperti
 import { ProviderMark } from "../aiaccounts";
 import { api, type Schema } from "../api";
 import { LanguagePicker } from "../i18n/offer";
-import { t } from "../i18n";
+import { inLanguage, named, t, type Language } from "../i18n";
 import { PICTURES } from "../pages/JobsPage";
 import { LegalLinks } from "../pages/LegalPage";
 import { SocialMark, useSocials } from "../socials";
@@ -43,9 +43,10 @@ const after = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
  * page is one scroll, as most are. */
 const SECTIONS: (keyof typeof t.landing.dock)[] = ["top", "map", "what", "how", "live", "price", "ask"];
 type Dockable = (typeof SECTIONS)[number];
-/** Where a section is when it is not on the page drawn: its own page, the map on the whole page, the top the whole
- * page. */
-const away = (id: Dockable) => (SECTION_PAGES as Record<string, string>)[id] ?? (id === "map" ? "/#map" : "/");
+/** Where a section is when it is not on the page drawn, in the language the address names: its own page, the map
+ * on the whole page, the top the whole page. */
+const away = (id: Dockable, language: Language) =>
+  inLanguage(language, (SECTION_PAGES as Record<string, string>)[id] ?? "/") + (id === "map" ? "#map" : "");
 type Link = (id: Dockable) => { href: string; onClick?: (event: MouseEvent) => void };
 
 /** How it works, as what it does for them rather than how they sign up (owner, 2026-11-17: "the benefits of
@@ -201,7 +202,8 @@ export function Landing({ only }: { only?: SectionPage } = {}) {
   };
   // Whether a section is on this page; a link to one that is not goes to its page.
   const on = (id: string) => !only || id === only;
-  const link: Link = (id) => (on(id) ? { href: `#${id}`, onClick: jump(id) } : { href: away(id) });
+  const addressed = named(window.location.pathname) ?? "en";
+  const link: Link = (id) => (on(id) ? { href: `#${id}`, onClick: jump(id) } : { href: away(id, addressed) });
   // A section's own page has its title as the page's.
   const H = only ? "h1" : "h2";
 

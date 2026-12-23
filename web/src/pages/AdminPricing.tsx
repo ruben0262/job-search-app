@@ -70,7 +70,7 @@ export function AdminPricing() {
 
   return (
     <div className="card pricing-admin">
-      <h2 style={{ marginTop: 0 }}>Pricing on the landing page</h2>
+      <h2 style={{ marginTop: 0 }}>Plans on the landing page</h2>
       <p className="hint">
         The cards visitors choose between. What each plan gives is ticked and the words are the site&apos;s own, in
         every language: here, what each card gives as a bonus. Prices come from Stripe and the free days from their

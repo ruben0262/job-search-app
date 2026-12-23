@@ -53,7 +53,7 @@ numbers here are the PDF's.
 | **Likelihood** | "It won't work for me. Robots reject me. I'm one of hundreds." | A CV made for each job and checked the way an ATS reads it (99% passed all ATS checks, our tests), so a person gets to read it; a match score on every job | Hero: *Get seen first.*; How: CV tile with its figure; match tile |
 | **Time** | "I find jobs when hundreds have already applied. Every application takes an evening." | Every site read every 15 minutes; members see each job right away; instant alerts; a CV in seconds | Hero: *Get seen first.*; How: *New jobs in minutes, not days*, *Instant alerts on your phone*, the lede "Hours of searching, rewriting and tracking, done for you." |
 | **Effort** | "Six sites every morning. Rewriting my CV every night. A spreadsheet of where I applied." | One list from LinkedIn, job boards and company career pages; filters; red words hide what they don't want; never the same job twice; bookmarks; one-tap CV; tracking with no spreadsheet; no tutorial; any phone or laptop | What it is: *Every job site. One list for you.*; How: *You apply. We do the rest.*; Get started: "No complex setup, nothing to install." |
-| **Price** (shown, not said) | "I can't pay £100 for a CV writer or £30 a month for LinkedIn Premium." | Free plan with no card; Member at £4.99 with a 7-day trial | Pricing cards; "No card needed." under each button |
+| **Price** (shown, not said) | "I can't pay £100 for a CV writer or £30 a month for LinkedIn Premium." | Free plan with no card; Member at £4.99 with a 7-day trial | Plan cards; "No card needed." under each button |
 
 The one-sentence pitch: **Land interviews faster.** (until 2026-12-23 *Get seen first.*) Hiring now starts with
 the first applicants, and only a CV that matches the job gets read. Mahoraga gets you there early, with that CV.
@@ -134,7 +134,7 @@ week"), with no figure beside them. The evidence for each stays linked in `Landi
 ## 7. The page, section by section
 
 Order: **Hero → Where the jobs come from → What it is → How it works → The same search, three ways → See it
-working → Pricing → Get started → Ask us.** The menu names each but Get started, whose place is taken by
+working → Plans → Get started → Ask us.** The menu names each but Get started, whose place is taken by
 **Contact**, which jumps to Ask us (owner, 2026-12-23: "a contact in the menu ... link it to the questions
 area"); the bar's own **Start free** button stays. The menu is the laptop's alone: on a phone the bar holds the
 name, **Sign in** and **Start free**, and the language and light/dark switches sit in the footer (owner,
@@ -144,11 +144,14 @@ How it works (the benefits). The onboarding steps, once in Get started, are no l
 
 Each section but the hero, the map and the sources strip is also a page of its own (owner, 2026-12-23: "so we have
 /what /how /contact and so on ... and we scan it in seo as well properly"): **/what**, **/how**, **/why**,
-**/demo** (See it working), **/plans** (Pricing) and **/contact** (Ask us). Each shows that section alone, its
-title the page's one heading, with Get started and the footer under it (on /contact the form alone, then the
-footer). On those pages the menu's names go to the other pages, and the wheel goes to the whole page. On the whole
-page they still scroll. The addresses are in `web/src/landing/sections.ts` and `libs/pages.py` `SECTIONS`. Prices
-are at /plans because /pricing is where the cards' data is read from.
+**/demo** (See it working), **/plans** (Plans) and **/contact** (Ask us). In Hungarian each is at /hu and its own
+name (**/hu/how**), as the landing page is at /hu (owner, 2026-12-23: "for hun we can make the pages as well"), its
+head in Hungarian. Each shows that section alone, its title the page's one heading, with Get started and the footer
+under it (on /contact the form alone, then the footer). On those pages the menu's names go to the other pages, and
+the wheel goes to the whole page. On the whole page they still scroll. The addresses are in
+`web/src/landing/sections.ts` and `libs/pages.py` `SECTIONS`. The plans are at /plans because /pricing is where the
+cards' data is read from, and the section is called Plans everywhere, Csomagok in Hungarian (owner, 2026-12-23: "we
+could rename the pricing to plans instead").
 
 ### Page title and link preview (`web/index.html`)
 - Title: **Mahoraga** (owner, 2026-11-21, kept 2026-11-25). The page's own big title was *Get seen first.* until
@@ -310,7 +313,7 @@ are at /plans because /pricing is where the cards' data is read from.
   name or logo. "The moment" is the membership's: Starter's notifications come after its wait (and, once the share
   model is built, its share of new jobs at once), and Free has none.
 
-### Pricing (`#price`)
+### Plans (`#price`)
 - **Apply first. Land the interview.** (2026-12-23, a draft for the owner's yes: "land your interviews or land
   your first interview ... and apply first"). "First" is the membership's alone; the title says what the plans lead
   to. Earlier that day *Apply early. Get noticed.* and *Start free. Upgrade to apply sooner.* (after

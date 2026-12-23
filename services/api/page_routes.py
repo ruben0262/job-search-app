@@ -124,21 +124,24 @@ def _country(request: Request, shell: str) -> str:
 
 def _head(db: Database, shell: str, path: str) -> str:
     """`index.html` saying which public page it is. The brand is the file's own title. The English landing
-    page's description is the file's own, another language's its own (`libs.languages`), and each landing
-    page names the others as itself in another language (`hreflang`); a section's title and description are
-    its own (`pages.SECTIONS`); a legal page's description is the start of its "short version", in its own
-    words."""
+    page's description is the file's own, another language's its own (`libs.languages`); a section's title
+    and description are its own, in its language (`pages.SECTIONS`); a legal page's description is the start
+    of its "short version", in its own words. A landing page or a section names itself in each other language
+    the site is read in (`hreflang`), English for everybody else."""
     brand = _TITLE.search(shell).group(1)
-    language = next((each for each in languages.LANGUAGES if languages.landing(each) == path), None)
-    name = path.strip("/")
-    section = pages.SECTIONS.get(path)
-    title = brand if language else f"{section[0] if section else DOCUMENTS[name]} · {brand}"
-    if language == "en":
+    landing = next((each for each in languages.LANGUAGES if languages.landing(each) == path), None)
+    section, language = pages.SECTION_PAGES.get(path, (None, landing))
+    if section:
+        named, description = pages.SECTIONS[section][language]
+        title = f"{named} · {brand}"
+    elif landing == "en":
         described = _DESCRIPTION.search(shell)
-        description = html.unescape(described.group(1)) if described else None
+        title, description = brand, html.unescape(described.group(1)) if described else None
+    elif landing:
+        title, description = brand, languages.DESCRIPTIONS[landing]
     else:
-        description = (languages.DESCRIPTIONS[language] if language else section[1] if section
-                       else _short_version(db, name))
+        title, description = f"{DOCUMENTS[path.strip('/')]} · {brand}", _short_version(db, path.strip("/"))
+    if landing != "en":
         own = f'\n    <meta name="description" content="{html.escape(description)}" />' if description else ""
         shell = _DESCRIPTION.sub(lambda _: own, shell, count=1)
         shell = shell.replace(f"<title>{brand}</title>", f"<title>{title}</title>", 1)
@@ -153,11 +156,13 @@ def _head(db: Database, shell: str, path: str) -> str:
             *(f'<meta property="{key}" content="{html.escape(str(said[key]))}" />' for key in said),
             '<meta name="twitter:card" content="summary_large_image" />']
     if language:
-        addresses = {each: site_url(languages.landing(each)) for each in languages.LANGUAGES}
-        tags += [f'<link rel="alternate" hreflang="{each}" href="{html.escape(address)}" />'
-                 for each, address in addresses.items()]
-        tags += [f'<link rel="alternate" hreflang="x-default" href="{html.escape(site_url("/"))}" />',
-                 _who(db, brand)]
+        same = section or "/"
+        tags += [f'<link rel="alternate" hreflang="{each}" '
+                 f'href="{html.escape(site_url(pages.in_language(each, same)))}" />'
+                 for each in languages.LANGUAGES]
+        tags.append(f'<link rel="alternate" hreflang="x-default" href="{html.escape(site_url(same))}" />')
+    if landing:
+        tags.append(_who(db, brand))
     return shell.replace("</head>", "\n".join(tags) + "\n</head>", 1)
 
 

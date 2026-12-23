@@ -149,7 +149,7 @@ def test_robots_and_the_sitemap_name_the_public_pages_at_the_sites_address(http)
     listed = re.findall(r"<loc>([^<]+)</loc>", sitemap)
     assert listed == [site_url(path) for path in pages.PUBLIC]
     assert site_url("/terms") in listed and site_url("/how") in listed
-    assert len(listed) == len(languages.LANGUAGES) + len(pages.SECTIONS) + len(DOCUMENTS)
+    assert len(listed) == len(languages.LANGUAGES) * (1 + len(pages.SECTIONS)) + len(DOCUMENTS)
     dated = dict(re.findall(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", sitemap))
     assert dated == {site_url(f"/{name}"): LEGAL_VERSION for name in DOCUMENTS}, \
         "a legal page dated the day its version changed; the landing page and its sections, which have " \
@@ -158,21 +158,31 @@ def test_robots_and_the_sitemap_name_the_public_pages_at_the_sites_address(http)
 
 def test_each_section_of_the_landing_page_is_a_page_a_search_engine_may_list(http):
     """Owner, 2026-12-23: "so we have /what /how /contact and so on ... and we scan it in seo as well
-    properly". Each section's address is for an index, says it is the page to keep for itself, and has a
-    title and a description of its own, as long as a result shows whole, the same in a link preview."""
+    properly"; "for hun we can make the pages as well"). Each section's address in each language is for an
+    index, in that language, says it is the page to keep for itself and names itself in the other languages,
+    and has a title and a description of its own, as long as a result shows whole, the same in a link
+    preview."""
     from services.api.page_routes import DESCRIBED_IN
 
     home = _head(http.get("/", headers={"accept": "*/*"}))
-    for path, (title, description) in pages.SECTIONS.items():
+    titles = set()
+    for path, (section, language) in pages.SECTION_PAGES.items():
+        title, description = pages.SECTIONS[section][language]
         answer = http.get(path, headers={"accept": "*/*"})
         head = _head(answer)
         assert answer.status_code == 200 and "x-robots-tag" not in answer.headers, path
+        assert f'<html lang="{language}"' in head, path
         assert f"<title>{html.escape(title)} · Mahoraga</title>" in head, path
         assert f'<link rel="canonical" href="{site_url(path)}" />' in head, path
         assert f'<meta name="description" content="{html.escape(description)}" />' in head, path
         assert f'<meta property="og:description" content="{html.escape(description)}" />' in head, path
         assert len(description) <= DESCRIBED_IN and description not in home, path
-    assert len({title for title, _ in pages.SECTIONS.values()}) == len(pages.SECTIONS), "each its own"
+        for other in languages.LANGUAGES:
+            assert (f'<link rel="alternate" hreflang="{other}" '
+                    f'href="{site_url(pages.in_language(other, section))}" />') in head, (path, other)
+        titles.add(title)
+    assert len(titles) == len(pages.SECTION_PAGES), "each its own"
+    assert pages.in_language("hu", "/how") == "/hu/how" and "/hu/how" in pages.PUBLIC
 
 
 def test_each_legal_page_is_described_in_its_own_short_version(http, db):

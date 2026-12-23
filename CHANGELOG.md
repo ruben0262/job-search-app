@@ -14,6 +14,38 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-23, at the close — the landing's pages in Hungarian (`/hu/how`), and Pricing is Plans
+
+**Why.** The owner: "for hun we can make the pages as well, and when someone moves between those pages, we don't
+need new tabs we just stay on the same page. we could rename the pricing to plans instead, that makes more sense,
+everywhere as well".
+
+- **Each section's page in Hungarian too**: `/hu/what`, `/hu/how`, `/hu/why`, `/hu/demo`, `/hu/plans` and
+  `/hu/contact`, the Hungarian landing page's sections as `/what` and the rest are the English one's. The site
+  reads the language from the address as it does for `/hu`, so a link to one opens in Hungarian whatever the
+  browser last chose. Each has its head in Hungarian (`<html lang="hu">`, its title and the line a search engine
+  shows, `libs/pages.py` `SECTIONS`, now one pair a language), and names its English page and itself as each
+  other's language (`hreflang`), with the English as the default, as `/` and `/hu` do. All twelve are in the
+  sitemap and drawn by the docgen worker for a crawler. On a Hungarian section's page the menu goes to the other
+  Hungarian pages, and the language picker goes to the same section in the other language (`/hu/how` to `/how`),
+  where before it went to the landing page. `/` is the hero, as it was; every move between these pages stays in
+  the tab, as every link on the site does (the router, `web/src/route.ts`).
+- **Pricing is Plans wherever a person reads it**: the menu ("Plans", in Hungarian "Csomagok", where it was
+  "Árak"), the page's title ("Plans · Mahoraga"), Admin's "Plans on the landing page", and the Terms' "the plans
+  page" (three times, the same page by its new name, so `LEGAL_VERSION` stays). Names nobody reads stay: the API's
+  `/pricing` (which cannot be `/plans`, the page's address: a crawler would be given the data,
+  `guard.page_asked`), `pricing_routes.py` and the `Pricing` types.
+
+Tests: each section's page in each language is in the sitemap, with its own title, description, language,
+canonical address and an `hreflang` for each language (`tests/test_pages.py`, now over `SECTION_PAGES`); the
+crawler test reads every page in every language, each in its own language (`tests/test_e2e_site.py`); and the
+language picker on `/hu/how` goes to `/how`, in English, with the section drawn. Each was seen failing on the last
+commit (no `/hu/how` in the sitemap, no section drawn at `/hu/how`).
+
+Checked: the Hungarian with the `hungarian` skill (`hu_lint.py`: 0 errors, 0 warnings), each description at most
+158 characters; the menu's "Csomagok" on `/hu` and `/hu/plans` at 320 to 1,280 px, nothing off the screen; the new
+phrases on the native reader's list (ROADMAP 65).
+
 ## 2026-12-23, at the close — a deploy no longer builds every image again when Docker Hub republishes Python
 
 **Why.** The owner: "it takes over 5 minutes to fully deploy, and its takes a lot of computing power ... we need to

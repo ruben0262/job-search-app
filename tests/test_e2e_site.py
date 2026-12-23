@@ -616,13 +616,14 @@ def test_a_crawler_reads_each_public_page_as_a_visitor_sees_it(site, db, monkeyp
     assert "Terms of Service" in terms and len(terms.split()) > 1000, "the terms themselves"
     assert words("/terms", **{"sec-fetch-dest": "document"}) == "", "a browser: the file its code draws"
 
-    # Each section of the landing page at its own address (owner, 2026-12-23): that section alone (and Get
-    # started), its title the page's one heading, and the bar's links to the others pages a search engine is
-    # told of.
-    for path in pages.SECTIONS:
+    # Each section of the landing page at its own address in each language (owner, 2026-12-23): that section
+    # alone (and Get started), in the language its address names, its title the page's one heading, and the
+    # bar's links to the others pages a search engine is told of.
+    for path, (_section, language) in pages.SECTION_PAGES.items():
         drawn = httpx.get(f"{base}{path}", headers={"accept": "*/*"}).text
         shown = re.findall(r'<section id="([^"]+)" class="section', drawn)
         assert len(set(shown) - {"start"}) == 1 and drawn.count("<h1") == 1, (path, shown)
+        assert re.search(rf'<html[^>]* lang="{language}"', drawn), f"{path}: in its language"
         assert 'class="hero"' not in drawn, f"{path}: its section alone, not the landing page"
         dock = re.search(r'<nav class="dock".*?</nav>', drawn, re.S).group(0)
         linked = {href for href in re.findall(r'href="(/[^"#]*)"', dock) if href != "/"}
@@ -4574,6 +4575,15 @@ def test_a_visitor_is_offered_their_language_and_the_site_stays_in_the_one_they_
         english.goto(f"{base}/hu")
         expect(english.locator(".hero-title")).not_to_have_text(said_in_english)
         expect(english.locator("html")).to_have_attribute("lang", "hu")
+
+        # A section's own page in Hungarian (owner, 2026-12-23: "for hun we can make the pages as well"): the
+        # picker takes it to the same section in English, not to the top of the landing page.
+        english.goto(f"{base}/hu/how")
+        expect(english.locator("#how h1")).to_be_visible()
+        english.locator(".lp-top .language-picker").select_option("en")
+        english.wait_for_url(f"{base}/how")
+        expect(english.locator("html")).to_have_attribute("lang", "en")
+        expect(english.locator("#how h1")).to_be_visible()
         browser.close()
 
 
