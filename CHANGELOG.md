@@ -14,6 +14,44 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-23, at the close — a deploy no longer builds every image again when Docker Hub republishes Python
+
+**Why.** The owner: "it takes over 5 minutes to fully deploy, and its takes a lot of computing power ... we need to
+make a deploy the will deploy all changes fast, effcient and no problem". The server, as they showed it: six
+processors at 95%, 3.05 of 5 GiB of memory, swap 96% full, disk 76%.
+
+**What it was, measured** (Docker 29.8 with BuildKit, on the laptop, 8 processors). Every `FROM` named its base
+by tag alone (`python:3.12-slim`, `node:22-slim`), and a tag is whatever Docker Hub published last.
+`python:3.12-slim` was published again between two builds here minutes apart, and every image built on it was then
+built again from its first line: apt, Chrome, each image's package install downloaded again, and the title model's
+vectors made again on half the processors. A ten-file change (`libs`, the site and the API) took **1,072 s**: two
+package installs of 676 s and 658 s, the vectors 371 s (the suite ran beside its last minutes). Every image from
+nothing takes 998 s. 5890e74 made a deploy replace only the containers that changed. It could not stop the build
+underneath them from starting over.
+
+- **Every `FROM` names its base by digest** (`python:3.12-slim@sha256:df5f…`, `node:22-slim@sha256:c887…`), one copy
+  of each across the six Dockerfiles. The same change then builds all eight images in **13.6 s**, every install
+  and the vectors from the cache. A new test fails the build on a base named by tag, or two copies of one.
+  Moving the pin, for security fixes and about monthly, is a deliberate step in `deploy/README.md` (Rules), and
+  that one deploy builds everything again.
+- **The images a deploy replaced are cleared at its end** (`docker image prune`). On Docker's classic image store
+  each is left untagged and filling the disk, and BuildKit clears its build cache, the installs and vectors with
+  it, once the disk is about four-fifths full: the server's was at 76%. The containerd store, as on this laptop,
+  keeps none, and it clears nothing (0 B here). Which store the server has was not seen.
+- **The company-board seeder installs DuckDB's reader before the code.** It came after `COPY libs`, so every
+  deploy that changed `libs` asked DuckDB's extension site again, and would have failed with that site down.
+
+Not changed: the site is still checked by TypeScript inside the API's image (`tsc`, 5 s of its 8 s build), as its
+comment there says it is meant to be.
+
+**For the owner, not done here:** the server's memory. The container has 5 GiB with its swap all but full, where
+`deploy/SERVER.md` planned 8 GB, and a build on a swapping machine is slow whatever it builds. The next deploy
+builds everything once, onto the pinned base, and the ones after it build only what changed.
+
+Tests: `tests/test_deploy_config.py` (every base by digest, one copy of each), seen failing on the last commit at
+the first `FROM`. Checked: every image built, by `deploy/compose.sh`, on the old Dockerfiles and on these, the same
+change on each, logs read step by step.
+
 ## 2026-12-23, last — Each section of the landing page is a page of its own, for a link and a search engine
 
 **Why.** The owner: "can you quickly build the pages different section in / so we have /what /how /contact and so

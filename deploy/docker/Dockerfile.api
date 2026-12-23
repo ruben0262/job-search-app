@@ -8,7 +8,7 @@
 # a second origin would add a CORS policy that stays untested until the day it is wrong. For a 69 kB
 # bundle behind an invite-only beta, one origin and one deploy is the better trade.
 
-FROM node:22-slim AS web
+FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS web
 WORKDIR /web
 # Dependencies first, so a change to a component does not re-resolve them.
 COPY web/package.json web/package-lock.json ./
@@ -18,7 +18,7 @@ COPY web/ ./
 # fails the image build rather than the page.
 RUN npm run build
 
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 # The font an older upload's PDF is written in (`libs.documents.remake.FONT`): letters beyond Western
 # Europe's, which the PDF's own fonts do not have. And what copies the archive to the machine on the network

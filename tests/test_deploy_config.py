@@ -84,7 +84,23 @@ def test_every_image_runs_the_python_the_code_is_written_for():
     assert len(dockerfiles) >= 6, [path.name for path in dockerfiles]
     for dockerfile in dockerfiles:
         stages = re.findall(r"^FROM\s+(\S+)", dockerfile.read_text(encoding="utf-8"), re.MULTILINE)
-        assert stages[-1] == python, f"{dockerfile.name} runs on {stages[-1]}, not {python}"
+        assert stages[-1].split("@")[0] == python, f"{dockerfile.name} runs on {stages[-1]}, not {python}"
+
+
+def test_every_image_is_built_on_one_copy_of_each_base_image():
+    """A base image named by its tag alone is whatever its maker published last, and `python:3.12-slim` is
+    published again every few days: each time, the next deploy built every image from nothing, every package
+    downloaded again and the title model's vectors made again on half the server's processors, for a change
+    of one line (2026-12-23: two builds minutes apart, the second on a new copy). Each is named by its digest,
+    the same in every file, and moved on deliberately (`deploy/README.md`)."""
+    pinned: dict[str, set[str]] = {}
+    for dockerfile in sorted((DEPLOY / "docker").glob("Dockerfile.*")):
+        for base in re.findall(r"^FROM\s+(\S+)", dockerfile.read_text(encoding="utf-8"), re.MULTILINE):
+            name, _, digest = base.partition("@")
+            assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest), f"{dockerfile.name}: {base} is not a digest"
+            pinned.setdefault(name, set()).add(digest)
+    assert {"python:3.12-slim", "node:22-slim"} <= set(pinned), "the premise: the files are read"
+    assert all(len(digests) == 1 for digests in pinned.values()), pinned
 
 
 def _site(health: dict | None):

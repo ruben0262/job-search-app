@@ -190,4 +190,10 @@ if [[ " $SERVICES " == *" seed-ats "* ]] \
   $COMPOSE run -d --rm --no-deps seed-ats
 fi
 
+# The images this deploy replaced, where Docker keeps them (its classic image store does, untagged and run by nothing;
+# the containerd store does not, and this clears nothing there). Left, they fill the disk, and Docker clears its build
+# cache, every package install and the title model's vectors with it, when the disk is about four-fifths full.
+say "Clearing the images this deploy replaced"
+docker image prune --force | tail -1
+
 say "Deployed $COMMIT"

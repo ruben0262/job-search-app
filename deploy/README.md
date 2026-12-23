@@ -145,3 +145,10 @@ searches are pooled by query (2026-11-03). What a person chooses is how often th
   `up` never starts a harvest that would then sit there.
 - **Per-service dependencies stay per-service.** `docgen` is the only image with Chrome. `api` and
   `notifier` stay small, because they are what gets restarted most.
+- **Every `FROM` names its base image by digest**, one copy of each across the images. A tag alone
+  follows Docker Hub: `python:3.12-slim` was republished between two builds minutes apart
+  (2026-12-23), and the next deploy rebuilt every image from its first line (apt, Chrome, every
+  package download, the title model's vectors) on the server's CPUs. Move the pin on purpose, for
+  security fixes, about monthly: `docker buildx imagetools inspect python:3.12-slim` (and
+  `node:22-slim`), put its `Digest:` into every `FROM` that names it, and expect that one deploy to
+  rebuild everything.
