@@ -187,7 +187,7 @@ def switch(account_id: str, body: InUse, db: Database = Depends(get_db),
     """Put an account in use, which takes every other one out of it, or take it out of use."""
     done = accounts.use(db, user_id, account_id) if body.in_use else accounts.stop(db, user_id, account_id)
     if not done:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="that account is not linked here")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="That account is not linked here.")
     audit(logger, "ai_accounts.switched", user=user_id, account=account_id, in_use=body.in_use)
     return _listing(db, user_id)
 
@@ -215,12 +215,12 @@ def limits(account_id: str, db: Database = Depends(get_db), user_id: _uuid.UUID 
     try:
         account = ObjectId(account_id)
     except (InvalidId, TypeError):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="that account is not linked here") from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="That account is not linked here.") from None
     windows = plan_limits.held(db, user_id, account)
     if windows is None:
         secret = store.reveal_account(user_id, account)
         if secret is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="that account is not linked here")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="That account is not linked here.")
         windows = plan_limits.read(secret.kind, secret.reveal())
         plan_limits.hold(db, user_id, account, windows)
     return Limits(windows=[LimitWindow(id=each.id, label=each.label, percent=each.percent,
@@ -232,6 +232,6 @@ def unlink(account_id: str, db: Database = Depends(get_db),
            user_id: _uuid.UUID = Depends(current_user)) -> AiAccounts:
     """Forget an account and its secret."""
     if not accounts.unlink(db, user_id, account_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="that account is not linked here")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="That account is not linked here.")
     audit(logger, "ai_accounts.unlinked", user=user_id, account=account_id)
     return _listing(db, user_id)

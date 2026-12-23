@@ -2,9 +2,9 @@
  * to mobile"), which `styles.css` lays out three ways: a phone's bar along the bottom, those in `TABS` and then
  * their account, their photo or initials, whose sheet has the rest (owner, 2026-12-12: "just like social media has
  * on tiktok or instagram"); a rail of every place down the side of a tablet or a phone on its side; and a laptop's
- * sidebar, every place by its whole name. At its foot the theme, and under it their account (owner, 2026-12-11: "a
- * single container with the users name and a pfp"), whose small menu holds Help and support, Discord, Settings and
- * Sign out; on a phone all of them are in the account's sheet. */
+ * sidebar, every place by its whole name. At its foot the theme, the way up for a plan short of the membership,
+ * and under them their account (owner, 2026-12-11: "a single container with the users name and a pfp"), whose small
+ * menu holds Help and support, Discord, Settings and Sign out; on a phone all of them are in the account's sheet. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -87,10 +87,11 @@ export function Menu({ section, admin, affiliate, applied, asking, asked, name, 
         ))}
       </div>
       <div className="menu-foot">
-        {/* The way up, for a plan that is not the membership (owner, 2026-12-22: "in the menu both mobile and
-            desktop we could encourage users to upgrade"). */}
-        {plan !== "member" ? <MemberButton starter={plan === "starter"} className="menu-way-up" /> : null}
         <ThemeSwitch />
+        {/* The way up, for a plan that is not the membership (owner, 2026-12-22: "in the menu both mobile and
+            desktop we could encourage users to upgrade"), under the theme and over their account (owner,
+            2026-12-23: "add the button below the light and dark mode thing"). */}
+        {plan !== "member" ? <MemberButton starter={plan === "starter"} className="menu-way-up" /> : null}
         <Account name={name} plan={plan} here={section === "settings" || section === "help"}
                  open={open === "account"} setOpen={setOpen}>
           <a href="/help" className="account-row" aria-current={section === "help" ? "page" : undefined}

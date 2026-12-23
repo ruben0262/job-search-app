@@ -13,7 +13,8 @@
  * - The made-up cover letter stays formal: it is written to an employer.
  * - The words the site uses for its own things, the same everywhere: állás (job), álláshirdetés (posting),
  *   önéletrajz (CV), motivációs levél (cover letter), jelentkezés (applying, an application), mentett (saved),
- *   kihagyás (skip), állásfigyelő (alert), kulcsszó (a search word), zöld/piros szavak (green/red words),
+ *   kihagyás (skip), értesítés (a notification, and one set up; állásfigyelő until 2026-12-23), kulcsszó (a
+ *   search word), zöld/piros szavak (green/red words),
  *   illeszkedés (match), Rólad (About you), tagság (membership), csomag (plan), AI-fiók (AI account), ATS.
  * - "Próbaidő" is never the free trial: on a job site it reads as a job's probation. The trial is "ingyenes
  *   kipróbálás".
@@ -47,17 +48,17 @@ export const hu: Messages = {
     "must not start or end with a space": "ne kezdődjön és ne végződjön szóközzel",
     "is too common": "túl gyakori",
     "must not contain your email address": "ne legyen benne az e-mail-címed",
-    "email or password is incorrect": "Hibás e-mail-cím vagy jelszó.",
-    "confirm your email address first": "Előbb erősítsd meg az e-mail-címedet.",
-    "this account is not active": "Ez a fiók nem aktív.",
-    "account no longer exists": "Ez a fiók már nem létezik.",
-    "this link is invalid or has expired — request another": "Ez a link érvénytelen vagy lejárt. Kérj újat.",
-    "too many attempts — wait and try again": "Túl sok próbálkozás. Várj egy kicsit és próbáld újra.",
-    "not signed in": "Nem vagy bejelentkezve.",
-    "your session has ended": "Kijelentkeztél.",
-    "your session has expired": "Lejárt a munkameneted.",
-    "that password is not correct": "Nem jó a jelszó.",
-    "the new password must be different from the current one": "Az új jelszó nem lehet a mostani.",
+    "Email or password is incorrect.": "Hibás e-mail-cím vagy jelszó.",
+    "Confirm your email address first.": "Előbb erősítsd meg az e-mail-címedet.",
+    "This account is not active.": "Ez a fiók nem aktív.",
+    "This account no longer exists.": "Ez a fiók már nem létezik.",
+    "This link is invalid or has expired. Ask for another one.": "Ez a link érvénytelen vagy lejárt. Kérj újat.",
+    "Too many attempts. Wait a moment and try again.": "Túl sok próbálkozás. Várj egy kicsit és próbáld újra.",
+    "You are not signed in.": "Nem vagy bejelentkezve.",
+    "Your session has ended.": "Kijelentkeztél.",
+    "Your session has expired.": "Lejárt a munkameneted.",
+    "That password is not correct.": "Nem jó a jelszó.",
+    "The new password must be different from the current one.": "Az új jelszó nem lehet a mostani.",
     // Leaving the daily email from its link.
     "That link doesn't work. Sign in and switch the daily email off in Settings.":
       "Ez a link nem működik. Jelentkezz be és kapcsold ki a napi e-mailt a Beállításokban.",
@@ -69,27 +70,28 @@ export const hu: Messages = {
     "There's no membership to manage yet.": "Még nincs tagságod.",
     "There's no plan to change.": "Nincs módosítható csomagod.",
     "This page is for our affiliates.": "Ez az oldal a partnereinknek készült.",
-    // Jobs, alerts and documents.
+    // Jobs, notifications and documents.
     "Telegram stopped taking our messages.": "A Telegram már nem fogadja az üzeneteinket.",
-    "no description for that job": "Ehhez az álláshoz nincs leírás.",
-    "no such job": "Nincs ilyen állás.",
-    "that job is no longer here": "Ez az állás már nincs itt.",
-    "Job alerts come with Starter and the membership.": "Állásfigyelő az Alap csomaggal és a tagsággal jár.",
-    "You have {} alerts, the most you can have. Delete one to make another.":
-      "Elérted a maximumot: {} állásfigyelőd van. Új létrehozásához törölj egyet.",
+    "That job has no description.": "Ehhez az álláshoz nincs leírás.",
+    "No such job.": "Nincs ilyen állás.",
+    "That job is no longer here.": "Ez az állás már nincs itt.",
+    "Job notifications come with Starter and the membership.": "Értesítést az Alap csomaggal és a tagsággal kapsz.",
+    "You have {} notifications, the most you can have. Delete one to make another.":
+      "Elérted a maximumot: {} értesítésed van beállítva. Új létrehozásához törölj egyet.",
     "Unknown job sites: {}.": "Ismeretlen állásoldalak: {}.",
-    "Add a word or a company, or pick a match score, so the alert knows what to look for.":
-      "Adj meg egy kulcsszót, céget vagy pontszámot. Az állásfigyelő ebből tudja, mit keressen.",
-    "Match scores come with a paid plan.": "Az illeszkedési pontszám fizetős csomaggal jár.",
-    "no such alert": "Nincs ilyen állásfigyelő.",
-    "Making CVs and cover letters comes with a membership.":
-      "Önéletrajzot és motivációs levelet a tagsággal készíthetsz.",
-    "you have {} documents, the limit is {} — remove one first":
+    "Add a word or a company, or pick a match score, so the notification knows what to look for.":
+      "Adj meg egy kulcsszót, céget vagy pontszámot. Az értesítés ebből tudja, mit keressen.",
+    "Match scores come with the membership.": "Az illeszkedési pontszám a tagsággal jár.",
+    "No such notification.": "Nincs ilyen értesítés.",
+    "Making a CV for each job comes with the membership.": "Álláshoz szabott önéletrajzot a tagsággal készíthetsz.",
+    "Making cover letters comes with Starter and the membership.":
+      "Motivációs levelet az Alap csomaggal és a tagsággal készíthetsz.",
+    "You have {} documents and the limit is {}. Remove one first.":
       "{} dokumentumod van és {} a határ. Előbb törölj egyet.",
-    "no such document": "Nincs ilyen dokumentum.",
-    "this document is not ready, or was deleted — build it again":
+    "No such document.": "Nincs ilyen dokumentum.",
+    "This document is not ready, or was deleted. Make it again.":
       "Ez a dokumentum még nem készült el vagy törölték. Készítsd el újra.",
-    "this document was deleted — make it again": "Ezt a dokumentumot törölték. Készítsd el újra.",
+    "This document was deleted. Make it again.": "Ezt a dokumentumot törölték. Készítsd el újra.",
     "There is nothing left in it. Close it without saving, or make it again.":
       "Nem maradt benne semmi. Zárd be mentés nélkül vagy készítsd el újra.",
     "This one was made before documents could be changed here. Make it again from its job, and the new one can be.":
@@ -105,21 +107,21 @@ export const hu: Messages = {
       "A mentés most szünetel egy kicsit. Próbáld újra hamarosan.",
     "Your last change is still being saved. Try again in a moment.":
       "Az előző módosításod mentése még tart. Próbáld újra egy pillanat múlva.",
-    "you have had your {} documents for today — the count starts again at midnight":
+    "You have made your {} documents for today. The count starts again at midnight.":
       "Elfogyott a mai keret ({} dokumentum). Éjfélkor újraindul.",
-    "building documents is paused for a moment — try again soon":
+    "Making documents is paused for a moment. Try again soon.":
       "A dokumentumkészítés most szünetel egy kicsit. Próbáld újra hamarosan.",
     "That is more than the {} MB this takes.": "Ez nagyobb a megengedett {} MB-nál.",
     // Reading an uploaded file.
-    "this file is {} MB; the limit is {} MB": "A fájl {} MB. Legfeljebb {} MB lehet.",
-    "{} is not a format this can read — use {}": "Ezt a formátumot nem tudjuk beolvasni: {}. Ezek közül válassz: {}.",
-    "{} could not be read — it may be corrupt, password-protected, or a scan with no text layer":
+    "This file is {} MB and the limit is {} MB.": "A fájl {} MB. Legfeljebb {} MB lehet.",
+    "{} is not a format we can read. Use {}.": "Ezt a formátumot nem tudjuk beolvasni: {}. Ezek közül válassz: {}.",
+    "{} could not be read. It may be damaged, password-protected, or a scan with no text in it.":
       "Nem sikerült beolvasni: {}. Talán sérült, jelszóval védett vagy szöveg nélküli szkennelt kép.",
-    "{} contains no readable text — if it is a scan, upload a text version":
+    "{} contains no readable text. If it is a scan, upload a text version.":
       "Nincs benne olvasható szöveg: {}. Szkennelt kép helyett tölts fel szöveges változatot.",
-    "this PDF is password-protected — save an unprotected copy and upload that":
+    "This PDF is password-protected. Save a copy without the password and upload that.":
       "Ez a PDF jelszóval védett. Ments róla egy védelem nélküli példányt és azt töltsd fel.",
-    "this file unpacks to more than a document holds — save it again from Word, or as a PDF":
+    "This file unpacks to more than a document holds. Save it again from Word, or as a PDF.":
       "Ez a fájl kibontva túl nagy egy dokumentumnak. Mentsd el újra Wordből vagy PDF-ként.",
     ["This file is longer than we read. We kept the first {} characters and everything after that was not stored. "
       + "You can carry on, or shorten the file to the parts that matter most and upload it again."]:
@@ -127,9 +129,9 @@ export const hu: Messages = {
       + "a lényegre és töltsd fel újra.",
     "About you takes up to {} words, and this has {}. Make it a little shorter to save it.":
       "A Rólad rész legfeljebb {} szó lehet. Ez most {}. Rövidíts rajta egy kicsit a mentéshez.",
-    "you have {} search terms and the limit is {} — remove a few, or ask us to raise it":
+    "You have {} search terms and the limit is {}. Remove a few, or ask us to raise it.":
       "{} keresőszavad van és {} a határ. Törölj néhányat vagy kérd tőlünk a határ emelését.",
-    "some pages are not finished yet": "Néhány lépés még nincs kész.",
+    "Some pages are not finished yet.": "Néhány lépés még nincs kész.",
     // Adding a job.
     "Paste the whole description from the job's page. A CV is made from it, so it needs at least {} characters.":
       "Másold be a teljes leírást az állás oldaláról. Ebből készül az önéletrajz, legalább {} karakter kell.",
@@ -140,7 +142,7 @@ export const hu: Messages = {
     // AI accounts, notifications, Discord and Telegram.
     "Signing in is unavailable right now. Please try again in a minute.":
       "A bejelentkezés most nem működik. Próbáld újra egy perc múlva.",
-    "that account is not linked here": "Ez a fiók nincs itt összekapcsolva.",
+    "That account is not linked here.": "Ez a fiók nincs itt összekapcsolva.",
     "This phone is not signed up yet. Turn notifications off and on again.":
       "Ez a telefon még nincs feliratkozva. Kapcsold ki és újra be az értesítéseket.",
     "This phone stopped taking notifications. Turn them off and on again.":
@@ -197,7 +199,7 @@ export const hu: Messages = {
     "Wait for the answer you are getting to finish first.": "Várd meg az éppen érkező válasz végét.",
     "Wait for the answer to finish first.": "Várd meg a válasz végét.",
     "That button is not there any more.": "Ez a gomb már nincs itt.",
-    "pick a word for the jobs you want first — a red word only hides jobs your green words find":
+    "Pick a word for the jobs you want first. A red word only hides jobs your green words find.":
       "Előbb adj meg egy szót a keresett állásokhoz. A piros szó csak a zöld szavaiddal talált állásokat rejti el.",
   },
 
@@ -234,7 +236,7 @@ export const hu: Messages = {
   places: {
     jobs: ["Állások", "Állások"], bookmarks: ["Mentett", "Mentett"], applied: ["Jelentkezések", "Beadva"],
     map: ["Térkép", "Térkép"], words: ["Keresésem", "Keresés"], documents: ["Dokumentumaim", "Fájlok"],
-    alerts: ["Állásfigyelők", "Figyelők"], affiliate: ["Partnerprogram", "Partner"],
+    alerts: ["Értesítések", "Értesítések"], affiliate: ["Partnerprogram", "Partner"],
     admin: ["Admin", "Admin"], settings: ["Beállítások", "Beállítások"],
     help: ["Súgó és támogatás", "Súgó"],
   },
@@ -313,7 +315,7 @@ export const hu: Messages = {
       newest: ["Legújabb az állásoldalon", "Az állásoldalon való megjelenés szerint."],
       arrived: ["Legújabb a listádon", "A listádra kerülés szerint. Az oldal akár napokkal korábban is kitehette."],
     },
-    fixIt: "Javítás az Állásfigyelőkben",
+    fixIt: "Javítás az Értesítésekben",
     fresh: (n: number) => `${n} új állás · Megjelenítés`,
     finding: "Állásaid keresése…",
     heading: (total: string, _one: boolean, filtered: boolean) =>
@@ -387,11 +389,12 @@ export const hu: Messages = {
     notNow: "Most nem",
     tryFree: (days: number) => `Próbáld ki ${days} napig ingyen`,
     locked: {
-      alerts: ["Állásfigyelők", "Szólunk a telefonodon vagy Telegramon, amint megjelenik egy új állás."],
+      alerts: ["Értesítések", "Szólunk a telefonodon vagy Telegramon, amint megjelenik egy új állás."],
       match_scores: ["Illeszkedési pontszám",
         "Minden állásnál látod, mennyire illik hozzád 10-ből, és szűrhetsz is rá."],
-      cvs: ["Önéletrajz és motivációs levél",
-        "Minden álláshoz külön önéletrajz és motivációs levél a saját önéletrajzodból."],
+      cvs: ["Önéletrajz minden álláshoz", "Minden álláshoz külön önéletrajz a saját önéletrajzodból."],
+      covers: ["Motivációs levelek",
+        "Minden álláshoz motivációs levél a saját önéletrajzodból és a Rólad részből."],
       add_job: ["Állás hozzáadása",
         "Máshol talált állást is hozzáadhatsz. Az önéletrajzot és a levelet itt készíted el hozzá."],
     },
@@ -442,18 +445,6 @@ export const hu: Messages = {
     cancel: "Tagság lemondása",
     youreMember: "Tag vagy",
     youreOnStarter: "Az Alap csomag a tiéd",
-    gains: {
-      now: "Azonnali állások",
-      alerts: "Állásfigyelők",
-      match_score: "Illeszkedési pontszám",
-      match_filter: "Szűrés pontszám szerint",
-      cvs: "Önéletrajz állásonként",
-      covers: "Motivációs levél",
-      add_job: "Állás hozzáadása linkkel",
-      ats_checks: "ATS-ellenőrzés",
-      team_access: "Csevegés a csapattal",
-    },
-    gainWait: (wait: string) => `Állások ${wait} késéssel`,
     joined: (n: string) => `${n} új állás került a listádra`,
     seeJobs: "Mutasd az állásaimat",
     paymentFailed: "Az utolsó fizetésed nem sikerült",
@@ -673,9 +664,8 @@ export const hu: Messages = {
     storageUsed: "Felhasznált tárhely",
     used: (used: string, of: string, full: boolean) =>
       `${used} / ${of} felhasználva${full ? ": megtelt. Új dokumentumot csak törlés után őrzünk meg" : ""}`,
-    needMembership: "Önéletrajz és motivációs levél minden álláshoz a tagsággal jár.",
-    noneYet: (makes: boolean) => `Még nincs ilyen.${makes
-      ? " Kattints az „Önéletrajz készítése” gombra egy állásnál és itt megőrizzük." : ""}`,
+    needMembership: "Motivációs levelet az Alap csomaggal, önéletrajzot a tagsággal készíthetsz minden álláshoz.",
+    noneYet: (makes: boolean) => `Még nincs ilyen.${makes ? " Készíts egyet egy állásnál és itt megőrizzük." : ""}`,
     showAll: (n: number) => `Az összes (${n}) megjelenítése`,
     searchMade: "Keresés állás vagy cég szerint",
     searchLabel: "Keresés a dokumentumaid között",
@@ -758,7 +748,7 @@ export const hu: Messages = {
   bell: {
     events: {
       "telegram.broken": ["Leállt a Telegram-kézbesítés", "A Telegram már nem fogadja az üzeneteinket. Ha letiltottad "
-        + "a botot, kapcsold össze újra az Állásfigyelők oldalon."],
+        + "a botot, kapcsold össze újra az Értesítések oldalon."],
       "account.password_changed": ["Megváltozott a jelszavad", "Minden munkamenetből kijelentkeztettünk. Ha nem tudsz "
         + "róla, azonnal állíts be új jelszót a bejelentkezési oldalon."],
       "document.not_ready": ["Egy dokumentumot nem sikerült elkészíteni"],
@@ -784,7 +774,8 @@ export const hu: Messages = {
 
   about: {
     uses: { scores: "pontozzuk az állásokat", find: "több illő állást találjunk",
-            write: "megírjuk az önéletrajzaidat és motivációs leveleidet" },
+            write: "megírjuk az önéletrajzaidat és motivációs leveleidet",
+            letters: "megírjuk a motivációs leveleidet" },
     why: (uses: string, enough: number) => `Arra használjuk, hogy ${uses}. Írj ${enough} szónál többet.`,
     context: (uses: string) => `Amit ide írsz, azt arra használjuk, hogy ${uses}. Minél többet írsz, annál jobb.`,
     helps: "Ezek segítenek a legtöbbet",
@@ -896,7 +887,7 @@ export const hu: Messages = {
     oneTap: "Egy kattintásra az állásaid",
     oneTapMore: "Rögtön a kezdőképernyőről, címet sem kell beírnod.",
     full: "Teljes képernyő",
-    fullMore: "Böngészősávok nélkül, csak az állásaid.",
+    fullMore: "Teljes képernyőn nyílik meg, böngészősávok nélkül.",
     how: "Így teheted ki",
     gotIt: "Értem",
     apple: [
@@ -921,7 +912,7 @@ export const hu: Messages = {
       + "legközelebb.",
     linkedAs: (name: string) => `Összekapcsolva: ${name}`,
     link: "Kapcsold össze a Discord-fiókodat",
-    roleWaiting: "A csomagodhoz tartozó szerep vár a szerveren.",
+    roleWaiting: "A csomagodhoz tartozó szerepet megkaptad a szerveren.",
     unlink: "Leválasztás",
     soItKnows: "Így a szerver látja a csomagodat és megkapod a hozzá tartozó szerepet.",
     linkMine: "Discord-fiókom összekapcsolása",
@@ -936,8 +927,8 @@ export const hu: Messages = {
       ["Üres Állások oldal",
        "Az Állások oldalon azok az állások vannak, amelyekben benne van valamelyik zöld szavad és a Keresésem "
        + "oldalon kiválasztott országokban és nyelveken vannak. Ha kevés van vagy egy sincs, adj hozzá több szót "
-       + "vagy több országot. Az Ingyenes és az Alap csomaggal az új állások később érnek el hozzád mint a tagokhoz, "
-       + "ezért lassabban telik meg az oldalad."],
+       + "vagy több országot. Az Ingyenes és az Alap csomaggal az új állásoknak csak egy része ér el hozzád azonnal, "
+       + "a többi később, ezért lassabban telik meg az oldalad."],
       ["Így választjuk ki az állásaidat",
        "Egy állást akkor mutatunk, ha benne van valamelyik zöld szavad, a címében vagy a cég nevében pedig egyik "
        + "piros szavad sincs. A helynek, a nyelvnek és a munkavégzés módjának is egyeznie kell azzal, amit "
@@ -953,8 +944,8 @@ export const hu: Messages = {
        + "készítése” vagy a „Motivációs levél készítése” gombra. A dokumentumot az AI-fiókod írja és PDF-ben "
        + "töltheted le. Ha valami hiányzik, a gomb megmondja, mi az."],
       ["Új állások a telefonodon",
-       "Az állásfigyelők a fizetős csomagokkal járnak. Az Állásfigyelők oldalon hozz létre egyet a szavaidra, "
-       + "cégekre vagy helyekre. Utána kapcsold be az értesítéseket ezen a telefonon vagy kapcsold össze a "
+       "Az értesítések a fizetős csomagokkal járnak. Az Értesítések oldalon állíts be egyet a szavaidra, "
+       + "cégekre vagy helyekre. Utána kapcsold be őket ezen a telefonon vagy kapcsold össze a "
        + "Telegramot. Egyik sem kötelező: az Állások oldalad enélkül is megtelik. Telefonon előbb kattints az "
        + "„Alkalmazás telepítése” gombra, mert iPhone-on csak az alkalmazásban kapsz értesítést."],
       ["Új állások e-mailben",
@@ -962,10 +953,10 @@ export const hu: Messages = {
        + "aznap nem küldünk. A leiratkozáshoz kattints az e-mail alján a „Stop these emails” linkre vagy kapcsold "
        + "ki a Beállításokban. Ott bármikor újra bekapcsolhatod."],
       ["A csomagok",
-       "Az Ingyenes csomaggal látod a szavaidhoz illő állásokat. Az Alap ehhez állásfigyelőket és illeszkedési "
-       + "pontszámot ad minden állásnál. A Tagsággal minden álláshoz önéletrajzot és motivációs levelet is "
-       + "készíthetsz. A tagok minden új állást azonnal látnak, az Ingyenes és az Alap csomaggal később érkeznek. "
-       + "Az árakat a „Legyél tag” gombra kattintva látod."],
+       "Az Ingyenes csomaggal a szavaidhoz illő új állások egy részét azonnal látod, a többit pár nappal később. "
+       + "Az Alap csomaggal többet látsz azonnal és a többit hamarabb, értesítéssel és minden álláshoz motivációs "
+       + "levéllel. A Tagsággal minden új állást azonnal látsz, mindegyiknél illeszkedési pontszámmal és minden "
+       + "álláshoz szabott önéletrajzzal. Hogy mennyit és milyen hamar, azt a csomagoknál látod."],
       ["A tagság lemondása",
        "A Beállításokban kattints a „Tagság kezelése” gombra. Megnyílik a Stripe, amelyen keresztül fizetsz, és ott "
        + "lemondhatod. A tagságod a kifizetett időszak végéig megmarad és többé nem vonunk le érte pénzt."],
@@ -993,8 +984,8 @@ export const hu: Messages = {
        + "utána egy országra. A tengerre kattintva visszajutsz. A Szűrőkkel csak a kulcsszavaidat tartalmazó vagy a "
        + "távmunkás állásokat látod."],
       ["Az illeszkedési pontszám",
-       "Egy 10-es skálán mért szám minden állásnál: mennyire illik a feltöltött önéletrajzodhoz. Az Alap csomaggal "
-       + "és a Tagsággal jár, ha már feltöltötted az önéletrajzodat a Dokumentumaim oldalon. Az Állások oldal "
+       "Egy 10-es skálán mért szám minden állásnál: mennyire illik a feltöltött önéletrajzodhoz. A Tagsággal "
+       + "jár, ha már feltöltötted az önéletrajzodat a Dokumentumaim oldalon. Az Állások oldal "
        + "Szűrőivel elrejtheted az adott pontszám alatti állásokat."],
       ["A nyelv átállítása",
        "A Beállításokban válaszd ki a listából. A kezdőoldal tetején ugyanez a lista van."],
@@ -1137,18 +1128,18 @@ export const hu: Messages = {
       push: ["A telefonodra vagy a böngésződbe", "Értesítés, amint egy állás megfelel", "a telefonodra"],
       telegram: ["Telegram", "A saját Telegram-botodon", "Telegramra"],
     },
-    failed: "Az állásfigyelőid nem töltődtek be. Frissítsd az oldalt.",
-    loading: "Állásfigyelőid betöltése…",
-    title: "Állásfigyelők",
-    lede: "Az állásfigyelő azonnal szól, ha megjelenik egy neked való állás.",
+    failed: "Az értesítéseid nem töltődtek be. Frissítsd az oldalt.",
+    loading: "Értesítéseid betöltése…",
+    title: "Értesítések",
+    lede: "Azonnal szólunk, ha megjelenik egy neked való állás.",
     tips: [
-      "Az Állások oldalad így is megtelik. Az állásfigyelő csak hamarabb szól.",
-      "Az új állásfigyelő a Keresésem kulcsszavaival és országaival indul. Ha benne átírod őket, a Keresésem nem "
+      "Az Állások oldalad így is megtelik. Az értesítés csak hamarabb szól.",
+      "Az új értesítés a Keresésem kulcsszavaival és országaival indul. Ha benne átírod őket, a Keresésem nem "
         + "változik.",
-      "A kapcsolójával kikapcsolhatod az állásfigyelőt anélkül, hogy törölnéd.",
+      "A kapcsolójával kikapcsolhatod az értesítést anélkül, hogy törölnéd.",
     ],
-    newAlert: "Új állásfigyelő",
-    full: (n: number) => `Már ${n} állásfigyelőd van, ennél több nem lehet. Új létrehozásához törölj egyet.`,
+    newAlert: "Új értesítés",
+    full: (n: number) => `Már ${n} értesítésed van beállítva, ennél több nem lehet. Új létrehozásához törölj egyet.`,
     checked: (age: string) => `Utoljára nézte meg az új állásokat: ${age}`,
     isOn: (name: string) => `${name} bekapcsolva`,
     on: "Be",
@@ -1162,7 +1153,7 @@ export const hu: Messages = {
     fixTelegram: "Telegram javítása",
     connectTelegram: "Telegram összekapcsolása",
     noPhone: (off: boolean) => `Még egy telefon sem kapja ezeket.${off ? ""
-      : " Nyisd meg ezt az állásfigyelőt a telefonodon és mentsd el."}`,
+      : " Nyisd meg a telefonodon és mentsd el."}`,
     turnOn: "Bekapcsolás ezen a telefonon",
     seeFound: "Találatok megtekintése",
     change: "Módosítás",
@@ -1171,20 +1162,20 @@ export const hu: Messages = {
       ? `„${name}” ${n} állást talált volna az elmúlt ${days} napban.`
       : `„${name}” semmit sem talált volna az elmúlt ${days} napban. Kevesebb szűrővel többet talál.`),
     changeTitle: (name: string) => `„${name}” módosítása`,
-    deleteAlert: "Állásfigyelő törlése",
-    make: "Állásfigyelő létrehozása",
+    deleteAlert: "Értesítés törlése",
+    make: "Értesítés létrehozása",
     name: "Név",
-    nameHint: "Így tudod, melyik állásfigyelő küldte az állást.",
+    nameHint: "Így tudod, melyik értesítés küldte az állást.",
     namePlaceholder: "Könyvelő, Budapest",
     words: "Kulcsszavak",
-    wordsMine: "A Keresésem kulcsszavai. Ha itt átírod őket, csak ez az állásfigyelő változik.",
-    own: "Csak ehhez az állásfigyelőhöz. A Keresésem nem változik.",
+    wordsMine: "A Keresésem kulcsszavai. Ha itt átírod őket, csak ez az értesítés változik.",
+    own: "Csak ehhez az értesítéshez. A Keresésem nem változik.",
     useMine: "Vissza a Keresésem kulcsszavaihoz",
-    placesMine: "A Keresésem országai. Ha itt átírod őket, csak ez az állásfigyelő változik.",
+    placesMine: "A Keresésem országai. Ha itt átírod őket, csak ez az értesítés változik.",
     usePlaces: "Vissza a Keresésem országaihoz",
     copyJobs: "Szűrők átvétele az Állások oldalról",
     sendTo: "Új állások küldése ide",
-    allAlerts: "← Minden állásfigyelő",
+    allAlerts: "← Minden értesítés",
     loadingFound: "A találatok betöltése…",
     foundNewest: (n: number, days: number) => `${n} találat az elmúlt ${days} napban, elöl a legújabbak.`,
     nothingYetHere: "Még semmi. Amint egy állás megfelel, itt lesz.",
@@ -1200,7 +1191,7 @@ export const hu: Messages = {
     sentSoon: "Elküldtük. Pár másodpercen belül meg kell jelennie.",
     tgBroken: (bot: string) => `A Telegram már nem fogadja az üzeneteket innen: @${bot}. Nyisd meg, nyomd meg a `
       + "Start gombot és küldj egy tesztet.",
-    tgConnected: (bot: string) => `Összekapcsolva: @${bot}. Minden Telegramra küldő állásfigyelő ezt használja.`,
+    tgConnected: (bot: string) => `Összekapcsolva: @${bot}. Minden Telegramra küldő értesítés ezt használja.`,
     openBot: (bot: string) => `@${bot} megnyitása`,
     disconnect: "Leválasztás",
     checkTelegram: "Elküldtük. Nézd meg a Telegramot.",
@@ -1216,12 +1207,12 @@ export const hu: Messages = {
     step3: "Nyomd meg a Start gombot a botodban.",
     waitingStart: "Várjuk, hogy megnyomd a Start gombot…",
     afterStep2: "A 2. lépés után itt egy gomb nyitja meg. Ebből találjuk meg a csevegésedet.",
-    forMembers: "Az állásfigyelők a tagsággal járnak.",
-    offerLabel: "Állásfigyelők",
+    forMembers: "Az értesítések az Alap csomaggal és a tagsággal járnak.",
+    offerLabel: "Értesítések",
     offerTitle: "Tudd meg elsőként az új állásokat",
     offerBody: "A keresésed már most a csengőhöz küldi az új állásokat. Kapd meg őket a telefonodon vagy a "
       + "Telegramon is.",
-    setUp: "Állásfigyelők beállítása",
+    setUp: "Értesítések beállítása",
     notNow: "Most nem",
     install: "Az alkalmazás telepítése",
   },
@@ -1243,7 +1234,7 @@ export const hu: Messages = {
       "Egy-két szó működik a legjobban, például „ápoló” vagy „adatelemző”. A hosszabb kifejezések kevesebb állást "
         + "találnak.",
       "Munkaköröket és készségeket írj, például „könyvelő” vagy „Excel”.",
-      "Kevés az állás? Adj hozzá több kulcsszót. Sok a nem illő? Vedd le a túl általánosakat.",
+      "Ha kevés az állás, adj hozzá több kulcsszót. Ha sok a nem illő, vedd le a túl általánosakat.",
     ],
     wantedPlaceholder: "Munkakör vagy készség",
     suggestedForYou: "Javaslatok: kattints egyre a hozzáadáshoz",
@@ -1251,13 +1242,13 @@ export const hu: Messages = {
     countriesHint: (n: number) => `Ezekben az országokban keresünk állást. Legfeljebb ${n} országot választhatsz.`,
     countriesTips: [
       "Azok az állások is megjelennek, amelyek nem írnak országot. Ezek gyakran távmunkák.",
-      "Az új állásfigyelő ezekkel az országokkal indul. Az állásfigyelőben átírhatod őket.",
+      "Az új értesítés ezekkel az országokkal indul. Benne átírhatod őket.",
     ],
     typeCountry: "Írj be egy országot",
     languages: "Nyelvek",
     languagesHint: "Az ezeken a nyelveken írt állásokat látod. A más nyelvű állásokat elrejtjük.",
     languagesTips: [
-      "Minden nyelvet válassz ki, amin dolgozni tudnál, ne csak az anyanyelvedet.",
+      "Válaszd ki az összes nyelvet, amin dolgozni tudnál.",
       "Egy álláshoz készült önéletrajz az állás nyelvén készül.",
     ],
     typeLanguage: "Írj be egy nyelvet",
@@ -1342,15 +1333,15 @@ export const hu: Messages = {
     dock: {
       top: ["Mahoraga", "Fel"], map: ["Térkép", "Térkép"], what: ["Miről szól", "Mi ez"],
       how: ["Így működik", "Hogyan"], live: ["Működés közben", "Demó"], price: ["Árak", "Árak"],
-      start: ["Kezdés", "Kezdés"],
+      ask: ["Kapcsolat", "Kapcsolat"],
     },
     signIn: "Belépés",
     startFree: "Kezdd el ingyen",
     signUp: "Regisztráció",
-    hero: ["Vegyenek észre", "elsőként"],
-    tagline: "Az álláskeresés, ami magától megy.",
-    heroSub: <>Minden állásra egyre többen jelentkeznek és a válogatás már az első héten elkezdődik. A Mahoragával{" "}
-      <strong>korábban</strong> ott leszel, <strong>egy állásra szabott önéletrajzzal.</strong></>,
+    hero: ["Hívjanak be", "interjúra"],
+    tagline: "Légy az első minden új állásnál.",
+    heroSub: <>A Mahoraga minden állásoldal új állásait egy listába gyűjti és szól,{" "}
+      <strong>amint megjelennek.</strong> Jelentkezz elsőként <strong>az álláshoz szabott önéletrajzzal</strong>, amíg mások még keresgélnek.</>,
     howItWorks: "Így működik",
     sources: ["Egyenesen a forrásból", "Amint megjelenik egy állás"],
     sourcesLede: (names: string[]) => <>A cégek először {names.length
@@ -1377,44 +1368,35 @@ export const hu: Messages = {
       ["Minden jelentkezésed egy helyen", <>Jelentkezés, interjú, ajánlat, felvétel: mindegyik egy kattintás.
         Nem kell többé Excel-táblázatot vagy Google Táblázatokat vezetned.</>],
     ] as [string, ReactNode][],
-    passed: (rate: number) => <strong>Az önéletrajzok {rate}%-a minden hivatalos ATS-ellenőrzésen átment.</strong>,
+    passed: (rate: number) => `Az önéletrajzok ${rate}%-a minden hivatalos ATS-ellenőrzésen átment.`,
     madeToPass: <><strong>A hivatalos ATS-ellenőrzésekre készül</strong> és mindegyiket ellenőrizzük, mielőtt
       megkapod.</>,
     ownAi: "Az önéletrajzokat és a motivációs leveleket a saját ChatGPT- vagy Claude-fiókod írja.",
     live: ["Nézd meg", "működés közben"],
-    liveLede: <>Ez az Állások oldalad. Kattints az <strong>Önéletrajz készítése</strong> gombra és nézd meg,
-      hogyan készül el egy önéletrajz erre az állásra.</>,
+    liveLede: <>Ez az Állások oldalad. Nézd végig egy állás útját a <strong>megtalálástól</strong> a
+      <strong> jelentkezésig</strong>.</>,
     onPhone: "Új állások a telefonodon",
-    onPhoneLede: "Szólunk, amint megjelenik egy neked való állás, és a link egyenesen az önéletrajzodhoz visz.",
-    versus: ["Kérdezd a ChatGPT-t", "Bújd az állásoldalakat", "Vagy légy az első"],
-    versusLede: <>Jelentkezz elsőként, egy állásra szabott önéletrajzzal.{" "}
-      <strong>Így jutsz el az interjúig.</strong></>,
+    onPhoneLede: "Szólunk, amint megjelenik egy neked való állás. Egy kattintással megnyitod, még eggyel elkészül "
+      + "hozzá az önéletrajz.",
+    versus: ["Kevesebb keresgélés", "Több interjú"],
+    versusLede: <>A ChatGPT és az állásoldalak rád hagyják a keresgélést és az önéletrajz átírását. A Mahoraga
+      mindkettőt elvégzi, így <strong>elsőként jelentkezel, az álláshoz szabott önéletrajzzal.</strong></>,
     rivals: ["ChatGPT vagy Claude", "Állásoldalak"],
     tasks: [
-      ["Új állások", "Amint megjelennek", "Amikor rákérdezel", "Amikor megnézed az oldalt"],
+      ["Új állások", "A telefonodon, amint megjelennek", "Amikor rákérdezel", "Amikor megnézed az oldalt"],
       ["Hol keres", "LinkedIn, állásportálok és cégek karrieroldalai", "Amit egy webes keresés kidob",
        "Egyszerre csak egy oldalon"],
-      ["Értesítés", "A telefonodon, amint megjelenik egy állás", "Minden nap újra rákérdezel",
-       "Minden oldalon külön kell beállítani"],
       ["Mi illik hozzád", "Illeszkedési pontszám minden álláson", "Bemásolod az önéletrajzod és minden állást",
        "Minden hirdetést végigolvasol"],
-      ["Önéletrajz minden álláshoz", "Egy kattintás és a hivatalos ATS-ellenőrzésekre készül",
+      ["Önéletrajz és levél", "Egy-egy kattintás, a hivatalos ATS-ellenőrzésekre készül",
        "Másolgatsz, kérdezgetsz, formázol", "Ugyanaz az önéletrajz megy mindenhova"],
+      ["Jelentkezések", "Egy helyen, a jelentkezéstől az ajánlatig", "Táblázatot vezetsz",
+       "Minden oldal külön vezeti"],
     ],
-    price: ["Keress okosabban", "Előzd meg a tömeget", "Csatlakozz most"],
-    priceLede: <>Állást keresni itt is ingyen lehet. <strong>A lépéselőnyért fizetsz.</strong></>,
-    start: ["Kezdd el", "pár perc alatt"],
-    startLede: "Két lépés. Az elsőt egyszer kell megcsinálnod.",
-    paths: [
-      ["Pár perc, egyszer", "Beállítod", ["Töltsd fel az önéletrajzodat", "Nézd át a javasolt kulcsszavakat",
-                                         "Válaszd ki az országokat és a nyelveket"]],
-      ["Utána minden nap", "Magától megy", ["Hozzád illő új állások minden nap",
-                                            "Bármelyikhez önéletrajz egy kattintással",
-                                            "Értesítések a telefonodon"]],
-    ],
+    price: ["Jelentkezz elsőként", "Juss el az interjúig"],
+    start: "Kezdd el pár perc alatt",
     cta: "Nincs bonyolult beállítás és semmit sem kell telepítened. Az állásaid ott vannak a telefonodon vagy a "
       + "laptopodon, bárhol is vagy.",
-    noCard: "Nem kell bankkártya.",
     footTag: "Az álláskeresés, ami magától megy",
     contact: "Kapcsolat",
     art: {
@@ -1465,13 +1447,15 @@ export const hu: Messages = {
   },
 
   demo: {
-    title: "Raktári csoportvezető",
-    company: "Acme Logistics Kft.",
+    jobs: [
+      ["Raktári csoportvezető", "Acme Logistics Kft.", "Budapest", 2, 9],
+      ["Logisztikai koordinátor", "Northwind Kft.", "Győr", 6, 8],
+      ["Műszakvezető", "Contoso Kft.", "Debrecen", 11, 6],
+      ["Készletkezelési vezető", "Fabrikam Kft.", "Budapest", 19, 7],
+    ],
     country: "Magyarország",
-    where: "Budapest · 2 órája jelent meg",
-    match: "Illeszkedés 9/10",
-    pay: "Bruttó 650–750 ezer Ft/hó",
-    words: ["raktár", "csoportvezető"],
+    steps: ["Új állások, pár perccel a megjelenésük után", "Szűrés illeszkedés szerint", "Ments el egy állást későbbre",
+            "Önéletrajz az álláshoz", "Jelöld, ha jelentkeztél", "A mentett állásaid", "Kövesd a jelentkezéseidet"],
     cv: [
       ["h", "Kovács Péter"],
       ["m", "Csoportvezető · Budapest"],
@@ -1481,45 +1465,21 @@ export const hu: Messages = {
       ["l", "Egy év alatt harmadával kevesebb komissiózási hiba"],
       ["b", "Targoncavezető, Contoso Kft. · 2018 – 2021"],
       ["l", "Napi 20 kamion rakodása"],
-      ["s", "Nyelvek"],
-      ["l", "Magyar (anyanyelv), angol (B2)"],
     ],
-    cover: [
-      ["h", "Kovács Péter"],
-      ["m", "Az Acme Logistics Kft. csapatának"],
-      ["p", "Pontosan olyan műszakot vezetek, amilyenre az Önök raktárának szüksége van. A Northwindnál 14 komissiózót és rakodót irányítok, és egy év alatt harmadával csökkentettük a komissiózási hibákat."],
-      ["p", "Hogy minden kamion időben elinduljon az Önök budapesti raktárából, az ugyanez a munka nagyobb léptékben, és pontosan ezt szeretném a következő lépésként végezni."],
-      ["p", "Tisztelettel: Kovács Péter"],
-    ],
-    onReal: "Egy valódi állásnál a Jelentkezés gomb megnyitja a LinkedInen és ott jelentkezel az itt készült "
-      + "önéletrajzzal.",
     phone: "Az Állások oldal, telefonon",
-    tabs: ["Állásaid", "Mentett", "Állás hozzáadása"],
-    matching: "12 állás illik a szavaidhoz",
-    search: "Keresés az állásaid között",
     last24: "Elmúlt 24 óra",
     applications: [["Raktári csoportvezető", "Acme Logistics Kft."], ["Logisztikai koordinátor", "Northwind Kft."],
                    ["Műszakvezető", "Contoso Kft."]],
-    appliedTo: "3 állásra jelentkeztél",
     thisWeek: "Jelentkezés: ezen a héten",
-    wordRows: [
-      ["A zöld szavak állásokat találnak", ["raktár", "csoportvezető", "logisztika"]],
-      ["A piros szavak elrejtik őket", ["munkaerő-kölcsönző", "éjszakai műszak"]],
-      ["Országok", ["Magyarország", "Ausztria"]],
-      ["Munkavégzés módja", ["Helyszíni", "Hibrid"]],
-    ],
-    wantedTitle: "A keresett állások",
     alerts: [
-      ["Raktári csoportvezető", "Northwind Kft. · LinkedIn", "📍 Győr · 🏢 Helyszíni", "raktár, csoportvezető"],
-      ["Logisztikai koordinátor", "Contoso Kft. · Profession.hu", "📍 Budapest · 🏠 Hibrid", "logisztika"],
-      ["Műszakvezető, disztribúció", "Fabrikam Kft. · Personio", "📍 Székesfehérvár · 🏢 Helyszíni", "raktár"],
-      ["Szállítmányozási tervező", "Tailspin Kft. · Workable", "📍 Debrecen · 🌍 Távmunka", "logisztika"],
-      ["Készletkezelési csoportvezető", "Litware Kft. · Lever", "📍 Bécs · 🏢 Helyszíni", "csoportvezető"],
+      ["Raktári csoportvezető", "Raktári állások · Northwind Kft. · Győr"],
+      ["Logisztikai koordinátor", "Logisztika · Contoso Kft. · Budapest"],
+      ["Műszakvezető, disztribúció", "Raktári állások · Fabrikam Kft. · Székesfehérvár"],
+      ["Szállítmányozási tervező", "Logisztika · Tailspin Kft. · Debrecen"],
+      ["Készletkezelési csoportvezető", "Raktári állások · Litware Kft. · Bécs"],
     ],
     alertsLabel: "Új állások értesítésként egy telefonon",
     minutesAgo: (n: number) => `${n} perce`,
-    matches: (words: string) => `Egyezik: ${words}`,
-    makeMyCv: "Önéletrajz készítése",
   },
 
   reviews: {
@@ -1530,50 +1490,47 @@ export const hu: Messages = {
 
   offer: {
     cards: {
-      free: { name: NAMES.free, highlight: "", button: "Kezdd el ingyen",
+      free: { name: NAMES.free, promise: "Keress ingyen állást minden oldalon.", highlight: "", button: "Kezdd el ingyen",
               note: "Nem kell bankkártya. Bármikor válthatsz nagyobb csomagra." },
-      starter: { name: NAMES.starter, highlight: "Élethosszig rögzített ár", button: "Kezdd az Alappal",
+      starter: { name: NAMES.starter, promise: "Értesítéssel és motivációs levéllel.",
+                 highlight: "Élethosszig rögzített ár", button: "Kezdd az Alappal",
                  note: "Bankkártya kell. Bármikor lemondhatod." },
-      member: { name: NAMES.member, highlight: "Élethosszig rögzített ár", button: "Próbáld ki ingyen",
+      member: { name: NAMES.member, promise: "Jelentkezz elsőként, szabott önéletrajzzal.",
+                highlight: "Élethosszig rögzített ár", button: "Próbáld ki ingyen",
                 note: "Bankkártya kell. A kipróbálás alatt ingyen lemondhatod." },
     },
-    wait: (wait: string) => ({ text: `Új állások ${wait} késéssel`,
-                               more: `Az új állás ${wait} késéssel kerül a listádra, miután megtaláltuk.` }),
+    // "Minden 5. új állás": an ordinal, so no ending sits on the value ("5-ből").
+    share: (oneIn: number) => ({ text: `Minden ${oneIn}. új állás azonnal`,
+                                 more: `Minden ${oneIn}. új állás azonnal a listádra kerül, amint megtaláltuk. `
+                                   + "Véletlenszerűen választjuk ki őket. A többi később érkezik." }),
     everything: (plan: "free" | "starter") => (plan === "free"
       ? { text: "Minden az Ingyenesből",
           more: "Az Ingyenes csomag minden kipipált eleme ebben a csomagban is benne van." }
       : { text: "Minden az Alapból",
           more: "Az Alap csomag minden kipipált eleme ebben a csomagban is benne van." }),
     lines: {
-      now: { text: "Új állások azonnal",
+      now: { text: "Minden új állás azonnal",
              more: "Az új állás azonnal a listádra kerül, amint megtaláltuk és feldolgoztuk. Így az elsők között "
                + "jelentkezhetsz." },
       every_site: { text: "Minden állásoldal",
-                    more: "Az összes általunk figyelt állásoldal állásai egy listában, a keresett szavaidhoz "
-                      + "illesztve." },
-      company_sites: { text: "Cégek saját állásai",
-                       more: "Egyenesen a cégek saját karrieroldalairól is, nem csak az állásportálokról." },
-      never_twice: { text: "Egy állás csak egyszer",
-                     more: "A több oldalon meghirdetett állást egyszer mutatjuk. Amit kihagysz vagy amire "
-                       + "jelentkezel, lekerül a listádról." },
+                    more: "Az állásportálok és a cégek saját karrieroldalainak állásai egy listában, a keresett "
+                      + "szavaidhoz illesztve, mindegyik egyszer." },
       filters: { text: "Szűrés kedved szerint",
                  more: "Szűrj a megjelenés ideje, az oldal, az ország, a város és a távmunka szerint. Szavakkal el "
                    + "is rejtheted az állásokat, amikben szerepelnek." },
-      save: { text: "Mentés későbbre",
-              more: "Ments el egy állást és a Mentett oldalon vár, amíg jelentkezel vagy amíg el nem távolítod." },
-      track: { text: "Jelentkezések követése",
-               more: "Minden állás, amire jelentkeztél, egy helyen. Jelölheted, meddig jutottál: interjú, ajánlat, "
-                 + "felvétel." },
-      alerts: { text: "Állásfigyelők",
-                more: "Szólunk minden új állásról a listádon, így nem kell folyton nézegetned." },
+      save: { text: "Mentés és követés",
+              more: "Ments el egy állást későbbre. Amire jelentkeztél, egy helyen látod és jelölheted, meddig "
+                + "jutottál." },
+      alerts: { text: "Értesítés az új állásokról",
+                more: "Szólunk minden új állásról a listádon, a telefonodon vagy Telegramon." },
       match_score: { text: "Illeszkedési pontszám",
                      more: "Minden állás kap egy pontszámot 10-ből aszerint, mennyire illik az önéletrajzodhoz, a "
                        + "motivációs leveledhez és a Rólad részhez." },
       match_filter: { text: "Szűrés pontszám szerint",
                       more: "Csak a hozzád legjobban illő állásokat látod, például a legalább 7 pontosakat." },
-      cvs: { text: "Önéletrajz állásonként",
+      cvs: { text: "Szabott önéletrajz",
              more: "Egy kattintással önéletrajz készül az adott álláshoz a saját AI-fiókoddal." },
-      covers: { text: "Egyedi motivációs levél",
+      covers: { text: "Szabott motivációs levél",
                 more: "Egy kattintással motivációs levél készül az adott álláshoz a saját AI-fiókoddal." },
       ats_checks: { text: "Hivatalos ATS-ellenőrzés",
                     more: "Mielőtt megkapod, minden önéletrajzot és motivációs levelet úgy olvasunk vissza, ahogy "

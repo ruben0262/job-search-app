@@ -57,6 +57,10 @@
   --text-display: 2.125rem;  /* 34: the sign-in and setting-up pages' title */
   /* A button's or a box's height: a thumb's, Apple's and Google's floor. */
   --control: 2.75rem;
+  /* The way up to the membership, a little slimmer than a --control (owner, 2026-12-23: "a little thick ... not
+     too much"): filled purple, it looked taller than the buttons beside it at the same height. On a touch screen it
+     reaches as far as a --control all the same (below). */
+  --control-slim: 2.5rem;
   /* A round button in a bar: the bell, help, the theme, a sheet's Close. On a touch screen it reaches as far
      as a --control all the same (below). */
   --circle: 2.375rem;
@@ -115,7 +119,8 @@
   --glass-line: rgba(15, 16, 19, 0.09);
   --danger: #b3261e;
   --score: #1f6f4a;
-  --dot: rgba(15, 16, 19, 0.05);
+  /* The grid behind the page, seen on white (owner, 2026-12-23: "the grids so we can see it better"). */
+  --dot: rgba(15, 16, 19, 0.09);
   color-scheme: light;
 }
 
@@ -218,23 +223,19 @@ body {
   color: var(--accent-ink);
 }
 
-/* The room every page stands in: a fine grid fading out below, and the purple's light from above, so
-   the space behind the content never reads as pure void. Fixed, so it stays put while the page moves. */
+/* The room every page stands in: a fine grid fading out below, so the space behind the content never reads as
+   pure void; no purple light from above (owner, 2026-12-23: no AI tells in the design). Fixed, so it stays put
+   while the page moves. */
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(60% 42% at 50% -6%, rgba(var(--accent-rgb), var(--glow, 0.2)), transparent 72%),
     linear-gradient(var(--dot) 1px, transparent 1px) 0 0 / 56px 56px,
     linear-gradient(90deg, var(--dot) 1px, transparent 1px) 0 0 / 56px 56px;
   -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 80%);
   mask-image: linear-gradient(to bottom, #000 25%, transparent 80%);
-}
-
-[data-theme="light"] .backdrop {
-  --glow: 0.12;
 }
 
 .wizard,
@@ -1343,7 +1344,6 @@ button[disabled] {
   padding: 0.85rem 1.1rem;
   border-radius: var(--radius);
   border: 1px solid var(--hairline);
-  border-left-width: 3px;
   background: var(--bg-raised);
   box-shadow: var(--lift);
   font-size: var(--text-control);
@@ -1354,7 +1354,7 @@ button[disabled] {
 }
 
 .banner.error {
-  border-left-color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
   color: var(--danger);
 }
 
@@ -1382,11 +1382,10 @@ button[disabled] {
 }
 
 .banner.warning {
-  border-left-color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.45);
 }
 
 .banner.info {
-  border-left-color: var(--faint);
   color: var(--muted);
 }
 
@@ -1400,9 +1399,10 @@ button[disabled] {
   flex: none;
   align-items: center;
   justify-content: center;
+  position: relative;
   gap: 0.45rem;
-  min-height: var(--control);
-  padding: 0.55rem 1.2rem;
+  min-height: var(--control-slim);
+  padding: 0.45rem 1.2rem;
   border-radius: 999px;
   background: var(--accent);
   color: var(--accent-ink);
@@ -1625,15 +1625,22 @@ a.waiting::after {
 }
 
 /* The menu's way up, a button alone (owner, 2026-12-22: "only a button and not contianer"): the whole width of a
-   laptop's sidebar over the theme, and first in a phone's Account sheet. A tablet's rail has room for its picture. */
+   laptop's sidebar under the theme, with room under it before their account (owner, 2026-12-23: "more space below
+   the upgrade button"), and first in a phone's Account sheet. A tablet's rail has room for its picture. */
 .member-button.menu-way-up {
   width: 100%;
+}
+
+@media (min-width: 1024px) and (min-height: 500px) {
+  .menu-foot .member-button.menu-way-up {
+    margin: 0.375rem 0 0.875rem;
+  }
 }
 
 @media (min-width: 600px) and (max-width: 1023px), (max-height: 499px) {
   .member-button.menu-way-up {
     align-self: center;
-    width: var(--control);
+    width: var(--control-slim);
     margin-bottom: 0.5rem;
     padding: 0;
     font-size: 0;
@@ -2004,7 +2011,6 @@ a.waiting::after {
   content: "";
   border-radius: 50%;
   border: 2px solid var(--accent);
-  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.9), inset 0 0 18px rgba(var(--accent-rgb), 0.6);
 }
 
 @keyframes lie-and-turn {
@@ -2080,7 +2086,20 @@ a.waiting::after {
 .wheel .w-spoke.lit line {
   stroke: var(--accent);
   stroke-width: 4;
-  filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.9));
+}
+
+/* On white its lines are purple, and stronger than grey would need to be (owner, 2026-12-23: "stronger purple
+   lines on the light mode"). */
+[data-theme="light"] .wheel :is(.w-outer, .w-rim) {
+  stroke: rgba(var(--accent-rgb), 0.6);
+}
+
+[data-theme="light"] .wheel :is(.w-inner, .w-hub-in) {
+  stroke: rgba(var(--accent-rgb), 0.35);
+}
+
+[data-theme="light"] .wheel :is(.w-tick, .w-spoke line) {
+  stroke: rgba(var(--accent-rgb), 0.45);
 }
 
 .wheel .w-spoke.lit .w-diamond {
@@ -2377,6 +2396,12 @@ td.num {
     content: "";
     position: absolute;
     inset: min(0px, calc((var(--circle) - var(--control)) / 2));
+  }
+
+  .member-button::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--control-slim) - var(--control)) / 2) 0;
   }
 }
 
@@ -3052,8 +3077,8 @@ button.main {
   max-width: 22rem;
 }
 
-/* Made: the document in its colour, the one on the card's edge (green a CV, blue a cover letter), opened by a
-   tap, and joined to it the circling arrow that makes it again, a picture alone. */
+/* Made: the document in its colour (green a CV, blue a cover letter), opened by a tap, and joined to it the
+   circling arrow that makes it again, a picture alone. */
 .make.made.cv {
   --made: var(--made-cv);
 }
@@ -3194,7 +3219,7 @@ button.making::after {
   overflow: hidden;
   display: grid;
   gap: 0.25rem;
-  border-left-color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.45);
 }
 
 .banner.making-now::after {
@@ -3445,7 +3470,6 @@ button.making::after {
   gap: 0.85rem;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--faint);
-  border-left: 3px solid var(--score);
   border-radius: var(--radius);
   background: var(--bg);
 }
@@ -3517,8 +3541,7 @@ button.making::after {
   border-color: var(--danger);
 }
 
-/* Kept but not used: no green edge, no tick. */
-.files .file.off { border-left-color: var(--faint); }
+/* Kept but not used: no tick. */
 .file.off .file-status { color: var(--muted); }
 .file.off .file-status::before { content: none; }
 
@@ -6405,8 +6428,8 @@ input[type="checkbox"]:disabled {
 
 /* ── documents made for a job ─────────────────────────────────────────────────────────────────
 
-   Green for a CV made, blue for a cover letter: a mark on the card's edge you can see while
-   scrolling, beside the card's own "Download your CV", so the colour is never the only way to tell. */
+   Green for a CV made, blue for a cover letter: its button on the card, which says it in words too. No stripe
+   on the card's edge (owner, 2026-12-23: "the green on the side of the card ... that's an ai tell"). */
 
 :root {
   --made-cv: var(--score);
@@ -6415,19 +6438,6 @@ input[type="checkbox"]:disabled {
 
 [data-theme="light"] {
   --made-cover: #2457c5;
-}
-
-.job-card.made-cv,
-.job-card.made-cover {
-  box-shadow: inset 3px 0 0 var(--made-cv);
-}
-
-.job-card.made-cover:not(.made-cv) {
-  box-shadow: inset 3px 0 0 var(--made-cover);
-}
-
-.job-card.made-cv.made-cover {
-  box-shadow: inset 3px 0 0 var(--made-cv), inset 6px 0 0 var(--made-cover);
 }
 
 .storage {
@@ -7571,7 +7581,8 @@ button.toggle[aria-pressed="true"]::before {
 .long-words {
   margin: 0 0 0.6rem;
   padding: 0.5rem 0.75rem;
-  border-left: 2px solid var(--made-cover);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
   color: var(--muted);
 }
 

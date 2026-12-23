@@ -108,7 +108,7 @@ def _why_refused(db: Database, token: str, purpose: str) -> str:
 
 # The response every signup and every failed login gets, whatever actually happened.
 OPAQUE_SIGNUP = {"status": "check your email"}
-OPAQUE_LOGIN_ERROR = "email or password is incorrect"
+OPAQUE_LOGIN_ERROR = "Email or password is incorrect."
 
 
 # What the sign-up page was left on (owner, 2026-11-12: "an option to do the free membership without any
@@ -278,14 +278,14 @@ def verify(body: VerifyRequest, request: Request, response: Response,
         logger.info("verify refused, from %s: %s", _asked_from(request),
                     _why_refused(db, body.token, "verify_email"))
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            detail="this link is invalid or has expired — request another")
+                            detail="This link is invalid or has expired. Ask for another one.")
 
     user = get(db, User, user_id)
     if user is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="account no longer exists")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="This account no longer exists.")
     # The same refusal login gives: a link must not become a way round a suspension.
     if user.status in ("suspended", "deleted"):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="this account is not active")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="This account is not active.")
     _verified(db, user)
     # Confirmed: the links still out there have nothing left to confirm, and each would sign in.
     spend_all(db, user.id, "verify_email")
@@ -324,7 +324,7 @@ def reset(body: ResetRequest, request: Request, db: Database = Depends(get_db)) 
     rate_limit(request, "reset", limit=10, per_seconds=900)
 
     expired = HTTPException(status.HTTP_400_BAD_REQUEST,
-                            detail="this link is invalid or has expired — request another")
+                            detail="This link is invalid or has expired. Ask for another one.")
     # Looked at, not spent, until the new password passes: a refused password keeps the link working.
     user = get(db, User, token_owner(db, body.token, "reset_password"))
     if user is None:
@@ -368,10 +368,10 @@ def login(body: LoginRequest, request: Request, response: Response,
     if user.status == "pending_verification":
         logger.info("login refused: %s: not confirmed yet", _who(request, body.email))
         raise HTTPException(status.HTTP_403_FORBIDDEN,
-                            detail="confirm your email address first")
+                            detail="Confirm your email address first.")
     if user.status in ("suspended", "deleted"):
         logger.info("login refused: %s: the account is %s", _who(request, body.email), user.status)
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="this account is not active")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="This account is not active.")
 
     if needs_rehash(user.password_hash):
         # The parameters moved since this hash was written.
@@ -421,7 +421,7 @@ def refresh(request: Request, response: Response,
     if user is None or user.status != "active":
         revoke_all(db, rotated.user_id)
         failure = JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED,
-                               content={"detail": "this account is not active"})
+                               content={"detail": "This account is not active."})
         _clear_session_cookies(failure)
         return failure
 

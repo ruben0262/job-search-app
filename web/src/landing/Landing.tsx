@@ -14,7 +14,6 @@ import { LanguagePicker } from "../i18n/offer";
 import { t } from "../i18n";
 import { PICTURES } from "../pages/JobsPage";
 import { LegalLinks } from "../pages/LegalPage";
-import { PLACES } from "../places";
 import { SocialMark, useSocials } from "../socials";
 import { ThemeToggle } from "../theme";
 import { Error, Field, useAction } from "../ui";
@@ -35,18 +34,13 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 /** How long a revealed thing waits before it arrives, as CSS reads it. */
 const after = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
 
-/** The sections in page order, and each one's picture in the dock: on a phone the dock is pictures alone
- * (owner, 2026-11-06), so each is the thing its section is about. "Why it works" is gone (owner, 2026-11-17):
- * its promise leads the hero, and what it did for people is How it works. */
-const SECTIONS: [id: keyof typeof t.landing.dock, icon: ReactNode][] = [
-  ["top", null],
-  ["map", PLACES.find(([key]) => key === "map")?.[2]],
-  ["what", <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM12 11v5.3M12 7.9h.01" />],
-  ["how", <path key="i" d="M6 20.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM18 8.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4zM8.2 18h7.3a3 3 0 000-6h-7a3 3 0 010-6h7.3" />],
-  ["live", PLACES.find(([key]) => key === "jobs")?.[2]],
-  ["price", <path key="i" d="M3.8 12.7V4.9c0-.6.5-1.1 1.1-1.1h7.8l7.6 7.6c.4.4.4 1.1 0 1.5l-7.8 7.8c-.4.4-1.1.4-1.5 0zM8.4 8.4h.01" />],
-  ["start", <path key="i" d="M12 3c2.8 1.9 4.2 5 4.2 8.8L14.6 15H9.4l-1.6-3.2C7.8 8 9.2 4.9 12 3zM12 7.6a1.6 1.6 0 110 3.2 1.6 1.6 0 010-3.2zM7.8 11.8l-2.3 2.4v3.3l3.9-2.5M16.2 11.8l2.3 2.4v3.3l-3.9-2.5M10.5 17.6c.3 1.4.8 2.4 1.5 3.1.7-.7 1.2-1.7 1.5-3.1" />],
-];
+/** The sections in page order, as the laptop's bar names them, the last the question for a person (owner,
+ * 2026-12-23: "a contact in the menu ... link it to the questions area"), in the place Get started had: the bar's
+ * own Start free button goes there, and in Hungarian a seventh name pushed the theme's button off a 1024px
+ * screen. "Why it works" is gone (owner, 2026-11-17): its promise leads the hero, and what it did for people is
+ * How it works. A phone has no bar of sections (owner, 2026-12-23: "overcomplicated with all those buttons"): its
+ * page is one scroll, as most are. */
+const SECTIONS: (keyof typeof t.landing.dock)[] = ["top", "map", "what", "how", "live", "price", "ask"];
 
 /** How it works, as what it does for them rather than how they sign up (owner, 2026-11-17: "the benefits of
  * how the app works"; that night, "mention saving time"): a tile each, in the order a job goes through
@@ -61,7 +55,8 @@ const perks = (ats: Reach["ats"] | undefined): [string, ReactNode, ReactNode][] 
     // page claims no rate. Said alone (owner, 2026-11-17 night: no count of checks, nothing on where it is
     // from), on a line of its own so an eye running down the tile lands on it; "official" is the owner's
     // (that late night: "we've done official research on the ATS checks").
-    <>{text}{" "}<span className="proof">{ats ? t.landing.passed(passRate(ats)) : t.landing.madeToPass}</span></>
+    // Small and starred, a side note (owner, 2026-12-23).
+    <>{text}{" "}<span className="proof">{ats ? `*${t.landing.passed(passRate(ats))}` : t.landing.madeToPass}</span></>
   ) : text, arts[i]]);
 };
 
@@ -112,7 +107,7 @@ export function Landing() {
   }, []);
 
   // What moves with the scroll and the pointer: the bar frosts, the halo rises to face you and leans to
-  // the pointer, and the dock follows the section you are in. Written straight onto the few elements that
+  // the pointer, and the bar's sections follow the one you are in. Written straight onto the few elements that
   // move, never as a variable on the page: one there restyled every element under it on every frame (54 ms a
   // frame on a laptop, 2026-11-06). Nothing sticks as you scroll any more: How it works' cards used to stack
   // one over the next, a screen each, and a page read at a fast scroll lays them side by side (owner,
@@ -153,7 +148,6 @@ export function Landing() {
       queued = false;
       const y = scrollY;
       page.classList.toggle("scrolled", y > 8);
-      page.classList.toggle("past-hero", y > innerHeight * 0.5);
       if (motion) {
         const k = clamp(y / (innerHeight * 0.9));
         const eased = k * k * (3 - 2 * k);
@@ -162,7 +156,7 @@ export function Landing() {
         aim();
       }
       let here = 0;
-      SECTIONS.forEach(([id], i) => {
+      SECTIONS.forEach((id, i) => {
         const el = document.getElementById(id);
         if (el && el.getBoundingClientRect().top <= innerHeight * 0.4) here = i;
       });
@@ -173,15 +167,10 @@ export function Landing() {
       queued = true;
       requestAnimationFrame(draw);
     };
-    // The pointer leans the halo, and lights the edge of the tile it is over.
+    // The pointer leans the halo. No light follows it over the tiles (owner, 2026-12-23: no AI tells in the design).
     const lean = (event: PointerEvent) => {
       goal.turn = (event.clientX / innerWidth - 0.5) * 16;
       aim();
-      const lit = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-spot]") : null;
-      if (!lit) return;
-      const box = lit.getBoundingClientRect();
-      lit.style.setProperty("--mx", `${event.clientX - box.left}px`);
-      lit.style.setProperty("--my", `${event.clientY - box.top}px`);
     };
     addEventListener("scroll", queue, { passive: true });
     addEventListener("resize", queue);
@@ -209,8 +198,7 @@ export function Landing() {
         <a className="brand" href="#top" aria-label="Mahoraga" onClick={jump("top")}>
           <Mark /><span className="brand-name">Mahoraga</span>
         </a>
-        {/* In the bar's own row on a laptop, between the name and the buttons however long their words are; at a
-            phone's foot below it. */}
+        {/* In the bar's own row on a laptop, between the name and the buttons however long their words are. */}
         <Dock at={at} jump={jump} />
         <div className="lp-actions">
           <LanguagePicker compact />
@@ -233,10 +221,9 @@ export function Landing() {
           </div>
           <div className="hero-copy">
             {/* The promise, in the biggest words on the page (owner, 2026-11-17): a visitor gives the top of it
-                three seconds, and the name tells them nothing yet; it is in the bar. One line of three words
-                (that night: "way too long ... powerful, punchy, one liner"): the owner's "be first" and "be
-                seen" in one, being seen what this audience is missing and first how they get it. A phone breaks
-                it before "first.", never inside "Get seen". */}
+                three seconds, and the name tells them nothing yet; it is in the bar. One short line (that night:
+                "way too long ... powerful, punchy, one liner"): since 2026-12-23 the interview it leads to, and
+                fast. A phone breaks it between its two parts, never inside one. */}
             <h1 className="hero-title">
               <span className="hero-line"><Words>{t.landing.hero[0]!}</Words></span>{" "}
               <span className="hero-line glow">
@@ -246,8 +233,8 @@ export function Landing() {
             <p className="hero-tag" style={{ "--base": "0.3s" } as CSSProperties}>
               <Words>{t.landing.tagline}</Words>
             </p>
-            {/* Why being first and seen matters, in the owner's words (2026-11-12), the figures behind them taken
-                off the page (owner, 2026-11-17) and kept here. More people apply: a record 140 applications for
+            {/* What it does, and why applying first matters, the figures behind that taken off the page (owner,
+                2026-11-17) and kept here. More people apply: a record 140 applications for
                 each UK graduate job (Institute of Student Employers, 2024,
                 https://ise.org.uk/knowledge/insights/410/record_graduate_job_applications). Hiring starts in the
                 first week: ~60% of hirers find someone to interview in it (LinkedIn, Jan 2026, Hiring Pro users,
@@ -301,7 +288,7 @@ export function Landing() {
           </div>
           <div className="perks">
             {perks(reach?.ats).map(([name, text, art], i) => (
-              <article key={name} className="tile perk" data-reveal data-spot style={after((i % 2) * 0.08)}>
+              <article key={name} className="tile perk" data-reveal style={after((i % 2) * 0.08)}>
                 <div className="perk-art" aria-hidden="true" data-nosnippet>{art}</div>
                 <h3>{name}</h3>
                 <p>{text}</p>
@@ -324,8 +311,8 @@ export function Landing() {
         <section id="why" className="section" aria-labelledby="why-title">
           <div className="head center" data-reveal>
             <h2 id="why-title">
-              <span className="keep">{t.landing.versus[0]}</span> <span className="keep">{t.landing.versus[1]}</span>{" "}
-              <span className="glow keep">{t.landing.versus[2]}</span>
+              <span className="keep">{t.landing.versus[0]}</span>{" "}
+              <span className="glow keep">{t.landing.versus[1]}</span>
             </h2>
             <p className="lp-lede">{t.landing.versusLede}</p>
           </div>
@@ -349,53 +336,30 @@ export function Landing() {
         </section>
 
         {/* Free, a week behind; Starter, sooner and alerted; or a member, first and seen (owner, 2026-11-12 and
-            2026-11-16). Every word on the cards is set in Admin; which card ticks what is the server's. The title
-            is what the plans buy, a better search than everybody else's, then the call to join (owner,
-            2026-11-17: "compete with a larger pool", "CTA for them to join us"; that night, "the grind remains
-            but we beat the way most people are searching for jobs", so it no longer says the grind is
-            skipped). The saving, the price kept for life and the free days are said on the cards themselves,
-            once (owner, 2026-11-16: "only keep them inside the offers"). */}
+            2026-11-16). Which card ticks what is the server's. The title says how the plans work, free to start
+            and paid to be first, as simple pricing says it (owner, 2026-12-23, of heyprosby.com: "quite simple
+            ... the offer might just be it"). The saving, the price kept for life and the free days are said on
+            the cards themselves, once (owner, 2026-11-16: "only keep them inside the offers"). */}
         <section id="price" className="section">
           <div className="head center" data-reveal>
             {/* A phrase is never broken: the title breaks between them, wherever the width puts it. */}
-            <h2>
-              <span className="keep">{t.landing.price[0]}</span> <span className="keep">{t.landing.price[1]}</span>{" "}
-              <span className="glow keep">{t.landing.price[2]}</span>
-            </h2>
-            {/* Why pay to find jobs, which is free (asked of the page, 2026-12-09): it is free here too, and the
-                cards under this differ by how soon a job is seen. No plan is named. */}
-            <p className="lp-lede">{t.landing.priceLede}</p>
+            <h2><span className="keep">{t.landing.price[0]}</span> <span className="glow keep">{t.landing.price[1]}</span></h2>
           </div>
           {pricing ? <PriceCards pricing={pricing} /> : null}
         </section>
 
+        {/* The start, in one band: its title, what it asks of them, nothing to learn or install, and where it goes
+            with them (owner, 2026-11-17 night: "easy to use without any tutorials", "open it on your laptop, or
+            phone wherever you are"), and the button. Smaller and simpler than the two cards of steps and the box
+            it was (owner, 2026-12-23). */}
         <section id="start" className="section">
-          <div className="head center" data-reveal>
-            <h2>{t.landing.start[0]} <span className="glow">{t.landing.start[1]}</span></h2>
-            <p className="lp-lede">{t.landing.startLede}</p>
-          </div>
-          <div className="paths">
-            {t.landing.paths.map(([when, title, items], i) => (
-              <article key={title} className="tile path" data-reveal data-spot style={after(i * 0.08)}>
-                <div className="path-head">
-                  <span className="path-num" aria-hidden="true">{i + 1}</span>
-                  <div>
-                    <p className="path-when">{when}</p>
-                    <h3>{title}</h3>
-                  </div>
-                </div>
-                <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
-              </article>
-            ))}
-          </div>
-          {/* What it asks of them, nothing to learn or install, and where it goes with them (owner, 2026-11-17
-              night: the old line "doesn't quite make sense"; "easy to use without any tutorials", "open it on
-              your laptop, or phone wherever you are"). */}
-          <div className="cta" data-reveal>
-            <Wheel ticks={0} />
-            <p>{t.landing.cta}</p>
+          <div className="tile cta" data-reveal>
+            <Mark />
+            <div>
+              <h2>{t.landing.start}</h2>
+              <p className="lp-lede">{t.landing.cta}</p>
+            </div>
             <a className="btn btn-primary btn-lg" href="/signup">{t.landing.startFree} <Arrow /></a>
-            <p className="lp-note">{t.landing.noCard}</p>
           </div>
         </section>
 
@@ -413,6 +377,8 @@ export function Landing() {
           <LegalLinks />
           <a href="#ask" onClick={jump("ask")}>{t.landing.contact}</a>
           <LanguagePicker />
+          {/* On a phone the theme is here, with the language: its bar holds the name, Sign in and Start free. */}
+          <ThemeToggle />
         </div>
         {/* Everywhere else the site is, a picture each in the foot's own colour (owner, 2026-11-23). */}
         {socials.length ? (
@@ -430,8 +396,8 @@ export function Landing() {
   );
 }
 
-/** The sections, a pill of light on the one you are in: at the foot of a phone, where the app keeps its
- * tab bar, in pictures; at the head of a laptop, in words. */
+/** The sections, a pill of light on the one you are in, in words at the head of a laptop: the wheel back to the
+ * top, then each section. */
 function Dock({ at, jump }: { at: number; jump: (id: string) => (event: MouseEvent) => void }) {
   const dock = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
@@ -450,13 +416,12 @@ function Dock({ at, jump }: { at: number; jump: (id: string) => (event: MouseEve
   return (
     <nav className="dock" aria-label={t.landing.sections} ref={dock}>
       <span className="dock-pill" ref={pill} />
-      {SECTIONS.map(([id, icon], i) => {
+      {SECTIONS.map((id, i) => {
         const [name, short] = t.landing.dock[id];
         return (
         <a key={id} href={`#${id}`} onClick={jump(id)} className={i === at ? "on" : undefined}
            aria-label={name} aria-current={i === at ? "true" : undefined}>
-          {icon ? <svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg> : <Mark />}
-          {icon ? <><span className="short">{short}</span><span className="long">{name}</span></> : null}
+          {i ? <><span className="short">{short}</span><span className="long">{name}</span></> : <Mark />}
         </a>
         );
       })}
@@ -614,7 +579,7 @@ function Ask() {
         <h2>{t.landing.ask[0]} <span className="glow">{t.landing.ask[1]}</span></h2>
         <p className="lp-lede">{t.landing.askLede}</p>
       </div>
-      <div className="tile ask" data-reveal data-spot>
+      <div className="tile ask" data-reveal>
         {sent ? (
           <div className="ask-sent" role="status">
             <h3>{t.landing.received}</h3>

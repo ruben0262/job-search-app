@@ -10,11 +10,11 @@ import { type CSSProperties, type ReactNode, useState } from "react";
 import { api, type Membership, type Schema } from "../api";
 import { count, t } from "../i18n";
 import { peek, useKept } from "../kept";
-import { Gift, nothing, type Pricing } from "../landing/pricecards";
+import { Gift, nothing, type Pricing, shareOf, worded } from "../landing/pricecards";
 import { MEMBERSHIP, StripeCheckout, WAITING, Waiting, money, openPortal, price, standing } from "../membership";
 import { go } from "../route";
 import { ThemeToggle } from "../theme";
-import { day, span } from "../time";
+import { day } from "../time";
 import { Error, useAction } from "../ui";
 import { Brand } from "../wheel";
 
@@ -43,13 +43,14 @@ function whatHappens(m: Membership, to: Step): string {
 }
 
 /** What the membership adds to Free, in its order, ticked where the plan picked has it: picking another plan ticks
- * or locks a line where it stands. The first says how soon a new job comes on the plan picked: right away, or
- * after its wait. Every line the server's (`adds`). */
-function gains(plan: Step, pricing: Pricing): { key: LineKey; on: boolean; wait: number }[] {
+ * or locks a line where it stands. The first says how soon a new job comes on the plan picked: every one at once,
+ * or its share of them. Every line the server's (`adds`). */
+function gains(plan: Step, pricing: Pricing): { key: LineKey; on: boolean; share: number }[] {
   const mine = plan === "free" ? [] : pricing.lines[plan].adds;
+  const share = shareOf(pricing, plan);
   return pricing.lines.member.adds.map((key) => (key === "now" && !mine.includes("now")
-    ? { key: "wait", on: mine.includes("wait"), wait: pricing.waits[plan] ?? 0 }
-    : { key, on: mine.includes(key), wait: 0 }));
+    ? { key: "share", on: mine.includes("share"), share }
+    : { key, on: mine.includes(key), share }));
 }
 
 export function UpgradePage({ onChanged }: { onChanged: () => Promise<void> | void }) {
@@ -187,9 +188,10 @@ function Gains({ plan, pricing }: { plan: Step; pricing: Pricing }) {
   return (
     <ul className="gains">
       {/* By place, so a line that changes with the plan ticks or locks where it is, not moved. */}
-      {gains(plan, pricing).map(({ key, on, wait }, at) => {
-        const words = key === "wait" ? t.membership.gainWait(span(wait))
-          : (t.membership.gains as Partial<Record<LineKey, string>>)[key] ?? t.offer.lines[key].text;
+      {gains(plan, pricing).map(({ key, on, share }, at) => {
+        // The cards' own words, so the plans read the same here as on the landing page (owner, 2026-12-23:
+        // "upgrade pages should carry on wording").
+        const words = worded(key, share).text;
         return (
           <li key={at} className={on ? "gain on" : "gain"}>
             <span className="gain-mark" aria-hidden="true">

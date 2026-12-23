@@ -220,6 +220,26 @@ function ThePlan({ subscriptions }: { subscriptions: Subscriptions }) {
                 </label>
               );
             })}
+            {/* How many new jobs reach each plan as they are found, before its wait brings the rest (owner,
+                2026-12-23: "the 1 in 5 and 1 in 2 models are great"). */}
+            {([["free", "free_one_in"], ["starter", "starter_one_in"]] as const).map(([plan, key]) => {
+              const named = `${PLAN_NAMES[plan]} accounts see at once`;
+              return (
+                <label key={key}>
+                  <span className="label">{named}</span>
+                  <select value={settings[key]} disabled={save.busy} aria-label={named}
+                          onChange={(event) => void save.run(key, Number(event.target.value))}>
+                    {[...new Set([0, 1, 2, 3, 4, 5, 10, settings[key]])].sort((a, b) => a - b).map((n) => (
+                      <option key={n} value={n}>{n === 1 ? "Every new job" : n ? `1 in ${n} new jobs` : "None"}</option>
+                    ))}
+                  </select>
+                  <span className="hint">
+                    {saved === key ? "Saved. " : ""}New jobs {PLAN_NAMES[plan]} sees as they are found, picked at
+                    random; the rest after its wait{plan === "starter" ? ". Never fewer than Free" : ""}.
+                  </span>
+                </label>
+              );
+            })}
             <label>
               <span className="label">Members' chat</span>
               <input type="url" inputMode="url" placeholder="https://" disabled={save.busy} aria-label="Members' chat"

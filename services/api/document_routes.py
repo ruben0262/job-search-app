@@ -154,8 +154,8 @@ def upload(request: Request, kind: str = Form(...), file: UploadFile = File(...)
     if ceiling is not None and total >= ceiling:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            detail=f"you have {total} documents, the limit is {ceiling} — "
-                   f"remove one first")
+            detail=f"You have {total} documents and the limit is {ceiling}. "
+                   "Remove one first.")
 
     document = insert(db, UserDocument(user_id=user_id, kind=kind, filename=file.filename or "upload",
                                        text=extracted.text, text_sha256=extracted.sha256,
@@ -181,7 +181,7 @@ def use_document(document_id: int, body: DocumentUse, db: Database = Depends(get
     """Switch one document on or off: off, it is kept but nothing is made or suggested from it."""
     document = find_one(db, UserDocument, {"_id": document_id, "user_id": user_id})
     if document is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such document")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such document.")
     db[UserDocument.COLLECTION].update_one({"_id": document.id}, {"$set": {"in_use": body.in_use}})
     _documents_changed(db, user_id)
     audit(logger, "document.switched", user=user_id, kind=document.kind, in_use=body.in_use)
@@ -203,7 +203,7 @@ def document_file(document_id: int, db: Database = Depends(get_db),
     (`libs.documents.remake`). Scoped to the caller."""
     document = find_one(db, UserDocument, {"_id": document_id, "user_id": user_id})
     if document is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such document")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such document.")
     kept = find_one(db, UploadedFile, {"_id": document_id, "user_id": user_id})
     content = kept.content if kept is not None else remake.as_file(document.filename, document.text)
     media = mimetypes.guess_type(document.filename)[0] or "application/octet-stream"
@@ -219,7 +219,7 @@ def delete_document(document_id: int, db: Database = Depends(get_db),
     """Remove one document. Scoped to the caller, so an id from another account finds nothing."""
     document = find_one(db, UserDocument, {"_id": document_id, "user_id": user_id})
     if document is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such document")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such document.")
     db[UserDocument.COLLECTION].delete_one({"_id": document.id})
     db[UploadedFile.COLLECTION].delete_one({"_id": document.id})
     _documents_changed(db, user_id)
@@ -266,14 +266,16 @@ def build_document(body: BuildRequest, db: Database = Depends(get_db),
 
     Asked again while it waits, it is the same build, answered before any check: a second click must
     not be refused for the allowance its own first click used. Only a membership makes them (owner,
-    2026-11-12 and 2026-11-16: not Free, not Starter): 402, and the bell says where the membership is.
+    2026-11-12 and 2026-11-16) and, since 2026-12-23, a cover letter Starter too: 402, and the bell says where
+    the membership is.
     """
     if not has(db, user_id, "cvs" if body.kind == "cv" else "covers"):
         notify.notify(db, user_id, notify.NEEDS_MEMBERSHIP)
-        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED,
-                            detail="Making CVs and cover letters comes with a membership.")
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, detail=(
+            "Making a CV for each job comes with the membership." if body.kind == "cv"
+            else "Making cover letters comes with Starter and the membership."))
     if not theirs_to_open(db, user_id, body.job_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="that job is no longer here")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="That job is no longer here.")
     key = f"{body.mode}:{body.kind}:{body.job_id}"
     build_id = _waiting(db, user_id, key)
     if build_id is None:
@@ -281,8 +283,8 @@ def build_document(body: BuildRequest, db: Database = Depends(get_db),
         allowed = limits.resolve(user, "cv_builds_per_day")
         if allowed is not None and _documents_today(db, user_id) >= allowed:
             raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
-                                detail=f"you have had your {allowed} documents for today — the "
-                                       "count starts again at midnight")
+                                detail=f"You have made your {allowed} documents for today. The "
+                                       "count starts again at midnight.")
         payload = {"job_id": body.job_id, "kind": body.kind, "mode": body.mode}
         if body.mode == "ai":
             payload["payer"] = _ai_payer(db, user, body.kind)
@@ -291,7 +293,7 @@ def build_document(body: BuildRequest, db: Database = Depends(get_db),
         build_id = queued or _waiting(db, user_id, key)
         if build_id is None:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
-                                detail="building documents is paused for a moment — try again soon")
+                                detail="Making documents is paused for a moment. Try again soon.")
         audit(logger, "documents.build_requested", user=user_id, job=body.job_id,
               kind=body.kind, mode=body.mode, payer=payload.get("payer"))
     return _status(db, get(db, QueueJob, build_id))
@@ -313,7 +315,7 @@ def build_status(build_id: int, db: Database = Depends(get_db),
     """Where one build is. The page asks until it is ready or has failed."""
     build = find_one(db, QueueJob, {"_id": build_id, "user_id": user_id, "lane": "docgen"})
     if build is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such build")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such build.")
     return _status(db, build)
 
 
@@ -325,7 +327,7 @@ def build_file(build_id: int, db: Database = Depends(get_db),
     built = find_one(db, BuiltDocument, {"_id": build_id, "user_id": user_id})
     if built is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND,
-                            detail="this document is not ready, or was deleted — build it again")
+                            detail="This document is not ready, or was deleted. Make it again.")
     return Response(built.content, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{built.filename}"'})
 
@@ -374,6 +376,6 @@ def _status(db: Database, build: QueueJob) -> BuildStatus:
         return BuildStatus(**said, state="building" if build.state == "claimed" else "queued")
     kept = db[BuiltDocument.COLLECTION].find_one({"_id": build.id}, {"saved": 1, "tokens": 1})
     if kept is None:
-        return BuildStatus(**said, state="expired", detail="this document was deleted — make it again")
+        return BuildStatus(**said, state="expired", detail="This document was deleted. Make it again.")
     return BuildStatus(**said, state="ready", download_url=download_url(build.id),
                        saved=kept["saved"], tokens=kept.get("tokens"))

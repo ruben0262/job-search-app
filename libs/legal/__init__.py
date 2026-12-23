@@ -30,7 +30,12 @@ device keeps are in `libs.legal.disclosure`; the pages themselves in `libs.legal
 # - 2026-12-22: the daily email of new jobs goes to everybody, switched off in Settings or from the email, and
 #   once a request for a review; alerts no longer email (Terms 5, the Privacy Policy's Emails and its line on
 #   Zoho). The owner: "you can push the new terms and conditions too and other legals".
-LEGAL_VERSION = "2026-12-22"
+# - 2026-12-23: Free and Starter are shown a share of the new jobs as they are found, one in five and one in
+#   two, and every new job after their wait, the share picked at random (Terms 5.1); alerts are called
+#   notifications in the Terms (5.1), the Privacy Policy (3 and what is needed) and the Data Use Policy (6.1),
+#   and in the Telegram and service worker lines. The owner: "we should update the terms and legal version as
+#   well, and rename alerts to notifications ... and the legals too".
+LEGAL_VERSION = "2026-12-23"
 
 # Each page's address on the site (`/terms` …) and its title. Here, with nothing imported, so the docgen
 # worker can know the public pages (`libs.pages`) without the sign-in code `documents` needs (argon2).

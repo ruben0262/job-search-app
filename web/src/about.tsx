@@ -21,11 +21,11 @@ export function countWords(text: string): number {
 }
 
 /** What About you is for on their plan, after "We use it to": "score every job for you, find more jobs that fit
- * you and write your CVs and cover letters". Only what their plan gives is named. */
+ * you and write your CVs and cover letters". Only what their plan gives is named: Starter's cover letters alone. */
 function usesOf(areas: string[]): string {
-  const { scores, find, write } = t.about.uses;
-  const uses = [areas.includes("match_scores") ? scores : null, find, areas.includes("cvs") ? write : null]
-    .filter((use) => use !== null);
+  const { scores, find, write, letters } = t.about.uses;
+  const writes = areas.includes("cvs") ? write : areas.includes("covers") ? letters : null;
+  const uses = [areas.includes("match_scores") ? scores : null, find, writes].filter((use) => use !== null);
   const last = uses.pop() ?? "";
   return uses.length ? `${uses.join(", ")}${t.common.and}${last}` : last;
 }

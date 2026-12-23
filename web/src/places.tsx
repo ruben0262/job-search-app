@@ -17,8 +17,11 @@ export const PLACES: [key: string, label: string, icon: ReactNode, short: string
   ["map", t.places.map[0], <path key="i" d="M12 3.5a8.5 8.5 0 110 17 8.5 8.5 0 010-17zM3.5 12h17M12 3.5c2.3 2.3 3.5 5.1 3.5 8.5s-1.2 6.2-3.5 8.5c-2.3-2.3-3.5-5.1-3.5-8.5s1.2-6.2 3.5-8.5z" />, t.places.map[1]],
   ["words", t.places.words[0], <path key="i" d="M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.3 15.3L20 20" />, t.places.words[1]],
   ["documents", t.places.documents[0], <path key="i" d="M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18M9.8 12.5h5M9.8 16h5" />, t.places.documents[1]],
-  // Waves going out, not a bell: the bell is the notifications' own, at the top (owner, 2026-12-03).
-  ["alerts", t.places.alerts[0], <path key="i" d="M12 13.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM8.2 15.8a5.4 5.4 0 010-7.6M15.8 8.2a5.4 5.4 0 010 7.6M5.4 18.6a9.3 9.3 0 010-13.2M18.6 5.4a9.3 9.3 0 010 13.2" />, t.places.alerts[1]],
+  // Notifications, where they are set up (owner, 2026-12-23: "rename alerts to notifications ... all over the
+  // site"; its key and address are still `alerts`): a bell ringing ("alerts should have a bell as an icon"),
+  // where it was waves going out (2026-12-03). Its two waves tell it from the plain bell at the top, which holds
+  // what has arrived.
+  ["alerts", t.places.alerts[0], <path key="i" d="M7 15.5v-5a5 5 0 0110 0v5l1.5 2h-13zM10 20.5a2 2 0 004 0M3.5 9.5a9 9 0 012.6-5.2M20.5 9.5a9 9 0 00-2.6-5.2" />, t.places.alerts[1]],
   // Two links of a chain: theirs to share. Listed only for an account an admin made an affiliate.
   ["affiliate", t.places.affiliate[0], <path key="i" d="M10.2 13.8a4 4 0 005.6 0l2.9-2.9a4 4 0 00-5.6-5.6l-1.3 1.3M13.8 10.2a4 4 0 00-5.6 0l-2.9 2.9a4 4 0 005.6 5.6l1.3-1.3" />, t.places.affiliate[1]],
   ["admin", t.places.admin[0], <path key="i" d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3z" />, t.places.admin[1]],

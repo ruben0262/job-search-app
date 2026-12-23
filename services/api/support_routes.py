@@ -214,7 +214,7 @@ def _read(db: Database, user_id: _uuid.UUID, reply_id: int):
     row = find_one(db, SetupMessage, {"_id": reply_id, "user_id": user_id, "agent": SUPPORT,
                                       "role": "assistant"})
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such reply")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such reply.")
     return row
 
 
@@ -229,8 +229,8 @@ def _add(db: Database, user_id: _uuid.UUID, args: dict) -> str:
     config = migrate_config(stored) if stored else {"sections": [{"keywords": []}]}
     if args["kind"] == "red" and not green_words(config):
         raise HTTPException(status.HTTP_409_CONFLICT,
-                            detail="pick a word for the jobs you want first — a red word only hides "
-                                   "jobs your green words find")
+                            detail="Pick a word for the jobs you want first. A red word only hides "
+                                   "jobs your green words find.")
     section = config["sections"][0]
     field = "keywords" if args["kind"] == "green" else "exclude_keywords"
     section[field] = [*(section.get(field) or []), args["word"]]

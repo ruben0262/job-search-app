@@ -149,7 +149,7 @@ def test_a_free_account_is_emailed_what_reached_its_jobs_page_since_the_last_one
 
     [mail] = inbox.sent
     assert mail["subject"] == "1 new job for you"
-    assert f"Arrived {word} — Acme · Berlin" in mail["body"]
+    assert f"Arrived {word} · Acme · Berlin" in mail["body"]
     assert "Members only" not in mail["body"] and "Old news" not in mail["body"]
     assert f"https://jobs.example.com/jobs?job={arrived.id}" in mail["body"]
     assert "https://jobs.example.com/settings" in mail["body"], "and where to switch it off"

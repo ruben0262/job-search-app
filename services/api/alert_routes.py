@@ -131,8 +131,8 @@ def make(body: AlertIn, db: Database = Depends(get_db),
     most = limits.resolve(get(db, User, user_id), "alerts_per_account")
     if most is not None and db[Alert.COLLECTION].count_documents({"user_id": user_id}) >= most:
         raise HTTPException(status.HTTP_409_CONFLICT,
-                            detail=f"You have {most} alerts, the most you can have. Delete one to make "
-                                   "another.")
+                            detail=f"You have {most} notifications, the most you can have. Delete one to "
+                                   "make another.")
     alert = insert(db, Alert(user_id=user_id, **_tidy(db, user_id, body)))
     audit(logger, "alerts.made", user=user_id, alert=alert.id, channels=",".join(alert.channels))
     return _saved(db, alert, None)
@@ -179,10 +179,10 @@ def _tidy(db: Database, user_id: _uuid.UUID, body: AlertIn) -> dict:
     if words == [] and not (body.company or body.min_fit):
         # A place or a job site alone is every job there: thousands a day, which nobody reads.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
-                            detail="Add a word or a company, or pick a match score, so the alert knows "
-                                   "what to look for.")
+                            detail="Add a word or a company, or pick a match score, so the notification "
+                                   "knows what to look for.")
     if body.min_fit and not has(db, user_id, "match_scores"):
-        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, detail="Match scores come with a paid plan.")
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, detail="Match scores come with the membership.")
     learn(db, words or [])
     once = {key: list(dict.fromkeys(getattr(body, key)))
             for key in ("continent", "city", "source", "channels")}
@@ -196,7 +196,7 @@ def _tidy(db: Database, user_id: _uuid.UUID, body: AlertIn) -> dict:
 def _theirs(db: Database, user_id: _uuid.UUID, alert_id: int) -> Alert:
     alert = find_one(db, Alert, {"_id": alert_id, "user_id": user_id})
     if alert is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such alert")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such notification.")
     return alert
 
 

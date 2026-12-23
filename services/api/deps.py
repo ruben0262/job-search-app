@@ -44,14 +44,14 @@ def current_user(request: Request, db: Database = Depends(get_db)) -> uuid.UUID:
     id."""
     token = request.cookies.get(ACCESS_COOKIE)
     if not token:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="not signed in")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="You are not signed in.")
     try:
         user_id, session_id = read_access_token(token)
     except InvalidAccessToken as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED,
-                            detail="your session has expired") from exc
+                            detail="Your session has expired.") from exc
     if not session_is_live(db, user_id, session_id):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="your session has ended")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Your session has ended.")
     return user_id
 
 
@@ -61,7 +61,7 @@ def with_alerts(db: Database = Depends(get_db), user_id: uuid.UUID = Depends(cur
     theirs."""
     if not has(db, user_id, "alerts"):
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED,
-                            detail="Job alerts come with Starter and the membership.")
+                            detail="Job notifications come with Starter and the membership.")
     return user_id
 
 
@@ -108,4 +108,4 @@ def rate_limit(request: Request, key: str, *, limit: int, per_seconds: int) -> N
             logger.warning("limit reached: %s, more than %d in %d s", key.partition(":")[0], limit,
                            per_seconds)
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
-                            detail="too many attempts — wait and try again")
+                            detail="Too many attempts. Wait a moment and try again.")

@@ -1,161 +1,258 @@
-/** The Jobs page's card, working, on a made-up job: Apply says where you would apply and turns the card to what
- * applying takes, a CV or a cover letter written in front of you, then "I applied", with an Undo after it or a
- * Skip. The app's own
- * classes and pictures, so it looks as the real one does. Fictional, as every example on the landing page
- * is: never real pipeline output. */
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+/** The app on a phone, on the landing page, going through a day's use by itself in the order anybody uses it
+ * (owner, 2026-12-23: "the jobs page, scrolling through it, finding jobs, making cv or cover, tracking jobs, using the
+ * match score filters ... saved tab, applied ... in a normal order, and in a fun way where people can follow the
+ * actions done on the screen"): new jobs posted minutes ago, scrolled through; the match score filter; one saved;
+ * one applied to, its CV made first; Saved; and Applied, where it moves along its track. Each step is said under the
+ * phone and touched where it taps. The app's own classes and pictures as its Jobs page is now, with less on it
+ * ("there are a lot of things on the phone screen and it might overwhelm users"), on a screen shaped as a phone's.
+ * Only looked at (`inert`): nothing in it takes a tap. Still, on its first step, for reduced motion. Made-up jobs,
+ * as every example on the landing page is. And the alerts beside it. */
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
+import { ScoreSection } from "../finder";
+import { t } from "../i18n";
 import { Track } from "../pages/AppliedPage";
 import { MORE_PICTURES, PICTURES } from "../pages/JobsPage";
 import { PERSON, PLACES, TABS } from "../places";
-import { t } from "../i18n";
 import { Mark } from "../wheel";
 
-type Kind = "cv" | "cover";
-type Line = [kind: "h" | "m" | "s" | "b" | "l" | "p", text: string];
-
-// The landing page's examples are work anyone does (owner, 2026-11-14): the phone is a warehouse team
-// leader's, the flow above it a nurse's. Every one was a software job before. In each language, set where its
-// reader lives (`i18n`).
-const TITLE = t.demo.title;
-
-// The CV, the parts that fit this job first. Nothing in the letter that the CV does not say.
-const LINES: Record<Kind, Line[]> = { cv: t.demo.cv, cover: t.demo.cover };
+const JOBS = t.demo.jobs;
+const CV = t.demo.cv;
+const LETTERS = CV.reduce((sum, [, text]) => sum + text.length, 0);
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** `auto`: the phone's tour taps "Make my CV" each time it goes up. */
-export function Demo({ auto = 0 }: { auto?: number }) {
-  const [shown, setShown] = useState<Kind | null>(null);
-  const [making, setMaking] = useState<Kind | null>(null);
-  const [made, setMade] = useState<Set<Kind>>(new Set());
-  const [written, setWritten] = useState(0);
-  const [mark, setMark] = useState<"applied" | "skipped" | null>(null);
-  const [saved, setSaved] = useState(false);
-  // Apply tapped: a made-up job has nowhere to open, so it says where a real one does, and the card turns to what
-  // applying takes, as the app's does.
-  const [told, setTold] = useState(false);
-  // Said at the card's foot, which the phone may have scrolled out of sight: brought into it.
-  const note = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (told) note.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" });
-  }, [told]);
+/** What the phone shows. The tour moves it on a step at a time, and goes round from `START` again. */
+type Shown = {
+  /** Which step is said under the phone (`t.demo.steps`). */
+  step: number;
+  page: "jobs" | "bookmarks" | "applied";
+  /** The filters open, and the match score asked for. */
+  sheet: boolean;
+  min: number | null;
+  /** The second job saved; the first opened to apply, its CV written to `written` letters (-1: not begun), and
+   * marked applied; on Applied, how far it got. */
+  saved: boolean;
+  away: boolean;
+  written: number;
+  applied: boolean;
+  reached: number;
+};
+const START: Shown = { step: 0, page: "jobs", sheet: false, min: null, saved: false, away: false, written: -1,
+                       applied: false, reached: 0 };
 
-  // A few letters a frame, the way a document streams while it is made.
+export function Phone() {
+  const screen = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(START);
+  const [touch, setTouch] = useState<{ x: number; y: number; n: number } | null>(null);
   useEffect(() => {
-    if (!making) return;
-    const total = LINES[making].reduce((sum, [, text]) => sum + text.length, 0);
-    let count = still() ? total : 0;
-    let frame = 0;
-    const step = () => {
-      count = Math.min(total, count + 4);
-      setWritten(count);
-      if (count < total) {
-        frame = requestAnimationFrame(step);
-        return;
-      }
-      setMade((now) => new Set(now).add(making));
-      setMaking(null);
+    const phone = screen.current;
+    if (!phone || still()) return;
+    const set = (change: Partial<Shown>) => setShown((now) => ({ ...now, ...change }));
+    const timers: number[] = [];
+    let stopped = false;
+    let visible = false;
+    let wake: (() => void) | null = null;
+    const seen = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      if (visible) wake?.();
+    }, { threshold: 0.5 });
+    seen.observe(phone);
+    // A moment, and then the phone in sight: nothing moves where nobody is looking.
+    const wait = async (ms: number) => {
+      await new Promise<void>((done) => timers.push(window.setTimeout(done, ms)));
+      while (!visible && !stopped) await new Promise<void>((done) => { wake = done; });
     };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [making]);
+    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
+    // The phone's page scrolled, never the window.
+    const scroll = (top: number) => body.current?.scrollTo({ top, behavior: "smooth" });
+    // A touch where the tap lands, the page first brought round to what it taps if that is out of sight.
+    const tap = async (selector: string) => {
+      const target = phone.querySelector<HTMLElement>(selector);
+      const page = body.current;
+      if (stopped || !target || !page) return;
+      const shows = page.getBoundingClientRect();
+      const box = target.getBoundingClientRect();
+      if (page.contains(target) && (box.top < shows.top + 40 || box.bottom > shows.bottom - 100)) {
+        scroll(page.scrollTop + box.top - shows.top - 120);
+        await wait(550);
+      }
+      const outer = phone.getBoundingClientRect();
+      const now = target.getBoundingClientRect();
+      setTouch((last) => ({ x: now.left - outer.left + now.width / 2, y: now.top - outer.top + now.height / 2,
+                            n: (last?.n ?? 0) + 1 }));
+      await wait(420);
+    };
+    const go = (page: Shown["page"]) => {
+      set({ page });
+      body.current?.scrollTo({ top: 0 });
+    };
+    void (async () => {
+      while (!stopped) {
+        setShown(START);
+        body.current?.scrollTo({ top: 0 });
+        // New jobs, posted minutes ago, scrolled through.
+        await wait(2200);
+        scroll(260);
+        await wait(1500);
+        scroll(0);
+        await wait(1000);
+        // Only the best fits: the 6 out of 10 goes.
+        set({ step: 1 });
+        await tap(".phone .finder-open");
+        set({ sheet: true });
+        await wait(900);
+        await tap(".phone-sheet .score-step:nth-child(4)");
+        set({ min: 7 });
+        await wait(700);
+        set({ sheet: false });
+        await wait(1800);
+        set({ step: 2 });
+        await tap('[data-job="1"] .bookmark');
+        set({ saved: true });
+        await wait(1300);
+        // Apply opens the posting where it was posted; back here, its CV, written while you watch.
+        set({ step: 3 });
+        await tap('[data-job="0"] .apply');
+        set({ away: true });
+        await wait(1000);
+        await tap('[data-job="0"] .to-make');
+        for (let letters = 0; letters < LETTERS && !stopped; letters += 5) {
+          set({ written: letters });
+          await frame();
+        }
+        set({ written: LETTERS });
+        await wait(1400);
+        set({ step: 4 });
+        await tap('[data-job="0"] .i-applied');
+        set({ applied: true });
+        await wait(1800);
+        set({ step: 5 });
+        await tap('.phone-tabs [data-tab="bookmarks"]');
+        go("bookmarks");
+        await wait(2400);
+        // Heard back: it moves along its track.
+        set({ step: 6 });
+        await tap('.phone-tabs [data-tab="applied"]');
+        go("applied");
+        await wait(1400);
+        await tap(".phone .progress li.next .dot");
+        set({ reached: 1 });
+        await wait(2800);
+        await tap('.phone-tabs [data-tab="jobs"]');
+      }
+    })();
+    return () => {
+      stopped = true;
+      timers.forEach(clearTimeout);
+      seen.disconnect();
+    };
+  }, []);
 
-  const make = (kind: Kind) => {
-    setShown(kind);
-    setWritten(0);
-    setMaking(kind);
-  };
-  // A tap of the tour's is `auto` going up, not the count a card is made with: a card made again, by a tab
-  // or by a new round, waits for its own tap.
-  const tapped = useRef(auto);
-  useEffect(() => {
-    if (auto === tapped.current) return;
-    tapped.current = auto;
-    make("cv");
-  }, [auto]);
+  const { step, page, sheet, min } = shown;
+  const jobs = JOBS.map((job, at) => ({ job, at })).filter(({ job }) => min === null || job[4] >= min);
+  return (
+    <figure className="phone" data-reveal aria-label={t.demo.phone}>
+      {/* Made-up jobs: never quoted in a search result as if they were real (`data-nosnippet`). */}
+      <div className="phone-screen" ref={screen} data-nosnippet inert>
+        <div className="phone-body" ref={body}>
+          <div key={page} className="phone-page">
+            {page === "applied" ? <AppliedScreen reached={shown.reached} /> : page === "bookmarks" ? (
+              <>
+                <p className="phone-title">{t.saved.count(1)}</p>
+                <Card at={1} shown={{ ...shown, away: false, applied: false }} />
+              </>
+            ) : (
+              <>
+                <p className="phone-title">{t.jobs.heading(`${jobs.length}`, jobs.length === 1, min !== null)}</p>
+                {/* How far back, and the filters, as the Jobs page has them on a phone. */}
+                <div className="finder">
+                  <select defaultValue="24"><option value="24">{t.demo.last24}</option></select>
+                  <button type="button" className="secondary finder-open">{MORE_PICTURES.filters}{t.finder.filters}</button>
+                </div>
+                {JOBS.map((_, at) => (
+                  <div key={at} className={jobs.some((each) => each.at === at) ? "phone-fold" : "phone-fold out"}>
+                    <div><Card at={at} shown={shown} /></div>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+        {/* The filters, as the Jobs page's sheet opens them: the match score's. */}
+        <div className={sheet ? "phone-sheet open" : "phone-sheet"}>
+          <ScoreSection fit={min} set={() => undefined} />
+        </div>
+        {/* The app's tab bar, as a phone draws it (`places.tsx`). */}
+        <div className="phone-tabs">
+          {[...PLACES.filter(([key]) => TABS.includes(key)), ["more", t.menu.account, PERSON, t.menu.account] as const].map(
+            ([key, , icon, short]) => (
+              <span key={key} data-tab={key} className={key === page ? "on" : undefined}>
+                <svg viewBox="0 0 24 24">{icon}</svg>
+                {short}
+              </span>
+            ))}
+        </div>
+        {touch ? <span key={touch.n} className="phone-touch" style={{ left: touch.x, top: touch.y }} /> : null}
+      </div>
+      <figcaption key={step} className="phone-step" aria-hidden="true">{t.demo.steps[step]}</figcaption>
+    </figure>
+  );
+}
 
-  if (mark) {
+/** One of the made-up jobs, as the Jobs page draws a card: saved in its corner, who, where and how long ago, its
+ * match score, and Apply and Skip; opened to apply, its CV and cover letter and whether they applied, as there. */
+function Card({ at, shown }: { at: number; shown: Shown }) {
+  const [title, company, city, minutes, fit] = JOBS[at]!;
+  const first = at === 0;
+  const made = first && shown.written >= LETTERS;
+  if (first && shown.applied) {
     return (
-      <article className={mark === "applied" ? "job-card gone" : "job-card gone skipped"}>
-        <span className="gone-mark">{mark === "applied" ? PICTURES.applied : PICTURES.skip}</span>
-        <p><strong>{mark === "applied" ? t.card.movedToApplied : t.card.skipped}:</strong> {TITLE}</p>
-        <button type="button" className="secondary small undo" onClick={() => setMark(null)}>
-          {MORE_PICTURES.undo}{t.common.undo}
-        </button>
+      <article className="job-card gone">
+        <span className="gone-mark">{PICTURES.applied}</span>
+        <p><strong>{t.card.movedToApplied}:</strong> {title}</p>
       </article>
     );
   }
-
-  const slot = (kind: Kind) => made.has(kind) && making !== kind ? (
-    <span className={`make made ${kind}`}>
-      {/* Theirs to open once they have an account. */}
-      <a className="button secondary small open" href="/signup" aria-label={t.card.open[kind]}>
-        {MORE_PICTURES.page}{t.card.label[kind]}
-      </a>
-      <button type="button" className="secondary small again" disabled={making !== null} onClick={() => make(kind)}
-              aria-label={t.card.makeAgain[kind]} title={t.card.makeAgain[kind]}>
-        {MORE_PICTURES.again}
-      </button>
-    </span>
-  ) : (
-    <span className="make">
-      {making === kind ? <button type="button" disabled className="secondary small making">{t.card.making[kind]}</button> : (
-        <button type="button" className="secondary small to-make" disabled={making !== null} onClick={() => make(kind)}
-                aria-label={t.card.make[kind]}>
-          {MORE_PICTURES.make}{t.card.label[kind]}
-        </button>
-      )}
-    </span>
-  );
-
   return (
-    <article className={["job-card demo-card", made.has("cv") && "made-cv", made.has("cover") && "made-cover"]
-      .filter(Boolean).join(" ")}>
-      <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved}
-              aria-label={saved ? t.card.unsave : t.card.save} onClick={() => setSaved(!saved)}>
-        {PICTURES.bookmark}
-      </button>
-      <h3>{TITLE}</h3>
+    <article className="job-card" data-job={at}>
+      <button type="button" className={at === 1 && shown.saved ? "bookmark on" : "bookmark"}>{PICTURES.bookmark}</button>
+      <h3>{title}</h3>
       <p className="job-meta">
-        <strong className="company">{t.demo.company}</strong>
+        <strong className="company">{company}</strong>
         <span className="country">{t.demo.country}</span>
-        {t.demo.where}
+        {city} · {t.card.posted(t.demo.minutesAgo(minutes))}
       </p>
       <p className="job-tags">
-        <span className="tag match" style={{ "--fit": 9 } as CSSProperties}>{t.demo.match}</span>
+        <span className="tag match" style={{ "--fit": fit } as CSSProperties}>{t.card.match(fit)}</span>
         <span className="tag new">{t.card.new}</span>
-        <span className="tag">{t.demo.pay}</span>
       </p>
-      <p className="why">
-        {t.card.yourWords}{t.demo.words.map((word) => <Fragment key={word}> <span className="word green">{word}</span></Fragment>)}
-      </p>
-      {told ? (
+      {first && shown.away ? (
         <div className="job-actions">
           <div className="job-docs">
-            {slot("cv")}
-            {slot("cover")}
+            <span className={made ? "make made cv" : "make"}>
+              <button type="button" className="secondary small to-make">
+                {made ? MORE_PICTURES.page : MORE_PICTURES.make}{t.card.label.cv}
+              </button>
+            </span>
+            <span className="make">
+              <button type="button" className="secondary small">{MORE_PICTURES.make}{t.card.label.cover}</button>
+            </span>
           </div>
-          {shown ? <Paper lines={LINES[shown]} written={written} /> : null}
+          {shown.written >= 0 ? <Paper written={shown.written} /> : null}
           <div className="job-bar">
             <span className="asked-what">{t.card.didYouApply}</span>
             <span className="replies">
-              <button type="button" className="small applied" onClick={() => setMark("applied")}>
-                {PICTURES.applied}{t.card.iApplied}
-              </button>
-              <button type="button" className="secondary small" onClick={() => setTold(false)}>{t.card.notYet}</button>
+              <button type="button" className="small i-applied">{PICTURES.applied}{t.card.iApplied}</button>
+              <button type="button" className="secondary small">{t.card.notYet}</button>
             </span>
           </div>
-          <p ref={note} className="small muted">{t.demo.onReal}</p>
         </div>
       ) : (
         <div className="job-actions">
           <div className="job-bar">
-            <button type="button" className="small apply" onClick={() => setTold(true)}>
-              {t.card.applyOn("LinkedIn")}{PICTURES.apply}
-            </button>
-            <button type="button" className="bar-action skip" onClick={() => setMark("skipped")}>
-              {PICTURES.skip}{t.card.skip}
-            </button>
+            <button type="button" className="small apply">{t.card.applyOn("LinkedIn")}{PICTURES.apply}</button>
+            <button type="button" className="bar-action skip">{PICTURES.skip}{t.card.skip}</button>
           </div>
         </div>
       )}
@@ -163,15 +260,14 @@ export function Demo({ auto = 0 }: { auto?: number }) {
   );
 }
 
-/** The document on its page, written up to `written` letters. The rest is laid out already, unseen, so
- * nothing under it moves while it is written. */
-function Paper({ lines, written }: { lines: Line[]; written: number }) {
-  const total = lines.reduce((sum, [, text]) => sum + text.length, 0);
+/** The CV on its page, written up to `written` letters. The rest is laid out already, unseen, so nothing under it
+ * moves while it is written. */
+function Paper({ written }: { written: number }) {
   let left = written;
   return (
-    <div className="paper" aria-hidden="true">
-      <div className="paper-bar"><span style={{ transform: `scaleX(${written / total})` }} /></div>
-      {lines.map(([kind, text], index) => {
+    <div className="paper">
+      <div className="paper-bar"><span style={{ transform: `scaleX(${written / LETTERS})` }} /></div>
+      {CV.map(([kind, text], index) => {
         const done = Math.max(0, Math.min(left, text.length));
         left -= text.length;
         return (
@@ -185,229 +281,18 @@ function Paper({ lines, written }: { lines: Line[]; written: number }) {
   );
 }
 
-type Screen = "jobs" | "applied" | "words";
-
-/** Wait `ms`, unless the tour is stopped: then never, and whatever waits is let go with it. */
-function pause(ms: number, timers: number[]): Promise<void> {
-  return new Promise((done) => {
-    timers.push(window.setTimeout(done, ms));
-  });
-}
-
-/** The app on a phone, as it draws itself: its bar, a page, and the tab bar. While it is on the screen it goes
- * through the site by itself (owner, 2026-11-12), as somebody uses it: it saves a job, opens it to apply, makes
- * its CV, marks it applied, then on Applied hears back and the job moves along its track, then shows My search, a touch
- * where each tap lands, and round again (owner, 2026-11-17: "more animations to it ... so users understand the
- * app more"). The first touch of the visitor's own ends the tour, and the phone is theirs: the card works, the
- * questions answer and the tabs change the page. Still for reduced motion. */
-export function Phone() {
-  const screen = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState<Screen>("jobs");
-  // A new card each time round, and its CV made when `auto` goes up.
-  const [round, setRound] = useState(0);
-  const [auto, setAuto] = useState(0);
-  const [touch, setTouch] = useState<{ x: number; y: number; n: number } | null>(null);
-  const [touring, setTouring] = useState(() => !still());
-  useEffect(() => {
-    const phone = screen.current;
-    if (!touring || !phone) return;
-    const timers: number[] = [];
-    let stopped = false;
-    let visible = false;
-    let wake: (() => void) | null = null;
-    const seen = new IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
-      if (visible) wake?.();
-    }, { threshold: 0.5 });
-    seen.observe(phone);
-    // Each step waits until the phone is in sight: nothing moves where nobody is looking.
-    const ready = () => (visible ? Promise.resolve() : new Promise<void>((done) => {
-      wake = done;
-    }));
-    // A touch where the tap lands, the phone's page first brought round to it if it is out of sight (the page
-    // alone, never the window), and, for a button the tour presses, the press.
-    const tap = async (selector: string, press = false) => {
-      await ready();
-      const target = phone.querySelector<HTMLElement>(selector);
-      if (stopped || !target) return;
-      const page = body.current;
-      if (page) {
-        const shows = page.getBoundingClientRect();
-        const box = target.getBoundingClientRect();
-        if (box.top < shows.top + 40 || box.bottom > shows.bottom - 110) {
-          page.scrollTo({ top: page.scrollTop + box.top - shows.top - 140, behavior: still() ? "auto" : "smooth" });
-          await pause(450, timers);
-        }
-      }
-      if (stopped) return;
-      const outer = phone.getBoundingClientRect();
-      const box = target.getBoundingClientRect();
-      setTouch((last) => ({ x: box.left - outer.left + box.width / 2, y: box.top - outer.top + box.height / 2,
-                            n: (last?.n ?? 0) + 1 }));
-      await pause(350, timers);
-      if (press && !stopped) target.click();
-    };
-    const go = (to: Screen) => {
-      setPage(to);
-      body.current?.scrollTo({ top: 0 });
-    };
-    void (async () => {
-      while (!stopped) {
-        await ready();
-        await pause(1500, timers);
-        // Kept for later, then opened to apply, its CV made, and marked applied: the card says it moved to Applied.
-        await tap(".demo-card .bookmark", true);
-        await pause(900, timers);
-        await tap(".demo-card .apply", true);
-        await pause(1200, timers);
-        await tap(".demo-card .make button");
-        if (stopped) return;
-        setAuto((n) => n + 1);
-        await pause(700, timers);
-        const paper = phone.querySelector<HTMLElement>(".paper");
-        if (paper && body.current) body.current.scrollTo({ top: paper.offsetTop - 120, behavior: "smooth" });
-        await pause(2800, timers);
-        await tap(".demo-card .job-bar .applied", true);
-        await pause(1600, timers);
-        if (stopped) return;
-        // My search is under More, as in the app.
-        for (const to of ["applied", "more", "jobs"] as const) {
-          await tap(`.phone-tabs [data-tab="${to}"]`);
-          if (stopped) return;
-          go(to === "more" ? "words" : to);
-          if (to === "jobs") {
-            setRound((n) => n + 1);
-            continue;
-          }
-          // Applied: heard back, and the first application moves along its track.
-          if (to === "applied") {
-            await pause(1400, timers);
-            await tap(".progress li.next .dot", true);
-          }
-          await pause(3200, timers);
-        }
-      }
-    })();
-    const quit = () => {
-      stopped = true;
-      setTouring(false);
-      setTouch(null);
-    };
-    phone.addEventListener("pointerdown", quit);
-    phone.addEventListener("focusin", quit);
-    return () => {
-      stopped = true;
-      timers.forEach(clearTimeout);
-      seen.disconnect();
-      phone.removeEventListener("pointerdown", quit);
-      phone.removeEventListener("focusin", quit);
-    };
-  }, [touring]);
-
-  return (
-    <figure className="phone" data-reveal aria-label={t.demo.phone}>
-      {/* Made-up jobs: never quoted in a search result as if they were real (`data-nosnippet`). */}
-      <div className="phone-screen" ref={screen} data-nosnippet>
-        <div className="phone-bar" aria-hidden="true">
-          <span className="brand"><Mark />Mahoraga</span>
-          {/* The bell alone, as a phone's bar has it: help and the theme are in More. */}
-          <span className="phone-icons">
-            <i><svg viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1112 0v5l1.5 2h-15zM10 20.5h4" /></svg></i>
-          </span>
-        </div>
-        <div className="phone-body" ref={body}>
-          <div key={page} className="phone-page">
-            {page === "applied" ? <AppliedScreen /> : page === "words" ? <WordsScreen /> : (
-              <>
-                <div className="tabs" aria-hidden="true">
-                  {t.demo.tabs.map((tab, i) => <span key={tab} className={i ? "tab" : "tab on"}>{tab}</span>)}
-                </div>
-                <p className="phone-title">{t.demo.matching}</p>
-                {/* The Jobs page's search, how far back and its filters, as the app draws them on a phone. */}
-                <div className="finder" aria-hidden="true">
-                  <input type="search" placeholder={t.demo.search} readOnly tabIndex={-1} />
-                  <select tabIndex={-1} defaultValue="24"><option value="24">{t.demo.last24}</option></select>
-                  <button type="button" className="secondary finder-open" tabIndex={-1}>
-                    {MORE_PICTURES.filters}{t.finder.filters}
-                  </button>
-                </div>
-                <Demo key={round} auto={auto} />
-              </>
-            )}
-          </div>
-        </div>
-        {/* The app's tab bar, as a phone draws it (`places.tsx`): the tour taps it, and so can a visitor, for the
-            three pages the phone has. My search is in the account's sheet, so the account opens it and is lit on
-            it. */}
-        <div className="phone-tabs" aria-hidden="true">
-          {[...PLACES.filter(([key]) => TABS.includes(key)), ["more", t.menu.account, PERSON, t.menu.account] as const].map(
-            ([key, , icon, short]) => (
-              <span key={key} data-tab={key} className={(key === "more" ? page === "words" : key === page) ? "on" : undefined}
-                    onClick={key === "jobs" || key === "applied" ? () => setPage(key)
-                      : key === "more" ? () => setPage("words") : undefined}>
-                <svg viewBox="0 0 24 24">{icon}</svg>
-                {short}
-              </span>
-            ))}
-        </div>
-        {touch ? <span key={touch.n} className="phone-touch" style={{ left: touch.x, top: touch.y }} /> : null}
-      </div>
-    </figure>
-  );
-}
-
-/** Applied, as the app draws it: each application on the one track it moves along, its question answered here
- * as it is there. Made-up applications. */
-function AppliedScreen() {
+/** Applied, as the app draws it: each application on the track it moves along. The first is the one just applied
+ * to, which the tour moves on (`reached`). Made-up applications. */
+function AppliedScreen({ reached }: { reached: number }) {
   return (
     <>
-      <p className="phone-title">{t.demo.appliedTo}</p>
-      {t.demo.applications.map(([title, company], reached) => (
-        <Application key={title} title={title} company={company} from={reached} />
-      ))}
-    </>
-  );
-}
-
-/** One application: its track, which moves on when tapped, as Applied's does, with Undo for a tap made by
- * mistake. */
-function Application({ title, company, from }: { title: string; company: string; from: number }) {
-  // Each answer as [how far it had got, whether it had ended], so Undo puts back the one before.
-  const [answers, setAnswers] = useState<[number, boolean][]>([]);
-  const [reached, setReached] = useState(from);
-  const [ended, setEnded] = useState(false);
-  const move = (to: string) => {
-    setAnswers([...answers, [reached, ended]]);
-    if (to === "rejected") setEnded(true);
-    else setReached(reached + 1);
-  };
-  const undo = () => {
-    const [was, end] = answers.at(-1) ?? [from, false];
-    setReached(was);
-    setEnded(end);
-    setAnswers(answers.slice(0, -1));
-  };
-  return (
-    <article className="job-card">
-      <h3>{title}</h3>
-      <p className="job-meta"><strong className="company">{company}</strong>{t.demo.thisWeek}</p>
-      <Track reached={reached} ended={ended} onMove={move} onUndo={answers.length ? undo : undefined} />
-    </article>
-  );
-}
-
-/** My search, as the app draws it: the words that find jobs, the words that hide them, and where. */
-function WordsScreen() {
-  const tones = ["green", "red", "plain", "plain"];
-  return (
-    <>
-      <p className="phone-title">{t.demo.wantedTitle}</p>
-      {t.demo.wordRows.map(([label, words], i) => (
-        <div key={label} className="phone-words">
-          <p className="small muted">{label}</p>
-          <p>{words.map((word) => <span key={word} className={`word ${tones[i]}`}>{word}</span>)}</p>
-        </div>
+      <p className="phone-title">{t.applied.appliedTo(t.demo.applications.length)}</p>
+      {t.demo.applications.map(([title, company], at) => (
+        <article key={title} className="job-card">
+          <h3>{title}</h3>
+          <p className="job-meta"><strong className="company">{company}</strong>{t.demo.thisWeek}</p>
+          <Track reached={at ? at : reached} ended={false} onMove={() => undefined} />
+        </article>
       ))}
     </>
   );
@@ -467,15 +352,14 @@ export function Alerts() {
     <div className="alerts" ref={box} role="img" aria-label={t.demo.alertsLabel} data-nosnippet
          style={room ? { height: room } : undefined}>
       {cards.map((n, i) => {
-        const [title, from, place, words] = ALERTS[n % ALERTS.length]!;
+        const [title, body] = ALERTS[n % ALERTS.length]!;
         return (
           <div key={n} className={i === SHOWN ? "alert-slot leaving" : "alert-slot"}>
             <div className="alert-fold">
               <div className="alert-card">
                 <div className="alert-app"><i><Mark /></i>Mahoraga<span>{i ? t.demo.minutesAgo(i * 3) : t.landing.art.now}</span></div>
                 <div className="alert-title">{title}</div>
-                <div className="alert-meta">{from}<br />{place}<br />{t.demo.matches(words)}</div>
-                <div className="alert-buttons"><span>{t.card.applyOn("LinkedIn")}</span><span>{t.demo.makeMyCv}</span></div>
+                <div className="alert-meta">{body}</div>
               </div>
             </div>
           </div>

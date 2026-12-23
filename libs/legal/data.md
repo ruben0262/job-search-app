@@ -58,7 +58,7 @@ One thing we do to improve Mahoraga: we count, across everyone, how far applicat
 
 ## 6. Your data is yours: taking it with you
 
-6.1 **What you can take.** Everything you gave us, and everything we made for you: your account details, search, alerts, uploaded files and their text, the documents we wrote, your job lists and the progress of your applications. It doesn't include what is ours (Mahoraga's software, its matching rules and its instructions to the AI) or anything about other people.
+6.1 **What you can take.** Everything you gave us, and everything we made for you: your account details, search, the notifications you set up, uploaded files and their text, the documents we wrote, your job lists and the progress of your applications. It doesn't include what is ours (Mahoraga's software, its matching rules and its instructions to the AI) or anything about other people.
 
 6.2 **How.** You can download every document we've made for you in My documents, at any time. For a complete copy of everything else, write to [{email}](mailto:{email}) from your account's email address. We'll send it in a common machine-readable format (JSON) within 30 days, usually sooner, free of charge. You can give it to any other service, or ask us to send it to one directly where that is technically possible.
 

@@ -34,10 +34,10 @@ function ready() {
 /** What a plan may lack that its pages show all the same, locked (owner, 2026-12-22: "reveal the filters of the
  * entire system to the free and starter users but disable them and say its available for members only"): each an
  * area of `libs.membership.AREAS`, and each refused by the server whatever a page draws. */
-export type Locked = "alerts" | "match_scores" | "cvs" | "add_job";
+export type Locked = "alerts" | "match_scores" | "cvs" | "covers" | "add_job";
 
 /** Whether their plan lacks this area (`libs.membership.PLANS`). */
-export function lacks(area: Locked | "covers"): boolean {
+export function lacks(area: Locked): boolean {
   const dashboard = ready();
   return dashboard !== null && !dashboard.areas.includes(area);
 }

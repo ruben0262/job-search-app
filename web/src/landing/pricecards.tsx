@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import type { Schema } from "../api";
 import { locale, t } from "../i18n";
 import { money } from "../membership";
-import { span } from "../time";
 import { Explain } from "../ui";
 import "./landing.css";
 
@@ -17,14 +16,24 @@ type Paid = "starter" | "member";
 type Said = Pricing["lines"]["free"];
 type LineKey = Said["gives"][number];
 
-/** A line as the language the page is read in says it, the plan's own wait filled in where it has one. */
-export function worded(key: LineKey, wait: number): { text: string; more: string } {
-  return key === "wait" ? t.offer.wait(span(wait)) : t.offer.lines[key];
+/** One in how many new jobs a plan gets at once, from Admin's figure (`Pricing.shares`). */
+export const shareOf = (pricing: Pricing, plan: "free" | Paid): number => pricing.shares[plan] ?? 0;
+
+/** A line as the language the page is read in says it, its plan's share with that plan's figure (owner,
+ * 2026-12-23: "the 1 in 5 and 1 in 2 models are great"). */
+export function worded(key: LineKey, share: number): { text: string; more: string } {
+  return key === "share" ? t.offer.share(share) : t.offer.lines[key];
 }
 
+/** The lines that keep their question mark: what a CV and a cover letter are made with, said before anybody pays
+ * (owner, 2026-12-23: "keep the question marks on the ones like cv or cover just for the disclaimer but otherwise
+ * ... comment them out, don't fully remove them"). Every other line's words are kept in `t.offer`: a key added here
+ * shows its mark again. */
+const EXPLAINED = new Set<LineKey>(["cvs", "covers"]);
+
 const LOCK = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10.5V8a5 5 0 0110 0v2.5M5.5 10.5h13v10h-13z" /></svg>;
-/** A tick and a cross, each in its ring: what a card gives and lacks, and on the landing page what each way of
- * searching does and leaves to you (`Versus`). */
+/** A tick and a cross, each in its ring: what a card gives, and on the landing page what each way of searching
+ * does and leaves to you (`Versus`). */
 export const TICK = <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" /><path d="M6 10.4l2.6 2.6 5.6-5.6" /></svg>;
 export const CROSS = <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" /><path d="M7 7l6 6M13 7l-6 6" /></svg>;
 
@@ -37,8 +46,8 @@ export function saving(amount: number, was: number | undefined): number | null {
 
 /** The cards, Free, Starter and Member, as the landing page shows them, Admin previews them (`preview`: their
  * buttons go nowhere) and the plan page offers them (`onChoose`: their buttons pick). What each says of its plan
- * is the server's (`lines`), by name, worked out from the plans fixed in code and how long each waits for a job
- * (`waits`), and worded in the language the page is read in (`t.offer`); a price is Stripe's, the price it is
+ * is the server's (`lines`), by name, worked out from the plans fixed in code and how many new jobs each gets
+ * at once (`shares`), and worded in the language the page is read in (`t.offer`); a price is Stripe's, the price it is
  * reduced from `price_was` and the free days each plan's own (the membership's `trial_days`; Starter has none,
  * owner 2026-11-17), all filled in here, so no wording can promise what the site does not keep. Starter is shown
  * once it has a price at Stripe (and always in Admin's preview). */
@@ -48,7 +57,7 @@ export function PriceCards({ pricing, preview = false, onChoose, busy = false }:
   onChoose?: (kind: "free" | Paid) => void;
   busy?: boolean;
 }) {
-  const { lines, waits, plan, starter, trial_days: days, was } = pricing;
+  const { lines, plan, starter, trial_days: days, was } = pricing;
   const three = Boolean(starter) || preview;
   // What a paid card says of its price: the one it is reduced from crossed out, the saving, the price itself.
   const cost = (kind: Paid, of: Pricing["plan"]) => {
@@ -77,17 +86,18 @@ export function PriceCards({ pricing, preview = false, onChoose, busy = false }:
   return (
     <div className="price-room">
       <div className={three ? "price-cards three" : "price-cards"}>
-        <PriceCard kind="free" said={lines.free} wait={waits.free ?? 0} href="/signup" preview={preview} busy={busy}
+        <PriceCard kind="free" said={lines.free} share={shareOf(pricing, "free")} href="/signup"
+                   preview={preview} busy={busy}
                    onChoose={onChoose && (() => onChoose("free"))}
                    amount={plan ? <><strong>{nothing(plan.currency)}</strong>{" "}<span>{t.offer.forGood}</span></> : null}
                    under={null} />
         {three ? (
-          <PriceCard kind="starter" said={lines.starter} wait={waits.starter ?? 0} href="/signup?plan=starter"
+          <PriceCard kind="starter" said={lines.starter} share={shareOf(pricing, "starter")} href="/signup?plan=starter"
                      preview={preview}
                      busy={busy} onChoose={onChoose && (() => onChoose("starter"))}
                      amount={cost("starter", starter)} under={trial(starter, starter?.trial_days ?? 0)} />
         ) : null}
-        <PriceCard kind="member" said={lines.member} wait={waits.member ?? 0} href="/signup?plan=member"
+        <PriceCard kind="member" said={lines.member} share={shareOf(pricing, "member")} href="/signup?plan=member"
                    preview={preview} lit busy={busy} onChoose={onChoose && (() => onChoose("member"))}
                    badge={(plan?.trial_days ?? days) ? t.offer.daysFree(plan?.trial_days ?? days) : null}
                    amount={cost("member", plan)} under={trial(plan, plan?.trial_days ?? days)} />
@@ -96,16 +106,17 @@ export function PriceCards({ pricing, preview = false, onChoose, busy = false }:
   );
 }
 
-/** One card: its name, what it costs, what it gives and leaves out, and its button at the foot. A paid card
- * begins with everything in the card before it (owner, 2026-11-16: "so people know what we are referring to";
- * 2026-11-17: "Everything in Free plan"), then how soon it sees a
- * job, so the three read across at a glance, then what it adds; then what its plan lacks, crossed out. Each
- * line is a few words, with a question mark that says more. */
-function PriceCard({ kind, said, wait, href, preview, onChoose, busy, lit = false, badge = null, amount, under }: {
+/** One card: its name and what it is for in a line (owner, 2026-12-23, of heyprosby.com: "quite simple"), what
+ * it costs, what it gives, and its button at the foot. A paid card begins with everything in the card before it
+ * (owner, 2026-11-16: "so people know what we are referring to"; 2026-11-17: "Everything in Free plan"), then
+ * how soon it sees a job, so the three read across at a glance, then what it adds. What its plan lacks is not
+ * said (owner, 2026-12-23: crossed out, "that might be too much"). Each line is a few words; the CV and cover
+ * letter's with a question mark that says more (`EXPLAINED`). */
+function PriceCard({ kind, said, share, href, preview, onChoose, busy, lit = false, badge = null, amount, under }: {
   kind: "free" | Paid;
   said: Said;
-  /** How long this plan waits for a new job, in hours: what its `wait` line says. */
-  wait: number;
+  /** One in how many new jobs this plan gets at once: what its `share` line says. */
+  share: number;
   href: string;
   preview: boolean;
   onChoose?: () => void;
@@ -117,12 +128,15 @@ function PriceCard({ kind, said, wait, href, preview, onChoose, busy, lit = fals
 }) {
   const button = lit ? "btn btn-primary price-cta" : "btn btn-glass price-cta";
   const card = t.offer.cards[kind];
-  const line = (key: LineKey) => worded(key, wait);
+  const line = (key: LineKey) => ({ ...worded(key, share), key });
+  const more = (text: string, about: string, key?: LineKey) =>
+    (key && EXPLAINED.has(key) ? <Explain text={text} about={about} /> : null);
   const everything = said.everything_in ? t.offer.everything(said.everything_in) : null;
   return (
-    <article className={lit ? "tile price-card lit" : "tile price-card"} data-spot>
+    <article className={lit ? "tile price-card lit" : "tile price-card"}>
       {badge ? <span className="price-badge"><Gift />{badge}</span> : null}
       <h3 className="price-name">{card.name}</h3>
+      <p className="price-promise">{card.promise}</p>
       {amount || under ? (
         <div>
           {amount ? <p className="price-amount">{amount}</p> : null}
@@ -135,28 +149,22 @@ function PriceCard({ kind, said, wait, href, preview, onChoose, busy, lit = fals
         {everything ? (
           <li className="everything">
             {TICK}
-            <span><span className="line">{everything.text}</span><Explain text={everything.more} about={everything.text} /></span>
+            <span className="line">{everything.text}</span>
           </li>
         ) : null}
-        {said.gives.map(line).map(({ text, more }) => (
+        {said.gives.map(line).map(({ text, more: said, key }) => (
           <li key={text}>
             {TICK}
-            <span><span className="line">{text}</span><Explain text={more} about={text} /></span>
+            <span><span className="line">{text}</span>{more(said, text, key)}</span>
           </li>
         ))}
         {/* A bonus (owner, 2026-11-17: "people tend to react to them great"): given apart, in a box of its own,
             marked so at a glance, after what the plan gives. */}
-        {(said.bonus ?? []).map(line).map(({ text, more }) => (
+        {(said.bonus ?? []).map(line).map(({ text, more: said, key }) => (
           <li key={text} className="bonus">
             <span className="bonus-tag"><Gift />{t.offer.bonus}</span>
             {TICK}
-            <span><span className="line">{text}</span><Explain text={more} about={text} /></span>
-          </li>
-        ))}
-        {said.lacks.map(line).map(({ text, more }) => (
-          <li key={text} className="out">
-            {CROSS}
-            <span><span className="unseen">{t.offer.notIncluded}</span><span className="line">{text}</span><Explain text={more} about={text} /></span>
+            <span><span className="line">{text}</span>{more(said, text, key)}</span>
           </li>
         ))}
       </ul>

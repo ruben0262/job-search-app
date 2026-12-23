@@ -45,13 +45,13 @@ def extract_text(filename: str, data: bytes) -> Extracted:
     """Read one uploaded file. Raises `UnsupportedDocument` with something the user can act on."""
     if len(data) > MAX_FILE_BYTES:
         raise UnsupportedDocument(
-            f"this file is {len(data) // (1024 * 1024)} MB; the limit is "
-            f"{MAX_FILE_BYTES // (1024 * 1024)} MB")
+            f"This file is {len(data) // (1024 * 1024)} MB and the limit is "
+            f"{MAX_FILE_BYTES // (1024 * 1024)} MB.")
 
     suffix = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if suffix not in SUPPORTED:
         raise UnsupportedDocument(
-            f"{filename} is not a format this can read — use {', '.join(SUPPORTED)}")
+            f"{filename} is not a format we can read. Use {', '.join(SUPPORTED)}.")
 
     readers = {".txt": _plain, ".md": _plain, ".pdf": _pdf, ".docx": _docx}
     try:
@@ -62,14 +62,14 @@ def extract_text(filename: str, data: bytes) -> Extracted:
         # Logged in full, reported briefly: a parser's exception occasionally quotes file contents.
         logger.warning("could not extract text from %s", filename, exc_info=True)
         raise UnsupportedDocument(
-            f"{filename} could not be read — it may be corrupt, password-protected, or a scan "
-            f"with no text layer") from exc
+            f"{filename} could not be read. It may be damaged, password-protected, or a scan "
+            "with no text in it.") from exc
 
     text = _normalise(text)
     if not text.strip():
         # A scanned CV is a real and common case, and it extracts to nothing.
         raise UnsupportedDocument(
-            f"{filename} contains no readable text — if it is a scan, upload a text version")
+            f"{filename} contains no readable text. If it is a scan, upload a text version.")
 
     truncated = len(text) > MAX_TEXT_CHARS
     if truncated:
@@ -102,7 +102,7 @@ def _pdf(data: bytes) -> str:
             reader.decrypt("")
         except Exception as exc:
             raise UnsupportedDocument(
-                "this PDF is password-protected — save an unprotected copy and upload that") from exc
+                "This PDF is password-protected. Save a copy without the password and upload that.") from exc
 
     text = "\n".join(page.extract_text() or "" for page in reader.pages)
     # A link behind a word ("LinkedIn", "Portfolio") is an annotation: its address is not in the text.
@@ -122,8 +122,8 @@ def _docx(data: bytes) -> str:
 
     with zipfile.ZipFile(io.BytesIO(data)) as packed:
         if sum(part.file_size for part in packed.infolist()) > MAX_UNPACKED_BYTES:
-            raise UnsupportedDocument("this file unpacks to more than a document holds — save it again from "
-                                      "Word, or as a PDF")
+            raise UnsupportedDocument("This file unpacks to more than a document holds. Save it again from "
+                                      "Word, or as a PDF.")
     document = docx.Document(io.BytesIO(data))
     section = document.sections[0]
     parts = [section.first_page_header] if section.different_first_page_header_footer else []

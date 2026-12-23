@@ -63,12 +63,12 @@ In these terms, "we", "us" and "our" mean the operator named above, and "you" me
 
 - collects job ads from public job boards and companies' own career pages, and shows you the ones that match the words, places, languages and ways of working you choose;
 - gives each job a match score, worked out from your documents and your search by fixed rules and by a small job-title model that runs on our own server, if your plan includes it;
-- sends you alerts by notification or Telegram, if your plan includes them and you turn them on;
+- sends you notifications of new jobs, on your phone, in your browser or on Telegram, if your plan includes them and you turn them on;
 - emails you the new jobs on your Jobs page once a day, which you can switch off in Settings or from the email;
 - writes CVs and cover letters for the jobs you choose, with the AI account you link, if your plan includes them, and checks that each one can be read by the systems employers use to sort applications;
 - keeps track of the jobs you skip, save and apply for.
 
-What each plan includes is shown on the pricing page and in Settings. Free shows each new job {free_wait} after we find it, and Starter {starter_wait} after.
+What each plan includes is shown on the pricing page and in Settings. Free shows {free_share} as soon as we find it, and every new job {free_wait} after we find it; Starter shows {starter_share} as soon as we find it, and every new job {starter_wait} after. Which new jobs are shown at once is decided by a number each job is given at random, never by how well it fits you. A membership shows every new job as soon as we find it.
 
 5.2 **You apply on each job's own website.** Mahoraga is not an employer, a recruiter or an employment agency. We don't send applications for you, we don't share your details with employers, and we take no part in any employer's decision.
 
@@ -212,7 +212,7 @@ Mahoraga links to job boards, company websites, your AI provider, Stripe, Telegr
 
 16.1 You can end this agreement at any time, without notice and without any charge for leaving: by cancelling a paid plan (section 9.1) and by deleting your account (section 15.1).
 
-16.2 Before you leave, you can download the documents we've made for you in My documents. On request to [{email}](mailto:{email}), we'll also send you everything we hold about you that you gave us or that we made for you (your account details, search settings, uploaded files and their text, documents, job lists, alerts and application progress) in a common machine-readable format (JSON), free of charge, within 30 days. You can then give it to any other service. What we don't hand over is our own: Mahoraga's software, its matching rules and its instructions to the AI, and anything about other people.
+16.2 Before you leave, you can download the documents we've made for you in My documents. On request to [{email}](mailto:{email}), we'll also send you everything we hold about you that you gave us or that we made for you (your account details, search settings, uploaded files and their text, documents, job lists, notifications and application progress) in a common machine-readable format (JSON), free of charge, within 30 days. You can then give it to any other service. What we don't hand over is our own: Mahoraga's software, its matching rules and its instructions to the AI, and anything about other people.
 
 16.3 Cancelling a paid plan doesn't delete your data: it stays in your free account until you delete it. When you delete your account, everything is erased at once, apart from backups, which are replaced on the schedule in the Privacy Policy, and payment records, which the law requires us to keep.
 

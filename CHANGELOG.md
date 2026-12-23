@@ -14,6 +14,311 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-23, last — Notifications, not alerts; a share of new jobs at once on each plan; cover letters on Starter, match scores on the membership
+
+**Why.** The owner: "I think the 1 in 5 and 1 in 2 models are great, and we should update the terms and legal version
+as well, and rename alerts to notifications as well, and the legals too, and over the site, even in the offers ...
+lets move the match score benefits to the member role as well from now on, and instead add a new benefit that is
+strong in starter plan please, because then it would be a no brainer to get the member sub this way, and its still
+worth getting the starter sub as well". Then, of the first version: "offical ats checks stay inside of members
+bonus ... we just need to enable the generation for starters essentially (there is ATS check in there which is
+fine for now, but i won't say it) ... remove the the older 'Every job within 3 days' and 7 days, and make sure you
+reword '1 in 2 new jobs as they're posted' because its poor description it sohuld be shorter".
+
+**What a plan has** (`libs.membership.PLANS`):
+- **Starter: notifications and a cover letter for each job.** The match score and its filter are the membership's
+  alone. A Starter account can make letters (`/documents/build` refuses by kind: "Making a CV for each job comes
+  with the membership." and "Making cover letters comes with Starter and the membership."); My documents, the job
+  card's lock and About you follow. Its letters are checked as every document is, and its card does not say so:
+  the ATS check is the membership's bonus, as before. `test_the_ats_check_is_promised_only_where_documents_are_made`
+  now asks only that no plan promises a check it does not make (it asked that every plan making a document say it).
+- **Existing Starter subscribers lose match scores and gain cover letters.** They were not told.
+
+**How many new jobs a plan sees at once** (the share model; owner's figures):
+- Two settings, `free_one_in` (5) and `starter_one_in` (2), read by `libs.membership.one_in`; a plan with
+  `early_jobs` is 1. 0 is none at once, 1 every one. In Admin → Subscriptions, beside the waits; a negative value
+  is refused, and so is a Starter share smaller than Free's ("Starter would see fewer new jobs at once than Free").
+- The cards say it as Member's line is said, so only the figure changes across them: *1 in 5 new jobs, instantly*,
+  *1 in 2 new jobs, instantly*, *All new jobs, instantly* (Hungarian "Minden 5. új állás azonnal"). The pricing
+  sends `shares`; a share of 1 or no wait is sent as `now`, a share of 0 as nothing. **No card says the wait any
+  more** (`wait` is gone from `LineKey`): "instantly" says the rest come later, and the Terms say when. `waits`
+  stays in the pricing for the plans page, which says on a plan that waits how many jobs a member sees now.
+- **Not built: which new jobs reach a plan at once.** The site still shows each plan every job after its wait and
+  none before it. ROADMAP 75 is the work, for its own session: **the cards and the Terms say the share from this
+  commit on, so it is not to be pushed before that lands.**
+
+**What each card says** (Starter sold): Free 4 (its share, every site in one list, filters, save and track);
+Starter 4 (everything in Free, its share, *Job notifications sent to you*, *A cover letter for each job*); Member
+7 (everything in Starter, all at once, *Match score on every job*, *Filter by match score*, *A CV made for each job*,
+add any job, and the ATS check as its bonus). The CV and the letter are a line each again, since one is Starter's
+and the other is not. **The owner's rule of the same morning, no card more than one line longer than the one
+before, no longer holds** (Member is three longer than Starter); none is shorter. Its test now asks only that.
+Starter's line under its name: *Get notified, with cover letters.*
+
+**Notifications, never alerts** (MESSAGING rule 9): the page and the menu (*Notifications*, Hungarian
+*Értesítések*), every line of the page, the pop-up of what a plan lacks, the cards, the Help answers, the stand-in
+review, the server's refusals and the test push ("Your job notifications will arrive like this."), and the legal
+pages: Terms 5.1 and 16.2, the Privacy Policy, Data use 6.1, the Cookie Policy and the table of who handles data.
+Kept: the page's address `/alerts`, so a link anybody kept still opens it; the code's names; Admin's own words.
+**The bell at the top is still called Notifications too** (the inbox of what the server tells a person,
+`t.bell.label`), now beside a page of the same name: for the owner.
+
+**The legal pages, `LEGAL_VERSION` 2026-12-23.** The Terms' plans paragraph says the share, filled from the
+settings ("Free shows one in five new jobs as soon as we find it, and every new job 7 days after we find it"; "decided by a number each
+job is given at random, never by how well it fits you"), and every "alert" is a notification.
+
+In Hungarian the cards say *Szabott önéletrajz* and *Szabott motivációs levél*: each with "minden álláshoz" ran onto
+two lines on a 320 px phone, which the walk of `/hu` caught. On the list for a native reader (ROADMAP 65).
+
+**Tests changed, and why.** The plans' tests ask what an account on each plan now gets (a Starter account makes a
+letter and no CV, has no match scores and no filter by them; a member has both), and the pricing's what each card
+now says and that a card's share follows Admin's figure (1 is every one at once, 0 says nothing of how soon).
+The walks find the page, its buttons and its pop-ups by their new names, and the bell by its own class: "Set up
+notifications" now matches the name the bell was found by.
+
+Measured: every line of every card on one line at 320, 360, 390, 768, 1024 and 1440 px, both languages, with Starter
+priced. The line under a plan's name wraps where it did (Free's and Member's at 320 px, and in Hungarian at 1024 px
+too); Starter's wraps at 320 px in English and at 320 and 1024 px in Hungarian, where the line it replaced also
+wrapped at 360 px.
+
+Checked: tsc; the Hungarian checker, 0 errors (4 warnings: line 394's comma closes a clause, the other three were
+there before); the no-AI-language checker on the new English, 0 hard (1 watch, the sample review's last line, as
+before); the gates with every test (`--all`): contracts 2 kept, ruff, schema, the API's contract current, the site
+built, 2,283 passed, 5 skipped (Stripe's live-key tests).
+
+## 2026-12-23, late — the way up is slimmer and sits under the theme; Alerts has a bell
+
+**Why.** The owner, of a laptop's menu: "more space below the upgrade button, and the button is not so thick ... a
+little thick for all the pages, we can slightly reduce the thickness of it, not too much ... lets also add the
+button below the light and dark mode thing"; and "alerts should have a bell as an icon".
+
+- **The way up** (*Try 7 days free*, *Become a member*, *Move up*) is 40 px tall on every page, from 44 (a new size
+  on the scale, `--control-slim`): filled purple, it looked taller than the buttons beside it at the same height.
+  On a touch screen a tap still lands on it anywhere in 44 px. In a tablet's rail it is a 40 px circle.
+- **A laptop's menu foot** is the theme, then the way up, then room before their account (it was the way up over
+  the theme, 2 px apart).
+- **Alerts' picture is a bell ringing**, where it was waves going out (2026-12-03, when the bell was kept for the
+  notifications at the top). Its two waves tell it from that plain bell.
+
+Checked: measured on a laptop and a tablet's rail, both themes; tsc; the gates, affected 92 of 96 test files,
+2,210 passed, 5 skipped (Stripe's live-key tests), the API's contract unchanged.
+
+## 2026-12-23, night — the hero says you are told first, the comparison says why, the phone's alerts are the real ones, the server writes sentences
+
+**Why.** The owner, of the hero's line: "add the notification part, that they get alerted or better is notified
+instantly while others are still searching"; of *The job search that runs itself.*, "focus on main benefit of the
+app for users"; of *Ask ChatGPT. Check job sites. Or be first.*, "bit shorter, once again focus on the benefits",
+with a line under it that is "a great little summary of the title ... and why we do what we do better or
+different"; of the table, "any comparisons that we have that are stronger we should add, and any weaker ones can be
+removed ... so the table is not too big"; of *A notification the moment a job you want is posted, with a link
+straight to its CV.*, "lets make sure this is accurate"; "the offers are not see through on dark mode ... same with
+the get started section"; "upgrade pages should carry on wording so they fit on both the larger screens and phone
+screens"; "server messages should be normal"; and "stronger purple lines on the light mode ... same with the grids".
+
+- **The hero**: *Land interviews faster.*, then *Be first to every new job.* (*Légy az első minden új állásnál.*)
+  in place of *The job search that runs itself.*, which stays the footer's line; then *Mahoraga puts every new job
+  from every job site in one list and notifies you the moment it's posted. Apply first with a CV made for the job,
+  while others are still searching.* (*…egy listába gyűjti és szól, amint megjelennek.*)
+- **The comparison**: *Less searching. More interviews.* (*Kevesebb keresgélés / Több interjú*), and under it the
+  table in a sentence: *ChatGPT and job sites leave the searching and the rewriting to you. Mahoraga does both, so
+  you apply first, with a CV made for the job.* Still five rows: *Alerts* went into *New jobs* (*On your phone, the
+  moment they're posted*), which said the same; the CV row names the cover letter (*One tap each*); and
+  *Applications* came in (*All in one place, from applied to offer* against *You keep a spreadsheet* and *Each site
+  keeps its own*), which neither of the others has.
+- **The phone's alerts are drawn as the real ones are.** *With a link straight to its CV* was not true: a
+  notification (`services/notifier/card.py`, `notification()`) opens the job on the site, where its CV is a tap
+  away. The line now says *One tap opens the job, and one more makes its CV.*, and the sample alerts are the job's
+  title over *alert name · company · place*, with no match line and no buttons, as a phone shows them. A phone's
+  notification has no emoji and never had; Telegram's cards keep theirs. Their dictionary's `matches` and
+  `makeMyCv` went with the buttons, and `membership.gains` and `gainWait`, which nothing read.
+- **The plans page words each line as the cards do**, through the cards' own `worded`: *All new jobs, instantly*,
+  *New jobs 4 days sooner*, *CV + cover letter per job*. Measured at 320, 390 and 1440 px in both themes: nothing
+  spills sideways, one line a box on a laptop, two columns of up to two lines on a phone, one column at 320.
+- **Solid in dark mode**: the price cards and the Get started band, through which the page's grid showed.
+- **Light mode's lines are darker**: the page's grid (`--dot` 0.05 to 0.09), the wheel's rings and spokes, the
+  hero halo's inner ring, and the map's graticule and dot grid (`--m-grid`, `--m-dots`, light only; dark is as it
+  was). The wheel's lit spoke lost its drop shadow.
+- **The server's messages are sentences**: a capital, a full stop, and two sentences where a dash joined them, 31
+  of them that a person can read (signing in, sessions, documents, uploads, the search, the help chat's red word),
+  with their Hungarian keys moved to the new English, so `/hu` still shows them in Hungarian. The password rules
+  stay as parts of one sentence ("Password must be at least 12 characters."), and the change of password now
+  sends them as sign-up and reset do, where it sent "that password must be…; is too common", which the page could
+  neither read as a rule nor translate. The sign-up email's *ignore this — nothing was created* and the daily
+  email's *title — place* lost their dashes too. Admin's messages are left as they were.
+- **Not built, for the owner**: Free and Starter seeing a share of the newest jobs instead of all of them later.
+
+Checked: the copy through the no-AI-language checker (0 hard, 1 watch: ", so you"); `hu_lint` 0 errors, 4 warnings
+kept as before; tsc, ruff; the gates, affected 92 of 96 test files, 2,210 passed, 5 skipped (Stripe's
+live-key tests), the API's contract unchanged. Two tests quoted the old wording (an upload's "no readable
+text", the daily email's dash) and follow it.
+
+## 2026-12-23, evening — the page promises interviews, the plans lead to one, and nothing on it reads as made by AI
+
+**Why.** The owner: "start landing interviews or something along those lines ... it detects jobs for users
+automatically so it saves a ton of time ... great for people that are looking to find jobs fast, in a hurry ... a
+clear description of what the app actually does for users and why its beneficial"; of the offers, "land your
+interviews or land your first interview ... and apply first"; of "Finding jobs is free here too. What you pay for is
+a head start.", "just remove it because there is no point"; "'See new jobs right away' can be worded much better
+so users know that all the jobs appear instantly"; "maybe making cv and cover can be on one line"; and of the phone,
+"make sure the green on the side of the card of the job does not appear, that's an ai tell tell, and we need to make
+sure there are no ai tells on the sites design or writing either".
+
+- **The hero**: *Land interviews faster.* over *The job search that runs itself.* (kept), and under them *Mahoraga
+  puts every new job from every job site in one list, the moment it's posted. Apply first with a CV made for the
+  job, while others are still searching.* Hungarian *Hívjanak be interjúra*, *A Mahoraga minden állásoldal új
+  állásait egy listába gyűjti, amint megjelennek. Jelentkezz elsőként az álláshoz szabott önéletrajzzal, amíg mások
+  még keresgélnek.* The title is 13vw on a phone, from 15vw, so "Land interviews" fits a 320 px screen (284 px).
+- **The pricing title** *Apply first. Land the interview.* (*Jelentkezz elsőként / Juss el az interjúig*), with no
+  line under it.
+- **Member's lines**: *All new jobs, instantly* (*Minden új állás azonnal*), and the CV and the cover letter in one
+  line, *CV + cover letter per job* (*Szabott önéletrajz és levél*), the longest that holds one line beside its
+  question mark at 320 px ("A CV and cover letter per job" took two). The cover letter has no line of its own
+  (`AREA_LINES`), so Admin no longer offers it as a bonus alone and refuses one sent to it (tested); the
+  membership area itself is unchanged. The upgrade page says the pair in one line too, *CVs and cover letters*.
+  Lines a card: Free 4, Starter 5, Member 5 with the bonus, so the test now holds the owner's rule as said (no card
+  more than one longer than the one before, none shorter) where it held one longer each.
+- **The green edge** on a job card with a CV made for it (and the blue for a cover letter) is gone, from the Jobs
+  page and from the phone on the landing page; the card's CV button still says it in its colour and words. So is
+  every other coloured side stripe the site drew: the notices at the top of a page (now a tinted border all
+  round), My documents' files, and the note beside a long search phrase. Admin's Health rows keep theirs.
+- **Nothing that reads as made by AI, in the look.** Gone from the landing page: the purple glows (under the
+  buttons, the price cards, the badges, the phone, the CV, the end band; on the hero's purple word, its halo's
+  rings and the spinning wheel), the light that followed the pointer over the tiles (and its code), the purple
+  washes (the phone's screen, the end band, the backdrop's light from above, on every page that has it), the colour
+  gradients (the membership card, the end band, the price band, the review faces) and the frosted glass (the bar
+  and the laptop menu). Purple is one flat colour; shadows are grey. Also the sign-in page's ring glow and the
+  map's pipeline dot. Kept, as the owner's own choices: the brand wheel and its rings, the grid behind the page,
+  and the map's look (its dot grid and the "signal" a place name comes in with).
+- **Nothing that reads as made by AI, in the words.** Every English string the site shows (`en.tsx`, 1,079
+  of them) read by the `no-ai-language` checker: 15 hard hits, 2 left, the sample CV's date ranges ("2021 – now"),
+  where a dash is right. Rewritten: three "Suggested — tap one…" labels (a colon now), "No browser bars, just your
+  jobs.", "is waiting for you in the server", "Few or none? Add…", "Too few jobs? Add more keywords. Too many that
+  don't fit?…", "not only your first", "so you don't have to keep checking", and the location emoji in the sample
+  alerts on the landing page (📍 🏢 🏠 🌍). Their Hungarian where it had the same turn. Not changed: about 25 of
+  the server's own messages with a dash (refusals, document errors, one line of the sign-up email, the daily
+  email's job list), each the key its Hungarian is found by, and the real alerts' emoji (`services/notifier/card.py`:
+  📍, the way of working, the applicant dots, ⚡, ♻️); both are for the owner.
+- `docs/saas/MESSAGING.md`: the hero, the pricing title and lines, and a rule 8, nothing that reads as made by AI.
+- Gates: `scripts/gates.sh`, affected 91 of 96 test files, 2,209 passed, 5 skipped (the live Stripe tests, no key
+  here); the contract written again; `hu_lint.py` 0 errors, 0 warnings on the changed lines. Shown on a laptop and
+  a phone in both themes, and the phone's tour frame by frame.
+
+## 2026-12-23, later — a deploy replaces only what changed and builds on half the server; the offer reads as a step up; the phone plays the app as it is now
+
+**Why.** The owner: "make sure that a deploy on the server doesn't take ages because of the 12/16 docker command
+that adds something on the server that takes up cpu consumption to max, maybe there is a smoother way to deploy";
+"a stronger and higher quality title in the offers"; "keep 1 plus or minus benefit deviation from each, ideally the
+more on the better plans"; "the benefits of reporting jobs 7 days late is more of a drawback"; "keep the question
+marks on the ones like cv or cover just for the disclaimer"; "'97% passed all official ATS checks.' could made
+smaller with a * in the start"; "no card needed can be removed"; "the purple a bit better on the light mode ... just
+slightly"; and of the phone: "a bit longer like an iphone ... the animations are simple ... the layout changed a
+bit by now ... jobs page, scrolling through it, finding jobs, making cv or cover, tracking jobs, using the match
+score filters, time should show couple minutes posted ... saved tab, applied ... in a normal order".
+
+- **The deploy.** Read from the tree, not the server (there is no SSH from here, so no timings were taken). The
+  step is the harvester image's `RUN python -m libs.titlemodel` (c49febe, 2026-12-17): 16,384 reference titles
+  through the 1.1 GB title model, on `os.cpu_count()` threads, every processor of the VM, while the site runs
+  beside it and compose builds the other images in parallel. The build cache skips it unless something above it
+  changes (the harvester's packages, `constraints.txt`, `libs/__init__.py`, `libs/titlemodel.py`,
+  `libs/fit/references.json`), which is why some deploys were slow and others not. Three changes:
+  - the vectors are made on half the processors (`libs/titlemodel.py`), so two are left to the site;
+  - `deploy.sh` runs `up -d` without `--force-recreate`: only a container whose image or settings changed is
+    replaced, so a change to the site restarts the site alone, and the describer no longer reloads its 1.85 GB
+    model, nor docgen and render their Chrome, on every deploy. Services are still named to `up` (the reason they
+    were, 122c6b7: a profile left four workers on old images), and the hash check after it still fails a deploy
+    that left any container on old code;
+  - every step prints the seconds the deploy has taken (`== Building (14 s in)`), so the next slow deploy says
+    which step it was.
+  Because `libs/titlemodel.py` changed, **the next deploy makes the vectors once more**, on two processors, a few
+  minutes longer than before; after it, from the cache again. Not measured on the server; the printed seconds of
+  the next deploy are the measurement. The other reading of "the 12/16 command", the hand-run `fit.catch_up`
+  (ROADMAP 52 (26)), is one process on one processor and was not changed.
+- **The pricing title** *Apply early. Get noticed.* (Hungarian *Jelentkezz korán / Vegyenek észre*), in place of
+  this morning's *Start free. Upgrade to apply sooner.*: a draft for the owner's yes.
+- **How soon a plan sees a job, as a step up**: Free *New jobs every day*, Starter *New jobs 4 days sooner* (from
+  the two plans' waits in Admin, `offer.sooner`), Member *See new jobs right away*, as it was. In place of *See new
+  jobs after 7 days* and *See new jobs after 3 days*.
+- **One line more on each card than the one before** (Free 4, Starter 5, Member 6 and the bonus; tested in
+  `tests/test_pricing.py`): Free's company-sites and each-job-once lines went into *Every job site in one list*'s
+  note, and tracking into *Save and track jobs* (`EVERYONE` is three keys; `company_sites`, `never_twice` and
+  `track` left `LineKey`, the contract written again). Free had said seven lines against Starter's five. Member's
+  lines are as they were.
+- **Starter's line under its name** fits one line: *See jobs sooner, with alerts.*; Member's shortened with it,
+  *Apply first, with a CV for each job.* Drafts, with their Hungarian.
+- **A question mark only on the CV and the cover letter**, which say they are written with the person's own AI
+  account (`EXPLAINED` in `pricecards.tsx`). Every other line keeps its note in the dictionaries, to be shown
+  again by adding its key.
+- **The ATS figure** is a starred side note under its line, small and dim: *\*97% passed all official ATS checks.*
+- **The end band** is the wheel, its line, its lede and Start free: *No card needed.* went (the Free card still
+  says it).
+- **Light mode's purple** is the darker one the page's text already used (`--accent: var(--accent-text)`,
+  #7b2ff7 for #8b3dff): purple on the page 5.4:1 from 4.6, white on purple 5.9:1 from 5.0. Text under WCAG AA by
+  the same script as this morning: light 1 at 1,440 px (the lit menu pill, as before) and 0 at 390; the lowest
+  purple text 4.64:1. Dark 17 and 27, from 12 and 22: the phone's tab bar labels at 4.28:1, which the old phone
+  did not draw; dark mode's colours were not changed.
+- **The phone** (`web/src/landing/Demo.tsx`) is a phone's shape (9 by 19.5, no maker's mark, no more than 88% of
+  the screen's height) and draws the app as it is now from the app's own parts: the Jobs page's title and filter
+  bar, the tab bar from `PLACES`/`TABS`, the match score picker (`ScoreSection`) in a sheet, the job card's
+  buttons, and Applied's track (`Track`). One thing happens at a time, a dot where it is tapped and a line under
+  the phone saying what: new jobs posted minutes ago (the list scrolls), the match score filter set to 7 and the
+  jobs under it folding away, a job saved, a CV written for another as you watch, *I applied*, the Saved tab,
+  Applied with a step reached, and round again. It waits while off screen. What it no longer shows: the My search
+  words screen and the cover letter's text (the alerts keep their own phone beside it). The lede says
+  *Watch a job go from found to applied.* Pictures at 1,440 light and 390 dark checked frame by frame.
+- **Tests**: `tests/test_pricing.py` counts each card's lines (one more each); `tests/test_e2e_site.py` reads
+  the timing lines across the cards, the question mark on the CV and cover letter alone and none on Free.
+- `docs/saas/MESSAGING.md`: the pricing title, lines and counts, the side note, the end band, the phone.
+- Gates: `scripts/gates.sh`, affected 91 of 96 test files, 2,208 passed, 5 skipped (the live Stripe tests, no key
+  here); the contract written again; `hu_lint.py` 0 errors, 4 warnings, all on lines this change did not touch.
+
+## 2026-12-23 — the offer says only what a plan gives, the phone's bar is three things, the end is one band, the menu has Contact, and light mode is lit
+
+**Why.** The owner, of the pricing cards: "the crossing out of parts you don't get, I think that might be too
+much"; of heyprosby.com: "quite simple ... i think the offer might just be it"; of the landing page on a phone:
+"overcomplicated with all those buttons and everything on the screen"; "our end part to be smaller and simpler in
+the get started section"; "a contact in the menu ... link it to the questions area"; and of light mode: "you can't
+see the purple too well everywhere, also the map is still dark ... the offers ... are all light on the inside,
+perhaps we should add purple there".
+
+- **What heyprosby.com does that this page did not** (read 2026-12-23): a one-line title over the cards ("Start
+  free. Go faster when you're ready."), a bold line under each plan's name saying what it is for, four or five
+  lines of what each gives and nothing it lacks, its paid cards in its brand colour, a slim closing row with one
+  button, and on a phone a bar of its name and one button. All of it taken here, but the bar keeps Sign in
+  beside its button.
+- **Nothing crossed out.** `PlanLines.lacks`, `PricingCard.crossed`, Admin's "Crossed out on this card" and the
+  cards' `li.out` lines are gone (`services/api/pricing_routes.py`, `web/src/pages/AdminPricing.tsx`,
+  `web/src/landing/pricecards.tsx`); `DEFAULT_PRICING_CARDS` keeps only the bonus. A `crossed` already saved in
+  `pricing_cards` is not read (tested), so nothing has to be cleaned from the database; the contract lost the two
+  fields (`web/openapi.json`, `web/src/api-types.ts`). Shorter on a phone: at 390 px the pricing is about 160 px
+  shorter without the crossed lines.
+- **A line under each plan's name** (`offer.cards.*.promise`), and the title *Start free. Upgrade to apply
+  sooner.*: drafts for the owner's yes, English and Hungarian. "Sooner", not "first": Starter sees a job days after
+  it is found, and `docs/saas/MESSAGING.md` already ruled out "first" for that reason.
+- **The phone's bar** is the name, Sign in and Start free. The section menu (the "dock") is the laptop's alone, and
+  the language and light/dark switches moved to the footer on a phone. Checked at 320, 360, 390, 1024, 1100 and
+  1280 px in English and Hungarian: nothing off the screen; the name shows from 320 px in English and from 340 in
+  Hungarian.
+- **Contact in the menu**, jumping to Ask us. It takes Get started's place: with both, Hungarian ran the
+  light/dark switch off a 1024 px screen, and the bar's own Start free button already goes where Get started did.
+- **The end is one band**: the wheel, *Start in a few minutes.*, the line under it, Start free and *No card
+  needed.* The two steps it listed (`startLede`, `paths`) went: How it works' tiles say the second, sign-up walks a
+  person through the first.
+- **Light mode.** The map is light (`map.css`: its colours as custom properties, a light set under
+  `[data-theme="light"] .lp-map`; `IntelMap.tsx` reads them and repaints when the theme changes); the app's own map
+  page stays dark. The Member card is purple with white words, Free and Starter white with solid purple ticks, the
+  end band purple; tiles white with a soft shadow, and the small print darker (`--dim` 0.6). Text under WCAG AA, by
+  a script that lays each text's colour over the backgrounds under it (scratch, not kept): **before**, light 24 at
+  1,440 px and 34 at 390; **after**, light 1 at 1,440 and 0 at 390, the one being the lit menu pill, whose purple
+  is on an element of its own that the script does not see. Dark mode's colours were not changed: 23 and 33
+  before, 12 and 22 after only because the crossed lines went; what is left is mostly its small print at about
+  4.2:1, for the owner.
+- **Tests** (`tests/test_pricing.py`, `tests/test_e2e_site.py`): what each card gives and its bonus, a `crossed`
+  saved before being ignored, Admin's bonus picker (two at most); the crossed-line checks and the phone dock's
+  width check went with what they checked.
+- `docs/saas/MESSAGING.md` updated: the menu, the pricing title and lines, the end band.
+- Gates: `scripts/gates.sh`, affected 91 of 96 test files, 2,208 passed, 5 skipped (the live Stripe tests, no key
+  here); the contract written again; `hu_lint.py` 0 errors, 0 warnings.
+
 ## 2026-12-22 — what a plan lacks is shown, locked, with a pop-up and the menu's way up; the count is of the last day
 
 **Why.** The owner: "instead of what we put as there are x amount of jobs waiting for you that's new, we could put a

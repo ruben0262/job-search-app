@@ -4678,6 +4678,37 @@ work, or opening and closing sessions faster, would help):
       szűrhetsz is rá.", "Minden álláshoz külön önéletrajz és motivációs levél a saját önéletrajzodból.", "Máshol
       talált állást is hozzáadhatsz. Az önéletrajzot és a levelet itt készíted el hozzá."; the card's
       "Illeszkedés ?/10".
+    - **The landing page made simpler, in Hungarian** (2026-12-23), for the native reader: the title over the
+      prices, "Jelentkezz elsőként / Juss el az interjúig"; the hero, "Hívjanak be interjúra" and "A Mahoraga minden
+      állásoldal új állásait egy listába gyűjti, amint megjelennek. Jelentkezz elsőként az álláshoz szabott
+      önéletrajzzal, amíg mások még keresgélnek."; the line under each plan's name, "Keress ingyen állást minden
+      oldalon.", "Hamarabb látod az állásokat, értesítéssel." and "Jelentkezz elsőként, szabott önéletrajzzal."
+      (both shortened to one line); how soon a plan sees a job, "Új állások minden nap", "Új állások 4 nap
+      előnnyel" (the number from Admin, with "előnnyel" a word of its own so no ending sits on it) and "Minden új
+      állás azonnal"; "Szabott önéletrajz és levél" (the CV and the cover letter in one line, short to fit beside
+      its question mark), which the plans page in the app now says too, with every other line as the cards word it;
+      "Mentés és követés"; tips
+      reworded with the English, "Ha kevés az állás, adj hozzá több kulcsszót. Ha sok a nem illő, vedd le a túl
+      általánosakat.", "Válaszd ki az összes nyelvet, amin dolgozni tudnál.", "Teljes képernyőn nyílik meg,
+      böngészősávok nélkül.", "A csomagodhoz tartozó szerepet megkaptad a szerveren."; the phone's lines, "Új állások, pár perccel a megjelenésük után", "Szűrés illeszkedés szerint",
+      "Ments el egy állást későbbre", "Önéletrajz az álláshoz", "Jelöld, ha jelentkeztél", "A mentett állásaid",
+      "Kövesd a jelentkezéseidet", and over it "Ez az Állások oldalad. Nézd végig egy állás útját a megtalálástól a
+      jelentkezésig."; the end band's "Kezdd el pár perc alatt"; the menu's "Kapcsolat". Later that night: the line
+      under the hero's title, "Légy az első minden új állásnál."; the hero's lede, now "…egy listába gyűjti és szól,
+      amint megjelennek."; the comparison, "Kevesebb keresgélés / Több interjú" over "A ChatGPT és az állásoldalak
+      rád hagyják a keresgélést és az önéletrajz átírását. A Mahoraga mindkettőt elvégzi, így elsőként jelentkezel,
+      az álláshoz szabott önéletrajzzal.", its rows "A telefonodon, amint megjelennek", "Önéletrajz és levél" with
+      "Egy-egy kattintás, a hivatalos ATS-ellenőrzésekre készül", and "Jelentkezések" with "Egy helyen, a
+      jelentkezéstől az ajánlatig", "Táblázatot vezetsz" and "Minden oldal külön vezeti"; the phone's alerts, "Szólunk,
+      amint megjelenik egy neked való állás. Egy kattintással megnyitod, még eggyel elkészül hozzá az önéletrajz."
+      over sample alerts such as "Raktári állások · Northwind Kft. · Győr".
+    - **Notifications and the plans' new contents, in Hungarian** (2026-12-23, last), for the native reader:
+      "Értesítések" for the page and the menu, where it was "Állásfigyelők", with "Új értesítés", "Értesítések
+      beállítása" and every line of the page said with *értesítés*; under Starter's name "Értesítéssel és motivációs
+      levéllel."; how many new jobs a plan sees at once, "Minden 5. új állás azonnal" (the number from Admin, an
+      ordinal, so no ending sits on it); the cards' "Értesítés az új állásokról", "Szabott önéletrajz" and
+      "Szabott motivációs levél" (each "minden álláshoz" ran onto two lines on a 320 px phone); My documents' "Motivációs levelet az Alap csomaggal,
+      önéletrajzot a tagsággal készíthetsz minden álláshoz."; the stand-in review's "Az értesítéseknek köszönhetem.".
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
@@ -5131,6 +5162,32 @@ work, or opening and closing sessions faster, would help):
       email (`DIGEST_LIMIT`), 50 emails a day kept for sign-up mail (`KEPT_FOR_ACCOUNTS`), the Trustpilot page
       and the name it lists the app under (`REVIEW_URL`, `LISTED_AS`). Left in code: each is your decision of
       2026-12-22 or follows from the mailbox's cap, and none is expected to change often. Any can move to Admin.
+75. **The share model: each plan sees a share of the new jobs at once, the rest after its wait** (owner, 2026-12-23:
+    "the 1 in 5 and 1 in 2 models are great"; "fork this talk to a new chat so there we can build the model and make
+    sure that anything it touches is not broken either since this is a big change"). Free sees one in five new jobs
+    at once and Starter one in two, picked at random, never by fit; every job reaches them after their wait (Free
+    168 h, Starter 72 h); a member sees every one at once. **Not built yet, while the cards and the Terms already say
+    it: the commits of 2026-12-23 that say it are not to be pushed before this lands.**
+    - **Already in the tree** (CHANGELOG 2026-12-23, last): the settings `free_one_in` (5) and `starter_one_in` (2),
+      read by `libs.membership.one_in` (1 for a plan with `early_jobs`; 0 is none at once, 1 every one); their
+      controls in Admin → Subscriptions, which refuse a negative value and a Starter share smaller than Free's; the
+      pricing's `shares` and the cards' `share` line; the Terms' plans paragraph (`free_share`, `starter_share`,
+      filled by `libs/legal/documents.py`), `LEGAL_VERSION` 2026-12-23.
+    - **To build:**
+      - A lot drawn at random for every job, written once where a job is stored, with a one-time back-fill of the
+        jobs already kept: one field, so a job is in a share or not the same way on every read and every device.
+      - Everywhere a plan's wait decides what it sees, "in its share, or older than its wait" instead: the Jobs
+        list and its counts, the map, the Jobs page's way up ("2 new jobs in the last 24 hours", `/feed/waiting`:
+        now the jobs outside their share), the daily email, and the notifications (Starter's share at once, the
+        rest after its wait; Free has none). Found by their reading of the wait (`wait_hours`, `delay_hours`), so
+        none is left on the old rule.
+      - The Jobs page under 300 ms with it (CLAUDE.md §0), measured before and after on the production-size copy
+        (`production-scale-2026-12-12`), with an index if the condition needs one.
+      - Tests of what a person sees: a plan's share near its figure over many jobs and the same on each read; a job
+        outside it there after the wait; a share of 1 and of 0; a member sees all; notifications on the same rule.
+    - **For the owner:** Starter subscribers have lost match scores and gained cover letters (2026-12-23), and
+      were not told. Each paying account is emailed 30 days before a new `LEGAL_VERSION` (Phase 12, 8): there is
+      still no tool to.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

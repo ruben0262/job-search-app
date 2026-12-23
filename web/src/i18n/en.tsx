@@ -57,7 +57,7 @@ export const en = {
   // The places, each its name and the short name a phone's bar has room for.
   places: {
     jobs: ["Jobs", "Jobs"], bookmarks: ["Saved", "Saved"], applied: ["Applied", "Applied"], map: ["Map", "Map"],
-    words: ["My search", "Search"], documents: ["My documents", "Docs"], alerts: ["Alerts", "Alerts"],
+    words: ["My search", "Search"], documents: ["My documents", "Docs"], alerts: ["Notifications", "Notifications"],
     affiliate: ["Affiliate", "Affiliate"], admin: ["Admin", "Admin"], settings: ["Settings", "Settings"], help: ["Help and support", "Help"],
   } satisfies Record<string, [name: string, short: string]>,
 
@@ -132,7 +132,7 @@ export const en = {
       newest: ["Newest on the job site", "By the day the job site says it was posted."],
       arrived: ["Newest to your list", "By when the job reached your list here, even if the site posted it days ago."],
     } satisfies Record<string, [name: string, hint: string]>,
-    fixIt: "Fix it in Alerts",
+    fixIt: "Fix it in Notifications",
     fresh: (n: number) => `${n} new ${n === 1 ? "job" : "jobs"} · Show ${n === 1 ? "it" : "them"}`,
     finding: "Finding your jobs…",
     heading: (total: string, one: boolean, filtered: boolean) =>
@@ -218,9 +218,10 @@ export const en = {
     tryFree: (days: number) => `Try ${days} ${days === 1 ? "day" : "days"} free`,
     // What a locked thing is, when it is tapped: its name over the pop-up, and what it does in a line.
     locked: {
-      alerts: ["Alerts", "New jobs sent to your phone or Telegram the moment they're found."],
+      alerts: ["Notifications", "New jobs sent to your phone or Telegram the moment they're found."],
       match_scores: ["Match scores", "How well each job fits you, out of 10, on every job and as a filter."],
-      cvs: ["CVs and cover letters", "A CV and a cover letter made for each job, from your own CV."],
+      cvs: ["A CV for each job", "A CV made for each job, from your own CV."],
+      covers: ["Cover letters", "A cover letter made for each job, from your own CV and About you."],
       add_job: ["Add a job", "Bring in a job you found anywhere else, and make its CV and letter here."],
     } satisfies Record<string, [title: string, line: string]>,
     givenByTeam: "A membership, given by the team.",
@@ -270,20 +271,6 @@ export const en = {
     cancel: "Cancel membership",
     youreMember: "You're a member",
     youreOnStarter: "You're on Starter",
-    // What a plan brings, a few words each on the upgrade page (owner, 2026-12-11: "show not say"): the
-    // membership's lines (`t.offer.lines`) said short.
-    gains: {
-      now: "Jobs right away",
-      alerts: "Job alerts",
-      match_score: "Match score",
-      match_filter: "Match filter",
-      cvs: "A CV for each job",
-      covers: "Cover letters",
-      add_job: "Add any job",
-      ats_checks: "ATS checks",
-      team_access: "Team chat",
-    } satisfies Partial<Record<LineKey, string>>,
-    gainWait: (wait: string) => `Jobs after ${wait}`,
     // Where the plan just bought has brought the jobs a free account was still waiting for.
     joined: (n: string) => `${n} new ${n === "1" ? "job" : "jobs"} just joined your list`,
     seeJobs: "See my jobs",
@@ -420,8 +407,8 @@ export const en = {
     typeWord: "Type a word",
     removeWord: (word: string) => `Remove ${word}`,
     longWords: (words: string) => `Long phrases find fewer jobs: ${words}. One or two words work best.`,
-    suggestedHide: "Suggested — tap one to hide those jobs",
-    suggestedAdd: "Suggested — tap one to add it",
+    suggestedHide: "Suggested: tap one to hide those jobs",
+    suggestedAdd: "Suggested: tap one to add it",
     addTo: (label: string) => `Add to: ${label}`,
     tooShort: (n: number) => `A keyword needs at least ${n} letters.`,
     tooLong: (n: number) => `A keyword can have ${n} letters at most. Try a shorter one.`,
@@ -509,8 +496,8 @@ export const en = {
     storageUsed: "Storage used",
     used: (used: string, of: string, full: boolean) =>
       `${used} of ${of} used${full ? " — full: new ones are not kept until you delete some" : ""}`,
-    needMembership: "CVs and cover letters for each job come with a membership.",
-    noneYet: (makes: boolean) => `None yet.${makes ? " Tap “Make my CV” under a job, and it is kept here." : ""}`,
+    needMembership: "Cover letters for each job come with Starter, and CVs with the membership.",
+    noneYet: (makes: boolean) => `None yet.${makes ? " Make one under a job, and it is kept here." : ""}`,
     showAll: (n: number) => `Show all ${n}`,
     searchMade: "Search by job or company",
     searchLabel: "Search your documents",
@@ -615,7 +602,7 @@ export const en = {
 
   about: {
     uses: { scores: "score every job for you", find: "find more jobs that fit you",
-            write: "write your CVs and cover letters" },
+            write: "write your CVs and cover letters", letters: "write your cover letters" },
     why: (uses: string, enough: number) => `We use it to ${uses}. Give us more than ${enough} words of detail.`,
     context: (uses: string) =>
       `What you write here is the context we use to ${uses}. The more you write, the better.`,
@@ -726,13 +713,13 @@ export const en = {
     added: "Mahoraga is on your home screen. Open it from there.",
     title: "Get the Mahoraga app",
     lede: "It sits on your home screen like any other app. Nothing to download from a store.",
-    lockScreen: "Alerts on your lock screen",
+    lockScreen: "Notifications on your lock screen",
     lockScreenMore: (apple: boolean) => `Know the moment a job you want is posted.${apple
       ? " On an iPhone, they only arrive through the app." : ""}`,
     oneTap: "One tap to your jobs",
     oneTapMore: "Straight from your home screen, no address to type.",
     full: "Full screen",
-    fullMore: "No browser bars, just your jobs.",
+    fullMore: "It opens on the whole screen, with no browser bars.",
     how: "How to add it",
     gotIt: "Got it",
     apple: [
@@ -757,7 +744,7 @@ export const en = {
       + "Mahoraga what you want next.",
     linkedAs: (name: string) => `Linked as ${name}`,
     link: "Link your Discord",
-    roleWaiting: "Your plan's role is waiting for you in the server.",
+    roleWaiting: "Your plan's role is ready in the server.",
     unlink: "Unlink",
     soItKnows: "So the server knows your plan and gives you its role.",
     linkMine: "Link my Discord",
@@ -774,8 +761,8 @@ export const en = {
     answers: [
       ["Why is my Jobs page empty?",
        "Your Jobs page shows the jobs that have one of your green words, in the countries and languages you picked "
-       + "in My search. Few or none? Add more words, or more countries. On Free and Starter, new jobs reach you "
-       + "later than they reach members, so your page fills up more slowly."],
+       + "in My search. If there are few or none, add more words or more countries. On Free and Starter, only some new jobs "
+       + "reach you at once and the rest later, so your page fills up more slowly."],
       ["How are my jobs chosen?",
        "A job shows up when one of your green words is in it, and none of your red words is in its title or "
        + "company. It also has to be in a place, language and way of working you picked. You can change all of them "
@@ -784,13 +771,14 @@ export const en = {
        "No, you apply on the job's own site, and we make that quick. Tap “Apply on …” under the job: it opens on "
        + "the site it was posted on, and you apply there. Then tap “I applied”."],
       ["How do I make a CV or a cover letter?",
-       "CVs and cover letters come with a membership. Link your own AI account in Settings: sign in to Claude or "
+       "Cover letters come with Starter, and CVs with the membership. Link your own AI account in Settings: sign "
+       + "in to Claude or "
        + "ChatGPT, or add an API key. Upload your CV in My documents, and a cover letter for cover letters. Then tap "
        + "“Make my CV” or “Make my cover letter” under any job. It is written with that account and downloads as a "
        + "PDF. If something is missing, the button tells you what."],
       ["How do I get new jobs on my phone?",
-       "Alerts come with a paid plan. On the Alerts page, make an alert for the words, companies or places you "
-       + "want, then turn on notifications on this phone or connect Telegram. Both are optional, and your Jobs page "
+       "Notifications come with a paid plan. On the Notifications page, set one up for the words, companies or "
+       + "places you want, then allow them on this phone or connect Telegram. Both are optional, and your Jobs page "
        + "fills up either way. On a phone, tap “Get the app” first: on an iPhone, notifications only arrive through "
        + "the app."],
       ["Will you email me new jobs?",
@@ -798,9 +786,10 @@ export const en = {
        + "days with nothing new. To stop it, tap “Stop these emails” at the bottom of the email, or switch it off in "
        + "Settings. You can switch it back on there any time."],
       ["What do I get on each plan?",
-       "Free shows you the jobs for your words. Starter adds alerts and a match score on each job. Member adds a CV "
-       + "and a cover letter made for each job. Free and Starter see new jobs later than members, who see each one "
-       + "right away. Tap “Become a member” to see the prices."],
+       "Free shows you some of the new jobs for your words as they're posted, and every one a few days later. "
+       + "Starter shows you more of them at once and the rest sooner, with notifications and a cover letter for "
+       + "each job. Member shows you every new job the moment it's posted, with a match score on each and a CV "
+       + "made for each job. The plans page says how many and how soon."],
       ["How do I cancel my membership?",
        "Go to Settings and tap “Manage membership”. Stripe, who takes the payments, opens, and you cancel there. "
        + "You keep your membership until the end of the time you paid for, and you are not charged again."],
@@ -828,7 +817,7 @@ export const en = {
        "The map shows every job coming in, where it is. Tap a continent to see its jobs, then a country. Tap the "
        + "sea to go back out. Filters keeps only the jobs with your words, or remote jobs."],
       ["What is the match score?",
-       "A number out of 10 on each job: how well it fits the CV you uploaded. It comes with Starter and Member, once "
+       "A number out of 10 on each job: how well it fits the CV you uploaded. It comes with the membership, once "
        + "your CV is in My documents. Filters on your Jobs page can hide the jobs under a score."],
       ["How do I change the language?",
        "Go to Settings and pick one from the list. The front page has the same list at the top."],
@@ -971,18 +960,18 @@ export const en = {
       push: ["Your phone or browser", "A notification, the moment a job matches", "your phone"],
       telegram: ["Telegram", "Through a Telegram bot of your own", "Telegram"],
     } satisfies Record<string, [name: string, hint: string, short: string]>,
-    failed: "Your alerts did not load. Refresh the page.",
-    loading: "Loading your alerts…",
-    title: "Alerts",
-    lede: "An alert tells you the moment a new job you want is posted.",
+    failed: "Your notifications did not load. Refresh the page.",
+    loading: "Loading your notifications…",
+    title: "Notifications",
+    lede: "We tell you the moment a new job you want is posted.",
     tips: [
-      "Your Jobs page fills up either way. An alert only tells you sooner.",
-      "A new alert starts with your keywords and countries from My search. Change them in the alert, and My search "
+      "Your Jobs page fills up either way. A notification only tells you sooner.",
+      "A new notification starts with your keywords and countries from My search. Change them in it, and My search "
         + "stays as it is.",
-      "Its switch turns an alert off without deleting it.",
+      "Its switch turns a notification off without deleting it.",
     ],
-    newAlert: "New alert",
-    full: (n: number) => `You have ${n} alerts, the most you can have. Delete one to make another.`,
+    newAlert: "New notification",
+    full: (n: number) => `You have ${n} notifications, the most you can have. Delete one to make another.`,
     checked: (age: string) => `Checked for new jobs ${age}`,
     isOn: (name: string) => `${name} on`,
     on: "On",
@@ -995,7 +984,7 @@ export const en = {
     telegramNotConnected: "Telegram is not connected yet.",
     fixTelegram: "Fix Telegram",
     connectTelegram: "Connect Telegram",
-    noPhone: (off: boolean) => `No phone gets these yet.${off ? "" : " Open this alert on your phone and save it."}`,
+    noPhone: (off: boolean) => `No phone gets these yet.${off ? "" : " Open it on your phone and save it."}`,
     turnOn: "Turn on for this phone",
     seeFound: "See what it found",
     change: "Change",
@@ -1004,20 +993,20 @@ export const en = {
       ? `“${name}” would have found ${n} job${n === 1 ? "" : "s"} in the last ${days} days.`
       : `“${name}” would have found nothing in the last ${days} days. Fewer filters find more.`),
     changeTitle: (name: string) => `Change “${name}”`,
-    deleteAlert: "Delete this alert",
-    make: "Make this alert",
+    deleteAlert: "Delete this notification",
+    make: "Make this notification",
     name: "Name",
-    nameHint: "So you know which alert sent a job.",
+    nameHint: "So you know which notification sent a job.",
     namePlaceholder: "LEGO in Denmark",
     words: "Words",
-    wordsMine: "Your words from My search. Change them here for this alert only.",
-    own: "For this alert only. My search stays as it is.",
+    wordsMine: "Your words from My search. Change them here for this notification only.",
+    own: "For this notification only. My search stays as it is.",
     useMine: "Use my My search words",
-    placesMine: "Your countries from My search. Change them here for this alert only.",
+    placesMine: "Your countries from My search. Change them here for this notification only.",
     usePlaces: "Use my My search countries",
     copyJobs: "Copy my Jobs page filters",
     sendTo: "Send new jobs to",
-    allAlerts: "← All alerts",
+    allAlerts: "← All notifications",
     loadingFound: "Loading what it found…",
     foundNewest: (n: number, days: number) => `${n} found in the last ${days} days, the newest first.`,
     nothingYetHere: "Nothing yet. The moment a job matches, it is here.",
@@ -1032,7 +1021,7 @@ export const en = {
     sendTest: "Send a test",
     sentSoon: "Sent. It should appear in a few seconds.",
     tgBroken: (bot: string) => `Telegram stopped taking messages from @${bot}. Open it, press Start, then send a test.`,
-    tgConnected: (bot: string) => `Connected to @${bot}. Every alert that sends to Telegram uses it.`,
+    tgConnected: (bot: string) => `Connected to @${bot}. Every notification that sends to Telegram uses it.`,
     openBot: (bot: string) => `Open @${bot}`,
     disconnect: "Disconnect",
     checkTelegram: "Sent. Check Telegram.",
@@ -1048,11 +1037,11 @@ export const en = {
     step3: "Press Start in your bot.",
     waitingStart: "Waiting for you to press Start…",
     afterStep2: "After step 2, a button here opens it. We find your chat from that.",
-    forMembers: "Alerts come with a membership.",
-    offerLabel: "Get alerts",
+    forMembers: "Notifications come with Starter and the membership.",
+    offerLabel: "Get notified",
     offerTitle: "Hear about new jobs first",
     offerBody: "Your search already sends new jobs to the bell here. Get them on your phone or in Telegram too.",
-    setUp: "Set up alerts",
+    setUp: "Set up notifications",
     notNow: "Not now",
     install: "Install the app",
   },
@@ -1074,21 +1063,21 @@ export const en = {
       "The number beside a word is how many of your jobs have it.",
       "One or two words work best, like “nurse” or “data analyst”. Longer phrases find fewer jobs.",
       "Use job titles and skills, like “accountant” or “Excel”.",
-      "Too few jobs? Add more keywords. Too many that don't fit? Take off the broad ones.",
+      "If you get too few jobs, add more keywords. If too many don't fit, take off the broad ones.",
     ],
     wantedPlaceholder: "Add a job title or skill",
-    suggestedForYou: "Suggested for you — tap one to add it",
+    suggestedForYou: "Suggested for you: tap one to add it",
     countries: "Countries",
     countriesHint: (n: number) => `You see jobs in these countries. Pick up to ${n}.`,
     countriesTips: [
       "Jobs that name no country, often remote ones, show up too.",
-      "A new alert starts with these countries. You can change them in the alert.",
+      "A new notification starts with these countries. You can change them in it.",
     ],
     typeCountry: "Type a country",
     languages: "Languages",
     languagesHint: "You see jobs written in these languages. A job in any other language is hidden.",
     languagesTips: [
-      "Pick every language you could work in, not only your first.",
+      "Pick all the languages you could work in.",
       "A CV made for a job is written in that job's language.",
     ],
     typeLanguage: "Type a language",
@@ -1171,16 +1160,24 @@ export const en = {
     sections: "Sections",
     dock: {
       top: ["Mahoraga", "Top"], map: ["Map", "Map"], what: ["What it is", "What"], how: ["How it works", "How"],
-      live: ["See it working", "See"], price: ["Pricing", "Price"], start: ["Get started", "Start"],
+      live: ["See it working", "See"], price: ["Pricing", "Price"], ask: ["Contact", "Contact"],
     } satisfies Record<string, [name: string, short: string]>,
     signIn: "Sign in",
     startFree: "Start free",
     // The bar's, beside Sign in: as short as a phone's bar has room for.
     signUp: "Start free",
-    hero: ["Get seen", "first."],
-    tagline: "The job search that runs itself.",
-    heroSub: <>More people apply for every job, and hiring starts in its first week. Mahoraga gets you
-      there <strong>early,</strong> with <strong>a CV made for the job.</strong></>,
+    // What a person gets in the end, in the owner's words (2026-12-23: "start landing interviews or something along
+    // those lines"), and the speed they came for ("people that are looking to find jobs fast, in a hurry").
+    hero: ["Land interviews", "faster."],
+    // The advantage that gets them there, said as a benefit (owner, 2026-12-23: "its true but we need to focus on
+    // main benefit of the app for users just like the title"); "The job search that runs itself." is the footer's.
+    tagline: "Be first to every new job.",
+    // What it does and why it beats doing it alone (owner, 2026-12-23: "a clear description of what the app
+    // actually does for users and why its beneficial"): every job in one list as it is posted, then a CV made for
+    // it, sooner than people still searching site by site.
+    heroSub: <>Mahoraga puts every new job from every job site in one list and notifies you{" "}
+      <strong>the moment it's posted.</strong> Apply first with <strong>a CV made for the job</strong>, while others
+      are still searching.</>,
     howItWorks: "How it works",
     sources: ["Straight from the source.", "The moment a job goes live."],
     // What the source is, for somebody who has never heard of a company board (owner, 2026-12-09: "people don't
@@ -1199,7 +1196,7 @@ export const en = {
     perks: [
       ["New jobs in minutes, not days", <>Jobs show up the moment they're posted on the sites. Apply before the crowd
         does.</>],
-      ["Instant alerts on your phone", <>No more refreshing job sites. Follow a company, a city or a kind of job, and
+      ["Instant notifications on your phone", <>No more refreshing job sites. Follow a company, a city or a kind of job, and
         know the moment one is posted.</>],
       ["A match score on every job", <>Every job is scored out of 10 for how well it fits you. Filter by score,
         country, remote or job site, in one tap.</>],
@@ -1210,13 +1207,16 @@ export const en = {
       ["Every application tracked", <>Applied, interview, offer, the job: one tap each. No more Excel or Google
         Sheets to keep up.</>],
     ] as [string, ReactNode][],
-    passed: (rate: number) => <strong>{rate}% passed all official ATS checks.</strong>,
+    // A side note under the tile, small and starred (owner, 2026-12-23).
+    passed: (rate: number) => `${rate}% passed all official ATS checks.`,
     madeToPass: <><strong>Made to pass official ATS checks,</strong> each one checked before you get it.</>,
     ownAi: "CVs and cover letters are written with your own ChatGPT or Claude account.",
     live: ["See it", "working."],
-    liveLede: <>This is your Jobs page. Tap <strong>Make my CV</strong> and watch one written for this job.</>,
+    liveLede: <>This is your Jobs page. Watch a job go from <strong>found</strong> to <strong>applied</strong>.</>,
     onPhone: "New jobs on your phone",
-    onPhoneLede: "A notification the moment a job you want is posted, with a link straight to its CV.",
+    // As a phone shows it (`services/notifier/card.py` `notification`): a tap opens the job on the site, where its
+    // CV is made (owner, 2026-12-23: "lets make sure this is accurate").
+    onPhoneLede: "A notification the moment a job you want is posted. One tap opens the job, and one more makes its CV.",
     // The same search three ways, after How it works (owner, 2026-12-09, of what people asked after reading the
     // page: "why is this better than chatgpt or claude or ai finding me jobs", "than me just generating cv or
     // cover letter via ai", "why should i pay for something that is free, like finding jobs"). Each row a thing a
@@ -1225,32 +1225,28 @@ export const en = {
     // says what being first with a CV made for the job is worth (owner, 2026-12-09: "there is a direct
     // correlation between applying early, passing ATS systems ... a higher likelihood ... be confident and say
     // it"; and of "your chance of an interview goes up": "something like land your interview"). No figure.
-    versus: ["Ask ChatGPT.", "Check job sites.", "Or be first."],
-    versusLede: <>Apply first, with a CV made for the job. <strong>That's how you land the interview.</strong></>,
+    // Since 2026-12-23 what they get, in two parts (owner: "bit shorter, once again focus on the benefits we give"),
+    // and under it what the table shows, the two things left to them elsewhere and done here.
+    versus: ["Less searching.", "More interviews."],
+    versusLede: <>ChatGPT and job sites leave the searching and the rewriting to you. Mahoraga does both, so{" "}
+      <strong>you apply first, with a CV made for the job.</strong></>,
     rivals: ["ChatGPT or Claude", "Job sites"],
     tasks: [
-      ["New jobs", "The moment they're posted", "When you ask", "When you check each site"],
+      // New jobs and their alerts in one row, which said the same twice, and tracking added (2026-12-23).
+      ["New jobs", "On your phone, the moment they're posted", "When you ask", "When you check each site"],
       ["Where it looks", "LinkedIn, job boards and company career pages", "What a web search finds",
        "One site at a time"],
-      ["Alerts", "On your phone, the moment a job is posted", "You ask again every day",
-       "A separate one on every site"],
       ["What fits you", "A match score on every job", "You paste your CV and every job", "You read every job"],
-      ["A CV for each job", "One tap, made to pass official ATS checks", "You paste, prompt and fix the layout",
-       "The same CV for every job"],
+      ["A CV and cover letter", "One tap each, made to pass official ATS checks",
+       "You paste, prompt and fix the layout", "The same CV for every job"],
+      ["Applications", "All in one place, from applied to offer", "You keep a spreadsheet",
+       "Each site keeps its own"],
     ] as [task: string, ours: string, ai: string, sites: string][],
-    price: ["Search smarter.", "Beat the crowd.", "Join now."],
-    // What the cards under it differ by, how soon a job is seen: finding one costs nothing on any of them.
-    priceLede: <>Finding jobs is free here too. <strong>What you pay for is a head start.</strong></>,
-    start: ["Start in", "a few minutes."],
-    startLede: "Two steps. You do the first one, once.",
-    paths: [
-      ["A few minutes, once", "You set it up", ["Upload your CV", "Check the words we suggest",
-                                               "Pick your countries and languages"]],
-      ["Then every day", "It runs itself", ["New jobs that fit, every day", "A CV for any of them in one tap",
-                                            "Alerts on your phone"]],
-    ] as [when: string, title: string, items: string[]][],
+    // What the plans lead to, as a title (owner, 2026-12-23: "land your interviews ... and apply first"), with no
+    // line under it ("just remove it because there is no point").
+    price: ["Apply first.", "Land the interview."],
+    start: "Start in a few minutes.",
     cta: "No complex setup, nothing to install. Your jobs on your phone or laptop, wherever you are.",
-    noCard: "No card needed.",
     footTag: "The job search that runs itself",
     contact: "Contact",
     // The pictures in the tiles: made-up jobs and places, in a place the reader knows.
@@ -1302,15 +1298,20 @@ export const en = {
     },
   },
 
-  // The Jobs page's card working on a made-up job, and the app on a phone, on the landing page.
+  // The app on a phone, on the landing page, going through a day's use by itself (owner, 2026-12-23: "in a normal
+  // order, and in a fun way where people can follow the actions"), each step said under it (`steps`). Made-up
+  // jobs, posted minutes before, the first of them the one applied to.
   demo: {
-    title: "Warehouse Team Leader",
-    company: "Acme Logistics",
+    jobs: [
+      ["Warehouse Team Leader", "Acme Logistics", "Berlin", 2, 9],
+      ["Logistics Coordinator", "Northwind", "Hamburg", 6, 8],
+      ["Shift Supervisor", "Contoso", "Munich", 11, 6],
+      ["Stock Control Lead", "Fabrikam", "Berlin", 19, 7],
+    ] as [title: string, company: string, city: string, minutes: number, fit: number][],
     country: "Germany",
-    where: "Berlin · Posted 2 hours ago",
-    match: "Match 9/10",
-    pay: "€38–44k a year",
-    words: ["warehouse", "team leader"],
+    steps: ["New jobs, posted minutes ago", "Filter by match score", "Save a job for later", "A CV made for the job",
+            "Mark it applied", "Your saved jobs", "Track every application"],
+    // The CV, the parts that fit this job first.
     cv: [
       ["h", "Jordan Ellery"],
       ["m", "Team Leader · Berlin, Germany"],
@@ -1320,44 +1321,23 @@ export const en = {
       ["l", "Cut picking errors by a third in a year"],
       ["b", "Forklift Driver, Contoso · 2018 – 2021"],
       ["l", "Loaded 20 lorries a day"],
-      ["s", "Languages"],
-      ["l", "English (native), German (B2)"],
-    ] as [kind: "h" | "m" | "s" | "b" | "l" | "p", text: string][],
-    cover: [
-      ["h", "Jordan Ellery"],
-      ["m", "To the Acme Logistics team"],
-      ["p", "I run the kind of shift your depot needs. At Northwind I lead 14 pickers and loaders, and we cut picking errors by a third in a year."],
-      ["p", "Getting every lorry out of your Berlin depot on time is that work at a larger scale, and it is the work I want to do next."],
-      ["p", "Kind regards, Jordan"],
-    ] as [kind: "h" | "m" | "s" | "b" | "l" | "p", text: string][],
-    onReal: "On a real job, Apply opens it on LinkedIn, and you apply there with the CV you make here.",
+    ] as [kind: "h" | "m" | "s" | "b" | "l", text: string][],
     phone: "The Jobs page, on a phone",
-    tabs: ["Your jobs", "Bookmarks", "Add a job"],
-    matching: "12 jobs match your words",
-    search: "Search your jobs",
     last24: "Last 24 hours",
     applications: [["Warehouse Team Leader", "Acme Logistics"], ["Logistics Coordinator", "Northwind"],
                    ["Shift Supervisor", "Contoso"]] as [string, string][],
-    appliedTo: "You applied to 3 jobs",
     thisWeek: "Applied this week",
-    wordRows: [
-      ["Green words find jobs", ["warehouse", "team leader", "logistics"]],
-      ["Red words hide them", ["agency", "night shift"]],
-      ["Countries", ["Germany", "Netherlands"]],
-      ["Ways of working", ["On-site", "Hybrid"]],
-    ] as [string, string[]][],
-    wantedTitle: "The jobs you want",
+    // A phone's notification as the platform sends one (`services/notifier/card.py` `notification`): the job's
+    // title, then the alert that caught it, the company and the place.
     alerts: [
-      ["Warehouse Team Leader", "Northwind · LinkedIn", "📍 Rotterdam · 🏢 On-site", "warehouse, team leader"],
-      ["Logistics Coordinator", "Contoso · Greenhouse", "📍 Amsterdam · 🏠 Hybrid", "logistics"],
-      ["Shift Supervisor, Distribution", "Fabrikam · Personio", "📍 Berlin · 🏢 On-site", "warehouse"],
-      ["Transport Planner", "Tailspin · Workable", "📍 Dublin · 🌍 Remote", "logistics"],
-      ["Stock Control Team Leader", "Litware · Lever", "📍 Lisbon · 🏢 On-site", "team leader"],
-    ] as [title: string, from: string, place: string, words: string][],
-    alertsLabel: "New jobs arriving as alerts on a phone",
+      ["Warehouse Team Leader", "Warehouse jobs · Northwind · Rotterdam"],
+      ["Logistics Coordinator", "Logistics · Contoso · Amsterdam"],
+      ["Shift Supervisor, Distribution", "Warehouse jobs · Fabrikam · Berlin"],
+      ["Transport Planner", "Logistics · Tailspin · Dublin"],
+      ["Stock Control Team Leader", "Warehouse jobs · Litware · Lisbon"],
+    ] as [title: string, body: string][],
+    alertsLabel: "New jobs arriving as notifications on a phone",
     minutesAgo: (n: number) => `${n} min ago`,
-    matches: (words: string) => `Matches: ${words}`,
-    makeMyCv: "Make my CV",
   },
 
   reviews: {
@@ -1366,44 +1346,48 @@ export const en = {
     score: (mean: ReactNode, count: number) => <><strong>{mean}</strong> out of 5, from {count} review{count === 1 ? "" : "s"}</>,
   },
 
-  // The pricing cards: the server says which lines each card ticks and crosses out, by name
+  // The pricing cards: the server says which lines each card ticks, by name
   // (`services/api/pricing_routes.py`), and these are their words.
   offer: {
     cards: {
-      free: { name: "Free", highlight: "", button: "Start free", note: "No card needed. Upgrade when you like." },
-      starter: { name: "Starter", highlight: "Price locked for life", button: "Start with Starter",
-                 note: "Card needed. Cancel any time." },
-      member: { name: "Member", highlight: "Price locked for life", button: "Start your free trial",
-                note: "Card needed. Free to cancel in the trial." },
-    } satisfies Record<PlanName, { name: string; highlight: string; button: string; note: string }>,
-    wait: (wait: string): Line => ({ text: `See new jobs after ${wait}`,
-                                     more: `A new job joins your list ${wait} after we find it.` }),
+      // `promise`: what the plan is for, in a line under its name (owner, 2026-12-23, of heyprosby.com's cards:
+      // "quite simple").
+      free: { name: "Free", promise: "Find jobs on every site, for free.", highlight: "", button: "Start free",
+              note: "No card needed. Upgrade when you like." },
+      starter: { name: "Starter", promise: "Get notified, with cover letters.",
+                 highlight: "Price locked for life", button: "Start with Starter", note: "Card needed. Cancel any time." },
+      member: { name: "Member", promise: "Apply first, with a CV for each job.", highlight: "Price locked for life",
+                button: "Start your free trial", note: "Card needed. Free to cancel in the trial." },
+    } satisfies Record<PlanName, { name: string; promise: string; highlight: string; button: string; note: string }>,
+    // How soon a plan sees a new job (owner, 2026-12-23: "the 1 in 5 and 1 in 2 models are great"): one in so
+    // many of them at once (`share`), its figure from Admin, said as the membership's `now` is, so the cards read
+    // across. Short (owner, 2026-12-23: "1 in 2 new jobs as they're posted ... is poor description it should be
+    // shorter"), and never as a wait (owner, 2026-12-23: "See new jobs after 7 days" read as a drawback; "remove
+    // the older 'Every job within 3 days' and 7 days").
+    share: (oneIn: number): Line => ({ text: `1 in ${oneIn} new jobs, instantly`,
+                                       more: `One in ${oneIn} new jobs joins your list as soon as we find it, picked `
+                                         + "at random. The rest follow later." }),
     everything: (plan: "free" | "starter"): Line => {
       const name = plan === "free" ? "Free" : "Starter";
       return { text: `Everything in ${name} plan`, more: `Every line ticked on the ${name} plan is in this plan too.` };
     },
     lines: {
-      now: { text: "See new jobs right away",
+      now: { text: "All new jobs, instantly",
              more: "A new job joins your list as soon as we have found and read it, so you can apply among the first." },
       every_site: { text: "Every job site in one list",
-                    more: "Jobs from every job site we read, matched to the words you search for, in one list." },
-      company_sites: { text: "Jobs from company sites",
-                       more: "Straight from companies' own career pages, as well as the job boards." },
-      never_twice: { text: "Never the same job twice",
-                     more: "A job posted on several sites is shown once, and one you skip or apply to leaves your list." },
+                    more: "Jobs from the job boards and companies' own career pages, matched to the words you search for, each shown once." },
       filters: { text: "Filter jobs your way",
                  more: "Filter by when a job was posted, its site, country and city, and whether it is remote; and add words that hide any job that has them." },
-      save: { text: "Save jobs for later",
-              more: "Bookmark a job, and it waits for you under Bookmarks until you apply or take it off." },
-      track: { text: "Track every application",
-               more: "Keep each job you applied to in one place, and mark how far it got: interview, offer, the job." },
-      alerts: { text: "Job alerts sent to you",
-                more: "A notification for each new job on your list, so you don't have to keep checking." },
+      save: { text: "Save and track jobs",
+              more: "Save a job for later, and keep each one you applied to in one place, marked as far as it got." },
+      alerts: { text: "Job notifications sent to you",
+                more: "A notification for each new job on your list, on your phone or in Telegram." },
       match_score: { text: "Match score on every job",
                      more: "Each job is scored out of 10 for how well it fits your CV, cover letter and About you." },
       match_filter: { text: "Filter by match score",
                       more: "Show only the jobs that fit you best: 7 out of 10 or more, say." },
-      cvs: { text: "A CV made for each job", more: "One tap writes a CV for that job with your own AI account." },
+      cvs: { text: "A CV made for each job",
+             more: "One tap writes a CV for that job with your own AI account." },
       covers: { text: "A cover letter for each job",
                 more: "One tap writes a cover letter for that job with your own AI account." },
       ats_checks: { text: "Official ATS checks",
@@ -1412,7 +1396,7 @@ export const en = {
                  more: "Paste the link of a job you found anywhere else: it joins your list, with a CV and cover letter for it like any other." },
       team_access: { text: "A chat with the team",
                      more: "A members' chat with the people who build Mahoraga: get help, and tell us what to build next." },
-    } satisfies Record<Exclude<LineKey, "wait">, Line>,
+    } satisfies Record<Exclude<LineKey, "share">, Line>,
     was: "Was ",
     off: (percent: number) => `${percent}% off`,
     per: (interval: string, count: number) => (count === 1 ? interval : `${count} ${interval}s`),

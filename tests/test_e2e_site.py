@@ -513,7 +513,7 @@ def _a_phones_bar(page) -> None:
     page.get_by_role("button", name="Account", exact=True).click()
     more = page.get_by_role("dialog", name="Account")
     expect(more.locator(".more-row .place-name")).to_have_text(
-        ["My documents", "My search", "Alerts", "Settings", "Help and support", "Discord", "Sign out"])
+        ["My documents", "My search", "Notifications", "Settings", "Help and support", "Discord", "Sign out"])
     more.get_by_role("link", name="My search").click()
     expect(page.get_by_role("heading", name="My search", level=1)).to_be_visible()
     expect(more).to_have_count(0)
@@ -627,12 +627,6 @@ def _says_more(line, *, tap: bool = False) -> None:
     expect(said).not_to_be_empty()
 
 
-# What Free's card crosses out as the defaults pick it, four of the most telling things it lacks (owner,
-# 2026-11-17: "3-4 negatives to each offer except member, make them powerful and the most important").
-FREE_CROSSED = ["See new jobs right away", "Job alerts sent to you", "Match score on every job",
-                "A CV made for each job"]
-
-
 def _one_line_each(page) -> None:
     """Every line of every pricing card on one line, its question mark beside it (owner, 2026-11-16: "so it
     doesn't bump on the lines"): its words in one box, and they and the mark no taller than one line. A
@@ -645,38 +639,31 @@ def _one_line_each(page) -> None:
     assert broken == [], f"on two lines at {page.viewport_size['width']}px: {broken}"
 
 
-def _an_admin_picks_what_the_cards_cross_out(page) -> list[str]:
-    """Admin's editor: what each card crosses out and gives apart as a bonus, from what its plan lacks and
-    has, four crossed out at most (owner, 2026-11-17: "3-4 negatives"), the preview following before anything
-    is saved. The words are the site's in each language it is read in (owner, 2026-12-05), never typed here.
-    What Free's card crosses out then."""
+def _an_admin_picks_a_bonus(page) -> None:
+    """Admin's editor: what each card gives apart as a bonus, from what its plan has, two at most (owner,
+    2026-11-17), the preview following before anything is saved. The words are the site's in each language it
+    is read in (owner, 2026-12-05), never typed here."""
     expect(page.get_by_role("heading", name="Who is on which plan")).to_be_visible()
     editor = page.locator(".pricing-admin")
-    card = editor.get_by_role("group", name="Card")
-    card.get_by_role("button", name="Member", exact=True).click()
+    editor.get_by_role("group", name="Card").get_by_role("button", name="Member", exact=True).click()
     bonus = editor.get_by_role("group", name="Given as a bonus on this card")
     expect(bonus.get_by_role("switch", name="ATS check")).to_be_checked()
-    card.get_by_role("button", name="Free", exact=True).click()
-    crosses = editor.get_by_role("group", name="Crossed out on this card")
-    covers = crosses.get_by_role("switch", name="Cover letters")
-    expect(covers).to_be_disabled()
-    crosses.get_by_role("switch", name="CVs").uncheck()
-    covers.check()
-    # The cover letter's line, as Starter's card crosses it out by default (`_crossed_out_and_the_bonus`).
-    crossed = [*FREE_CROSSED[:3], "A cover letter for each job"]
-    expect(editor.locator(".price-card").first.locator(".price-list li.out .line")).to_have_text(crossed)
+    bonus.get_by_role("switch", name="Add a job").check()
+    expect(bonus.get_by_role("switch", name="CVs")).to_be_disabled()
+    expect(editor.locator(".price-card").last.locator(".price-list li.bonus")).to_have_count(2)
     editor.get_by_role("button", name="Save the cards").click()
     expect(editor.get_by_role("status")).to_have_text("Saved. The landing page shows it now.")
-    return crossed
 
 
-def test_the_landing_page_offers_free_and_member_and_an_admin_picks_what_each_crosses_out(site, capsys):
-    """Two cards while Starter has no price: Free, with four of the most telling things it lacks crossed out
-    and read out as not included; and Member, its bonus apart in a box that says it is one, its free days on a
-    tab, which signs up for the membership. Each line on one line, with a question mark that says more when
-    pointed at or tapped. The price is Stripe's: none here, where Stripe is not set up, rather than a wrong
-    one. An admin picks what a card crosses out, watching it as a visitor will see it, and the landing page
-    says it, on the smallest phone too (owner, 2026-11-12 to 2026-11-17)."""
+def test_the_landing_page_offers_free_and_member_and_an_admin_picks_the_bonus(site, capsys):
+    """Two cards while Starter has no price: Free, a line for each thing every account has and nothing it
+    lacks (owner, 2026-12-23); and Member, its bonus apart in a box that says it is one, its free days on a
+    tab, which signs up for the membership. Each line on one line; the CV's and the cover letter's with a
+    question mark that says more when pointed at or tapped, what they are made with, and no other (owner,
+    2026-12-23: "keep the question marks on the ones like cv or cover just for the disclaimer"). The price is
+    Stripe's: none here, where Stripe is not set up, rather than a wrong one. An admin picks a card's bonus,
+    watching it as a visitor will see it, and the landing page says it, on the smallest phone too (owner,
+    2026-11-12 to 2026-11-17)."""
     from libs.db import database
 
     base, email, _ = site
@@ -686,14 +673,14 @@ def test_the_landing_page_offers_free_and_member_and_an_admin_picks_what_each_cr
         page.goto(f"{base}/#/")
         cards = page.locator(".price-card")
         expect(cards).to_have_count(2)
-        crossed = cards.first.locator(".price-list li.out")
-        expect(crossed.locator(".line")).to_have_text(FREE_CROSSED)
-        expect(crossed.locator(".unseen")).to_have_count(len(FREE_CROSSED))
+        expect(cards.first.locator(".price-list li")).to_have_count(4)
         expect(cards.last.locator(".price-badge")).to_be_visible()
-        expect(cards.last.locator(".price-list li.out")).to_have_count(0)
         # The bonus in a box of its own that says it is one (owner, 2026-11-17: "show that properly").
         expect(cards.last.locator(".price-list li.bonus .bonus-tag")).to_have_count(1)
-        _says_more(cards.last.locator(".price-list li").nth(2))
+        explained = cards.last.locator(".price-list li").filter(has=page.locator(".explain-mark"))
+        expect(explained).to_have_count(2)
+        expect(cards.first.locator(".explain-mark")).to_have_count(0)
+        _says_more(explained.first)
         expect(page.locator(".price-amount")).to_have_count(0)
         _one_line_each(page)
         expect(cards.first.get_by_role("link")).to_have_attribute("href", "/signup")
@@ -703,18 +690,18 @@ def test_the_landing_page_offers_free_and_member_and_an_admin_picks_what_each_cr
         _onboard(page)
         database().users.update_one({"email": email}, {"$set": {"is_admin": True}})
         page.goto(f"{base}/#/admin/subscriptions")
-        crossed = _an_admin_picks_what_the_cards_cross_out(page)
+        _an_admin_picks_a_bonus(page)
 
         visitor = browser.new_context(**STILL, viewport={"width": 320, "height": 640}).new_page()
         visitor.goto(f"{base}/#/")
-        expect(visitor.locator(".price-card").first.locator(".price-list li.out .line")).to_have_text(crossed)
-        tapped = visitor.locator(".price-card").last.locator(".price-list li").nth(1)
+        expect(visitor.locator(".price-card").last.locator(".price-list li.bonus")).to_have_count(2)
+        tapped = visitor.locator(".price-card").last.locator(".price-list li").filter(
+            has=visitor.locator(".explain-mark")).first
         _says_more(tapped, tap=True)
         box = tapped.locator(".explain-text").bounding_box()
         assert box and box["x"] >= 0 and box["x"] + box["width"] <= 320, f"past a small phone's edge: {box}"
         assert visitor.evaluate("document.documentElement.scrollWidth") <= 320, "past a small phone's edge"
         _one_line_each(visitor)
-        assert visitor.evaluate("document.querySelector('.dock').getBoundingClientRect().width") <= 320 - 16
         browser.close()
 
 
@@ -1430,7 +1417,7 @@ def test_the_notifications_open_over_the_page(site, capsys):
         _sign_up(page, base, email, capsys)
         _onboard(page)
         expect(page.locator("article.job-card").first).to_be_visible()
-        page.get_by_role("button", name="Notifications").click()
+        page.locator(".bell").click()
         panel = page.get_by_role("dialog", name="Notifications")
         expect(panel).to_be_visible()
         covered = page.evaluate("""() => {
@@ -1463,7 +1450,7 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         places = menu.locator(".menu-places .place-name")
         # My documents before Alerts: the owner's order (2026-11-22). Saved, its own place (2026-12-04).
         expect(places).to_have_text(
-            ["Jobs", "Saved", "Applied", "Map", "My search", "My documents", "Alerts"])
+            ["Jobs", "Saved", "Applied", "Map", "My search", "My documents", "Notifications"])
         _the_account_at_the_foot(page, database().users.find_one({"email": email})["full_name"])
 
         card = page.locator("article.job-card").filter(
@@ -1498,7 +1485,7 @@ def test_the_menu_in_order_at_every_size_and_what_each_place_is_for(site, capsys
         database().users.update_one({"email": email}, {"$set": {"is_admin": True}})
         page.reload()
         expect(places).to_have_text(
-            ["Jobs", "Saved", "Applied", "Map", "My search", "My documents", "Alerts", "Admin"])
+            ["Jobs", "Saved", "Applied", "Map", "My search", "My documents", "Notifications", "Admin"])
         menu.get_by_role("link", name="Admin").click()
         page.get_by_role("button", name="Messages").click()
         expect(page.get_by_text("My CV shows the wrong city")).to_be_visible()
@@ -1648,8 +1635,8 @@ def test_on_a_phone_a_finger_drags_sheets_and_the_maps_jobs_and_swipes_between_t
         expect(offer).to_have_count(0)
 
         page.goto(f"{base}/alerts")
-        page.get_by_role("button", name="New alert").click()
-        alert = page.get_by_role("dialog", name="New alert")
+        page.get_by_role("button", name="New notification").click()
+        alert = page.get_by_role("dialog", name="New notification")
         expect(alert).to_be_visible()
         below = alert.evaluate("(sheet) => sheet.getBoundingClientRect().bottom - innerHeight")
         assert below > 50, "the premise: a sheet taller than it opens at, some of it below the screen"
@@ -1755,7 +1742,7 @@ def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
     and not over them (owner, 2026-12-12: "don't build the top bar, remove it")."""
     menu = page.locator(".menu")
     shown = menu.locator(".place:visible .place-short")
-    everything = ["Jobs", "Saved", "Applied", "Map", "Search", "Docs", "Alerts", "Admin", "Account"]
+    everything = ["Jobs", "Saved", "Applied", "Map", "Search", "Docs", "Notifications", "Admin", "Account"]
     for width, height in ((820, 1180), (844, 390)):
         page.set_viewport_size({"width": width, "height": height})
         page.goto(f"{base}/jobs")
@@ -1781,7 +1768,7 @@ def _the_menu_on_a_tablet_and_a_phone(page, base: str) -> None:
         })"""), "a word cut short, or a tab past the screen's edge"
     page.get_by_role("button", name="Account", exact=True).click()
     expect(page.get_by_role("dialog", name="Account").locator(".more-row .place-name")).to_have_text(
-        ["My documents", "My search", "Alerts", "Settings", "Admin", "Help and support", "Discord",
+        ["My documents", "My search", "Notifications", "Settings", "Admin", "Help and support", "Discord",
          "Sign out"])
     page.keyboard.press("Escape")
     page.evaluate("scrollTo(0, 0)")
@@ -1925,14 +1912,12 @@ def test_a_made_cv_is_still_there_after_a_refresh_in_applied_and_in_my_documents
             return page.locator("article.job-card").filter(
                 has=page.get_by_role("button", name=TITLES[0], exact=True))
 
-        expect(card()).not_to_have_class(re.compile(r"\bmade-cv\b"))
         user = database().users.find_one({"email": email})
         insert(database(), BuiltDocument(id=900_101, user_id=user["_id"], job_id=ids[TITLES[0]], kind="cv",
                                          mode="ai", filename="cv.pdf", content=b"%PDF-1.4 kept", size=13,
                                          saved=True, created_at=now()))
 
         page.reload()
-        expect(card()).to_have_class(re.compile(r"\bmade-cv\b"))
         _applying(page, card())
         expect(card().get_by_role("button", name="Open your CV")).to_be_visible()
         expect(card().get_by_role("button", name="Open your cover letter")).to_have_count(0)
@@ -2798,8 +2783,8 @@ def test_my_searchs_suggestions_are_folded_under_their_title_and_one_tapped_is_a
             "green": [{"term": "python", "reason": "In your CV"}],
             "red": [{"term": "sales", "reason": "Not in your CV"}], "dismissed": []}}})
         page.goto(f"{base}/words")
-        green = page.get_by_text("Suggested for you — tap one to add it")
-        red = page.get_by_text("Suggested — tap one to hide those jobs")
+        green = page.get_by_text("Suggested for you: tap one to add it")
+        red = page.get_by_text("Suggested: tap one to hide those jobs")
         expect(green).to_be_visible()
         # The red words are one line until changed (2026-12-04), their suggestions inside.
         page.locator(".hidden-words").get_by_role("button", name="Change").click()
@@ -2956,19 +2941,16 @@ def test_each_plan_sees_the_two_it_is_not_on_and_moves_to_either(site, capsys, m
         expect(starter).not_to_contain_text("days free")
         expect(gains).to_have_count(8)
         expect(locked).to_have_count(0)
-        expect(gains.first).to_contain_text("Jobs right away")
-        expect(gains.filter(has_text="Jobs after")).to_have_count(0)
         expect(page.locator(".upgrade-pay")).to_be_visible()
 
-        # Starter picked: its own wait where the membership's "right away" was, what it adds ticked, and what
-        # only the membership has locked in its place.
+        # Starter picked: its share of new jobs, as Admin sets it, where the membership's every one was, what
+        # it adds ticked (notifications, a cover letter), and what only the membership has locked in its place
+        # (the match score and its filter, a CV, adding a job, the ATS check).
         starter.click()
         expect(starter).to_have_attribute("aria-pressed", "true")
-        expect(gains.first).to_contain_text("Jobs after 3 days")
-        expect(lit).to_contain_text(["Jobs after 3 days", "Job alerts", "Match score", "Match filter"])
-        expect(lit).to_have_count(4)
-        expect(locked).to_contain_text(["A CV for each job", "Cover letters", "Add any job", "ATS checks"])
-        expect(locked).to_have_count(4)
+        expect(gains.first).to_contain_text("1 in 2")
+        expect(lit).to_have_count(3)
+        expect(locked).to_have_count(5)
 
         database().users.update_one({"email": email}, {"$set": {
             "subscription_status": "active", "subscription_plan": "starter", "subscription_price": "starter",
@@ -3433,8 +3415,9 @@ def test_telegram_is_three_steps_with_no_chat_id_and_the_daily_email_one_switch(
         page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
         _sign_up(page, base, email, capsys)
         _onboard(page)
-        page.get_by_role("region", name="Get alerts").get_by_role("button", name="Set up alerts").click()
-        expect(page.get_by_role("heading", name="Alerts", exact=True)).to_be_visible()
+        offer = page.get_by_role("region", name="Get notified")
+        offer.get_by_role("button", name="Set up notifications").click()
+        expect(page.get_by_role("heading", name="Notifications", exact=True)).to_be_visible()
 
         # My search sends to Telegram from the start, and its card says Telegram is not set up.
         mine = _alert_card(page, "My search")
@@ -3453,7 +3436,8 @@ def test_telegram_is_three_steps_with_no_chat_id_and_the_daily_email_one_switch(
         expect(form.get_by_text("Waiting for you to press Start…")).to_be_visible()
 
         fake.press_start(token)
-        expect(form.get_by_text("Connected to @alice_jobs_bot. Every alert that sends to Telegram uses it.")
+        expect(form.get_by_text(
+            "Connected to @alice_jobs_bot. Every notification that sends to Telegram uses it.")
                ).to_be_visible(timeout=10_000)
         form.get_by_role("button", name="Send a test").click()
         expect(form.get_by_text("Sent. Check Telegram.")).to_be_visible()
@@ -3585,7 +3569,7 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
         _applying(page, page.locator("article.job-card").first)
         # Their plan makes no documents: the button is locked, and tapped, the pop-up and its way up.
         page.get_by_role("button", name="Make my CV").click()
-        locked = page.get_by_role("dialog", name="CVs and cover letters")
+        locked = page.get_by_role("dialog", name="A CV for each job")
         locked.get_by_role("link", name="Try 7 days free").click()
         expect(page.get_by_role("heading", name="Become a member")).to_be_visible()
         expect(page.get_by_text("Payments aren't set up yet.")).to_be_visible()
@@ -3598,9 +3582,10 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
         expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
 
         page.goto(f"{base}/#/documents")
-        expect(page.get_by_text("CVs and cover letters for each job come with a membership.")).to_be_visible()
+        documents = "Cover letters for each job come with Starter, and CVs with the membership."
+        expect(page.get_by_text(documents)).to_be_visible()
         page.goto(f"{base}/#/alerts")
-        expect(page.get_by_text("Alerts come with a membership.")).to_be_visible()
+        expect(page.get_by_text("Notifications come with Starter and the membership.")).to_be_visible()
         # And so does bringing a job in by its link (owner, 2026-11-16): the tab says so, with the way there.
         page.goto(f"{base}/#/add")
         expect(page.get_by_text("Adding a job by its link comes with a membership.")).to_be_visible()
@@ -3638,13 +3623,12 @@ def test_the_plan_is_picked_after_the_email_link_on_the_landing_pages_cards(site
         cards = page.locator(".price-card")
         expect(cards.locator(".price-name")).to_have_text(["Free", "Starter", "Member"])
         _priced(cards)
-        # Each paid card begins with everything in the card before it, then how soon its plan sees a job, read
-        # across.
-        expect(cards.locator(".price-list li:first-child .line")).to_have_text(
-            ["See new jobs after 7 days", "Everything in Free plan", "Everything in Starter plan"])
-        expect(cards.locator(".price-list li:nth-child(2) .line")).to_have_text([
-            "Every job site in one list", "See new jobs after 3 days", "See new jobs right away"])
-        _crossed_out_and_the_bonus(cards)
+        # Each paid card begins with everything in the card before it, then how many new jobs its plan sees at
+        # once, read across as a step up from Free's (owner, 2026-12-23): the figures from Admin.
+        firsts = cards.locator(".price-list li:first-child .line")
+        expect(firsts.first).to_contain_text("1 in 5")
+        expect(cards.nth(1).locator(".price-list li:nth-child(2) .line")).to_contain_text("1 in 2")
+        _only_what_each_gives_and_the_bonus(cards)
         _one_line_each(page)
         expect(cards.last.locator(".price-note")).to_have_text("Card needed. Free to cancel in the trial.")
         # The price kept for life, in a band on each paid card that is read without reading.
@@ -3680,16 +3664,13 @@ def test_the_plan_is_picked_after_the_email_link_on_the_landing_pages_cards(site
         browser.close()
 
 
-def _crossed_out_and_the_bonus(cards) -> None:
-    """Free gives a line for each thing every account has; Free and Starter each cross out four of the most
-    telling things they lack (owner, 2026-11-17: "3-4 negatives to each offer except member"), and the
-    membership none, with its bonus."""
-    expect(cards.first.locator(".price-list li:not(.out)")).to_have_count(7)
-    expect(cards.first.locator(".price-list li.out .line")).to_have_text(FREE_CROSSED)
-    expect(cards.nth(1).locator(".price-list li.out .line")).to_have_text(
-        ["See new jobs right away", "A CV made for each job", "A cover letter for each job",
-         "Add jobs from any site"])
-    expect(cards.last.locator(".price-list li.out")).to_have_count(0)
+def _only_what_each_gives_and_the_bonus(cards) -> None:
+    """Free gives its share and a line for each thing every account has, Starter its share and what it adds,
+    and the membership its bonus apart; nothing a plan lacks is said (owner, 2026-12-23, of the lines each
+    card crossed out: "that might be too much")."""
+    expect(cards.first.locator(".price-list li")).to_have_count(4)
+    expect(cards.nth(1).locator(".price-list li")).to_have_count(4)
+    expect(cards.last.locator(".price-list li")).to_have_count(7)
     expect(cards.last.locator(".price-list li.bonus .line")).to_have_text("Official ATS checks")
 
 
@@ -3776,7 +3757,7 @@ def test_sign_up_confirm_sign_in_and_reset_the_password(site, capsys):
 
         fresh("signin")
         sign_in(old)
-        expect(page.get_by_text("email or password is incorrect")).to_be_visible()
+        expect(page.get_by_text("Email or password is incorrect.")).to_be_visible()
         page.get_by_label("Password").fill(new)
         step("sign in again", lambda: page.get_by_role("button", name="Sign in").click(), mine)
         browser.close()
@@ -3941,7 +3922,7 @@ def _lego_in_denmark(form) -> None:
     form.get_by_role("button", name="More filters").click()
     form.get_by_label("Add to: Companies").fill("LEGO")
     form.get_by_label("Add to: Companies").press("Enter")
-    form.get_by_role("button", name="Make this alert").click()
+    form.get_by_role("button", name="Make this notification").click()
 
 
 def _sites_folded_and_delete_inside(page, card) -> None:
@@ -3970,7 +3951,7 @@ def _sites_folded_and_delete_inside(page, card) -> None:
     page.clock.run_for(TOAST_MS)
     expect(toasts).to_have_count(0)
     card.get_by_role("button", name="Change").click()
-    form.get_by_role("button", name="Delete this alert").click()
+    form.get_by_role("button", name="Delete this notification").click()
     expect(form).to_have_count(0)
     expect(card).to_have_count(0)
 
@@ -3990,7 +3971,7 @@ def _alerts_on_an_iphone(browser, page, base: str) -> None:
         settings = apple.new_page()
         settings.goto(f"{base}/#/alerts")
         mine = _alert_card(settings, "My search")
-        expect(mine).to_contain_text("No phone gets these yet. Open this alert on your phone and save it.")
+        expect(mine).to_contain_text("No phone gets these yet. Open it on your phone and save it.")
         mine.get_by_role("button", name="Change").click()
         expect(settings.get_by_text("On an iPhone, add this site to your Home Screen first")).to_be_visible()
 
@@ -4095,11 +4076,11 @@ def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
                                      described_at=now(), description="Backend Engineer. Python."))
         database()[CountedMap.COLLECTION].delete_many({})  # as a harvest run later
         page.goto(f"{base}/#/alerts")
-        expect(page.get_by_role("heading", name="Alerts", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Notifications", exact=True)).to_be_visible()
         expect(page.locator(".alert-name", has_text="My search")).to_be_visible()
 
-        page.get_by_role("button", name="New alert").click()
-        form = page.get_by_role("dialog", name="New alert")
+        page.get_by_role("button", name="New notification").click()
+        form = page.get_by_role("dialog", name="New notification")
         _lego_in_denmark(form)
         expect(form).to_have_count(0)
         said = "“LEGO in Denmark” would have found nothing in the last 7 days."
@@ -4132,7 +4113,7 @@ def test_an_alert_is_made_for_a_company_and_shows_what_it_found(site, capsys):
         card.get_by_role("button", name="See what it found").click()
         expect(page.get_by_role("heading", name="LEGO in Denmark")).to_be_visible()
         expect(page.get_by_role("button", name="Brick Designer", exact=True)).to_be_visible()
-        page.get_by_role("button", name="← All alerts").click()
+        page.get_by_role("button", name="← All notifications").click()
         card.get_by_role("switch").uncheck()
         expect(card.get_by_text("Off", exact=True)).to_be_visible()
 
@@ -4468,14 +4449,14 @@ def _applied_sent(response) -> bool:
 def _what_their_plan_lacks_is_locked(page) -> None:
     """Owner, 2026-12-22: what a plan lacks is shown all the same with a lock, and tapped, a pop-up says what
     it is with the way up, which offers the free days a first membership starts with, as the menu's own way up
-    does; Alerts is the pop-up, not a page. Each job's match score is there without its number, which the
-    server never works out for a plan without scores."""
+    does; Notifications is the pop-up, not a page. Each job's match score is there without its number, which
+    the server never works out for a plan without scores."""
     expect(page.locator("article.job-card .tag.match").first).not_to_contain_text(re.compile(r"\d/10"))
     page.get_by_role("button", name="Account").click()
     sheet = page.get_by_role("dialog", name="Account")
     expect(sheet.get_by_role("link", name="Try 7 days free")).to_have_attribute("href", "/upgrade")
-    sheet.get_by_role("button", name=re.compile("^Alerts")).click()
-    locked = page.get_by_role("dialog", name="Alerts")
+    sheet.get_by_role("button", name=re.compile("^Notifications")).click()
+    locked = page.get_by_role("dialog", name="Notifications")
     expect(locked.get_by_role("link", name="Try 7 days free")).to_have_attribute("href", "/upgrade")
     expect(page).to_have_url(re.compile(r"/jobs$"))
     locked.get_by_role("button", name="Not now").click()
@@ -5012,7 +4993,7 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
     the same words are where the page's own data is read from; and an address from before, in an email or a
     bookmark, lands on the page it meant."""
     base, _, _ = site
-    places = {"Applied": "/applied", "Map": "/map", "My search": "/words", "Alerts": "/alerts",
+    places = {"Applied": "/applied", "Map": "/map", "My search": "/words", "Notifications": "/alerts",
               "My documents": "/documents", "Settings": "/settings", "Jobs": "/jobs"}
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)

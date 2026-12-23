@@ -9,6 +9,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 
 import { count, t } from "../i18n";
+import { useTheme } from "../theme";
 import type { MapView, Ping } from "./live";
 import type { Box, Country, World } from "./world";
 
@@ -46,20 +47,28 @@ type Camera = { x: number; y: number; k: number; ox: number; oy: number };
 /** `box`: where its words are on the screen, once they are. */
 type Arrival = { at: Point; words?: string; named: boolean; element: HTMLElement; box?: Box };
 
-const PURPLE = "139, 61, 255";
-const LINE = "186, 140, 255";
-const HOT = "238, 228, 255";
-const INK = "7, 5, 16";
+/** The board's colours, each "r, g, b", as the stylesheet sets them where it is (`map.css`): the purple, the
+ * lines and names drawn in it, what has just arrived, and the edge round a name. Read from there, never typed here
+ * as well: the map page's board is dark in either theme, the landing page's light in the light one (owner,
+ * 2026-12-23: "the map is still dark"). */
+type Tones = { purple: string; line: string; hot: string; ink: string; grid: string };
+function tonesOf(element: Element): Tones {
+  const style = getComputedStyle(element);
+  const tone = (name: string) => style.getPropertyValue(name).trim();
+  return { purple: tone("--accent-rgb"), line: tone("--m-line"), hot: tone("--m-hot"), ink: tone("--m-ink"),
+           grid: tone("--m-grid") || "0.1" };
+}
 // The device's own letters, as the page's (`--font-body` in styles.css).
 const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, "Helvetica Neue", Arial, sans-serif';
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@/<>*+=";
 /** A new job's flight in from the pipeline, in ms; its ring and its words are `map.css`'s. */
 const FLIGHT = 800;
-/** The towns' lights: a glow, a body and a core, each a share of the light's size and a colour at a strength,
- * each laid over the map once however many towns' it covers, and added to the others. */
-const GLOW = [PURPLE, 0.2, 2] as const;
-const BODY = [LINE, 0.55, 1] as const;
-const CORE = [HOT, 0.9, 0.32] as const;
+/** The towns' lights: a glow, a body and a core, each a colour (the purple, the lines', what arrived) at a
+ * strength and a share of the light's size, each laid over the map once however many towns' it covers, and added
+ * to the others. */
+const GLOW = [0.2, 2] as const;
+const BODY = [0.55, 1] as const;
+const CORE = [0.9, 0.32] as const;
 /** The painted map, moved after the camera, is painted again once it is this much bigger than it was painted,
  * or no longer covers the board, but no sooner than `REPAINT` ms after the last; and once the camera has been still
  * for `SETTLE` ms. */
@@ -81,7 +90,7 @@ const lightStep = (jobs: number) => Math.max(0, Math.round((Math.min(8, 0.8 + Ma
 /** Every size of light drawn once, solid, side by side, at the board's pixel ratio, in two rows: its glow, and its
  * body with its core inside it, each already at its strength over the glow's. A town is then two copies out of it,
  * where three circles each were most of what a repaint cost (2026-12-06). */
-function lightSheet(dpr: number): { sheet: HTMLCanvasElement; from: number[]; cell: number[] } {
+function lightSheet(dpr: number, tones: Tones): { sheet: HTMLCanvasElement; from: number[]; cell: number[] } {
   const sizes = Array.from({ length: lightStep(Infinity) + 1 }, (_, step) => 1.8 + step / 4);
   const cell = sizes.map((size) => Math.ceil((4 * size + 2) * dpr));
   const from = cell.map((_, step) => cell.slice(0, step).reduce((sum, each) => sum + each, 0));
@@ -89,10 +98,12 @@ function lightSheet(dpr: number): { sheet: HTMLCanvasElement; from: number[]; ce
   sheet.width = from[from.length - 1]! + cell[cell.length - 1]!;
   sheet.height = cell[cell.length - 1]! * 2;
   const s = sheet.getContext("2d")!;
-  const added = (...layers: (readonly [string, number, number])[]) => `rgb(${[0, 1, 2].map((at) => Math.min(255,
+  const added = (...layers: (readonly [string, number])[]) => `rgb(${[0, 1, 2].map((at) => Math.min(255,
     layers.reduce((sum, [colour, alpha]) => sum + Number(colour.split(",")[at]) * alpha, 0))).join()})`;
-  const discs: [number, string, number][] = [[0, `rgb(${GLOW[0]})`, GLOW[2]], [1, added(BODY), BODY[2]],
-                                             [1, added(BODY, CORE), CORE[2]]];
+  const body = [tones.line, BODY[0]] as const;
+  const core = [tones.hot, CORE[0]] as const;
+  const discs: [number, string, number][] = [[0, `rgb(${tones.purple})`, GLOW[1]], [1, added(body), BODY[1]],
+                                             [1, added(body, core), CORE[1]]];
   for (const [row, colour, grow] of discs) {
     s.fillStyle = colour;
     sizes.forEach((size, step) => {
@@ -161,7 +172,8 @@ class Board {
   w = 0;
   h = 0;
   dpr = 1;
-  lights = lightSheet(1);
+  tones: Tones;
+  lights: ReturnType<typeof lightSheet>;
   /** Where a layer of the lights is put together before it is laid over the map. */
   scratch = document.createElement("canvas");
   hit = document.createElement("canvas").getContext("2d")!;
@@ -183,7 +195,18 @@ class Board {
 
   /** The map, the edges of the places a tap goes into over it, the new jobs over them and the crosshairs. */
   constructor(readonly under: HTMLCanvasElement, readonly glow: HTMLCanvasElement | null, readonly moves: HTMLElement,
-              readonly cross: HTMLElement, readonly props: { current: Props }) {}
+              readonly cross: HTMLElement, readonly props: { current: Props }) {
+    this.tones = tonesOf(under);
+    this.lights = lightSheet(1, this.tones);
+  }
+
+  /** The theme changed: its colours read again, and the map painted in them. */
+  retone() {
+    this.tones = tonesOf(this.under);
+    this.lights = lightSheet(this.dpr, this.tones);
+    this.dirty = true;
+    this.wake();
+  }
 
   get world() {
     return this.props.current.world;
@@ -193,7 +216,7 @@ class Board {
     this.w = w;
     this.h = h;
     const dpr = Math.min(2, devicePixelRatio || 1);
-    if (dpr !== this.dpr) this.lights = lightSheet(dpr);
+    if (dpr !== this.dpr) this.lights = lightSheet(dpr, this.tones);
     this.dpr = dpr;
     for (const canvas of [this.under, this.scratch]) {
       canvas.width = Math.round(w * dpr);
@@ -268,6 +291,7 @@ class Board {
   paint(cam: Camera) {
     const { view, country: picked = null, continent = null, named: words } = this.props.current;
     const { world, dpr, hover, w, h } = this;
+    const { purple: PURPLE, line: LINE, hot: HOT, ink: INK } = this.tones;
     this.painted = cam;
     this.paintedAt = performance.now();
     this.dirty = false;
@@ -289,7 +313,7 @@ class Board {
     }
     s.setLineDash([2 * px, 6 * px]);
     s.lineWidth = px;
-    s.strokeStyle = `rgba(${LINE}, 0.1)`;
+    s.strokeStyle = `rgba(${LINE}, ${this.tones.grid})`;
     s.stroke();
     s.setLineDash([]);
 
@@ -340,7 +364,7 @@ class Board {
     const g = this.scratch.getContext("2d")!;
     s.setTransform(1, 0, 0, 1, 0, 0);
     s.globalCompositeOperation = "lighter";
-    [GLOW[1], 1].forEach((alpha, layer) => {
+    [GLOW[0], 1].forEach((alpha, layer) => {
       g.clearRect(0, 0, this.scratch.width, this.scratch.height);
       g.globalCompositeOperation = layer ? "lighten" : "source-over";
       for (const [step, dx, dy] of spots) {
@@ -448,7 +472,7 @@ class Board {
     const shapes = lit.map((each) => continent ? each.shape : each.far);
     g.lineJoin = "round";
     g.lineWidth = (continent ? 2.5 : 5) / cam.k;
-    g.strokeStyle = `rgba(${HOT}, 0.95)`;
+    g.strokeStyle = `rgba(${this.tones.hot}, 0.95)`;
     for (const shape of shapes) g.stroke(shape);
     if (continent) return;
     // A continent's countries' own borders inside it rubbed out, and the inner half of its coast: one edge.
@@ -783,6 +807,15 @@ export function IntelMap(props: Props) {
       element.removeEventListener("wheel", wheel);
     };
   }, []);
+
+  // Another theme: the board in its colours, where the stylesheet gives it others (the landing page's).
+  const { choice } = useTheme();
+  const toned = useRef(choice);
+  useEffect(() => {
+    if (toned.current === choice) return;
+    toned.current = choice;
+    board.current?.retone();
+  }, [choice]);
 
   // A new place to show: glided to, or there at once for somebody who asked for less motion.
   const aimed = [...aim, ...(inset ?? [])].join();

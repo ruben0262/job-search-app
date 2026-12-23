@@ -32,7 +32,7 @@ This policy covers Mahoraga at {site}, the app you can install from it, and the 
 
 **When your account is deleted.** A short record that it existed: your email address, when you joined, confirmed your address and last used Mahoraga, your plan, and when and by whom the account was deleted. Nothing else of your account is kept. *Why:* to answer questions about the account after it is gone, such as one about a payment or the deletion itself. *Legal basis:* our legitimate interest in being able to answer for what happened to an account (Article 6(1)(f)).
 
-**What you're looking for.** The words, places, languages and ways of working you choose; your alerts; your Jobs page filters; the jobs you skip, bookmark, add by their link or mark as applied; and the progress of your applications, if you record it (interview, offer, hired, rejected). *Why:* to show you the jobs that match and send your alerts. *Legal basis:* contract.
+**What you're looking for.** The words, places, languages and ways of working you choose; the notifications you set up; your Jobs page filters; the jobs you skip, bookmark, add by their link or mark as applied; and the progress of your applications, if you record it (interview, offer, hired, rejected). *Why:* to show you the jobs that match and send your notifications. *Legal basis:* contract.
 
 **Your documents.** The CV and cover letter files you upload and their text; your name and the links you add (About you); and the CVs and cover letters we make for you. *Why:* to write your documents, work out match scores and suggest words for your search. *Legal basis:* contract.
 
@@ -70,7 +70,7 @@ Almost everything comes from you. Payment details come from Stripe, and job ads 
 
 ## 6. Do you have to give us your data?
 
-Your email address and a password are needed to create an account. Everything else is up to you, but some features need it: there are no match scores or CVs without a CV, no alerts on Telegram without a Telegram bot, and no plan role in our Discord server without linking your Discord account.
+Your email address and a password are needed to create an account. Everything else is up to you, but some features need it: there are no match scores or CVs without a CV, no notifications on Telegram without a Telegram bot, and no plan role in our Discord server without linking your Discord account.
 
 ## 7. Who receives your data
 

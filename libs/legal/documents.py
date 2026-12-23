@@ -49,6 +49,11 @@ def facts(db: Database) -> dict[str, str]:
     def hours(key: str) -> str:
         return span(timedelta(hours=int(settings.get(stored, key))))
 
+    def share(key: str) -> str:
+        """How many of the new jobs a plan is shown as they are found (`libs.membership.SHARES`)."""
+        one_in = int(settings.get(stored, key))
+        return "every new job" if one_in == 1 else f"one in {one_in} new jobs" if one_in else "no new job"
+
     return {
         **{f"operator_{field}": value.strip() or NOT_SET for field, value in OPERATOR.items()},
         "email": settings.SUPPORT_EMAIL,
@@ -67,6 +72,8 @@ def facts(db: Database) -> dict[str, str]:
         "shelf": hours("job_max_age_hours"),
         "free_wait": hours("free_delay_hours"),
         "starter_wait": hours("starter_delay_hours"),
+        "free_share": share("free_one_in"),
+        "starter_share": share("starter_one_in"),
         "trial_days": str(settings.get(stored, "trial_days")),
         "pay_within_days": str(PAY_WITHIN_DAYS),
         "commission_hold_days": str(COMMISSION_HOLD_DAYS),

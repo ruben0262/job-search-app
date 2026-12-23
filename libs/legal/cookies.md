@@ -41,7 +41,7 @@ Everything in the table above is in that exception. Each one either keeps you si
 
 ## 6. How to control them
 
-You can see and delete cookies and site data in your browser's settings. Deleting Mahoraga's cookies signs you out. Blocking them stops sign-in from working, because they are what keeps you signed in. You can turn notifications off in Mahoraga, on the Alerts page, or in your browser's settings for the site.
+You can see and delete cookies and site data in your browser's settings. Deleting Mahoraga's cookies signs you out. Blocking them stops sign-in from working, because they are what keeps you signed in. You can turn notifications off in Mahoraga, on the Notifications page, or in your browser's settings for the site.
 
 ## 7. Changes and questions
 

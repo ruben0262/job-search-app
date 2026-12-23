@@ -77,7 +77,7 @@ def test(body: PushEndpoint, db: Database = Depends(get_db),
     try:
         with redacting(key):
             delivered = send(browser, {"title": "Notifications are on",
-                                       "body": "New jobs from your alerts will arrive like this.",
+                                       "body": "Your job notifications will arrive like this.",
                                        "url": "/alerts"}, key)
     except (WebPushException, requests.RequestException) as exc:
         code = getattr(exc, "status_code", None)

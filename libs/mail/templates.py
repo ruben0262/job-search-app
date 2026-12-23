@@ -43,7 +43,7 @@ _SAID: dict[str, dict[str, str]] = {
                         "account."),
         "verify_button": "Confirm my email",
         "once": "The link works once and expires in {lasts}.",
-        "verify_not_you": ("If you did not sign up, ignore this — nothing was created that you need to "
+        "verify_not_you": ("If you did not sign up, ignore this email. Nothing was created that you need to "
                            "undo."),
         "verify_small": ("The link works once and expires in {lasts}. If you didn't sign up, ignore this "
                          "email: nothing was created that you need to undo."),
@@ -334,7 +334,7 @@ def digest_email(jobs: list[DigestJob], *, total: int, site: str, unsubscribe: s
 
     lines = [f"{total} new job{plural} on your Jobs page:", ""]
     for job in jobs:
-        lines += [f"• {job.title}" + (f" — {job.where}" if job.where else ""), f"  {job.url}", ""]
+        lines += [f"• {job.title}" + (f" · {job.where}" if job.where else ""), f"  {job.url}", ""]
     lines.append(f"And {more} more: {site}" if more > 0 else f"Your Jobs page: {site}")
     lines += _list_text(why, unsubscribe, settings)
 

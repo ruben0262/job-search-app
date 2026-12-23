@@ -58,14 +58,14 @@ def change_password(body: PasswordChange, request: Request, response: Response,
     user = get(db, User, user_id)
     if not verify_password(user.password_hash, body.current_password):
         # Deliberately the same shape as a failed login: no oracle, no timing shortcut.
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="that password is not correct")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="That password is not correct.")
     if body.new_password == body.current_password:
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            detail="the new password must be different from the current one")
+                            detail="The new password must be different from the current one.")
     problems = password_problems(body.new_password, email=user.email)
     if problems:
         raise HTTPException(status.HTTP_400_BAD_REQUEST,
-                            detail="that password " + "; ".join(problems))
+                            detail={"password": problems})
 
     _set(db, user_id, password_hash=hash_password(body.new_password))
     notifylib.notify(db, user_id, notifylib.PASSWORD_CHANGED,
@@ -91,7 +91,7 @@ def delete_account(body: DeleteBody, request: Request, db: Database = Depends(ge
     user = get(db, User, user_id)
     if not verify_password(user.password_hash, body.password):
         # Deliberately the same shape as a failed login: no oracle, no timing shortcut.
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="that password is not correct")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="That password is not correct.")
 
     # Their membership first: an account deleted while Stripe still bills it is a charge nobody can stop.
     with _stripe_answers("end the membership of an account being deleted"):

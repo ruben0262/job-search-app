@@ -151,7 +151,7 @@ def test_a_red_word_tapped_before_any_green_one_is_refused_and_says_why(api, mon
     reply = _ask(api, "hide unpaid jobs")
     tapped = api.http.post(f"/support/replies/{reply['id']}/steps/0").json()
 
-    assert tapped["state"] == "failed" and "pick a word for the jobs you want first" in tapped["output"]
+    assert tapped["state"] == "failed" and "Pick a word for the jobs you want first" in tapped["output"]
     assert "unpaid" not in _words(api)[1]
 
 

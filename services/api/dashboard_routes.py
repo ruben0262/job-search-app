@@ -575,7 +575,7 @@ def job_description(job_id: int, db: Database = Depends(get_db),
     """One posting's whole description (`_texts`)."""
     text = _texts(db, user_id, [job_id]).get(job_id)
     if text is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no description for that job")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="That job has no description.")
     return JobDescription(text=text)
 
 
@@ -698,7 +698,7 @@ def mark_job(job_id: int, mark: Literal["applied", "hidden", "bookmarked"], requ
         # A waiting account marks only what its list shows: Applied would show the rest of a newer job.
         where["$or"] = [{"source": TYPED}, {"described_at": {"$lte": behind}}]
     if not (theirs_to_open(db, user_id, job_id) and db[CorpusJob.COLLECTION].count_documents(where, limit=1)):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such job")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such job.")
     state = record_state(db, user_id, job_id, **{_MARKS[mark]: now() if request.method == "PUT" else None})
     audit(logger, "job.marked", user=user_id, job=job_id, mark=mark, on=request.method == "PUT")
     return JobMarks(job_id=job_id, applied=state.applied_at is not None,

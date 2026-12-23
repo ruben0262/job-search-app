@@ -107,7 +107,7 @@ def _page_of(db: Database, user_id: _uuid.UUID, document_id: int) -> dict:
     document = db[BuiltDocument.COLLECTION].find_one({"_id": document_id, "user_id": user_id},
                                                      {"html": 1, "pages": 1})
     if document is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such document")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such document.")
     return document
 
 
@@ -159,7 +159,7 @@ def edit_status(edit_id: int, db: Database = Depends(get_db),
     clock that tells an admin the lane has stalled (`libs.ops.health`), not one of its own."""
     edit = find_one(db, QueueJob, {"_id": edit_id, "user_id": user_id, "lane": "render"})
     if edit is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="no such change")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such change.")
     late = now() - timedelta(minutes=EXPECTED_WAIT_MIN["render"])
     # Only while it is still waiting: one a worker took in this same moment is being printed, and stays.
     if edit.state == "ready" and edit.created_at < late and db[QueueJob.COLLECTION].update_one(

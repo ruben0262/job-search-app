@@ -249,8 +249,8 @@ def save_config(db: Database, user_id: _uuid.UUID, body: UserConfigSchema) -> No
     if ceiling is not None and total > ceiling:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            detail=f"you have {total} search terms and the limit is {ceiling} — "
-                   "remove a few, or ask us to raise it")
+            detail=f"You have {total} search terms and the limit is {ceiling}. "
+                   "Remove a few, or ask us to raise it.")
 
     TenantRepository(db).save_config(user_id, body.model_dump())
     learn(db, green_words(body.model_dump()))
@@ -315,7 +315,7 @@ def complete(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curre
     if not current.complete:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            detail={"message": "some pages are not finished yet",
+            detail={"message": "Some pages are not finished yet.",
                     "missing": [page.key for page in current.pages if not page.complete],
                     "next_page": current.next_page})
 

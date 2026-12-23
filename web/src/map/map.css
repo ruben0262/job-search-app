@@ -3,12 +3,30 @@
  * page. On a phone the search and the list are a drawer over it, dragged up and down by its grip or
  * anywhere on it (`drag.ts`, owner 2026-12-08 and 2026-12-12); from a tablet up, they are panels floating over it. */
 
-/* The board's own colours: the purple light enough to read on it, and the near-white of what just arrived. */
+/* The board's own colours, which its canvas reads too (`IntelMap.tsx`): the purple light enough to read on it, the
+   near-white of what just arrived, the dark round a name, and its ground, deepest at the edges. */
 .map-page,
 .lp-map {
   --m-line: 186, 140, 255;
   --m-hot: 238, 228, 255;
+  --m-ink: 7, 5, 16;
+  --m-top: #140b29;
   --m-ground: #07050e;
+}
+
+/* The landing page's board in the light theme is light too, its purple deep enough to read on it (owner,
+   2026-12-23: "the map is still dark ... lets make the contrasts a lot better on the light mode"). The map page's
+   stays dark in either theme. */
+[data-theme="light"] .lp-map {
+  /* How strongly the grid is drawn, on the board's ground and over it (owner, 2026-12-23: "the grids so we can
+     see it better"). */
+  --m-grid: 0.24;
+  --m-dots: 0.4;
+  --m-line: 109, 40, 217;
+  --m-hot: 76, 22, 168;
+  --m-ink: 250, 249, 253;
+  --m-top: #ece3ff;
+  --m-ground: #f7f6fb;
 }
 
 /* ── the page round it ─────────────────────────────────────────────────────────────────────────────── */
@@ -64,8 +82,8 @@
   overflow: hidden;
   isolation: isolate;
   background:
-    radial-gradient(rgba(var(--accent-rgb), 0.22) 1px, transparent 1.4px) 0 0 / 16px 16px,
-    radial-gradient(120% 90% at 50% 0%, #140b29 0%, var(--m-ground) 62%);
+    radial-gradient(rgba(var(--accent-rgb), var(--m-dots, 0.22)) 1px, transparent 1.4px) 0 0 / 16px 16px,
+    radial-gradient(120% 90% at 50% 0%, var(--m-top) 0%, var(--m-ground) 62%);
   color: rgb(var(--m-line));
   color-scheme: dark;
 }
@@ -231,7 +249,7 @@
   height: 18px;
   padding: 0 7px;
   border: 1px solid rgba(var(--accent-rgb), 0.9);
-  background: rgba(7, 5, 16, 0.88);
+  background: rgba(var(--m-ink), 0.88);
   color: rgb(var(--m-hot));
   font: 600 10px / 16px var(--font-body);
   letter-spacing: 0.08em;
@@ -461,7 +479,6 @@
   height: 6px;
   border-radius: 50%;
   background: rgb(var(--m-hot));
-  box-shadow: 0 0 8px 2px rgba(var(--accent-rgb), 0.9);
 }
 
 /* What the stage made of the last job to reach it (`Pipeline.tsx`). */
@@ -1046,8 +1063,8 @@
   inset: 0;
   opacity: var(--rise);
   background:
-    radial-gradient(rgba(var(--accent-rgb), 0.22) 1px, transparent 1.4px) 0 0 / 16px 16px,
-    radial-gradient(120% 90% at 50% 0%, #140b29 0%, var(--m-ground) 62%);
+    radial-gradient(rgba(var(--accent-rgb), var(--m-dots, 0.22)) 1px, transparent 1.4px) 0 0 / 16px 16px,
+    radial-gradient(120% 90% at 50% 0%, var(--m-top) 0%, var(--m-ground) 62%);
 }
 
 .landing .lp-board .intel-map {
@@ -1066,7 +1083,7 @@
   height: 100svh;
   padding: calc(var(--bar) + 1.5rem + env(safe-area-inset-top)) var(--pad) calc(1.25rem + env(safe-area-inset-bottom));
   opacity: var(--rise);
-  color: #f5f6f8;
+  color: var(--ink);
   pointer-events: none;
 }
 
@@ -1074,5 +1091,5 @@
   max-width: 34rem;
   font: 700 clamp(2rem, 6vw, 3.5rem) / 1.05 var(--font-body);
   letter-spacing: -0.03em;
-  text-shadow: 0 2px 12px #000;
+  text-shadow: 0 2px 12px rgb(var(--m-ink));
 }

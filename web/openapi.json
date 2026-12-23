@@ -6219,19 +6219,16 @@
         "type": "object"
       },
       "PlanLines": {
-        "description": "What a card says of its plan, by name, ticked and crossed out by the plans (`lines_of`).",
+        "description": "What a card says of its plan, by name, ticked by the plans (`lines_of`).",
         "properties": {
           "adds": {
             "items": {
               "enum": [
                 "now",
-                "wait",
+                "share",
                 "every_site",
-                "company_sites",
-                "never_twice",
                 "filters",
                 "save",
-                "track",
                 "alerts",
                 "match_score",
                 "match_filter",
@@ -6251,13 +6248,10 @@
             "items": {
               "enum": [
                 "now",
-                "wait",
+                "share",
                 "every_site",
-                "company_sites",
-                "never_twice",
                 "filters",
                 "save",
-                "track",
                 "alerts",
                 "match_score",
                 "match_filter",
@@ -6291,13 +6285,10 @@
             "items": {
               "enum": [
                 "now",
-                "wait",
+                "share",
                 "every_site",
-                "company_sites",
-                "never_twice",
                 "filters",
                 "save",
-                "track",
                 "alerts",
                 "match_score",
                 "match_filter",
@@ -6311,36 +6302,10 @@
             },
             "title": "Gives",
             "type": "array"
-          },
-          "lacks": {
-            "items": {
-              "enum": [
-                "now",
-                "wait",
-                "every_site",
-                "company_sites",
-                "never_twice",
-                "filters",
-                "save",
-                "track",
-                "alerts",
-                "match_score",
-                "match_filter",
-                "cvs",
-                "covers",
-                "ats_checks",
-                "add_job",
-                "team_access"
-              ],
-              "type": "string"
-            },
-            "title": "Lacks",
-            "type": "array"
           }
         },
         "required": [
           "gives",
-          "lacks",
           "adds"
         ],
         "title": "PlanLines",
@@ -6418,6 +6383,10 @@
             "title": "Free Delay Hours",
             "type": "integer"
           },
+          "free_one_in": {
+            "title": "Free One In",
+            "type": "integer"
+          },
           "gpt_effort": {
             "additionalProperties": {
               "type": "string"
@@ -6486,6 +6455,10 @@
             "title": "Starter Delay Hours",
             "type": "integer"
           },
+          "starter_one_in": {
+            "title": "Starter One In",
+            "type": "integer"
+          },
           "stripe_prices": {
             "additionalProperties": true,
             "title": "Stripe Prices",
@@ -6523,6 +6496,8 @@
           "trial_days",
           "free_delay_hours",
           "starter_delay_hours",
+          "free_one_in",
+          "starter_one_in",
           "pricing_cards",
           "price_was",
           "stripe_prices",
@@ -6545,6 +6520,13 @@
                 "type": "null"
               }
             ]
+          },
+          "shares": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Shares",
+            "type": "object"
           },
           "starter": {
             "anyOf": [
@@ -6578,6 +6560,7 @@
         "required": [
           "lines",
           "waits",
+          "shares",
           "trial_days",
           "plan",
           "starter",
@@ -6587,7 +6570,7 @@
         "type": "object"
       },
       "PricingCard": {
-        "description": "What one card crosses out and gives apart, the operator's.",
+        "description": "What one card gives apart, the operator's. What each crossed out until 2026-12-23 (`crossed`) is still\nin what was saved before then, and is not read.",
         "properties": {
           "bonus": {
             "default": [],
@@ -6596,15 +6579,6 @@
             },
             "maxItems": 2,
             "title": "Bonus",
-            "type": "array"
-          },
-          "crossed": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 4,
-            "title": "Crossed",
             "type": "array"
           }
         },
@@ -6632,7 +6606,7 @@
         "type": "object"
       },
       "PricingEditor": {
-        "description": "What Admin picks from: the cards' choices as saved, and which plans tick each area's lines\n(`libs.membership.PLANS`; the others may cross them out).",
+        "description": "What Admin picks from: the cards' choices as saved, and which plans tick each area's lines\n(`libs.membership.PLANS`).",
         "properties": {
           "cards": {
             "$ref": "#/components/schemas/PricingCards"
@@ -10310,7 +10284,7 @@
     },
     "/admin/pricing": {
       "get": {
-        "description": "What each card crosses out and gives apart, saved or the defaults, and which plans tick each area.",
+        "description": "What each card gives apart, saved or the defaults, and which plans tick each area.",
         "operationId": "pricing_choices_admin_pricing_get",
         "responses": {
           "200": {
@@ -10330,7 +10304,7 @@
         ]
       },
       "put": {
-        "description": "What each card crosses out and gives apart, saved together, as the landing page will show them.",
+        "description": "What each card gives apart, saved together, as the landing page will show them.",
         "operationId": "set_pricing_admin_pricing_put",
         "requestBody": {
           "content": {
@@ -10488,7 +10462,7 @@
     },
     "/admin/settings/{key}": {
       "put": {
-        "description": "Set one, unless it would leave a plan's Jobs pages empty or Starter behind Free. An account on a plan\nthat waits (`libs.membership.WAITS`) sees a job from that wait until it leaves everybody's list at the job\nshelf life, so the shelf must be the longer: the server kept 11-07's week of shelf while free accounts\nwaited a week, and a new one saw \"0 jobs\" (2026-11-13). Starter has everything Free has, so it never waits\nthe longer. The members' chat is a link people open: a web address, or nothing.",
+        "description": "Set one, unless it would leave a plan's Jobs pages empty or Starter behind Free. An account on a plan\nthat waits (`libs.membership.WAITS`) sees a job from that wait until it leaves everybody's list at the job\nshelf life, so the shelf must be the longer: the server kept 11-07's week of shelf while free accounts\nwaited a week, and a new one saw \"0 jobs\" (2026-11-13). Starter has everything Free has, so it never waits\nthe longer, and never sees fewer new jobs at once (`libs.membership.SHARES`). The members' chat is a link\npeople open: a web address, or nothing.",
         "operationId": "write_setting_admin_settings__key__put",
         "parameters": [
           {
@@ -12818,7 +12792,7 @@
     },
     "/documents/build": {
       "post": {
-        "description": "Queue one CV or cover letter for one job.\n\nAsked again while it waits, it is the same build, answered before any check: a second click must\nnot be refused for the allowance its own first click used. Only a membership makes them (owner,\n2026-11-12 and 2026-11-16: not Free, not Starter): 402, and the bell says where the membership is.",
+        "description": "Queue one CV or cover letter for one job.\n\nAsked again while it waits, it is the same build, answered before any check: a second click must\nnot be refused for the allowance its own first click used. Only a membership makes them (owner,\n2026-11-12 and 2026-11-16) and, since 2026-12-23, a cover letter Starter too: 402, and the bell says where\nthe membership is.",
         "operationId": "build_document_documents_build_post",
         "requestBody": {
           "content": {

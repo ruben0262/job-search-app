@@ -78,9 +78,9 @@ RECIPIENTS = (
     ),
     Recipient(
         name="Telegram",
-        purpose="Sends your job alerts, if you connect your own Telegram bot.",
-        data="Each alert's name and the jobs it found: title, company and link. Your bot's token and your "
-             "chat id.",
+        purpose="Sends your job notifications, if you connect your own Telegram bot.",
+        data="Each notification's name and the jobs it found: title, company and link. Your bot's token and "
+             "your chat id.",
         location="Outside the EU",
         terms="Yours: your Telegram account",
     ),
@@ -170,7 +170,7 @@ STORED = (
            kept="Until you close the tab"),
     Stored(name="sw.js", kind="Service worker", by="Mahoraga",
            purpose="Only if you turn on notifications: the small script your browser keeps to show our job "
-                   "alerts.",
+                   "notifications.",
            kept="Until you turn notifications off or clear the site's data"),
     # Stripe's and Cloudflare's, as their own cookie pages list them (checked 2026-11-18).
     Stored(name="__stripe_mid, __stripe_sid, m", kind="Cookie", by="Stripe",

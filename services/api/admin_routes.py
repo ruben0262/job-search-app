@@ -45,6 +45,7 @@ from libs.membership import (
     MEMBER,
     ONGOING,
     PLAN_KINDS,
+    SHARES,
     STARTER,
     WAITS,
     is_admin,
@@ -567,7 +568,8 @@ def write_setting(key: str, body: SettingPatch, db: Database = Depends(get_db),
     that waits (`libs.membership.WAITS`) sees a job from that wait until it leaves everybody's list at the job
     shelf life, so the shelf must be the longer: the server kept 11-07's week of shelf while free accounts
     waited a week, and a new one saw "0 jobs" (2026-11-13). Starter has everything Free has, so it never waits
-    the longer. The members' chat is a link people open: a web address, or nothing."""
+    the longer, and never sees fewer new jobs at once (`libs.membership.SHARES`). The members' chat is a link
+    people open: a web address, or nothing."""
     if key in ("job_max_age_hours", *WAITS.values()):
         stored = all_settings(db)
         hours = {name: int(body.value if name == key else stored[name])
@@ -583,6 +585,17 @@ def write_setting(key: str, body: SettingPatch, db: Database = Depends(get_db),
             raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
                 f"Starter would see jobs after Free does: {_span(hours[WAITS[STARTER]])} after we find them, "
                 f"against {_span(hours[WAITS[FREE]])}. Keep Starter's wait no longer than Free's."))
+    if key in SHARES.values():
+        stored = all_settings(db)
+        one_in = {name: int(body.value if name == key else stored[name]) for name in SHARES.values()}
+        free, starter = one_in[SHARES[FREE]], one_in[SHARES[STARTER]]
+        if min(free, starter) < 0:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                                detail="One in how many: 1 is every new job, 0 is none of them at once.")
+        if free and (not starter or starter > free):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(
+                f"Starter would see fewer new jobs at once than Free: one in {starter or 'none'}, against "
+                f"one in {free}. Keep Starter's share no smaller than Free's."))
     if key == "stripe_prices":
         # A price kept here and not made at Stripe sells nothing, and Stripe's portal would not switch to it.
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=(

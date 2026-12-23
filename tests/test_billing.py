@@ -491,7 +491,7 @@ def test_each_plan_gives_what_it_includes_and_refuses_the_rest(db, http, monkeyp
     member_plan = searching(db, subscription_status="active", subscription_plan="member")
     for account, plan, jobs, wait, areas in (
             (searching(db), "free", {8}, 168, []),
-            (on_starter(db), "starter", {3.2, 8}, 72, ["alerts", "match_scores"]),
+            (on_starter(db), "starter", {3.2, 8}, 72, ["alerts", "covers"]),
             (member_plan, "member", {1, 3.2, 8}, 0, EVERYTHING)):
         sign_in(http, account)
         member = plan == "member"
@@ -499,7 +499,8 @@ def test_each_plan_gives_what_it_includes_and_refuses_the_rest(db, http, monkeyp
         assert http.get("/dashboard").json()["areas"] == areas
         # Starter's list holds a job found three days ago and not one found yesterday; Free's, neither.
         assert (jobs_seen(), http.get("/feed").json()["delay_hours"]) == (jobs, wait), plan
-        assert [gave(made(kind)) for kind in ("cv", "cover")] == [member, member], plan
+        # A cover letter for each job is Starter's too, a CV the membership's (owner, 2026-12-23).
+        assert [gave(made(kind)) for kind in ("cv", "cover")] == [member, plan != "free"], plan
         assert gave(http.post("/jobs/link", json={"url": "not a link"}).status_code) is member, plan
         # Alerts: one made, and Telegram past its plan check to its own (no bot yet).
         alert = {"name": "Python", "words": ["python"]}
@@ -510,7 +511,7 @@ def test_each_plan_gives_what_it_includes_and_refuses_the_rest(db, http, monkeyp
         assert gave(switched) is (plan != "free"), plan
         off = http.put(f"/alerts/{mine.id}", json={**alert, "on": False}).status_code
         assert off == 200, "off is anybody's"
-        assert has(db, account.id, "match_scores") is (plan != "free"), plan
+        assert has(db, account.id, "match_scores") is member, plan
         assert http.get("/contact").json()["channel"] == (CHAT if member else None), plan
 
     # The membership is everything, however it is had: paid for, in its trial, given by an admin over a

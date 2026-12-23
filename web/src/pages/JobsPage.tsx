@@ -626,7 +626,7 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   fresh: boolean;
   onMark: (job: Job, kind: Mark, on: boolean) => void;
 }) {
-  const { cv, cover, away, setAway, documents, apply, skip, applied, everything } = useButtons(job, onMark);
+  const { away, setAway, documents, apply, skip, applied, everything } = useButtons(job, onMark);
   const [open, setOpen] = useState(false);
   // In the card's corner (owner, 2026-11-15), its picture alone (owner, 2026-12-05: "save doesn't need to have the
   // word save next to it nor does it need a container"): tapped, the job is kept under Saved too.
@@ -635,12 +635,6 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
     setSaved(!saved);
     void bookmark(job.id, !saved);
   };
-  // Made before (kept, so a refresh still shows it) or made now: what colours the card's edge, beside its
-  // "Download CV", which says it in words.
-  const made = new Set(job.documents.map((each) => each.kind));
-  if (cv.build?.state === "ready") made.add("cv");
-  if (cover.build?.state === "ready") made.add("cover");
-
   // Marked applied or skipped a moment ago: its line and its Undo.
   if (done) return <Gone title={job.title} done={done} onUndo={() => onMark(job, done, false)} />;
 
@@ -702,8 +696,7 @@ export function JobCard({ job, focus, done, fresh, onMark }: {
   };
   return (
     <article onClick={opener} onPointerEnter={() => textsAhead([job.id])}
-             className={["job-card", focus && "focus", made.has("cv") && "made-cv", made.has("cover") && "made-cover"]
-               .filter(Boolean).join(" ")}>
+             className={focus ? "job-card focus" : "job-card"}>
       <button type="button" className={saved ? "bookmark on" : "bookmark"} aria-pressed={saved} onClick={save}
               aria-label={saved ? t.card.unsave : t.card.save} title={saved ? t.card.savedTitle : t.card.save}>
         {PICTURES.bookmark}
@@ -821,11 +814,12 @@ export function MakeDocument({ doc, kind, title, existing }: {
     );
   }
   // Locked on a plan without documents: tapped, the pop-up, and nothing is asked of the server.
-  if (lacks(kind === "cv" ? "cvs" : "covers")) {
+  const area = kind === "cv" ? "cvs" : "covers";
+  if (lacks(area)) {
     return (
       <span className="make">
         <button type="button" className="secondary small to-make locked" aria-label={t.card.make[kind]}
-                title={t.card.make[kind]} onClick={() => openLocked("cvs")}>
+                title={t.card.make[kind]} onClick={() => openLocked(area)}>
           {LOCKED}{label}
         </button>
       </span>

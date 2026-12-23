@@ -311,21 +311,28 @@ DEFAULT_TRIAL_DAYS = 7
 DEFAULT_FREE_DELAY_HOURS = 168
 DEFAULT_STARTER_DELAY_HOURS = 72
 
-# What each of the landing page's three pricing cards, Free, Starter and Member, crosses out and gives
-# apart, the operator's to change in Admin (`services.api.pricing_routes`). `crossed`: up to four of what its
-# plan lacks, said by each area's first line (owner, 2026-11-17: "adding like 3-4 negatives to each offer
-# except member ... make them powerful and the most important"). `bonus`: what a card gives apart, marked as a
-# bonus (owner, 2026-11-17: "the ATS check as a bonus to the members plan"). Both name areas
-# (`libs.membership.AREAS`); which a plan has is the plans', so neither can cross out what a plan gives or
-# give what it lacks. Every word on the cards is the site's, in each language it is read in (`web/src/i18n`,
+# How many of the new jobs reach a free account's list as they are found, and a Starter account's, one in so
+# many (owner, 2026-12-23: "the 1 in 5 and 1 in 2 models are great"), before the plan's wait above brings
+# every job: picked by a number each job is given at random, never by how well it fits anybody. 0 is none at
+# once, as before, and 1 every one. Starter never has fewer than Free
+# (`services.api.admin_routes.write_setting`).
+DEFAULT_FREE_ONE_IN = 5
+DEFAULT_STARTER_ONE_IN = 2
+
+# What each of the landing page's three pricing cards, Free, Starter and Member, gives apart, the operator's
+# to change in Admin (`services.api.pricing_routes`). `bonus`: what a card gives apart, marked as a bonus
+# (owner, 2026-11-17: "the ATS check as a bonus to the members plan"), by area (`libs.membership.AREAS`);
+# which a plan has is the plans', so no card can give what its plan lacks. A card no longer crosses out what
+# its plan lacks (owner, 2026-12-23: "that might be too much"); the `crossed` saved before then is not read.
+# Every word on the cards is the site's, in each language it is read in (`web/src/i18n`,
 # `offer`), since 2026-12-05 (owner: "the offer should be translated too"): typed here they were English
 # alone, and a line changed in Admin would have left its translations saying what it no longer said. The words
 # saved before then (`name`, `highlight`, `button`, `note`, and `pricing_lines`) are not read, and the deploy
 # deletes the second.
 DEFAULT_PRICING_CARDS: dict[str, dict[str, object]] = {
-    "free": {"crossed": ["early_jobs", "alerts", "match_scores", "cvs"], "bonus": []},
-    "starter": {"crossed": ["early_jobs", "cvs", "covers", "add_job"], "bonus": []},
-    "member": {"crossed": [], "bonus": ["ats_checks"]},
+    "free": {"bonus": []},
+    "starter": {"bonus": []},
+    "member": {"bonus": ["ats_checks"]},
 }
 
 # The members' chat with the people who build the site, a link to a group the owner runs (owner, 2026-11-16:
@@ -385,6 +392,8 @@ DEFAULTS: dict[str, object] = {
     "trial_days": DEFAULT_TRIAL_DAYS,
     "free_delay_hours": DEFAULT_FREE_DELAY_HOURS,
     "starter_delay_hours": DEFAULT_STARTER_DELAY_HOURS,
+    "free_one_in": DEFAULT_FREE_ONE_IN,
+    "starter_one_in": DEFAULT_STARTER_ONE_IN,
     "pricing_cards": DEFAULT_PRICING_CARDS,
     "price_was": DEFAULT_PRICE_WAS,
     "stripe_prices": DEFAULT_STRIPE_PRICES,

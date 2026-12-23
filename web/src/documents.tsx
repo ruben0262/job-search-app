@@ -127,7 +127,7 @@ async function begin(ask: Ask): Promise<ApiError | null> {
     // Their plan has no documents, as the page did not know yet: the pop-up every locked thing opens.
     if (refusal.status === 402) {
       notificationsChanged();
-      openLocked("cvs");
+      openLocked(ask.kind === "cv" ? "cvs" : "covers");
     } else if (need) {
       notificationsChanged();
       wanted.set({ ask, need });

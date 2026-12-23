@@ -205,7 +205,7 @@ def _telegram_gone(db: Database, user: User, exc: Exception) -> None:
     # The one failure Telegram itself cannot tell them about.
     notify(db, user.id, TELEGRAM_BROKEN,
            "Telegram stopped taking our messages, so jobs are not reaching you there. If you "
-           "blocked the bot, connect Telegram again on the Alerts page.")
+           "blocked the bot, connect Telegram again on the Notifications page.")
     logger.warning("telegram: %s's chat refused delivery (%s); marked broken", user.id,
                    str(exc)[:200])
 

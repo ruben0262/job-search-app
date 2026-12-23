@@ -499,12 +499,12 @@ export interface paths {
         };
         /**
          * Pricing Choices
-         * @description What each card crosses out and gives apart, saved or the defaults, and which plans tick each area.
+         * @description What each card gives apart, saved or the defaults, and which plans tick each area.
          */
         get: operations["pricing_choices_admin_pricing_get"];
         /**
          * Set Pricing
-         * @description What each card crosses out and gives apart, saved together, as the landing page will show them.
+         * @description What each card gives apart, saved together, as the landing page will show them.
          */
         put: operations["set_pricing_admin_pricing_put"];
         post?: never;
@@ -588,7 +588,8 @@ export interface paths {
          *     that waits (`libs.membership.WAITS`) sees a job from that wait until it leaves everybody's list at the job
          *     shelf life, so the shelf must be the longer: the server kept 11-07's week of shelf while free accounts
          *     waited a week, and a new one saw "0 jobs" (2026-11-13). Starter has everything Free has, so it never waits
-         *     the longer. The members' chat is a link people open: a web address, or nothing.
+         *     the longer, and never sees fewer new jobs at once (`libs.membership.SHARES`). The members' chat is a link
+         *     people open: a web address, or nothing.
          */
         put: operations["write_setting_admin_settings__key__put"];
         post?: never;
@@ -1618,7 +1619,8 @@ export interface paths {
          *
          *     Asked again while it waits, it is the same build, answered before any check: a second click must
          *     not be refused for the allowance its own first click used. Only a membership makes them (owner,
-         *     2026-11-12 and 2026-11-16: not Free, not Starter): 402, and the bell says where the membership is.
+         *     2026-11-12 and 2026-11-16) and, since 2026-12-23, a cover letter Starter too: 402, and the bell says where
+         *     the membership is.
          */
         post: operations["build_document_documents_build_post"];
         delete?: never;
@@ -4892,22 +4894,20 @@ export interface components {
         };
         /**
          * PlanLines
-         * @description What a card says of its plan, by name, ticked and crossed out by the plans (`lines_of`).
+         * @description What a card says of its plan, by name, ticked by the plans (`lines_of`).
          */
         PlanLines: {
             /** Adds */
-            adds: ("now" | "wait" | "every_site" | "company_sites" | "never_twice" | "filters" | "save" | "track" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
+            adds: ("now" | "share" | "every_site" | "filters" | "save" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
             /**
              * Bonus
              * @default []
              */
-            bonus: ("now" | "wait" | "every_site" | "company_sites" | "never_twice" | "filters" | "save" | "track" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
+            bonus: ("now" | "share" | "every_site" | "filters" | "save" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
             /** Everything In */
             everything_in?: ("free" | "starter") | null;
             /** Gives */
-            gives: ("now" | "wait" | "every_site" | "company_sites" | "never_twice" | "filters" | "save" | "track" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
-            /** Lacks */
-            lacks: ("now" | "wait" | "every_site" | "company_sites" | "never_twice" | "filters" | "save" | "track" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
+            gives: ("now" | "share" | "every_site" | "filters" | "save" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
         };
         /** PlansLines */
         PlansLines: {
@@ -4945,6 +4945,8 @@ export interface components {
             email_digest_hour: number;
             /** Free Delay Hours */
             free_delay_hours: number;
+            /** Free One In */
+            free_one_in: number;
             /** Gpt Effort */
             gpt_effort: {
                 [key: string]: string;
@@ -4983,6 +4985,8 @@ export interface components {
             };
             /** Starter Delay Hours */
             starter_delay_hours: number;
+            /** Starter One In */
+            starter_one_in: number;
             /** Stripe Prices */
             stripe_prices: {
                 [key: string]: unknown;
@@ -4996,6 +5000,10 @@ export interface components {
         Pricing: {
             lines: components["schemas"]["PlansLines"];
             plan: components["schemas"]["Plan"] | null;
+            /** Shares */
+            shares: {
+                [key: string]: number;
+            };
             starter: components["schemas"]["Plan"] | null;
             /** Trial Days */
             trial_days: number;
@@ -5010,7 +5018,8 @@ export interface components {
         };
         /**
          * PricingCard
-         * @description What one card crosses out and gives apart, the operator's.
+         * @description What one card gives apart, the operator's. What each crossed out until 2026-12-23 (`crossed`) is still
+         *     in what was saved before then, and is not read.
          */
         PricingCard: {
             /**
@@ -5018,11 +5027,6 @@ export interface components {
              * @default []
              */
             bonus: string[];
-            /**
-             * Crossed
-             * @default []
-             */
-            crossed: string[];
         };
         /** PricingCards */
         PricingCards: {
@@ -5033,7 +5037,7 @@ export interface components {
         /**
          * PricingEditor
          * @description What Admin picks from: the cards' choices as saved, and which plans tick each area's lines
-         *     (`libs.membership.PLANS`; the others may cross them out).
+         *     (`libs.membership.PLANS`).
          */
         PricingEditor: {
             cards: components["schemas"]["PricingCards"];

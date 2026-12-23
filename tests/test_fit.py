@@ -621,7 +621,8 @@ def test_a_job_shows_the_same_score_under_bookmarks_and_add_a_job_as_on_jobs(sit
 
 
 @needs_db
-def test_starter_has_match_scores_too(site):
+def test_match_scores_are_the_memberships_and_not_starters(site):
+    """Owner, 2026-12-23: "match score and filter by match score benefits should be added to member sub"."""
     from datetime import timedelta
 
     from libs.db import now
@@ -634,6 +635,13 @@ def test_starter_has_match_scores_too(site):
     db[CorpusJob.COLLECTION].update_many({"_id": {"$in": list(jobs.values())}}, {"$set": {
         "first_seen_at": old, "described_at": old, "posted_at": old}})
     db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"subscription_plan": "starter"}})
+    feed = http.get("/feed?min_fit=9").json()
+    listed = {job["id"]: job["fit"] for job in feed["jobs"]}
+    assert set(listed) == set(jobs.values()), "no filter by a score"
+    assert set(listed.values()) == {None}, "and no score"
+    assert not feed["match_scores"]
+
+    db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"subscription_plan": "member"}})
     feed = http.get("/feed").json()
     assert feed["match_scores"] and {job["id"] for job in feed["jobs"]} == set(jobs.values())
     assert all(1 <= job["fit"] <= 10 for job in feed["jobs"]), feed["jobs"]

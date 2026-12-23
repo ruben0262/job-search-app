@@ -55,8 +55,8 @@ numbers here are the PDF's.
 | **Effort** | "Six sites every morning. Rewriting my CV every night. A spreadsheet of where I applied." | One list from LinkedIn, job boards and company career pages; filters; red words hide what they don't want; never the same job twice; bookmarks; one-tap CV; tracking with no spreadsheet; no tutorial; any phone or laptop | What it is: *Every job site. One list for you.*; How: *You apply. We do the rest.*; Get started: "No complex setup, nothing to install." |
 | **Price** (shown, not said) | "I can't pay £100 for a CV writer or £30 a month for LinkedIn Premium." | Free plan with no card; Member at £4.99 with a 7-day trial | Pricing cards; "No card needed." under each button |
 
-The one-sentence pitch: **Get seen first.** Hiring now starts with the first applicants, and only a CV that
-matches the job gets read. Mahoraga gets you there early, with that CV.
+The one-sentence pitch: **Land interviews faster.** (until 2026-12-23 *Get seen first.*) Hiring now starts with
+the first applicants, and only a CV that matches the job gets read. Mahoraga gets you there early, with that CV.
 
 ## 4. Their words (use them, don't explain them)
 
@@ -116,16 +116,33 @@ week"), with no figure beside them. The evidence for each stays linked in `Landi
    confident and say it"): applying early with a CV made for the job raises the chance of an interview. No
    figure we haven't measured ("3× replies", "60% more interviews"), and never a promise of the job.
 7. **Every button says what happens.** One main button a screen. "No card needed." under it.
+8. **Nothing that reads as made by AI** (owner, 2026-12-23: "no ai tells on the sites design or writing"). In the
+   words: no dash standing in for a comma or a full stop, no stock phrase ("is waiting for you", "no X, just Y",
+   "so you don't have to"), no question answered at once ("Too few jobs? Add…"), no "not only X" frame, no emoji
+   in place of a word. `~/.claude/skills/no-ai-language/scripts/check.py` reads them; the site's English passes it
+   but for the sample CV's date ranges ("2021 – now"). In the look: no coloured stripe down a card's side, no
+   glow (a coloured shadow or light), no colour gradient, no frosted glass, no light following the pointer, no
+   gradient-filled text. Purple is a flat colour, shadows are grey. The messages the server writes (a refused
+   sign-in, a file it cannot read) are sentences too: a capital, a full stop, no dash (2026-12-23).
+9. **Notifications, never alerts** (owner, 2026-12-23: "rename alerts to notifications ... over the site, even
+   in the offers"): the page, the menu, the cards, the legal pages and what the server says. You set up your
+   notifications and receive them. In Hungarian *értesítés*, where it was *állásfigyelő*. The page's address
+   (`/alerts`) and the code's names stay, so no link anybody kept breaks.
 
 ## 7. The page, section by section
 
 Order: **Hero → Where the jobs come from → What it is → How it works → The same search, three ways → See it
-working → Pricing → Get started → Ask us.** "Why it
+working → Pricing → Get started → Ask us.** The menu names each but Get started, whose place is taken by
+**Contact**, which jumps to Ask us (owner, 2026-12-23: "a contact in the menu ... link it to the questions
+area"); the bar's own **Start free** button stays. The menu is the laptop's alone: on a phone the bar holds the
+name, **Sign in** and **Start free**, and the language and light/dark switches sit in the footer (owner,
+2026-12-23: "overcomplicated with all those buttons"). "Why it
 works" and its five figures are gone. What earned its place moved into the hero ("Be first. Be seen.") and
-How it works (the benefits). The onboarding steps now appear once, in Get started, instead of twice.
+How it works (the benefits). The onboarding steps, once in Get started, are no longer on the page (2026-12-23).
 
 ### Page title and link preview (`web/index.html`)
-- Title: **Mahoraga** (owner, 2026-11-21, kept 2026-11-25; the page's own title stays *Get seen first.*).
+- Title: **Mahoraga** (owner, 2026-11-21, kept 2026-11-25). The page's own big title was *Get seen first.* until
+  the owner changed it on 2026-12-23 (Hero, below).
   A legal page puts its name before it, "Terms of Service · Mahoraga" (`services/api/page_routes.py`).
 - Description, 151 characters so a search result shows it whole: *New jobs from LinkedIn, job boards and
   company career pages, the moment they're posted. A CV for each, made to pass official ATS checks. Free
@@ -135,14 +152,22 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
   itself."), with the title and description above.
 
 ### Hero
-- **Get seen first.** (the h1; "first." in the purple). One line of three words: the owner's "be first" and
-  "be seen" in one, being seen what this audience is missing and first how they get it. On a phone it
-  breaks before "first.". Owner, that night, on "Be first. Be seen. Get the call.": "way too long ...
-  something powerful, punchy, one liner". Other candidates: *Apply first. Get seen.* · *Be first. Be seen.*
-  (the owner's own).
-- The job search that runs itself.
-- More people apply for every job, and hiring starts in its first week. Mahoraga gets you there
-  **early**, with **a CV made for the job**.
+- **Land interviews faster.** (the h1; "faster." in the purple; 2026-12-23, a draft for the owner's yes, who asked
+  for "start landing interviews or something along those lines" and for people "looking to find jobs fast, in a
+  hurry"). On a phone it breaks before "faster."; the title is 13vw there so "Land interviews" fits 320 px. Other
+  candidates: *Start landing interviews.* (the owner's own words, too long for one line on a phone) · *Get
+  interviews faster.* Before it, *Get seen first.* (2026-11-17), and that night's "Be first. Be seen. Get the
+  call.", "way too long ... something powerful, punchy, one liner".
+- **Be first to every new job.** (2026-12-23, a draft for the owner's yes, who asked for the line under the title
+  to "focus on main benefit of the app for users just like the title"). In place of *The job search that runs
+  itself.*, which was true but said how it works, not what the reader gets; it stays the footer's line.
+- What it does and why it beats doing it alone (owner, 2026-12-23: "a clear description of what the app actually
+  does for users and why its beneficial"): *Mahoraga puts every new job from every job site in one list and
+  notifies you **the moment it's posted.** Apply first with **a CV made for the job**, while others are still
+  searching.* "and notifies you" is the owner's of its second reading ("add the notification part ... notified
+  instantly while others are still searching"). In place
+  of "More people apply for every job, and hiring starts in its first week. Mahoraga gets you there **early**,
+  with **a CV made for the job**." The figures behind applying first stay as a comment in `Landing.tsx`.
 - Buttons: **Start free →** · How it works. "Sign in" left the hero because the bar already has it.
 - Under the buttons: *No card needed.*
 - The four counts that stood under the buttons are gone: the strip under the hero shows the sources instead
@@ -191,18 +216,18 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
   plan is named on them (rule 6).
   1. **New jobs in minutes, not days.** Jobs show up the moment they're posted on the sites. Apply before
      the crowd does. *(picture: the first week's bar, "You, day 1")*
-  2. **Instant alerts on your phone.** No more refreshing job sites. Follow a company, a city or a kind of
-     job, and know the moment one is posted. *(picture: a job arriving on a lock screen, under the name of
-     the alert that caught it, as `services/notifier/card.py` writes it)*
+  2. **Instant notifications on your phone.** No more refreshing job sites. Follow a company, a city or a kind
+     of job, and know the moment one is posted. *(picture: a job arriving on a lock screen, under the name of
+     the notification that caught it, as `services/notifier/card.py` writes it)*
   3. **A match score on every job.** Every job is scored out of 10 for how well it fits you. Filter by
      score, country, remote or job site, in one tap. *(picture: the filters on, and the jobs with their
      scores, the one under 7 leaving)*
   4. **Save jobs for later.** Not ready yet? Tap the bookmark and the job waits for you, every detail
      kept, until you apply or it closes. *(picture: a job's bookmark filling)*
   5. **A CV made for each job, in seconds.** One tap: a CV and a cover letter for that job, from your own
-     CV. Nothing made up, nothing to rewrite. **99% passed all official ATS checks.** (Served by `/stats`
-     only while the measured CV wording is live. Without it: **Made to pass official ATS checks,** each
-     one checked before you get it.) *(picture: the CV read as an ATS reads it, "Passes official ATS
+     CV. Nothing made up, nothing to rewrite. Under it, small and starred as a side note (owner, 2026-12-23):
+     *\*99% passed all official ATS checks.* (Served by `/stats` only while the measured CV wording is live.
+     Without it: **Made to pass official ATS checks,** each one checked before you get it.) *(picture: the CV read as an ATS reads it, "Passes official ATS
      checks")*
   6. **Every application tracked.** Applied, interview, offer, the job: one tap each. No more Excel or
      Google Sheets to keep up. *(picture: the track)*
@@ -219,8 +244,12 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
   RemoteJobsFinder with seven questions and answers.
 - **Under How it works and over See it working** (owner, 2026-12-09, of its first place, before the prices:
   "below the how it works section and above the see it working section that's a better spot").
-- **Ask ChatGPT. Check job sites. Or be first.** ("Or be first." in the purple.) Under it: *Apply first, with a
-  CV made for the job. **That's how you land the interview.***
+- **Less searching. More interviews.** ("More interviews." in the purple; 2026-12-23, a draft for the owner's
+  yes, who asked for it "bit shorter, once again focus on the benefits"). Under it, the table in one sentence:
+  *ChatGPT and job sites leave the searching and the rewriting to you. Mahoraga does both, so **you apply first,
+  with a CV made for the job.*** Before it: **Ask ChatGPT. Check job sites. Or be first.**, with *Apply first,
+  with a CV made for the job. That's how you land the interview.*, which said the outcome but not why this is
+  different from the two columns beside it.
   - The one place the page says the outcome (rule 6, the owner's decision of 2026-12-09). It is the hero's
     promise ("gets you there early, with a CV made for the job") with what that is worth, over the table that
     shows who does the early and the CV. No figure: nobody here has one.
@@ -232,11 +261,15 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
 
   | | Mahoraga | ChatGPT or Claude | Job sites |
   |---|---|---|---|
-  | **New jobs** | The moment they're posted | When you ask | When you check each site |
+  | **New jobs** | On your phone, the moment they're posted | When you ask | When you check each site |
   | **Where it looks** | LinkedIn, job boards and company career pages | What a web search finds | One site at a time |
-  | **Alerts** | On your phone, the moment a job is posted | You ask again every day | A separate one on every site |
   | **What fits you** | A match score on every job | You paste your CV and every job | You read every job |
-  | **A CV for each job** | One tap, made to pass official ATS checks | You paste, prompt and fix the layout | The same CV for every job |
+  | **A CV and cover letter** | One tap each, made to pass official ATS checks | You paste, prompt and fix the layout | The same CV for every job |
+  | **Applications** | All in one place, from applied to offer | You keep a spreadsheet | Each site keeps its own |
+
+  2026-12-23: *Alerts* went into *New jobs*, which said the same thing twice ("the moment they're posted" and "on
+  your phone, the moment a job is posted"); the CV row names the cover letter, which the site makes too; and
+  *Applications* came in, the Applied tab, which neither of the other two has at all. Still five rows.
 
   On a phone each row is its name, Mahoraga's answer across in the purple, and the other two under it, each
   under its own name.
@@ -247,31 +280,73 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
   well another product works: no "days old", no "misses jobs", no "can't".
 - **The CV row is honest that an AI writes a CV.** Here it is their own ChatGPT or Claude that writes it (the
   line under How it works' tiles). What the row claims is the work taken off them, and the ATS check.
-- No button. Not in the dock, which holds six to a phone's width: How it works stays lit over it.
+- No button. Not in the laptop's menu: How it works stays lit over it.
 
-### See it working (`#live`): unchanged
-- **See it working.** This is your Jobs page. Tap **Make my CV** and watch one written for this job.
-- **New jobs on your phone.** A notification the moment a job you want is posted, with a link straight to
-  its CV. The phone's alerts come from "Mahoraga" under the site's wheel, with no platform's name or logo.
+### See it working (`#live`)
+- **See it working.** This is your Jobs page. Watch a job go from **found** to **applied**.
+- The phone (owner, 2026-12-23: "simple ... easier to understand what is going on", in "a normal order"): a phone's
+  shape with no maker's mark, the app as it is now (the Jobs page's title, its filter bar and the tab bar), and one
+  thing happening at a time, a dot where it is tapped and a line under the phone saying what it is: *New jobs,
+  posted minutes ago* (the list scrolls), *Filter by match score* (the filter sheet, 7 and up), *Save a job for
+  later*, *A CV made for the job* (written as you watch), *Mark it applied*, *Your saved jobs* (the Saved tab),
+  *Track every application* (Applied, a step reached), then back to Jobs and round again.
+- **New jobs on your phone.** *A notification the moment a job you want is posted. One tap opens the job, and
+  one more makes its CV.* Until 2026-12-23 it said "with a link straight to its CV", which was not true: the
+  notification (`services/notifier/card.py`, `notification()`) opens the job on the site, and its CV is a tap from
+  there. The sample notifications are drawn as the real ones are: the job's title, then *notification name ·
+  company · place*, no buttons and no emoji. They come from "Mahoraga" under the site's wheel, with no platform's
+  name or logo. "The moment" is the membership's: Starter's notifications come after its wait (and, once the share
+  model is built, its share of new jobs at once), and Free has none.
 
 ### Pricing (`#price`)
-- Under the title, the answer to "why pay for something that is free" (2026-12-09): *Finding jobs is free here
-  too. **What you pay for is a head start.*** It names no plan (rule 6); "a head start" is true of both paid
-  plans, each of which sees a job days before the free one does, where "first" would be true of one.
-- **Search smarter. Beat the crowd. Join now.** It was "Skip the grind…". Owner, that night: "the grind
-  remains but we beat the way most people are searching for jobs". Another candidate: *Stop searching
-  like everyone else. Join now.* The card words are set in Admin and are not changed here.
+- **Apply first. Land the interview.** (2026-12-23, a draft for the owner's yes: "land your interviews or land
+  your first interview ... and apply first"). "First" is the membership's alone; the title says what the plans lead
+  to. Earlier that day *Apply early. Get noticed.* and *Start free. Upgrade to apply sooner.* (after
+  heyprosby.com's "Start free. Go faster when you're ready."); before that *Search smarter. Beat the crowd. Join
+  now.*, and "Skip the grind…".
+- No line under the title (owner, 2026-12-23: "just remove it because there is no point"). It was *Finding jobs
+  is free here too. **What you pay for is a head start.*** (2026-12-09).
+- **Each card says only what its plan gives** (owner, 2026-12-23, of the four lines each crossed out: "that might
+  be too much"). Under each name, what the plan is for, in a line (drafts for the owner's yes):
+  - Free: *Find jobs on every site, for free.*
+  - Starter: *Get notified, with cover letters.* (owner, 2026-12-23: a benefit "that is strong in starter plan")
+  - Member: *Apply first, with a CV for each job.*
+- **How many new jobs a plan sees at once** (owner, 2026-12-23: "the 1 in 5 and 1 in 2 models are great"): Free
+  *1 in 5 new jobs, instantly*, Starter *1 in 2 new jobs, instantly*, Member *All new jobs, instantly*. Only the
+  figure changes across the three, each from Admin (`free_one_in`, `starter_one_in`). Picked at random, never by
+  fit, which the Terms say. The rest reach a plan after its wait; the cards no longer say it (owner, 2026-12-23:
+  "remove the older 'Every job within 3 days' and 7 days"), and "instantly" is what says the rest come later. The
+  line was *1 in 2 new jobs as they're posted* for an hour (owner: "poor description it should be shorter").
+  Before the share model, *New jobs every day* and *New jobs 4 days sooner* (from the waits), and before those
+  "See new jobs after 7 days", which read as a drawback.
+- **What each plan has** (owner, 2026-12-23: "move the match score benefits to the member role ... add a new
+  benefit that is strong in starter plan ... then it would be a no brainer to get the member sub"): Free 4 (its
+  share, every site in one list, filters, save and track); Starter 4 (everything in Free, its share, *Job
+  notifications sent to you*, *A cover letter for each job*); Member 7 once Starter is sold (everything in Starter,
+  all new jobs at once, *Match score on every job*, *Filter by match score*, *A CV made for each job*, add any job,
+  and the ATS check as its bonus). **The rule of no card more than one line longer than the one before no longer
+  holds** (it was the owner's of the same day: "keep 1 plus or minus benefit deviation from each"); none is
+  shorter than the one before. Starter's letters are checked as every document is, but its card does not say so
+  (owner, 2026-12-23: "there is ATS check in there which is fine for now, but i won't say it").
+- **A question mark only on the CV's and the cover letter's lines** (owner, 2026-12-23: "just for the disclaimer"),
+  which say they are written with the person's own AI account. Every other line still has its note in the dictionary,
+  shown by no mark (`EXPLAINED` in `pricecards.tsx`).
+- In light mode the Member card is purple, its words white, and the other two white with purple ticks, as
+  heyprosby.com colours its paid cards. The bonus is still set in Admin. In dark mode the cards and the Get
+  started band are solid too (owner, 2026-12-23: "not see through"): the page's grid no longer shows through them.
+- **The plans page in the app says each line as the cards do** (owner, 2026-12-23: "upgrade pages should carry on
+  wording"): one function (`worded` in `pricecards.tsx`) words a line for both, so *All new jobs, instantly*, *1
+  in 2 new jobs, instantly* and *A CV made for each job* read the same on the landing page and on the plans page. It
+  fits at every width: one line a box on a laptop, two columns on a phone, one column under 360 px.
 
 ### Get started (`#start`)
-- **Start in a few minutes.** Two steps. You do the first one, once.
-- *A few minutes, once:* **You set it up.** Upload your CV · Check the words we suggest · Pick your
-  countries and languages
-- *Then every day:* **It runs itself.** New jobs that fit, every day · A CV for any of them in one tap ·
-  Alerts on your phone
-- **No complex setup, nothing to install. Your jobs on your phone or laptop, wherever you are.** **Start
-  free →** *No card needed.* It was "Your first jobs are there the moment you finish.", which
-  the owner found did not quite make sense. "No complex setup" is the owner's own wording, in place of
-  "No tutorial".
+- One band, one button (owner, 2026-12-23: "smaller and simpler"): the wheel, **Start in a few minutes.**, *No
+  complex setup, nothing to install. Your jobs on your phone or laptop, wherever you are.*, **Start free →**.
+  "No complex setup" is the owner's own wording, in place of "No tutorial". *No card needed.* went from under the
+  button (owner, 2026-12-23: "not needed"); the Free card still says it.
+- The two steps it listed went with it: *It runs itself* (new jobs, a CV in one tap, notifications) is How it works'
+  tiles, and *You set it up* (upload the CV, check the words, pick the countries) is what sign-up walks a person
+  through, so the page no longer says it.
 
 ### Ask us (`#ask`): a question before signing up
 - **Got a question? Ask us.** A person reads every message and replies by email.
@@ -279,7 +354,8 @@ How it works (the benefits). The onboarding steps now appear once, in Get starte
   your email only to reply.* Once sent: **Message received**, the address the reply goes to, and a
   reference.
 - It goes where the Help sheet's form goes (`POST /contact`): the support inbox and Admin's list.
-- The footer's last link is **Contact**, which jumps here. It replaced the link to the owner's own site.
+- The footer's last link is **Contact**, which jumps here. It replaced the link to the owner's own site. The
+  laptop's menu has a **Contact** too (2026-12-23).
 
 ## 8. Open for the owner
 

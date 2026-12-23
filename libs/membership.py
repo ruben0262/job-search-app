@@ -2,11 +2,12 @@
 something, so no page can give it to somebody another holds back from.
 
 Three plans, fixed here (owner, 2026-11-16: "make sure this remains from now on"), each with everything the
-one before it has (`PLANS`): Free, the whole of the site with each job a week after it is found; Starter, the
-jobs sooner, alerts and match scores; and Member, every job the moment it is found, CVs and cover letters, a
-job added by its link and the team's own chat. What an account may do is asked by area (`has`, `having`),
-never by plan, so a page asks "does this account have alerts", not "which plan is it on". How long a job
-takes to reach the list of a plan that waits for it is the operator's (`WAITS`).
+one before it has (`PLANS`): Free, the whole of the site with one in five new jobs as they are found and every
+job a week later; Starter, one in two and every job sooner, notifications, and a cover letter for each job;
+and Member, every job the moment it is found, match scores, CVs, a job added by its link and the team's own
+chat. What an account may do is asked by area (`has`, `having`), never by plan, so a page asks "does this
+account have alerts", not "which plan is it on". How many new jobs reach a plan that waits as they are found
+(`SHARES`), and how long the rest take (`WAITS`), are the operator's.
 
 The site is everybody's (owner, 2026-11-12): a free account signs up, sets up its search and uses every page.
 A paid plan is a Stripe subscription, billed automatically and managed at Stripe: the membership's after its
@@ -64,10 +65,15 @@ AREAS: tuple[str, ...] = (
     "team_access",
 )
 
-# What each plan has of them, fixed in code (owner, 2026-11-16), each with all the one before it has.
+# What each plan has of them, fixed in code (owner, 2026-11-16), each with all the one before it has. The
+# match score and its filter are the membership's, and Starter has a cover letter for each job in their place
+# (owner, 2026-12-23: "move the match score benefits to the member role ... add a new benefit that is strong
+# in starter plan ... then it would be a no brainer to get the member sub"). Its letters are checked as every
+# document is, but the ATS check is the membership's to promise (owner, 2026-12-23: "there is ATS check in
+# there which is fine for now, but i won't say it").
 PLANS: dict[str, tuple[str, ...]] = {
     FREE: (),
-    STARTER: ("alerts", "match_scores"),
+    STARTER: ("alerts", "covers"),
     MEMBER: tuple(AREAS),
 }
 
@@ -79,6 +85,11 @@ TRIALS = {MEMBER: "trial_days"}
 # The setting that says how long after it is found a job reaches the list of each plan without `early_jobs`:
 # a week for Free (owner, 2026-11-12), three days for Starter (2026-11-16), each the operator's in Admin.
 WAITS = {FREE: "free_delay_hours", STARTER: "starter_delay_hours"}
+
+# The setting that says how many of the new jobs reach a plan without `early_jobs` as they are found, one in
+# so many, before its wait brings it the rest (owner, 2026-12-23: "the 1 in 5 and 1 in 2 models are great"):
+# one in five for Free, one in two for Starter, each the operator's in Admin.
+SHARES = {FREE: "free_one_in", STARTER: "starter_one_in"}
 
 
 def admin_emails() -> set[str]:
@@ -191,6 +202,12 @@ def wait_hours(db: Database | settings.Snapshot, plan: str) -> int:
     """How long after it is found a job reaches the list of an account on this plan, in hours: none with
     `early_jobs`, else the plan's own setting (`WAITS`)."""
     return 0 if "early_jobs" in PLANS[plan] else int(settings.get(db, WAITS[plan]))
+
+
+def one_in(db: Database | settings.Snapshot, plan: str) -> int:
+    """How many new jobs it takes for one to reach the list of an account on this plan as it is found: 1,
+    every one, with `early_jobs`, else the plan's own setting (`SHARES`), 0 for none."""
+    return 1 if "early_jobs" in PLANS[plan] else int(settings.get(db, SHARES[plan]))
 
 
 def trial_days(db: Database | settings.Snapshot, plan: str) -> int:

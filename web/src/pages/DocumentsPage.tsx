@@ -40,7 +40,8 @@ async function suggested(): Promise<Set<string>> {
 }
 
 export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
-  /** What their plan gives (`libs.membership.PLANS`): a membership's makes CVs; without it, where they are. */
+  /** What their plan gives (`libs.membership.PLANS`): Starter's makes cover letters and a membership's CVs too;
+   * without either, where they are. */
   areas: string[];
   /** How much their About you says (`/dashboard`): too little, and the note over its box asks for more. */
   about: AboutLength;
@@ -51,7 +52,7 @@ export function DocumentsPage({ areas, about, focus, onChanged, starter }: {
   /** On Starter, whose way up is moving up. */
   starter: boolean;
 }) {
-  const makes = areas.includes("cvs");
+  const makes = areas.includes("cvs") || areas.includes("covers");
   const { list, reload } = useDocuments();
   const [before, setBefore] = useState<Set<string> | null>(null);
 
