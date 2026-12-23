@@ -18,10 +18,10 @@ export const PLACES: [key: string, label: string, icon: ReactNode, short: string
   ["words", t.places.words[0], <path key="i" d="M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.3 15.3L20 20" />, t.places.words[1]],
   ["documents", t.places.documents[0], <path key="i" d="M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18M9.8 12.5h5M9.8 16h5" />, t.places.documents[1]],
   // Notifications, where they are set up (owner, 2026-12-23: "rename alerts to notifications ... all over the
-  // site"; its key and address are still `alerts`): a bell ringing ("alerts should have a bell as an icon"),
-  // where it was waves going out (2026-12-03). Its two waves tell it from the plain bell at the top, which holds
-  // what has arrived.
-  ["alerts", t.places.alerts[0], <path key="i" d="M7 15.5v-5a5 5 0 0110 0v5l1.5 2h-13zM10 20.5a2 2 0 004 0M3.5 9.5a9 9 0 012.6-5.2M20.5 9.5a9 9 0 00-2.6-5.2" />, t.places.alerts[1]],
+  // site"; "ideally we would add /notifications instead of alerts": `/alerts` is read as it, `route.ts`): a bell
+  // ringing ("alerts should have a bell as an icon"), where it was waves going out (2026-12-03). Its two waves tell
+  // it from the plain bell at the top, Updates, which holds what has arrived.
+  ["notifications", t.places.alerts[0], <path key="i" d="M7 15.5v-5a5 5 0 0110 0v5l1.5 2h-13zM10 20.5a2 2 0 004 0M3.5 9.5a9 9 0 012.6-5.2M20.5 9.5a9 9 0 00-2.6-5.2" />, t.places.alerts[1]],
   // Two links of a chain: theirs to share. Listed only for an account an admin made an affiliate.
   ["affiliate", t.places.affiliate[0], <path key="i" d="M10.2 13.8a4 4 0 005.6 0l2.9-2.9a4 4 0 00-5.6-5.6l-1.3 1.3M13.8 10.2a4 4 0 00-5.6 0l-2.9 2.9a4 4 0 005.6 5.6l1.3-1.3" />, t.places.affiliate[1]],
   ["admin", t.places.admin[0], <path key="i" d="M12 3.5l7 2.8v5.2c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6.3z" />, t.places.admin[1]],

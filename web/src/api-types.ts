@@ -4898,16 +4898,16 @@ export interface components {
          */
         PlanLines: {
             /** Adds */
-            adds: ("now" | "share" | "every_site" | "filters" | "save" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
+            adds: ("now" | "share" | "every_site" | "filters" | "save" | "alerts" | "match_score" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
             /**
              * Bonus
              * @default []
              */
-            bonus: ("now" | "share" | "every_site" | "filters" | "save" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
+            bonus: ("now" | "share" | "every_site" | "filters" | "save" | "alerts" | "match_score" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
             /** Everything In */
             everything_in?: ("free" | "starter") | null;
             /** Gives */
-            gives: ("now" | "share" | "every_site" | "filters" | "save" | "alerts" | "match_score" | "match_filter" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
+            gives: ("now" | "share" | "every_site" | "filters" | "save" | "alerts" | "match_score" | "cvs" | "covers" | "ats_checks" | "add_job" | "team_access")[];
         };
         /** PlansLines */
         PlansLines: {

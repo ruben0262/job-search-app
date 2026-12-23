@@ -1,4 +1,4 @@
-/** Where somebody is on the site, which is the address itself: `/jobs`, `/applied`, `/alerts?alert=3`. Until
+/** Where somebody is on the site, which is the address itself: `/jobs`, `/applied`, `/notifications?alert=3`. Until
  * 2026-11-21 every address began `/#/` (owner: "instead of /#/ ... something more appropriate like /jobs or
  * /applied"). The server gives a browser the one page for any of them (`services/api/guard.py`), and this
  * draws the page the address names.
@@ -8,18 +8,27 @@
  * no address another site is told the visitor came from. */
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-/** An address from before, wherever it was kept (an email, a bookmark, an alert already sent, a notification
- * stored): read as the address it means. `#/feed?job=7` was Jobs. */
+/** Pages whose address changed, by their old one: `/feed` was Jobs, and `/alerts` Notifications until 2026-12-23
+ * (owner: "ideally we would add /notifications instead of alerts"). */
+const MOVED: Record<string, string> = { "/feed": "/jobs", "/alerts": "/notifications" };
+
+/** An address of the site as it is now: an old page's address, kept anywhere (an email, a bookmark, a bell line
+ * stored, a notification already sent), is read as the page it meant, its query and `#` kept. */
+const fresh = (address: string) => address.replace(/^[^?#]*/, (path) => MOVED[path] ?? path);
+
+/** An address from before 2026-11-21, which began `#/`: read as the address it means. `#/feed?job=7` was Jobs. */
 function modern(old: string): string {
   const [path = "/", query = ""] = old.slice(1).split("?");
-  const to = path === "/feed" ? "/jobs" : path;
+  const to = fresh(path);
   if (new URLSearchParams(query).has("token")) return `${to}#${query}`;
   return query ? `${to}?${query}` : to;
 }
 
 /** An old address in the bar is put right where it stands, as the page loads and whenever it turns up after. */
 function righted(): void {
-  if (window.location.hash.startsWith("#/")) window.history.replaceState(null, "", modern(window.location.hash));
+  const { pathname, search, hash } = window.location;
+  const now = hash.startsWith("#/") ? modern(hash) : fresh(pathname + search + hash);
+  if (now !== pathname + search + hash) window.history.replaceState(null, "", now);
 }
 righted();
 // Loaded again over a step of its own (below), nothing is open: the page's own place in the history again.
@@ -120,7 +129,7 @@ export function go(to: string, replace = false): void {
     waiting = () => go(to, replace);
     return;
   }
-  const next = to.startsWith("#/") ? modern(to) : to;
+  const next = to.startsWith("#/") ? modern(to) : fresh(to);
   const path = next.split(/[?#]/)[0]!;
   const moved = path !== window.location.pathname;
   if (moved && held(() => go(to, replace))) return;

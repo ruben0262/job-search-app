@@ -972,7 +972,7 @@ def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
 
         # The bell's note: unread, with no × to put it away, and a link to the box.
         page.locator(".bell-wrap > button.bell").click()
-        note = page.get_by_role("dialog", name="Notifications").locator(".bell-row.pinned")
+        note = page.get_by_role("dialog", name="Updates").locator(".bell-row.pinned")
         expect(note).to_contain_text("Tell us about yourself")
         expect(note).to_contain_text("We use it to score every job for you, find more jobs that fit you and")
         expect(note.locator(".bell-x")).to_have_count(0)
@@ -1000,7 +1000,7 @@ def test_about_you_is_asked_for_until_it_says_enough(site, capsys):
         expect(page.locator(".about-nudge .about-help")).to_be_visible()
         expect(dot).to_have_count(0)
         page.locator(".bell-wrap > button.bell").click()
-        expect(page.get_by_role("dialog", name="Notifications").locator(".bell-row.pinned")).to_have_count(0)
+        expect(page.get_by_role("dialog", name="Updates").locator(".bell-row.pinned")).to_have_count(0)
         browser.close()
 
 
@@ -1418,7 +1418,7 @@ def test_the_notifications_open_over_the_page(site, capsys):
         _onboard(page)
         expect(page.locator("article.job-card").first).to_be_visible()
         page.locator(".bell").click()
-        panel = page.get_by_role("dialog", name="Notifications")
+        panel = page.get_by_role("dialog", name="Updates")
         expect(panel).to_be_visible()
         covered = page.evaluate("""() => {
             const box = document.querySelector(".bell-panel").getBoundingClientRect();
@@ -1529,7 +1529,7 @@ def test_back_closes_what_is_open_before_it_leaves_the_page(site, capsys):
             (lambda: page.get_by_role("button", name="Account", exact=True).click(), more),
             (lambda: page.get_by_role("button", name=TITLES[0], exact=True).click(),
              page.get_by_role("dialog", name=TITLES[0])),
-            (lambda: page.locator(".bell").click(), page.get_by_role("dialog", name="Notifications")),
+            (lambda: page.locator(".bell").click(), page.get_by_role("dialog", name="Updates")),
         )
         for open_it, shown in opened:
             open_it()
@@ -1634,7 +1634,7 @@ def test_on_a_phone_a_finger_drags_sheets_and_the_maps_jobs_and_swipes_between_t
         _drag(page, offer, height)
         expect(offer).to_have_count(0)
 
-        page.goto(f"{base}/alerts")
+        page.goto(f"{base}/notifications")
         page.get_by_role("button", name="New notification").click()
         alert = page.get_by_role("dialog", name="New notification")
         expect(alert).to_be_visible()
@@ -2548,7 +2548,7 @@ def _the_account_asked_for_at_its_button(page, card) -> None:
     expect(asked).to_have_count(0)
     expect(page.locator(".making-now")).to_have_count(0)
     page.locator(".bell-wrap > button.bell").click()
-    expect(page.get_by_role("dialog", name="Notifications")).to_contain_text(
+    expect(page.get_by_role("dialog", name="Updates")).to_contain_text(
         "Link your AI account to make documents")
     page.locator(".bell-wrap > button.bell").click()
 
@@ -2939,18 +2939,18 @@ def test_each_plan_sees_the_two_it_is_not_on_and_moves_to_either(site, capsys, m
         expect(member).to_contain_text("7 days free")
         expect(starter).to_contain_text("£2.99")
         expect(starter).not_to_contain_text("days free")
-        expect(gains).to_have_count(8)
+        expect(gains).to_have_count(7)
         expect(locked).to_have_count(0)
         expect(page.locator(".upgrade-pay")).to_be_visible()
 
         # Starter picked: its share of new jobs, as Admin sets it, where the membership's every one was, what
         # it adds ticked (notifications, a cover letter), and what only the membership has locked in its place
-        # (the match score and its filter, a CV, adding a job, the ATS check).
+        # (the match score with its filter, a CV, adding a job, the ATS check).
         starter.click()
         expect(starter).to_have_attribute("aria-pressed", "true")
         expect(gains.first).to_contain_text("1 in 2")
         expect(lit).to_have_count(3)
-        expect(locked).to_have_count(5)
+        expect(locked).to_have_count(4)
 
         database().users.update_one({"email": email}, {"$set": {
             "subscription_status": "active", "subscription_plan": "starter", "subscription_price": "starter",
@@ -2984,7 +2984,7 @@ def _moving_from_starter(page, base: str) -> None:
     expect(page.get_by_role("heading", name="Move up to Member")).to_be_visible()
     expect(plans.get_by_role("button")).to_have_text([re.compile("^Free"), re.compile("^Member")])
     expect(plans.get_by_role("button", name=re.compile("^Member"))).to_have_attribute("aria-pressed", "true")
-    expect(gains.and_(page.locator(".on"))).to_have_count(8)
+    expect(gains.and_(page.locator(".on"))).to_have_count(7)
     expect(page.get_by_role("button", name="Switch to Member")).to_be_enabled()
     # What it costs today is said before the tap (owner, 2026-12-17: the whole price, "straight away").
     expect(page.locator(".upgrade-when")).to_contain_text("£4.99")
@@ -3006,7 +3006,7 @@ def _moving_from_member(page, base: str) -> None:
     expect(page.get_by_role("heading", name="You're a member")).to_be_visible()
     expect(plans.get_by_role("button")).to_have_text([re.compile("^Free"), re.compile("^Starter")])
     expect(plans.locator("[aria-pressed=true]")).to_have_count(0)
-    expect(page.locator(".gains li.on")).to_have_count(8)
+    expect(page.locator(".gains li.on")).to_have_count(7)
     # Nothing to do until a plan is picked.
     expect(page.locator(".upgrade-pick button:not(.plan-switch button)")).to_have_count(0)
     plans.get_by_role("button", name=re.compile("^Starter")).click()
@@ -3670,7 +3670,7 @@ def _only_what_each_gives_and_the_bonus(cards) -> None:
     card crossed out: "that might be too much")."""
     expect(cards.first.locator(".price-list li")).to_have_count(4)
     expect(cards.nth(1).locator(".price-list li")).to_have_count(4)
-    expect(cards.last.locator(".price-list li")).to_have_count(7)
+    expect(cards.last.locator(".price-list li")).to_have_count(6)
     expect(cards.last.locator(".price-list li.bonus .line")).to_have_text("Official ATS checks")
 
 
@@ -4991,9 +4991,11 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
     """Owner, 2026-11-21: "instead of /#/ we can add something that is more appropriate like /jobs or
     /applied". A link goes to `/applied`; that address opened by itself, or loaded again, is that page, though
     the same words are where the page's own data is read from; and an address from before, in an email or a
-    bookmark, lands on the page it meant."""
+    bookmark, lands on the page it meant: `/alerts` too, Notifications' until 2026-12-23 (owner: "ideally we
+    would add /notifications instead of alerts, and make sure that works"), as a bell line kept since links
+    it."""
     base, _, _ = site
-    places = {"Applied": "/applied", "Map": "/map", "My search": "/words", "Notifications": "/alerts",
+    places = {"Applied": "/applied", "Map": "/map", "My search": "/words", "Notifications": "/notifications",
               "My documents": "/documents", "Settings": "/settings", "Jobs": "/jobs"}
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)
@@ -5009,11 +5011,12 @@ def test_every_page_has_an_address_without_a_hash_and_an_old_address_still_lands
             assert urlparse(page.url).path == address and "#" not in page.url, page.url
             page.reload()
             expect(here).to_have_attribute("href", address)
-            if address in ("/applied", "/map", "/alerts", "/documents"):
+            if address in ("/applied", "/map", "/notifications", "/documents"):
                 assert page.evaluate(asks) == "application/json", "the page's own code is given the data"
 
         for old, address in (("/#/applied", "/applied"), ("/#/feed?job=1", "/jobs?job=1"),
-                             ("/#/alerts?alert=1", "/alerts?alert=1")):
+                             ("/#/alerts?alert=1", "/notifications?alert=1"), ("/alerts", "/notifications"),
+                             ("/alerts?alert=1", "/notifications?alert=1")):
             page.goto("about:blank")
             page.goto(f"{base}{old}")
             page.wait_for_function("(to) => location.pathname + location.search === to", arg=address)

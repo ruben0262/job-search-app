@@ -42,8 +42,8 @@ PlanName = Literal["free", "starter", "member"]
 
 # Every line a card can say, by name. How soon a plan sees a new job: `now`, every one as it is found;
 # `share`, one in so many of them (`Pricing.shares`), the figure filled in by the site.
-LineKey = Literal["now", "share", "every_site", "filters", "save", "alerts", "match_score",
-                  "match_filter", "cvs", "covers", "ats_checks", "add_job", "team_access"]
+LineKey = Literal["now", "share", "every_site", "filters", "save", "alerts", "match_score", "cvs", "covers",
+                  "ats_checks", "add_job", "team_access"]
 
 # What every account has (owner, 2026-11-17: "reduce some negative parts of the free plan and instead, add
 # more positives"): Free's own lines, and "Everything in Free plan" on the cards after it. Three, so no card
@@ -52,11 +52,12 @@ LineKey = Literal["now", "share", "every_site", "filters", "save", "alerts", "ma
 # `every_site`, tracking in `save`, where they were lines of their own.
 EVERYONE: tuple[LineKey, ...] = ("every_site", "filters", "save")
 
-# The paid areas a card says in lines of their own, a line or more each; how soon a plan sees a job is `now`
-# and `share`. The cover letter has its own line again since it is Starter's and the CV is not (owner,
-# 2026-12-23), where it had shared the CV's while both were the membership's.
+# The paid areas a card says in lines of their own; how soon a plan sees a job is `now` and `share`. The
+# cover letter has its own line again since it is Starter's and the CV is not (owner, 2026-12-23), where it
+# had shared the CV's while both were the membership's; the match score and its filter share one (owner, the
+# same day: "merge the match score lines").
 AREA_LINES: dict[str, tuple[LineKey, ...]] = {
-    "alerts": ("alerts",), "match_scores": ("match_score", "match_filter"), "cvs": ("cvs",),
+    "alerts": ("alerts",), "match_scores": ("match_score",), "cvs": ("cvs",),
     "covers": ("covers",), "ats_checks": ("ats_checks",), "add_job": ("add_job",),
     "team_access": ("team_access",)}
 LINED_AREAS = tuple(area for area in AREAS if area in AREA_LINES)

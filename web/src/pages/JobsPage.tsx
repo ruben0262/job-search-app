@@ -370,7 +370,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
       {dashboard.banners.map((banner) => (
         <Banner key={banner.key} level={banner.level}>
           <span>{said(banner.text)}</span>{" "}
-          <button type="button" className="small" onClick={() => go("/alerts")}>{t.jobs.fixIt}</button>
+          <button type="button" className="small" onClick={() => go("/notifications")}>{t.jobs.fixIt}</button>
         </Banner>
       ))}
 

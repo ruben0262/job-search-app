@@ -14,6 +14,36 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-23, closing — Notifications at /notifications, the bell is Updates, one line for the match score, the map behind the hero seen
+
+**Why.** The owner: "rename the bell inbox to Updates and merge the match score lines, no one is signed up on starter
+so its fine, hungarian lines being short is fine. ideally we would add /notifications instead of alerts, and make
+sure that works. the purple lines in the hero background are stll meh you can't see them too much i know you're not
+meant to but the user should see something so lets make that a bit more seeable."
+
+- **The Notifications page is at `/notifications`.** Every link the site and the server write goes there: the menu,
+  Jobs' "Fix it in Notifications", the offer under Jobs, a notification's own list (`/notifications?alert=3`), the
+  bell line each notification leaves, the Telegram-stopped line and the test push. An old address is read as the
+  new one wherever it comes from, as `/#/feed` has been read as `/jobs` (`MOVED` in `route.ts`, through the bar as
+  the page loads, a link inside the site, and the bell lines already stored): `/alerts`, `/alerts?alert=3` and
+  `/#/alerts?alert=3`. The server needed nothing: a browser asking for an address the API also answers is given
+  the page (`guard.page_asked`), and the API's own `/alerts` and `/notifications` are unchanged. Walked in the
+  browser: the page opened from the menu, loaded again, and reached from each old address.
+- **The bell at the top is Updates** (Hungarian *Újdonságok*), what the site tells a person about their account,
+  so it is not taken for the Notifications page beside it. Its "needs a membership" line said cover letters came
+  with the membership alone, since the morning untrue: "Cover letters come with Starter, and CVs with the
+  membership".
+- **The match score and its filter are one line**: *Match score, and filter by it* (Hungarian *Szűrés illeszkedés
+  szerint*, the phone's words for it on the same page; with the score named it ran onto two lines on a 320 px
+  phone). Member's card says 6 lines with Starter sold, two more than Starter's.
+- **The map behind the hero** is drawn at 0.4, from 0.22, so its outlines are seen in both themes; the hero's
+  words stand clear of it (looked at on a laptop and a phone, both themes). It rises to full as before.
+- Nobody was on Starter when it changed (owner), so ROADMAP 75 no longer lists them.
+
+Checked: tsc; ruff; the Hungarian checker, 0 errors and 0 warnings on the changed lines; every card line on one line
+from 320 to 1440 px in both languages; the gates with every test (`--all`): contracts 2 kept, ruff, schema, the API's contract current, the
+site built, 2,285 passed, 5 skipped (Stripe's live-key tests).
+
 ## 2026-12-23, last — Notifications, not alerts; a share of new jobs at once on each plan; cover letters on Starter, match scores on the membership
 
 **Why.** The owner: "I think the 1 in 5 and 1 in 2 models are great, and we should update the terms and legal version

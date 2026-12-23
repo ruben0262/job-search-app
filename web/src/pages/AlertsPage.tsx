@@ -4,7 +4,7 @@
  * words and countries start as My search's and change for that alert alone, reaching beyond them if wanted
  * (owner, 2026-12-08), and the Jobs page's filters are a tap from being copied in. One main button: New alert. Where an alert sends is set up inside it, and its switch is the only on
  * and off (owner, 2026-11-19): no pause, and no notifications or Telegram apart from the alerts.
- * `/alerts?alert=<id>` is one alert's own list of what it found, where its bell line and its Telegram cards go. */
+ * `/notifications?alert=<id>` is one alert's own list of what it found, where its bell line and its Telegram cards go. */
 import { useEffect, useId, useState } from "react";
 
 import { AlertsForMembers, PhoneSetup, TelegramSetup, usePhone, type Phone } from "../alerts";
@@ -45,8 +45,8 @@ function blank(page: Page): Draft {
   };
 }
 
-/** An alert's picture, the menu's for Alerts, at the head of each card. */
-const ALERT = MENU.find(([key]) => key === "alerts")?.[2];
+/** An alert's picture, the menu's for Notifications, at the head of each card. */
+const ALERT = MENU.find(([key]) => key === "notifications")?.[2];
 
 /** Where an alert can send, said as a person would: on the form, a hint under it, and on the card. */
 const CHANNELS = (["bell", "push", "telegram"] as const satisfies Channel[])
@@ -180,7 +180,7 @@ function AlertCard({ alert, page, phone, onEdit, onChanged }: {
         </div>
       ) : null}
       <div className="row">
-        <button type="button" className="secondary small" onClick={() => go(`/alerts?alert=${alert.id}`)}>
+        <button type="button" className="secondary small" onClick={() => go(`/notifications?alert=${alert.id}`)}>
           {t.alerts.seeFound}
         </button>
         <button type="button" className="secondary small" onClick={onEdit}>{t.alerts.change}</button>
@@ -325,7 +325,7 @@ function Found({ alert, days, onChanged }: { alert: Alert; days: number; onChang
   const { jobs, failed, card, more } = useJobList(`/alerts/${alert.id}/jobs`, onChanged);
   return (
     <>
-      <button type="button" className="back" onClick={() => go("/alerts")}>{t.alerts.allAlerts}</button>
+      <button type="button" className="back" onClick={() => go("/notifications")}>{t.alerts.allAlerts}</button>
       <h1>{alert.name}</h1>
       <p className="lede stays">
         {!jobs ? t.alerts.loadingFound : jobs.length ? t.alerts.foundNewest(alert.found, days)

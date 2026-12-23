@@ -179,8 +179,8 @@ export function App() {
   const Visitors = useLanding(session.state === "out");
   const [path = "/", query = ""] = route.split("?");
   // The place the address is in: its first word. `/`, `/jobs` and anything unknown are Jobs.
-  const section = ["bookmarks", "applied", "map", "words", "alerts", "documents", "affiliate", "admin", "settings",
-                   "help"]
+  const section = ["bookmarks", "applied", "map", "words", "notifications", "documents", "affiliate", "admin",
+                   "settings", "help"]
     .find((name) => path === `/${name}` || path.startsWith(`/${name}/`)) ?? "jobs";
   // Every other tab's first read, once, so the first visit to each draws at once too. Not the jobs list: Jobs
   // is where everybody lands, and it reads that itself. After its first answer, not beside it: the list was the
@@ -307,7 +307,7 @@ export function App() {
             </Suspense>
           ) : section === "words" ? (
             <WordsPage />
-          ) : section === "alerts" ? (
+          ) : section === "notifications" ? (
             <AlertsPage onChanged={reload} query={query} jobFilters={dashboard.job_filters} />
           ) : section === "documents" ? (
             <DocumentsPage areas={dashboard.areas} about={dashboard.about} onChanged={reload}

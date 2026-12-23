@@ -82,9 +82,9 @@ def _api_gets(path: str) -> list[bool]:
 
 def page_asked(scope: Scope) -> bool:
     """Whether this is a request for one of the site's pages. A page's address and the data behind it are
-    often the same words (`/applied`, `/alerts`): a browser going there is given the page, and the page's
-    own code asking is given the data, told apart by what is asked for (`Accept`). Every other address is a
-    page, whatever the request says it takes: bingbot asks with `*/*`, and was given a 404 for every page
+    often the same words (`/applied`, `/notifications`): a browser going there is given the page, and the
+    page's own code asking is given the data, told apart by what is asked for (`Accept`). Every other address
+    is a page, whatever the request says it takes: bingbot asks with `*/*`, and was given a 404 for every page
     but the first (SEO audit, 2026-11-25). Asked with HEAD too, as a link checker or an uptime monitor asks.
     An address that names a file, one under `/.well-known/` (machines' addresses, never a page), and one the
     API answers a browser at itself, are left as they are."""

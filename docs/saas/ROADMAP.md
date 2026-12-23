@@ -4708,7 +4708,9 @@ work, or opening and closing sessions faster, would help):
       levéllel."; how many new jobs a plan sees at once, "Minden 5. új állás azonnal" (the number from Admin, an
       ordinal, so no ending sits on it); the cards' "Értesítés az új állásokról", "Szabott önéletrajz" and
       "Szabott motivációs levél" (each "minden álláshoz" ran onto two lines on a 320 px phone); My documents' "Motivációs levelet az Alap csomaggal,
-      önéletrajzot a tagsággal készíthetsz minden álláshoz."; the stand-in review's "Az értesítéseknek köszönhetem.".
+      önéletrajzot a tagsággal készíthetsz minden álláshoz."; the stand-in review's "Az értesítéseknek köszönhetem.";
+      then the bell at the top "Újdonságok" (its count "{n} olvasatlan újdonság"), and the match score's card line
+      "Szűrés illeszkedés szerint", the score and its filter in one.
     - **German**, for Germany and Austria (Switzerland by its browser's language alone, as it is three languages):
       `de.tsx` typed against `en.tsx`, `de` in `LANGUAGES` and in `libs.languages`, `/de`, Cloudflare's `DE` and `AT`.
       The same fit check on a phone: German's words run longer still, and the pricing cards' buttons never wrap
@@ -5185,9 +5187,9 @@ work, or opening and closing sessions faster, would help):
         (`production-scale-2026-12-12`), with an index if the condition needs one.
       - Tests of what a person sees: a plan's share near its figure over many jobs and the same on each read; a job
         outside it there after the wait; a share of 1 and of 0; a member sees all; notifications on the same rule.
-    - **For the owner:** Starter subscribers have lost match scores and gained cover letters (2026-12-23), and
-      were not told. Each paying account is emailed 30 days before a new `LEGAL_VERSION` (Phase 12, 8): there is
-      still no tool to.
+    - Nobody was on Starter when it lost match scores and gained cover letters (owner, 2026-12-23: "no one is
+      signed up on starter so its fine"). Each paying account is emailed 30 days before a new `LEGAL_VERSION`
+      (Phase 12, 8): there is still no tool to.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

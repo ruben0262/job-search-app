@@ -29,7 +29,7 @@ class Event:
 
 
 # The catalogue. Adding one here is the whole registration.
-TELEGRAM_BROKEN = Event("telegram.broken", "error", "Telegram delivery stopped", "/alerts")
+TELEGRAM_BROKEN = Event("telegram.broken", "error", "Telegram delivery stopped", "/notifications")
 PASSWORD_CHANGED = Event("account.password_changed", "warning", "Your password was changed")
 # A build was asked for and cannot happen yet.
 DOCUMENT_NOT_READY = Event("document.not_ready", "warning", "A document could not be built",
@@ -42,9 +42,10 @@ NEEDS_AI_ACCOUNT = Event("document.needs_ai_account", "warning", "Link your AI a
                          "/settings")
 NEEDS_UPLOAD = Event("document.needs_upload", "warning", "Upload what your documents are made from",
                      "/documents")
-# A Make button pressed by a free account (owner, 2026-11-12: the documents are a member's).
+# A Make button pressed by an account whose plan does not make that document (owner, 2026-11-12: the documents
+# are a member's; 2026-12-23: cover letters Starter's too).
 NEEDS_MEMBERSHIP = Event("document.needs_membership", "info",
-                         "Making CVs and cover letters comes with a membership", "/upgrade")
+                         "Cover letters come with Starter, and CVs with the membership", "/upgrade")
 
 def notify(db: Database, user_id: _uuid.UUID, event: Event, body: str = "") -> None:
     """Record one. An unread one of the same kind is brought up to date rather than repeated."""

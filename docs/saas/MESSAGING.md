@@ -126,8 +126,10 @@ week"), with no figure beside them. The evidence for each stays linked in `Landi
    sign-in, a file it cannot read) are sentences too: a capital, a full stop, no dash (2026-12-23).
 9. **Notifications, never alerts** (owner, 2026-12-23: "rename alerts to notifications ... over the site, even
    in the offers"): the page, the menu, the cards, the legal pages and what the server says. You set up your
-   notifications and receive them. In Hungarian *értesítés*, where it was *állásfigyelő*. The page's address
-   (`/alerts`) and the code's names stay, so no link anybody kept breaks.
+   notifications and receive them. In Hungarian *értesítés*, where it was *állásfigyelő*. The page is at
+   `/notifications` (owner: "ideally we would add /notifications instead of alerts"); `/alerts`, in a link anybody
+   kept, opens it. The code's names stay. The bell at the top is **Updates** (*Újdonságok*), what the site tells
+   a person about their account, so the two are never taken for each other.
 
 ## 7. The page, section by section
 
@@ -322,11 +324,11 @@ How it works (the benefits). The onboarding steps, once in Get started, are no l
 - **What each plan has** (owner, 2026-12-23: "move the match score benefits to the member role ... add a new
   benefit that is strong in starter plan ... then it would be a no brainer to get the member sub"): Free 4 (its
   share, every site in one list, filters, save and track); Starter 4 (everything in Free, its share, *Job
-  notifications sent to you*, *A cover letter for each job*); Member 7 once Starter is sold (everything in Starter,
-  all new jobs at once, *Match score on every job*, *Filter by match score*, *A CV made for each job*, add any job,
-  and the ATS check as its bonus). **The rule of no card more than one line longer than the one before no longer
-  holds** (it was the owner's of the same day: "keep 1 plus or minus benefit deviation from each"); none is
-  shorter than the one before. Starter's letters are checked as every document is, but its card does not say so
+  notifications sent to you*, *A cover letter for each job*); Member 6 once Starter is sold (everything in Starter,
+  all new jobs at once, *Match score, and filter by it* (one line, owner: "merge the match score lines"; Hungarian
+  *Szűrés illeszkedés szerint*, as the phone says it), *A CV made for each job*, add any job, and the ATS check
+  as its bonus). Member is two lines longer than Starter, where the owner's rule of the same morning was one;
+  none is shorter than the one before. Starter's letters are checked as every document is, but its card does not say so
   (owner, 2026-12-23: "there is ATS check in there which is fine for now, but i won't say it").
 - **A question mark only on the CV's and the cover letter's lines** (owner, 2026-12-23: "just for the disclaimer"),
   which say they are written with the person's own AI account. Every other line still has its note in the dictionary,

@@ -135,12 +135,15 @@ def test_the_payment_form_is_allowed_everything_stripe_says_it_needs():
 @pytest.mark.parametrize(("method", "path", "accept", "page"), [
     # A browser going to a page: the page, though the same words are an address of the API's.
     ("GET", "/applied", "text/html,application/xhtml+xml,*/*;q=0.8", True),
+    ("GET", "/notifications", "text/html", True),
+    # An address from before (`/alerts`, Notifications until 2026-12-23): the page, which reads it as the new.
     ("GET", "/alerts", "text/html", True),
     ("GET", "/jobs", "text/html", True),
     ("GET", "/admin/users/7f1c7a3e-58a0-4b53-9d0a-6a4e4a1b2c3d", "text/html", True),
     ("GET", "/settings", "text/html", True),
     # The page's own code asking the same address: the data.
     ("GET", "/applied", "*/*", False),
+    ("GET", "/notifications", "application/json", False),
     ("GET", "/alerts", "application/json", False),
     ("GET", "/admin/pipeline/stream", "text/event-stream", False),
     ("POST", "/applied", "text/html", False),

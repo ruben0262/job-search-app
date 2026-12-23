@@ -75,7 +75,7 @@ export const en = {
     what: {
       documents: "Your CVs, letters and About you",
       words: "The words that find your jobs",
-      alerts: "New jobs sent to your phone or Telegram",
+      notifications: "New jobs sent to your phone or Telegram",
       admin: "The site, its sources and its accounts",
       settings: "Your language, AI account, plan and password",
       affiliate: "Your link, who joined and what you've earned",
@@ -589,10 +589,12 @@ export const en = {
     // What the server tells a person, by its event (`libs.notify`), where this language words it: English is the
     // server's own. A body left out is the server's, through `said`.
     events: {} as Record<string, [title: string, body?: string]>,
-    label: "Notifications",
-    unread: (n: number) => `${n} unread notifications`,
+    // "Updates" (owner, 2026-12-23: "rename the bell inbox to Updates"), so it is not taken for the Notifications
+    // page beside it.
+    label: "Updates",
+    unread: (n: number) => `${n} unread updates`,
     markAll: "Mark all as read",
-    deleteAll: "Delete all notifications",
+    deleteAll: "Delete all updates",
     deleteAllShort: "Delete all",
     writeNow: "Write it now",
     empty: "Nothing yet. Anything worth knowing about your account lands here.",
@@ -1382,10 +1384,10 @@ export const en = {
               more: "Save a job for later, and keep each one you applied to in one place, marked as far as it got." },
       alerts: { text: "Job notifications sent to you",
                 more: "A notification for each new job on your list, on your phone or in Telegram." },
-      match_score: { text: "Match score on every job",
-                     more: "Each job is scored out of 10 for how well it fits your CV, cover letter and About you." },
-      match_filter: { text: "Filter by match score",
-                      more: "Show only the jobs that fit you best: 7 out of 10 or more, say." },
+      // The score and its filter in one line (owner, 2026-12-23: "merge the match score lines").
+      match_score: { text: "Match score, and filter by it",
+                     more: "Each job is scored out of 10 for how well it fits your CV, cover letter and About you. "
+                       + "Show only the jobs that fit you best: 7 out of 10 or more, say." },
       cvs: { text: "A CV made for each job",
              more: "One tap writes a CV for that job with your own AI account." },
       covers: { text: "A cover letter for each job",

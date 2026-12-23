@@ -255,7 +255,7 @@ export const hu: Messages = {
     what: {
       documents: "Önéletrajzaid, leveleid és a Rólad rész",
       words: "Szavak az állásaid kereséséhez",
-      alerts: "Szólunk, amint megjelenik egy új állás",
+      notifications: "Szólunk, amint megjelenik egy új állás",
       admin: "Az oldal, a források és a fiókok",
       settings: "Nyelv, AI-fiók, csomag és jelszó",
       affiliate: "A linked, a csatlakozók és a kereseted",
@@ -759,12 +759,13 @@ export const hu: Messages = {
         + "az AI-fiókodat és kattints újra a készítés gombra."],
       "document.needs_upload": ["Töltsd fel, amiből a dokumentum készül", "Töltsd fel vagy kapcsold be az önéletrajzodat "
         + "vagy motivációs leveledet a Dokumentumaim oldalon. Utána kattints újra a készítés gombra."],
-      "document.needs_membership": ["Önéletrajzot és motivációs levelet a tagsággal készíthetsz"],
+      "document.needs_membership": ["Motivációs levelet az Alap csomaggal, önéletrajzot a tagsággal készíthetsz"],
     },
-    label: "Értesítések",
-    unread: (n: number) => `${n} olvasatlan értesítés`,
+    // "Újdonságok", as English "Updates": the Értesítések page is the one beside it.
+    label: "Újdonságok",
+    unread: (n: number) => `${n} olvasatlan újdonság`,
     markAll: "Összes megjelölése olvasottként",
-    deleteAll: "Összes értesítés törlése",
+    deleteAll: "Összes újdonság törlése",
     deleteAllShort: "Összes törlése",
     writeNow: "Megírom most",
     empty: "Még semmi. Itt jelenik meg minden, amit érdemes tudnod a fiókodról.",
@@ -1523,11 +1524,11 @@ export const hu: Messages = {
                 + "jutottál." },
       alerts: { text: "Értesítés az új állásokról",
                 more: "Szólunk minden új állásról a listádon, a telefonodon vagy Telegramon." },
-      match_score: { text: "Illeszkedési pontszám",
+      // One line, as the phone on the landing page says it: "Illeszkedési pontszám és szűrés" runs onto two at 320 px.
+      match_score: { text: "Szűrés illeszkedés szerint",
                      more: "Minden állás kap egy pontszámot 10-ből aszerint, mennyire illik az önéletrajzodhoz, a "
-                       + "motivációs leveledhez és a Rólad részhez." },
-      match_filter: { text: "Szűrés pontszám szerint",
-                      more: "Csak a hozzád legjobban illő állásokat látod, például a legalább 7 pontosakat." },
+                       + "motivációs leveledhez és a Rólad részhez. Csak a hozzád legjobban illő állásokat látod, "
+                       + "például a legalább 7 pontosakat." },
       cvs: { text: "Szabott önéletrajz",
              more: "Egy kattintással önéletrajz készül az adott álláshoz a saját AI-fiókoddal." },
       covers: { text: "Szabott motivációs levél",

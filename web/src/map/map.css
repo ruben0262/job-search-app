@@ -1072,9 +1072,10 @@
 }
 
 /* Each part of it faded on its own, not the map whole: a group faded is drawn apart first, again every frame
-   anything in it moves (2026-12-06). */
+   anything in it moves (2026-12-06). Behind the hero at 0.4, from 0.22, where its lines were barely there (owner,
+   2026-12-23: "the purple lines in the hero background are still meh ... the user should see something"). */
 .landing .lp-board .intel-map > * {
-  opacity: calc(0.22 + 0.78 * var(--rise));
+  opacity: calc(0.4 + 0.6 * var(--rise));
 }
 
 .landing .lp-map-stage {

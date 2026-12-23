@@ -40,7 +40,7 @@ const WHAT = t.menu.what;
 /** The places a plan may lack, by what they need (`libs.membership.AREAS`): shown with a lock, and tapped, the
  * pop-up that says what they are instead of a page that says the same (owner, 2026-12-22: "a small lock works on
  * those pages i'd even do it to alerts as well, since there's not much to look at there"). */
-const NEEDS: Record<string, Locked> = { alerts: "alerts" };
+const NEEDS: Record<string, Locked> = { notifications: "alerts" };
 const lockOf = (key: string): Locked | null => (NEEDS[key] && lacks(NEEDS[key]) ? NEEDS[key] : null);
 
 export function Menu({ section, admin, affiliate, applied, asking, asked, name, plan, onAdmin, onSignedOut }: {

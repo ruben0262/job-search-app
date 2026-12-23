@@ -685,7 +685,7 @@ def test_each_alert_sends_only_where_it_was_told(db):
     assert outbox.telegram == [] and outbox.browsers == []
     [bell] = db[UserNotification.COLLECTION].find({"user_id": user.id})
     assert (bell["event"], bell["title"], bell["url"]) == (
-        f"alert.{quiet.id}", "Quiet", f"/alerts?alert={quiet.id}")
+        f"alert.{quiet.id}", "Quiet", f"/notifications?alert={quiet.id}")
 
     loud = _alert(db, user, name="Loud", company=["Acme"], channels=["telegram"])
     _posting(db, "Engineer")

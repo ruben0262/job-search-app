@@ -220,7 +220,7 @@ export function AlertsOffer({ can }: { can: boolean }) {
       <div className="row">
         <button type="button" onClick={() => {
           close();
-          go("/alerts");
+          go("/notifications");
         }}>{t.alerts.setUp}</button>
         <button type="button" className="secondary" onClick={close}>{t.alerts.notNow}</button>
       </div>
