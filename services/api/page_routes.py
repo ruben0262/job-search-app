@@ -85,9 +85,9 @@ def robots() -> PlainTextResponse:
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
 def sitemap() -> Response:
     """The public pages, at the address the site is reached at. A legal page dated by its version, the day it
-    last changed; the landing page by nothing, since a guessed date teaches an engine to ignore them all."""
-    dated = {path: f"<lastmod>{LEGAL_VERSION}</lastmod>" for path in pages.PUBLIC
-             if path not in pages.LANDINGS}
+    last changed; the landing page and its sections by nothing, since a guessed date teaches an engine to
+    ignore them all."""
+    dated = {f"/{name}": f"<lastmod>{LEGAL_VERSION}</lastmod>" for name in DOCUMENTS}
     listed = "".join(f"<url><loc>{html.escape(site_url(path))}</loc>{dated.get(path, '')}</url>"
                      for path in pages.PUBLIC)
     return Response('<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -125,17 +125,20 @@ def _country(request: Request, shell: str) -> str:
 def _head(db: Database, shell: str, path: str) -> str:
     """`index.html` saying which public page it is. The brand is the file's own title. The English landing
     page's description is the file's own, another language's its own (`libs.languages`), and each landing
-    page names the others as itself in another language (`hreflang`); a legal page's description is the start
-    of its "short version", in its own words."""
+    page names the others as itself in another language (`hreflang`); a section's title and description are
+    its own (`pages.SECTIONS`); a legal page's description is the start of its "short version", in its own
+    words."""
     brand = _TITLE.search(shell).group(1)
     language = next((each for each in languages.LANGUAGES if languages.landing(each) == path), None)
     name = path.strip("/")
-    title = brand if language else f"{DOCUMENTS[name]} · {brand}"
+    section = pages.SECTIONS.get(path)
+    title = brand if language else f"{section[0] if section else DOCUMENTS[name]} · {brand}"
     if language == "en":
         described = _DESCRIPTION.search(shell)
         description = html.unescape(described.group(1)) if described else None
     else:
-        description = languages.DESCRIPTIONS[language] if language else _short_version(db, name)
+        description = (languages.DESCRIPTIONS[language] if language else section[1] if section
+                       else _short_version(db, name))
         own = f'\n    <meta name="description" content="{html.escape(description)}" />' if description else ""
         shell = _DESCRIPTION.sub(lambda _: own, shell, count=1)
         shell = shell.replace(f"<title>{brand}</title>", f"<title>{title}</title>", 1)

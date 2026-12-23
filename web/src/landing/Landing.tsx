@@ -21,6 +21,7 @@ import { Mark, Wheel } from "../wheel";
 import { Alerts, Phone } from "./Demo";
 import { Arrow, CROSS, PriceCards, TICK, type Pricing } from "./pricecards";
 import { Reviews } from "./Reviews";
+import { SECTION_PAGES, type SectionPage } from "./sections";
 import "./landing.css";
 
 // The map comes after the page, in a file of its own: the page is drawn the moment it is here (`App.tsx`).
@@ -41,6 +42,11 @@ const after = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
  * How it works. A phone has no bar of sections (owner, 2026-12-23: "overcomplicated with all those buttons"): its
  * page is one scroll, as most are. */
 const SECTIONS: (keyof typeof t.landing.dock)[] = ["top", "map", "what", "how", "live", "price", "ask"];
+type Dockable = (typeof SECTIONS)[number];
+/** Where a section is when it is not on the page drawn: its own page, the map on the whole page, the top the whole
+ * page. */
+const away = (id: Dockable) => (SECTION_PAGES as Record<string, string>)[id] ?? (id === "map" ? "/#map" : "/");
+type Link = (id: Dockable) => { href: string; onClick?: (event: MouseEvent) => void };
 
 /** How it works, as what it does for them rather than how they sign up (owner, 2026-11-17: "the benefits of
  * how the app works"; that night, "mention saving time"): a tile each, in the order a job goes through
@@ -70,11 +76,13 @@ function passRate(ats: NonNullable<Reach["ats"]>): number {
   return ats.passed === ats.of ? 100 : Math.min(99, Math.round((100 * ats.passed) / ats.of));
 }
 
-export function Landing() {
+/** `only`: the one section this page is (`sections.ts`), drawn alone over the start and the foot, its title the
+ * page's own; the bar's other sections are links to their pages. */
+export function Landing({ only }: { only?: SectionPage } = {}) {
   const root = useRef<HTMLDivElement>(null);
   const [reach, setReach] = useState<Reach | null>(null);
   const [pricing, setPricing] = useState<Pricing | null>(null);
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(only ? (SECTIONS as string[]).indexOf(only) : 0);
   const socials = useSocials();
   const known = KNOWN.flatMap((key) => reach?.boards.find((board) => board.key === key)?.name ?? []);
 
@@ -114,8 +122,9 @@ export function Landing() {
   // 2026-11-17).
   useEffect(() => {
     const page = root.current!;
-    const halo = page.querySelector<HTMLElement>(".halo-tilt")!;
-    const motion = !still();
+    // A section's own page has no halo, and its place in the bar is where it is (`only`).
+    const halo = page.querySelector<HTMLElement>(".halo-tilt");
+    const motion = halo !== null && !still();
 
     // The halo glides to where the scroll and the pointer put it: a wheel moves the page a hundred pixels
     // at a time, and the halo eases the distance rather than jumping it, at the same pace at any refresh rate.
@@ -133,7 +142,7 @@ export function Landing() {
         now[key] = Math.abs(gap) < near[key] ? goal[key] : now[key] + gap * k;
         settled &&= now[key] === goal[key];
       }
-      halo.style.transform = `rotateX(${now.tilt}deg) rotateY(${now.turn}deg) scale(${now.grow})`;
+      halo!.style.transform = `rotateX(${now.tilt}deg) rotateY(${now.turn}deg) scale(${now.grow})`;
       gliding = settled ? 0 : requestAnimationFrame(glide);
     };
     const aim = () => {
@@ -155,6 +164,7 @@ export function Landing() {
         goal.grow = 1 + 0.18 * eased;
         aim();
       }
+      if (only) return;
       let here = 0;
       SECTIONS.forEach((id, i) => {
         const el = document.getElementById(id);
@@ -182,24 +192,29 @@ export function Landing() {
       removeEventListener("pointermove", lean);
       cancelAnimationFrame(gliding);
     };
-  }, []);
+  }, [only]);
 
   // A section link scrolls there rather than changing the address, which is the app's own route.
   const jump = (id: string) => (event: MouseEvent) => {
     event.preventDefault();
     document.getElementById(id)?.scrollIntoView({ behavior: still() ? "auto" : "smooth" });
   };
+  // Whether a section is on this page; a link to one that is not goes to its page.
+  const on = (id: string) => !only || id === only;
+  const link: Link = (id) => (on(id) ? { href: `#${id}`, onClick: jump(id) } : { href: away(id) });
+  // A section's own page has its title as the page's.
+  const H = only ? "h1" : "h2";
 
   return (
     <div className="landing" ref={root}>
       <div className="backdrop" aria-hidden="true" />
 
       <header className="lp-top">
-        <a className="brand" href="#top" aria-label="Mahoraga" onClick={jump("top")}>
+        <a className="brand" aria-label="Mahoraga" {...link("top")}>
           <Mark /><span className="brand-name">Mahoraga</span>
         </a>
         {/* In the bar's own row on a laptop, between the name and the buttons however long their words are. */}
-        <Dock at={at} jump={jump} />
+        <Dock at={at} link={link} />
         <div className="lp-actions">
           <LanguagePicker compact />
           <a className="lp-link" href="/signin">{t.landing.signIn}</a>
@@ -209,6 +224,7 @@ export function Landing() {
       </header>
 
       <main>
+        {only ? null : <>
         <section id="top" className="hero">
           <div className="halo" aria-hidden="true">
             <div className="halo-tilt">
@@ -269,21 +285,22 @@ export function Landing() {
           <p className="lp-lede" data-reveal>{t.landing.sourcesLede(known)}</p>
           {reach ? <Sources boards={reach.boards} /> : null}
         </section>
+        </>}
 
-        <section id="what" className="section">
+        {on("what") && <section id="what" className="section">
           <div className="head center" data-reveal>
-            <h2>{t.landing.what[0]} <span className="glow">{t.landing.what[1]}</span></h2>
+            <H>{t.landing.what[0]} <span className="glow">{t.landing.what[1]}</span></H>
             <p className="lp-lede">{t.landing.whatLede}</p>
           </div>
           <Flow />
-        </section>
+        </section>}
 
         {/* What it does for them, not how they sign up (owner, 2026-11-17): the pains named once, in the line
             under the title, and a tile answering each, laid side by side to be read at a fast scroll. */}
-        <section id="how" className="section">
+        {on("how") && <section id="how" className="section">
           <div className="head center" data-reveal>
             {/* A phrase is never broken: the title breaks between them, wherever the width puts it. */}
-            <h2><span className="keep">{t.landing.how[0]}</span> <span className="glow keep">{t.landing.how[1]}</span></h2>
+            <H><span className="keep">{t.landing.how[0]}</span> <span className="glow keep">{t.landing.how[1]}</span></H>
             <p className="lp-lede">{t.landing.howLede}</p>
           </div>
           <div className="perks">
@@ -299,7 +316,7 @@ export function Landing() {
               sure"): under the tiles, below the CV's on a laptop, rather than in its tile, which it made the
               tallest of its row and left the two beside it with empty feet. */}
           <p className="lp-note">{t.landing.ownAi}</p>
-        </section>
+        </section>}
 
         {/* The same search three ways (owner, 2026-12-09, of what people asked after reading the page: "why is
             this better than chatgpt or claude or ai finding me jobs", "than me just generating cv or cover letter
@@ -308,20 +325,20 @@ export function Landing() {
             better spot"). Shown side by side and never asked as a question, which would hand the doubt to a
             visitor who did not have it. Not in the dock, which holds six to a phone's width: How it works
             stays lit over it. */}
-        <section id="why" className="section" aria-labelledby="why-title">
+        {on("why") && <section id="why" className="section" aria-labelledby="why-title">
           <div className="head center" data-reveal>
-            <h2 id="why-title">
+            <H id="why-title">
               <span className="keep">{t.landing.versus[0]}</span>{" "}
               <span className="glow keep">{t.landing.versus[1]}</span>
-            </h2>
+            </H>
             <p className="lp-lede">{t.landing.versusLede}</p>
           </div>
           <Versus />
-        </section>
+        </section>}
 
-        <section id="live" className="section">
+        {on("live") && <section id="live" className="section">
           <div className="head" data-reveal>
-            <h2>{t.landing.live[0]} <span className="glow">{t.landing.live[1]}</span></h2>
+            <H>{t.landing.live[0]} <span className="glow">{t.landing.live[1]}</span></H>
             <p className="lp-lede">{t.landing.liveLede}</p>
           </div>
           <div className="live-grid">
@@ -333,26 +350,27 @@ export function Landing() {
             </div>
           </div>
           <Reviews />
-        </section>
+        </section>}
 
         {/* Free, a week behind; Starter, sooner and alerted; or a member, first and seen (owner, 2026-11-12 and
             2026-11-16). Which card ticks what is the server's. The title says how the plans work, free to start
             and paid to be first, as simple pricing says it (owner, 2026-12-23, of heyprosby.com: "quite simple
             ... the offer might just be it"). The saving, the price kept for life and the free days are said on
             the cards themselves, once (owner, 2026-11-16: "only keep them inside the offers"). */}
-        <section id="price" className="section">
+        {on("price") && <section id="price" className="section">
           <div className="head center" data-reveal>
             {/* A phrase is never broken: the title breaks between them, wherever the width puts it. */}
-            <h2><span className="keep">{t.landing.price[0]}</span> <span className="glow keep">{t.landing.price[1]}</span></h2>
+            <H><span className="keep">{t.landing.price[0]}</span> <span className="glow keep">{t.landing.price[1]}</span></H>
           </div>
           {pricing ? <PriceCards pricing={pricing} /> : null}
-        </section>
+        </section>}
 
         {/* The start, in one band: its title, what it asks of them, nothing to learn or install, and where it goes
             with them (owner, 2026-11-17 night: "easy to use without any tutorials", "open it on your laptop, or
             phone wherever you are"), and the button. Smaller and simpler than the two cards of steps and the box
             it was (owner, 2026-12-23). */}
-        <section id="start" className="section">
+        {/* Not on Contact's own page, whose one job is the question. */}
+        {only !== "ask" && <section id="start" className="section">
           <div className="tile cta" data-reveal>
             <Mark />
             <div>
@@ -361,9 +379,9 @@ export function Landing() {
             </div>
             <a className="btn btn-primary btn-lg" href="/signup">{t.landing.startFree} <Arrow /></a>
           </div>
-        </section>
+        </section>}
 
-        <Ask />
+        {on("ask") && <Ask H={H} />}
       </main>
 
       {/* The owner's own site is no longer linked (owner, 2026-11-17: their name off the site and the
@@ -375,7 +393,7 @@ export function Landing() {
           <span>{t.landing.footTag}</span>
           <a href="/signin">{t.landing.signIn}</a>
           <LegalLinks />
-          <a href="#ask" onClick={jump("ask")}>{t.landing.contact}</a>
+          <a {...link("ask")}>{t.landing.contact}</a>
           <LanguagePicker />
           {/* On a phone the theme is here, with the language: its bar holds the name, Sign in and Start free. */}
           <ThemeToggle />
@@ -398,7 +416,7 @@ export function Landing() {
 
 /** The sections, a pill of light on the one you are in, in words at the head of a laptop: the wheel back to the
  * top, then each section. */
-function Dock({ at, jump }: { at: number; jump: (id: string) => (event: MouseEvent) => void }) {
+function Dock({ at, link }: { at: number; link: Link }) {
   const dock = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -419,7 +437,7 @@ function Dock({ at, jump }: { at: number; jump: (id: string) => (event: MouseEve
       {SECTIONS.map((id, i) => {
         const [name, short] = t.landing.dock[id];
         return (
-        <a key={id} href={`#${id}`} onClick={jump(id)} className={i === at ? "on" : undefined}
+        <a key={id} {...link(id)} className={i === at ? "on" : undefined}
            aria-label={name} aria-current={i === at ? "true" : undefined}>
           {i ? <><span className="short">{short}</span><span className="long">{name}</span></> : <Mark />}
         </a>
@@ -562,7 +580,7 @@ function Versus() {
  * person reads it and replies to the address given (owner, 2026-11-17 night: "the same place where we have
  * inside the app, so users can freely ask any questions they like"). Two fields and one button, and the
  * receipt where the form was. */
-function Ask() {
+function Ask({ H }: { H: "h1" | "h2" }) {
   const discord = useSocials().find((social) => social.network === "discord");
   const [email, setEmail] = useState("");
   const [question, setQuestion] = useState("");
@@ -576,7 +594,7 @@ function Ask() {
   return (
     <section id="ask" className="section">
       <div className="head center" data-reveal>
-        <h2>{t.landing.ask[0]} <span className="glow">{t.landing.ask[1]}</span></h2>
+        <H>{t.landing.ask[0]} <span className="glow">{t.landing.ask[1]}</span></H>
         <p className="lp-lede">{t.landing.askLede}</p>
       </div>
       <div className="tile ask" data-reveal>

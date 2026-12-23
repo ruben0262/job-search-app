@@ -74,7 +74,7 @@ def test_a_message_reaches_the_support_inbox_and_a_reply_reaches_the_person(api)
     receipt = sent.json()
     assert receipt["email"] == user.email and receipt["reference"]
     mail, acknowledged = inbox.sent
-    assert mail["to"] == http.get("/contact").json()["email"] == "hello@flow-solutions.xyz"
+    assert mail["to"] == http.get("/contact/address").json()["email"] == "hello@flow-solutions.xyz"
     assert mail["reply_to"] == user.email, "the reply goes to the person, not to no-reply"
     assert receipt["reference"] in mail["subject"] and "I am Janet" in mail["body"]
     # Their receipt, as Hungarian consumer law has a complaint made through a form acknowledged (Fgytv. 17/A.
@@ -106,7 +106,7 @@ def test_a_message_goes_to_the_support_address_the_page_gives(api):
 
     http, _db, _user, inbox, _as_user = api
 
-    assert http.get("/contact").json()["email"] == settings.SUPPORT_EMAIL
+    assert http.get("/contact/address").json()["email"] == settings.SUPPORT_EMAIL
     http.post("/contact", json={"subject": "Hello", "message": "Where does this one go?"})
     assert inbox.sent[0]["to"] == settings.SUPPORT_EMAIL
 

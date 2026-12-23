@@ -148,10 +148,31 @@ def test_robots_and_the_sitemap_name_the_public_pages_at_the_sites_address(http)
     sitemap = http.get("/sitemap.xml").text
     listed = re.findall(r"<loc>([^<]+)</loc>", sitemap)
     assert listed == [site_url(path) for path in pages.PUBLIC]
-    assert site_url("/terms") in listed and len(listed) == len(languages.LANGUAGES) + len(DOCUMENTS)
+    assert site_url("/terms") in listed and site_url("/how") in listed
+    assert len(listed) == len(languages.LANGUAGES) + len(pages.SECTIONS) + len(DOCUMENTS)
     dated = dict(re.findall(r"<loc>([^<]+)</loc><lastmod>([^<]+)</lastmod>", sitemap))
     assert dated == {site_url(f"/{name}"): LEGAL_VERSION for name in DOCUMENTS}, \
-        "a legal page dated the day its version changed; the landing page, which has no such day, by nothing"
+        "a legal page dated the day its version changed; the landing page and its sections, which have " \
+        "no such day, by nothing"
+
+
+def test_each_section_of_the_landing_page_is_a_page_a_search_engine_may_list(http):
+    """Owner, 2026-12-23: "so we have /what /how /contact and so on ... and we scan it in seo as well
+    properly". Each section's address is for an index, says it is the page to keep for itself, and has a
+    title and a description of its own, as long as a result shows whole, the same in a link preview."""
+    from services.api.page_routes import DESCRIBED_IN
+
+    home = _head(http.get("/", headers={"accept": "*/*"}))
+    for path, (title, description) in pages.SECTIONS.items():
+        answer = http.get(path, headers={"accept": "*/*"})
+        head = _head(answer)
+        assert answer.status_code == 200 and "x-robots-tag" not in answer.headers, path
+        assert f"<title>{html.escape(title)} · Mahoraga</title>" in head, path
+        assert f'<link rel="canonical" href="{site_url(path)}" />' in head, path
+        assert f'<meta name="description" content="{html.escape(description)}" />' in head, path
+        assert f'<meta property="og:description" content="{html.escape(description)}" />' in head, path
+        assert len(description) <= DESCRIBED_IN and description not in home, path
+    assert len({title for title, _ in pages.SECTIONS.values()}) == len(pages.SECTIONS), "each its own"
 
 
 def test_each_legal_page_is_described_in_its_own_short_version(http, db):

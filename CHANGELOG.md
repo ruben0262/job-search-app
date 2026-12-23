@@ -14,6 +14,44 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-23, last — Each section of the landing page is a page of its own, for a link and a search engine
+
+**Why.** The owner: "can you quickly build the pages different section in / so we have /what /how /contact and so
+on even the legal pages so we have all on the site and we scan it in seo as well properly".
+
+- **Six new addresses**: `/what` (What it is), `/how` (How it works), `/why` (the same search three ways), `/demo`
+  (See it working), `/plans` (Pricing) and `/contact` (Ask us). Each draws the landing page with that section on its
+  own, its title the page's one heading (an `h1`, where the whole page has the hero's), with Get started and the
+  footer under it (on `/contact`, the form and the footer, since that page's one job is the question). There are
+  no pages for the hero, which is `/` itself, the map, which is a scroll behind the hero and whose address is the
+  app's Map tab, or the sources strip. On a section's page the menu's names go to the
+  other pages, the wheel to `/`, and Map to `/#map`, which scrolls there once the map is loaded. On `/` they scroll,
+  as before. A Hungarian reader sees each in Hungarian; there are no `/hu/how` pages, and the heads are English, as
+  the landing page's are.
+- **For a search engine**, each is in the sitemap and open to an index, with its own title ("How it works ·
+  Mahoraga"), description, canonical address and link preview (`libs/pages.py` `SECTIONS`, read by
+  `services/api/page_routes.py`). The docgen worker draws each as it draws the landing page, so a crawler that runs
+  no code reads the section's words, not an empty file. Only the legal pages carry a date in the sitemap, as before.
+  The legal pages were already all there (`/terms`, `/privacy`, `/cookies`, `/data`, `/affiliates`), and the test
+  below checks them with the rest.
+- **Prices are at `/plans`, and the support address moved to `/contact/address`.** A crawler asks for anything
+  (`*/*`), and an address the API answers a GET at gives it the data (`guard.page_asked`). So `/pricing`, the cards'
+  data, would have been JSON to bingbot, and so would `/contact`, where a signed-in person's Help page read where
+  to write. That read is now `GET /contact/address`. Sending a message is still `POST /contact`. A new test fails
+  the build if any public page is at an address the API reads data from.
+
+Tests: each section's page is in the sitemap and open to an index, with its own title, description and canonical
+address (`tests/test_pages.py`); no public page shares an address with the API's data (`tests/test_api_guard.py`);
+and a crawler, given each section's page as the worker drew it, reads that section alone, one heading, its menu
+linking only pages the sitemap lists (the existing crawler test in `tests/test_e2e_site.py`).
+Each new test was seen failing first: the page and sitemap tests on the last commit, and the address test with
+`GET /contact` left where it was.
+
+Checked: tsc; ruff; each page in a browser at 1440 and 390 px, and the menu between them (a section's page to
+another, to `/#map`, and Contact on `/` still scrolling); the gates with every test (`--all`), on this change alone
+in a clean worktree: contracts 2 kept, ruff, schema, the API's contract written again (`/contact/address`), the
+site built, 2,287 passed, 5 skipped (Stripe's test keys, as before).
+
 ## 2026-12-23, closing — Notifications at /notifications, the bell is Updates, one line for the match score, the map behind the hero seen
 
 **Why.** The owner: "rename the bell inbox to Updates and merge the match score lines, no one is signed up on starter

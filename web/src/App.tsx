@@ -40,6 +40,7 @@ import { TEMPLATES } from "./templates";
 import { OpenDocument } from "./opened";
 import { Toasts } from "./toast";
 import { Brand } from "./wheel";
+import { sectionAt } from "./landing/sections";
 import { useSwipe } from "./drag";
 
 // The landing page is a file of its own, for a visitor: somebody signed in was sent it on every visit, to a
@@ -252,7 +253,9 @@ export function App() {
       const mode = path === "/signup" ? "up" : "in";
       return <SignIn key={mode} onSignedIn={begin} mode={mode} />;
     }
-    return Visitors ? <Visitors /> : null;
+    // A section of it at its own address (`/how`), keyed so that each starts as a page does, at its top.
+    const only = sectionAt(path);
+    return Visitors ? <Visitors key={only ?? "landing"} only={only} /> : null;
   }
 
   const { dashboard } = session;

@@ -46,6 +46,7 @@
 }
 
 .landing h2,
+.landing .section h1,
 .landing h3,
 .landing p {
   margin: 0;
@@ -324,7 +325,9 @@
   font-size: var(--text-base);
 }
 
-.landing h2 {
+/* A section's title, an h1 on the section's own page (`sections.ts`). */
+.landing h2,
+.landing .section h1 {
   max-width: 18ch;
   margin-bottom: 18px;
   font: 600 clamp(2.3rem, min(9.5vw, 12svh), 4.2rem)/1.02 var(--font-body);
@@ -352,7 +355,7 @@
   text-align: center;
 }
 
-.landing .center h2,
+.landing .center :is(h1, h2),
 .landing .center .lp-lede {
   margin-inline: auto;
 }

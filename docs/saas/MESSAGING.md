@@ -142,10 +142,20 @@ name, **Sign in** and **Start free**, and the language and light/dark switches s
 works" and its five figures are gone. What earned its place moved into the hero ("Be first. Be seen.") and
 How it works (the benefits). The onboarding steps, once in Get started, are no longer on the page (2026-12-23).
 
+Each section but the hero, the map and the sources strip is also a page of its own (owner, 2026-12-23: "so we have
+/what /how /contact and so on ... and we scan it in seo as well properly"): **/what**, **/how**, **/why**,
+**/demo** (See it working), **/plans** (Pricing) and **/contact** (Ask us). Each shows that section alone, its
+title the page's one heading, with Get started and the footer under it (on /contact the form alone, then the
+footer). On those pages the menu's names go to the other pages, and the wheel goes to the whole page. On the whole
+page they still scroll. The addresses are in `web/src/landing/sections.ts` and `libs/pages.py` `SECTIONS`. Prices
+are at /plans because /pricing is where the cards' data is read from.
+
 ### Page title and link preview (`web/index.html`)
 - Title: **Mahoraga** (owner, 2026-11-21, kept 2026-11-25). The page's own big title was *Get seen first.* until
   the owner changed it on 2026-12-23 (Hero, below).
   A legal page puts its name before it, "Terms of Service · Mahoraga" (`services/api/page_routes.py`).
+  A section's own page does the same with its name, and has a description of its own, in English, as the landing
+  page's is (`libs/pages.py` `SECTIONS`): "How it works · Mahoraga".
 - Description, 151 characters so a search result shows it whole: *New jobs from LinkedIn, job boards and
   company career pages, the moment they're posted. A CV for each, made to pass official ATS checks. Free
   to start.* It gives no interval: how often the sites are read is confidential (owner, 2026-11-17). It

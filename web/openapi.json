@@ -12492,26 +12492,6 @@
       }
     },
     "/contact": {
-      "get": {
-        "description": "Where the form's messages go, for anyone who would rather use their own email app, and the members'\nchat, for whoever has it.",
-        "operationId": "contact_address_contact_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContactAddress"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Contact Address",
-        "tags": [
-          "contact"
-        ]
-      },
       "post": {
         "description": "Send a message to support, signed in or with an address to reply to.",
         "operationId": "contact_contact_post",
@@ -12548,6 +12528,28 @@
           }
         },
         "summary": "Contact",
+        "tags": [
+          "contact"
+        ]
+      }
+    },
+    "/contact/address": {
+      "get": {
+        "description": "Where the form's messages go, for anyone who would rather use their own email app, and the members'\nchat, for whoever has it.",
+        "operationId": "contact_address_contact_address_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactAddress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Contact Address",
         "tags": [
           "contact"
         ]

@@ -1472,18 +1472,34 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Contact Address
-         * @description Where the form's messages go, for anyone who would rather use their own email app, and the members'
-         *     chat, for whoever has it.
-         */
-        get: operations["contact_address_contact_get"];
+        get?: never;
         put?: never;
         /**
          * Contact
          * @description Send a message to support, signed in or with an address to reply to.
          */
         post: operations["contact_contact_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contact/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contact Address
+         * @description Where the form's messages go, for anyone who would rather use their own email app, and the members'
+         *     chat, for whoever has it.
+         */
+        get: operations["contact_address_contact_address_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8139,26 +8155,6 @@ export interface operations {
             };
         };
     };
-    contact_address_contact_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContactAddress"];
-                };
-            };
-        };
-    };
     contact_contact_post: {
         parameters: {
             query?: never;
@@ -8188,6 +8184,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contact_address_contact_address_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactAddress"];
                 };
             };
         };

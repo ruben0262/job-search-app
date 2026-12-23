@@ -616,6 +616,18 @@ def test_a_crawler_reads_each_public_page_as_a_visitor_sees_it(site, db, monkeyp
     assert "Terms of Service" in terms and len(terms.split()) > 1000, "the terms themselves"
     assert words("/terms", **{"sec-fetch-dest": "document"}) == "", "a browser: the file its code draws"
 
+    # Each section of the landing page at its own address (owner, 2026-12-23): that section alone (and Get
+    # started), its title the page's one heading, and the bar's links to the others pages a search engine is
+    # told of.
+    for path in pages.SECTIONS:
+        drawn = httpx.get(f"{base}{path}", headers={"accept": "*/*"}).text
+        shown = re.findall(r'<section id="([^"]+)" class="section', drawn)
+        assert len(set(shown) - {"start"}) == 1 and drawn.count("<h1") == 1, (path, shown)
+        assert 'class="hero"' not in drawn, f"{path}: its section alone, not the landing page"
+        dock = re.search(r'<nav class="dock".*?</nav>', drawn, re.S).group(0)
+        linked = {href for href in re.findall(r'href="(/[^"#]*)"', dock) if href != "/"}
+        assert len(linked) >= 3 and linked <= set(pages.PUBLIC), (path, linked)
+
 
 def _says_more(line, *, tap: bool = False) -> None:
     """A card's line says more when its question mark is pointed at, or tapped on a phone, which has nothing

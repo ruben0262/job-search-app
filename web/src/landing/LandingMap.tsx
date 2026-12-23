@@ -62,6 +62,11 @@ export default function LandingMap() {
     return () => clearInterval(pulse);
   }, [awake, risen]);
 
+  // Asked for from a section's own page (`/#map`), it is scrolled to once it is here, which is after the page.
+  useEffect(() => {
+    if (location.hash === "#map") section.current?.scrollIntoView();
+  }, []);
+
   useEffect(() => {
     const element = section.current!;
     let queued = false;

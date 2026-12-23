@@ -132,6 +132,18 @@ def test_the_payment_form_is_allowed_everything_stripe_says_it_needs():
 
 
 
+def test_no_public_page_is_at_an_address_the_api_reads_data_from():
+    """A crawler asks for anything (`*/*`), and is given the data where the API answers a GET at the same
+    address: a public page there is JSON to bingbot. The landing page's Contact (`/contact`) was where the API
+    said where to write until 2026-12-23, and its prices are at /plans because /pricing is the cards' data."""
+    from libs.pages import PUBLIC
+    from services.api.guard import page_asked
+
+    for path in PUBLIC:
+        scope = {"type": "http", "method": "GET", "path": path, "headers": [(b"accept", b"*/*")]}
+        assert page_asked(scope), path
+
+
 @pytest.mark.parametrize(("method", "path", "accept", "page"), [
     # A browser going to a page: the page, though the same words are an address of the API's.
     ("GET", "/applied", "text/html,application/xhtml+xml,*/*;q=0.8", True),

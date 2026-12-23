@@ -63,7 +63,9 @@ def socials() -> list[SocialLink]:
     return [SocialLink(network=network, url=url) for network, url in settings.SOCIALS.items() if url]
 
 
-@router.get("/contact")
+# Not at /contact, which is the landing page's Contact (`libs.pages.SECTIONS`): at an address the API
+# answers a GET at, a crawler that asks for anything is given the data (`guard.page_asked`).
+@router.get("/contact/address")
 def contact_address(db: Database = Depends(get_db),
                     user_id: _uuid.UUID = Depends(current_user)) -> ContactAddress:
     """Where the form's messages go, for anyone who would rather use their own email app, and the members'

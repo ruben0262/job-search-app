@@ -512,7 +512,7 @@ def test_each_plan_gives_what_it_includes_and_refuses_the_rest(db, http, monkeyp
         off = http.put(f"/alerts/{mine.id}", json={**alert, "on": False}).status_code
         assert off == 200, "off is anybody's"
         assert has(db, account.id, "match_scores") is member, plan
-        assert http.get("/contact").json()["channel"] == (CHAT if member else None), plan
+        assert http.get("/contact/address").json()["channel"] == (CHAT if member else None), plan
 
     # The membership is everything, however it is had: paid for, in its trial, given by an admin over a
     # Starter subscription, or an admin's.
@@ -530,7 +530,7 @@ def test_the_members_chat_is_shown_to_members_only_while_it_has_a_link(db, http)
     member, starter = searching(db, subscription_status="active"), on_starter(db)
     admin = person(db, email=ADMIN)
     sign_in(http, member)
-    assert http.get("/contact").json()["channel"] is None, "nothing to open yet"
+    assert http.get("/contact/address").json()["channel"] is None, "nothing to open yet"
 
     sign_in(http, admin)
     for wrong in ("t.me/mahoraga", "http://chat.example.com/members", "javascript:alert(1)"):
@@ -539,14 +539,14 @@ def test_the_members_chat_is_shown_to_members_only_while_it_has_a_link(db, http)
     assert http.put("/admin/settings/members_channel_url", json={"value": CHAT}).status_code == 200
 
     sign_in(http, member)
-    assert http.get("/contact").json()["channel"] == CHAT
+    assert http.get("/contact/address").json()["channel"] == CHAT
     sign_in(http, starter)
-    assert http.get("/contact").json()["channel"] is None
+    assert http.get("/contact/address").json()["channel"] is None
 
     sign_in(http, admin)
     assert http.put("/admin/settings/members_channel_url", json={"value": ""}).status_code == 200
     sign_in(http, member)
-    assert http.get("/contact").json()["channel"] is None
+    assert http.get("/contact/address").json()["channel"] is None
 
 
 def test_a_free_account_adds_no_job_by_its_link_and_keeps_the_ones_it_added(db, http):

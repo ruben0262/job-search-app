@@ -35,7 +35,7 @@ function HelpAndContact() {
   // Where to write, and the members' chat for an account whose plan has it (`team_access`), once it is set.
   const [reach, setReach] = useState<Schema<"ContactAddress"> | null>(null);
   useEffect(() => {
-    api.get<Schema<"ContactAddress">>("/contact").then(setReach).catch(() => undefined);
+    api.get<Schema<"ContactAddress">>("/contact/address").then(setReach).catch(() => undefined);
   }, []);
   const discord = useSocials().find((social) => social.network === "discord");
   const send = useAction(async () => {
