@@ -119,5 +119,7 @@ class Model:
 
 if __name__ == "__main__":
     where, listed = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
-    np.save(where / REFERENCES, Model(where, threads=os.cpu_count() or THREADS).read(listed))
+    # Half the machine's processors, never all: an image is built beside the running site, and all four held
+    # the server at its limit while this ran (owner, 2026-12-23).
+    np.save(where / REFERENCES, Model(where, threads=max(THREADS, (os.cpu_count() or 2) // 2)).read(listed))
     print(f"{len(listed)} reference titles read; their vectors kept in {where / REFERENCES}")

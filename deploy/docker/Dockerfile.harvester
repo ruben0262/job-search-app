@@ -29,8 +29,9 @@ COPY deploy/docker/constraints.txt /tmp/constraints.txt
 RUN pip install --no-cache-dir -c /tmp/constraints.txt -r /app/services/harvester/requirements.txt
 
 # The reference titles' vectors, which a posting's number and a person's table are places among
-# (`libs.fit.references`): made here by the model itself, some minutes, and again only when the titles or
-# the model's own file change.
+# (`libs.fit.references`): made here by the model itself, on half the processors, some minutes, and again only
+# when something above it changes: the titles, the model's own file, or this image's packages (a deploy otherwise
+# takes it from the build cache).
 COPY libs/__init__.py /app/libs/__init__.py
 COPY libs/titlemodel.py /app/libs/titlemodel.py
 COPY libs/fit/references.json /tmp/references.json

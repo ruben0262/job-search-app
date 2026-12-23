@@ -36,7 +36,8 @@ ALL_SERVICES="api oauthbroker notifier docgen render harvester describer seed-at
 ONE_SHOT_SERVICES="harvester seed-ats"
 SERVICES="${*:-$ALL_SERVICES}"
 
-say() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
+# Each step with the seconds the deploy had taken when it began, so a slow deploy says which step was slow.
+say() { printf '\n\033[1m== %s\033[0m (%d s in)\n' "$1" "$SECONDS"; }
 
 say "Pulling"
 BEFORE=$(git rev-parse HEAD)
@@ -79,8 +80,12 @@ for service in $SERVICES; do
   [[ " $ONE_SHOT_SERVICES " == *" $service "* ]] || RUNNING="$RUNNING $service"
 done
 if [ -n "$RUNNING" ]; then
+  # Only a container whose image or settings changed is replaced (owner, 2026-12-23: "a smoother way to deploy"):
+  # a change to the site alone restarts the site alone, and the describer keeps its title model loaded (1.85 GB
+  # read again on every start) and docgen and render their Chrome. `--force-recreate` restarted all of them on
+  # every deploy. The check below still reads each one's code.
   # shellcheck disable=SC2086
-  $COMPOSE up -d --force-recreate $RUNNING
+  $COMPOSE up -d $RUNNING
 fi
 
 # The tunnel: started if it is not running, recreated only if its settings changed (a new token), and
