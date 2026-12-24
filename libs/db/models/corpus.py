@@ -17,6 +17,9 @@ EMPLOYMENT = ("full_time", "part_time", "contract")
 
 # The index a person's list is read from, by its name: the read names it to the database (`libs.matching`).
 WORDS_INDEX = "open_terms_newest"
+# And the index of the new jobs a plan that waits has at once, with the most of them such a plan can have: one
+# in two, the largest share short of every one (`libs.membership.arrival`).
+EARLY_INDEX, EARLY = "open_terms_newest_early", 1 / 2
 
 
 @dataclass(kw_only=True)
@@ -101,6 +104,13 @@ class CorpusJob(Document):
                # sorts them (`libs.matching`, `filters._fresh_enough`).
                IndexModel([("terms", 1), ("country", 1), ("first_seen_at", DESCENDING), ("_id", DESCENDING)],
                           partialFilterExpression={"closed_at": None}, name=WORDS_INDEX),
+               # The same, of the half of them a plan that waits can see as they are found (`lot`, `EARLY`),
+               # with the number last: such a plan's share of the newest jobs is read from here, where the
+               # words index made it walk past every new job outside its share, four in five of a week's for
+               # Free (`libs.matching._read`, 2026-12-24).
+               IndexModel([("terms", 1), ("country", 1), ("first_seen_at", DESCENDING), ("_id", DESCENDING),
+                           ("lot", 1)], partialFilterExpression={"closed_at": None, "lot": {"$lt": EARLY}},
+                          name=EARLY_INDEX),
                # The postings whose words are still to be found, which matching reads the slow way: newest
                # first too, so the two halves of a match merge in order.
                IndexModel([("terms_at", 1), ("first_seen_at", DESCENDING), ("_id", DESCENDING)],
@@ -162,6 +172,11 @@ class CorpusJob(Document):
     posted_at: datetime | None = None
     fetched_at: datetime | None = None
     first_seen_at: datetime = field(default_factory=now)
+    # A number from 0 up to 1, drawn at random once, as it is stored (`CorpusRepository.add`), and never by
+    # anything about it: which of the new jobs a plan that waits is shown at once
+    # (`libs.membership.Arrival`). None: stored by the code before, in no share until the deploy's schema step
+    # draws its number (`libs.corpus.repository.draw_lots`).
+    lot: float | None = None
     schema_version: int = 1
 
     def to_doc(self) -> dict:

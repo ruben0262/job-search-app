@@ -17,7 +17,6 @@ from libs.corpus.boards import apply_on, board_name
 from libs.corpus.freshness import platform_windows, shelf_life
 from libs.corpus.geo import CITIES, CONTINENTS, continent_of, country_name
 from libs.corpus.postings import paragraphs
-from libs.corpus.repository import TYPED
 from libs.corpus.texts import texts
 from libs.db import get, now
 from libs.db.models import BuiltDocument, CorpusJob, User, UserJobState
@@ -26,12 +25,12 @@ from libs.documents import about
 from libs.documents.saved import for_jobs
 from libs.matching import Match, norm, offers, page
 from libs.matching import narrowing as narrowed
-from libs.membership import FREE, PLANS, choosing, is_admin, jobs_as_of, tier, trial_for, wait_hours
+from libs.membership import FREE, PLANS, Arrival, arrival, choosing, is_admin, tier, trial_for
 from libs.obs import audit
 from libs.onboarding import onboarding_state
 from libs.settings import HARVEST_SOURCES, list_most, snapshot
 from libs.tenant import applications
-from libs.tenant.filters import theirs_among, theirs_to_open
+from libs.tenant.filters import theirs_now, theirs_to_open
 from services.api.deps import current_user, get_db
 from services.api.onboarding_routes import AboutLength, OnboardingSteps, about_length
 from services.api.saved_routes import JobDocument, job_document
@@ -64,7 +63,8 @@ class OnboardingDashboard(BaseModel):
     # `onboarding_state(...).as_dict()`, in onboarding's own model: its pages are onboarding's to define.
     onboarding: OnboardingSteps
     is_admin: bool
-    # On a paid plan, or given one (`libs.membership`); without one the site is theirs, each job a week late.
+    # On a paid plan, or given one (`libs.membership`); without one the site is theirs, a share of the new
+    # jobs at once and the rest a week late.
     member: bool
     # What their plan gives (`libs.membership.PLANS`): what a page shows or offers by.
     areas: list[str]
@@ -126,7 +126,8 @@ class ReadyDashboard(BaseModel):
     # Their name as they last saved it (`/onboarding/identity`): whose account the menu's foot is (owner,
     # 2026-12-11). Set before a dashboard is ready (`libs.onboarding.state`, "review"): None only by a fault.
     name: str | None
-    # On a paid plan, or given one (`libs.membership`); without one the site is theirs, each job a week late.
+    # On a paid plan, or given one (`libs.membership`); without one the site is theirs, a share of the new
+    # jobs at once and the rest a week late.
     member: bool
     # What their plan gives (`libs.membership.PLANS`): what a page shows or offers by.
     areas: list[str]
@@ -138,9 +139,9 @@ class ReadyDashboard(BaseModel):
     # How much their About you says: too little, and the menu, the bell and My documents ask for more (owner,
     # 2026-11-22).
     about: AboutLength
-    # Their plan (`libs.membership.tier`), and how long after a member a new job reaches their list, in
-    # hours (`libs.membership.wait_hours`): 0 for a member. What the bar at the top of every page says to a
-    # plan that is not the membership, and which way up its button names (owner, 2026-11-23).
+    # Their plan (`libs.membership.tier`), and how long after a member the new jobs outside its share reach
+    # their list, in hours (`libs.membership.Arrival.wait`): 0 where none waits, a member's. Which way up a
+    # page's button names (owner, 2026-11-23), and whether Jobs asks how many wait (`/feed/waiting`).
     plan: Literal["free", "starter", "member"]
     wait_hours: int
     # The free days a membership would start with for them (`libs.membership.trial_for`), which the menu's way
@@ -175,9 +176,10 @@ class FeedJob(BaseModel):
     words: list[str]
     posted_at: datetime | None
     first_seen_at: datetime | None
-    # When its text was read, and so when it reached the list (`candidate_conditions`): what makes it
-    # new. None only for a job somebody wrote in themselves with a short text.
-    described_at: datetime | None
+    # When it reached their list (`libs.membership.Arrival.when`): as its text was read, or their plan's wait
+    # after that for a job outside its share. What makes it new. None for a job not read from their Jobs
+    # list: one they brought in by its link.
+    reached_at: datetime | None
     # Read off its text, which the card itself does not carry (owner, 2026-11-21: "remove the jobs
     # descriptions"): the page reads the whole text ahead, from `/jobs/descriptions`, so a job opens at once.
     salary: FeedSalary | None
@@ -268,8 +270,8 @@ class Feed(Offers):
     # The longest a job stays on the page, in hours (`freshness.shelf_life`): what "Posted" offers no time
     # longer than.
     shelf_longest_hours: int
-    # How long after it is found a job reaches this list, in hours, as their plan waits
-    # (`libs.membership.delay_hours`): none for a member. "Posted" offers only the times longer than it.
+    # How long after a member this list has the jobs outside their plan's share, in hours
+    # (`libs.membership.Arrival.wait`): none for a member. "Posted" offers only the times longer than it.
     delay_hours: int = 0
     # More of their jobs matched than one read takes in (`libs.settings.list_most`): the list is the newest
     # of them, and the page says so rather than call it all of them.
@@ -307,7 +309,7 @@ def dashboard(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curr
     return ReadyDashboard(stage="ready", is_admin=is_admin(user), name=user.full_name, member=member,
                           areas=areas, applied=applied, banners=_banners(user, plan),
                           job_filters=_job_filters(user), about=about_length(about.written(db, user_id)),
-                          plan=plan, wait_hours=wait_hours(db, plan), trial_days=trial_for(db, user),
+                          plan=plan, wait_hours=arrival(db, plan).wait, trial_days=trial_for(db, user),
                           affiliate=user.affiliate_at is not None)
 
 
@@ -433,16 +435,18 @@ def feed(*, db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
     filters offer. It was asked as a whole page of one job, scored and counted every way, to read two numbers.
 
     A job they skipped or applied to is gone from it for good: Applied lists the second."""
-    # An account on a plan that waits sees a job that long after a member does (`libs.membership`), so a
-    # "Posted" shorter than that would be empty: it is all of their list instead, as the page shows it.
-    # New jobs are counted from when its list stands, the newest a job in it can have arrived.
-    # The platform's settings read once, all of them: the plan's wait, the shelf life and the list's length.
+    # An account on a plan that waits has most of its jobs that long after a member does
+    # (`libs.membership.Arrival`), so a "Posted" no longer than the wait would be its share of the new ones
+    # alone, or nothing: it is all of their list instead, as the page shows it. New jobs are counted from
+    # now, by when each reached their list.
+    # The platform's settings read once, all of them: the plan's share and wait, the shelf life and the list's
+    # length.
     user, plan, stored = get(db, User, user_id), tier(db, user_id), snapshot(db)
-    delay = wait_hours(stored, plan)
-    behind = jobs_as_of(db, user, delay)
+    mine_by = arrival(stored, plan)
+    delay = mine_by.wait
     if since_hours and since_hours <= delay:
         since_hours = None
-    as_of = behind or now()
+    as_of = now()
     windows = platform_windows(stored)
     longest = shelf_life(windows)
     cutoff = now() - timedelta(hours=since_hours) if since_hours else None
@@ -471,7 +475,7 @@ def feed(*, db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
     found = page(db, user, since=cutoff, scan=list_most(stored),
                  wanted={"$and": wanted} if wanted else {}, order=sort, offset=offset, limit=limit,
                  found_after=since, fit=None if mine is None or counts else fit.scored(mine),
-                 unkept=None if kept is None else fit.unkept(kept), only=job, counts=counts, delay=delay,
+                 unkept=None if kept is None else fit.unkept(kept), only=job, counts=counts, plan=mine_by,
                  windows=windows)
     if mine is not None and not counts and (found.live or not fit.any_kept(db, user_id, mine)):
         background.add_task(fit.fill, db, user_id)
@@ -498,7 +502,7 @@ WAITING_HOURS = 24
 
 class Waiting(BaseModel):
     # How many jobs a member with their words and filters sees now that their own list does not have yet, of
-    # those that reached a member's list in the last `hours`.
+    # those that reached a member's list in the last `hours`: the ones outside their plan's share.
     jobs: int
     hours: int
 
@@ -507,17 +511,18 @@ class Waiting(BaseModel):
 def waiting(db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(current_user)) -> Waiting:
     """What a plan that waits is missing (owner, 2026-11-23: "they are seeing x old posts but if they upgrade
     they get to see it instantly"): the jobs a member's list gained in the last day (`WAITING_HOURS`) and
-    theirs does not have yet, or in the whole of their wait where it is shorter, counted by the Jobs list's
-    own read with no wait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so
-    a page asks once, after the list has answered; 0 at once for a plan that does not wait."""
+    theirs does not have yet, the ones outside its share (`libs.membership.Arrival.waiting`), or in the whole
+    of their wait where it is shorter, counted by the Jobs list's own read as a member's. As much as a count
+    of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so a page asks once, after the list has
+    answered; 0 at once for a plan that does not wait."""
     user, plan, stored = get(db, User, user_id), tier(db, user_id), snapshot(db)
-    delay = wait_hours(stored, plan)
-    hours = min(WAITING_HOURS, delay)
+    mine_by = arrival(stored, plan)
+    hours = min(WAITING_HOURS, mine_by.wait)
     if not hours:
         return Waiting(jobs=0, hours=0)
-    found = page(db, user, since=None, scan=list_most(stored), wanted={}, order="best", offset=0, limit=0,
-                 found_after=jobs_as_of(db, user, hours), counts=True, delay=0,
-                 windows=platform_windows(stored))
+    found = page(db, user, since=None, scan=list_most(stored), wanted={"$and": mine_by.waiting()},
+                 order="best", offset=0, limit=0, found_after=now() - timedelta(hours=hours), counts=True,
+                 plan=Arrival(1.0, 0), windows=platform_windows(stored))
     return Waiting(jobs=found.arrived or 0, hours=hours)
 
 
@@ -534,7 +539,7 @@ def feed_row(match: Match, text: str | None, documents: list[dict], *,
     return FeedJob(id=job.id, title=job.title, company=job.company, location=job.location,
                    country=job.country, is_remote=job.is_remote, url=job.url, source=job.source,
                    apply_on=apply_on(job.source), words=list(match.words), posted_at=job.posted_at,
-                   first_seen_at=job.first_seen_at, described_at=job.described_at,
+                   first_seen_at=job.first_seen_at, reached_at=match.reached,
                    salary=salary.extract(text),
                    documents=[job_document(row) for row in documents], bookmarked=bookmarked,
                    fit=None if match.fit is None else fit.shown(match.fit))
@@ -551,12 +556,9 @@ class JobTexts(BaseModel):
 
 def _texts(db: Database, user_id: _uuid.UUID, ids: list[int]) -> dict[int, str]:
     """The whole text of each of these jobs that this account may read: as stored, or in paragraphs if it
-    was stored as one line (`paragraphs`). The one rule for one job and for a page of them."""
-    where: dict = {"_id": {"$in": sorted(theirs_among(db, user_id, ids))}}
-    if (behind := jobs_as_of(db, get(db, User, user_id))) is not None:
-        # Not the text of a job a waiting account's list does not show yet, asked for by its number.
-        where["$or"] = [{"source": TYPED}, {"described_at": {"$lte": behind}}]
-    readable = db[CorpusJob.COLLECTION].distinct("_id", where)
+    was stored as one line (`paragraphs`). The one rule for one job and for a page of them. Not the text of a
+    job a waiting account's list does not show yet, asked for by its number (`theirs_now`)."""
+    readable = sorted(theirs_now(db, user_id, ids))
     return {job_id: paragraphs(text) for job_id, text in texts(db, readable).items() if text}
 
 
@@ -693,11 +695,11 @@ def mark_job(job_id: int, mark: Literal["applied", "hidden", "bookmarked"], requ
              db: Database = Depends(get_db),
              user_id: _uuid.UUID = Depends(current_user)) -> JobMarks:
     """PUT records the mark, DELETE takes it back. Only ever this person's own row."""
-    where: dict = {"_id": job_id}
-    if request.method == "PUT" and (behind := jobs_as_of(db, get(db, User, user_id))) is not None:
-        # A waiting account marks only what its list shows: Applied would show the rest of a newer job.
-        where["$or"] = [{"source": TYPED}, {"described_at": {"$lte": behind}}]
-    if not (theirs_to_open(db, user_id, job_id) and db[CorpusJob.COLLECTION].count_documents(where, limit=1)):
+    # A waiting account marks only what its list shows: Applied would show the rest of a newer job. A mark is
+    # taken back whatever their plan shows now.
+    theirs = (job_id in theirs_now(db, user_id, [job_id]) if request.method == "PUT"
+              else theirs_to_open(db, user_id, job_id))
+    if not theirs:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such job.")
     state = record_state(db, user_id, job_id, **{_MARKS[mark]: now() if request.method == "PUT" else None})
     audit(logger, "job.marked", user=user_id, job=job_id, mark=mark, on=request.method == "PUT")

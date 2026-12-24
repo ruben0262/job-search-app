@@ -3127,18 +3127,6 @@
             ],
             "title": "Country"
           },
-          "described_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Described At"
-          },
           "documents": {
             "items": {
               "$ref": "#/components/schemas/JobDocument"
@@ -3207,6 +3195,18 @@
             ],
             "title": "Posted At"
           },
+          "reached_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached At"
+          },
           "salary": {
             "anyOf": [
               {
@@ -3250,7 +3250,7 @@
           "words",
           "posted_at",
           "first_seen_at",
-          "described_at",
+          "reached_at",
           "salary",
           "documents",
           "bookmarked"
@@ -13428,7 +13428,7 @@
     },
     "/feed/waiting": {
       "get": {
-        "description": "What a plan that waits is missing (owner, 2026-11-23: \"they are seeing x old posts but if they upgrade\nthey get to see it instantly\"): the jobs a member's list gained in the last day (`WAITING_HOURS`) and\ntheirs does not have yet, or in the whole of their wait where it is shorter, counted by the Jobs list's\nown read with no wait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so\na page asks once, after the list has answered; 0 at once for a plan that does not wait.",
+        "description": "What a plan that waits is missing (owner, 2026-11-23: \"they are seeing x old posts but if they upgrade\nthey get to see it instantly\"): the jobs a member's list gained in the last day (`WAITING_HOURS`) and\ntheirs does not have yet, the ones outside its share (`libs.membership.Arrival.waiting`), or in the whole\nof their wait where it is shorter, counted by the Jobs list's own read as a member's. As much as a count\nof their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so a page asks once, after the list has\nanswered; 0 at once for a plan that does not wait.",
         "operationId": "waiting_feed_waiting_get",
         "responses": {
           "200": {
@@ -14250,7 +14250,7 @@
     },
     "/map/jobs": {
       "get": {
-        "description": "The newest jobs of a country, a region of one (`regions`), a town in one (`towns`) or a continent,\nnarrowed as the map is\n(`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's\nthe newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,\nwhich leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has\nthe same buttons.",
+        "description": "The newest jobs of a country, a region of one (`regions`), a town in one (`towns`) or a continent,\nnarrowed as the map is\n(`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's\nthe newest its list has by now (`libs.membership.Arrival`), with how many wait for it. Less one they\nskipped or applied to,\nwhich leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has\nthe same buttons.",
         "operationId": "map_jobs_map_jobs_get",
         "parameters": [
           {

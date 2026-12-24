@@ -50,15 +50,17 @@ def _person(db, *, plan="member", **fields):
     return user, word
 
 
-def _posting(db, title, *, hours_ago=1.0):
-    """A posting found and read `hours_ago`, its words found as its text was stored."""
+def _posting(db, title, *, hours_ago=1.0, lot=0.99):
+    """A posting found and read `hours_ago`, its words found as its text was stored. `lot` is the number it
+    was given then: in no plan's share of the new jobs (`libs.membership.Arrival`), unless a test gives it
+    one that is."""
     from libs.corpus.words import terms_of
     from libs.db.models import CorpusJob, Word
 
     seen = now() - timedelta(hours=hours_ago)
     return insert(db, CorpusJob(url=f"https://jobs.example.com/{uuid.uuid4()}", source="test", title=title,
                                 company="Acme", location="Berlin", description="Build APIs", is_remote=True,
-                                posted_at=seen, first_seen_at=seen, described_at=seen, terms_at=seen,
+                                posted_at=seen, first_seen_at=seen, described_at=seen, terms_at=seen, lot=lot,
                                 **terms_of(title, "Build APIs", sorted(db[Word.COLLECTION].distinct("_id")))))
 
 
@@ -134,24 +136,28 @@ def test_the_sweep_queues_one_email_each_and_the_notifier_sends_it(db, monkeypat
 
 @needs_db
 def test_a_free_account_is_emailed_what_reached_its_jobs_page_since_the_last_one(db):
-    """What their Jobs page shows, a week late on the free plan (`free_delay_hours`), never sooner: the job
-    that reached it since yesterday's email, not the one a member has seen for an hour, nor one that reached
-    it before yesterday's."""
+    """What their Jobs page shows, never sooner. On the free plan that is the new job in its share
+    (`free_one_in`; owner, 2026-12-23) and the one outside it whose week ended since yesterday's email
+    (`free_delay_hours`): not the one a member has seen for an hour and their page does not have, nor one that
+    reached their page before yesterday's email, at the end of its week or, in their share, a week ago as it
+    was read."""
     from libs.mail import daily
 
     user, word = _person(db, plan="free", email_digest_at=now() - timedelta(days=1))
     arrived = _posting(db, f"Arrived {word}", hours_ago=7 * 24 + 1)
+    shared = _posting(db, f"Shared {word}", hours_ago=1, lot=0.1)
     _posting(db, f"Members only {word}", hours_ago=1)
     _posting(db, f"Old news {word}", hours_ago=7 * 24 + 30)
+    _posting(db, f"Had it then {word}", hours_ago=7 * 24 + 1, lot=0.1)
     inbox = Inbox()
 
-    assert daily.send(db, inbox, user) == 1
+    assert daily.send(db, inbox, user) == 2
 
     [mail] = inbox.sent
-    assert mail["subject"] == "1 new job for you"
-    assert f"Arrived {word} · Acme · Berlin" in mail["body"]
-    assert "Members only" not in mail["body"] and "Old news" not in mail["body"]
-    assert f"https://jobs.example.com/jobs?job={arrived.id}" in mail["body"]
+    assert f"Arrived {word} · Acme · Berlin" in mail["body"] and f"Shared {word}" in mail["body"]
+    assert not any(left_out in mail["body"] for left_out in ("Members only", "Old news", "Had it then"))
+    for job in (arrived, shared):
+        assert f"https://jobs.example.com/jobs?job={job.id}" in mail["body"]
     assert "https://jobs.example.com/settings" in mail["body"], "and where to switch it off"
 
 

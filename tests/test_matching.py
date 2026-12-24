@@ -294,6 +294,51 @@ def test_many_words_in_many_countries_are_read_newest_first_and_no_further(accou
     assert read <= 15, f"read {read} postings for a budget of 5: every match was read"
 
 
+@needs_db
+@pytest.mark.parametrize("words, places", [(1, "germany"), (10, "europe")])
+def test_a_plan_that_waits_reads_its_share_of_the_new_jobs_and_opens_none_of_the_rest(account, words, places):
+    """Free sees one new job in five at once and the rest a week late (`libs.membership.Arrival`). Its list
+    is its share of the new jobs and then the newest that waited, and reading it opens those and no others:
+    the share from the index of the jobs a plan that waits can see at once, the rest from a week back. Asked
+    the plan's rule of each posting in the words index, the read opened every new job outside the share on
+    its way: at 2,100,000 jobs 270 ms for the busiest account, where a member's list took 165 (2026-12-23).
+    Ten words across Europe are past the 200 ranges the database reads in order, where a list is read a few
+    words at a time."""
+    from libs.db import now
+    from libs.db.models import CorpusJob
+    from libs.matching import matching_jobs
+
+    db, user = account
+    db.users.update_one({"_id": user.id}, {"$set": {"subscription_status": None}})
+    names = [f"skill{n}" for n in range(words)]
+    _search(db, user, {"sections": [{"platform": "all", "keywords": names, "locations": [places],
+                                     "workplaces": []}]})
+    new, waited = now() - timedelta(hours=1), now() - timedelta(days=9)
+
+    def job(number: int, found, lot: float) -> dict:
+        return {"_id": number, "url": f"https://example.com/{number}", "source": "test", "title": "Engineer",
+                "country": "DE", "first_seen_at": found, "posted_at": found, "described_at": found,
+                "closed_at": None, "describe_failures": 0, "terms": [names[number % words]],
+                "title_terms": [], "terms_at": found, "lot": lot}
+
+    # A hundred new jobs, every fifth run of them in Free's share and the rest in Starter's or in nobody's,
+    # over sixty a week old and more.
+    inside = [n for n in range(100) if n // words % 5 == 0]
+    db[CorpusJob.COLLECTION].insert_many(
+        [job(900_000 + n, new - timedelta(minutes=n), 0.1 if n in inside else (0.3, 0.9)[n % 2])
+         for n in range(100)] + [job(800_000 + n, waited - timedelta(minutes=n), 0.9) for n in range(60)])
+    db.vocabulary.insert_many([{"_id": name, "indexed_at": new} for name in names])
+
+    found, read = _read_for(db, lambda watched: matching_jobs(watched, user, scan=30))
+    assert sorted(match.job.id for match in found) == sorted(
+        [800_000 + n for n in range(30 - len(inside))] + [900_000 + n for n in inside]
+    ), "its share of the new jobs, then the newest that waited"
+    # One question each for the share and the rest: the list and no more. A few words at a time, every job
+    # of the share and every one that waited can be read once on the way to the list.
+    most = 30 if words == 1 else len(inside) + 60 + 30
+    assert read <= most, f"read {read} postings for a list of 30: the new jobs outside its share too"
+
+
 def _read_for(db, ask) -> tuple:
     """What `ask` answers of the database it is given, and how many postings the database read for it, by its
     own account of each question (`explain`), asked as it was asked: each aggregate and find of them."""

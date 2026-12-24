@@ -27,7 +27,7 @@ from pymongo.database import Database
 
 from libs import settings
 from libs.db.models import User
-from libs.membership import AREAS, FREE, MEMBER, PLANS, STARTER, one_in, trial_days, wait_hours
+from libs.membership import AREAS, FREE, MEMBER, PLANS, STARTER, Arrival, arrival, one_in, trial_days
 from libs.obs import audit
 from services.api import billing_routes
 from services.api.admin_routes import require_admin
@@ -120,8 +120,9 @@ class PlansLines(BaseModel):
 
 class Pricing(BaseModel):
     lines: PlansLines
-    # How long each plan waits for the rest of the new jobs, in hours, 0 for none: the upgrade page says, on a
-    # plan that waits, how many of their jobs a member sees now. No card says it (owner, 2026-12-23).
+    # How long each plan waits for the new jobs outside its share, in hours (`libs.membership.Arrival.wait`),
+    # 0 where none waits: the upgrade page says, on a plan that waits, how many of their jobs a member sees
+    # now. No card says it (owner, 2026-12-23).
     waits: dict[str, int]
     # How many new jobs it takes for one to reach each plan as it is found (`libs.membership.one_in`): 1 every
     # one, 0 none. What its `share` line says.
@@ -150,30 +151,24 @@ def cards_of(db: Database | settings.Snapshot) -> PricingCards:
         return PricingCards.model_validate(settings.DEFAULT_PRICING_CARDS)
 
 
-def _more(one_in: int, than: int) -> bool:
-    """Whether one in `one_in` new jobs is more of them than one in `than`, where 0 is none."""
-    return one_in > 0 and (than == 0 or one_in < than)
-
-
-def lines_of(db: Database | settings.Snapshot, *, waits: dict[str, int], shares: dict[str, int],
-             starter_sold: bool, cards: PricingCards) -> PlansLines:
+def lines_of(db: Database | settings.Snapshot, *, arrivals: dict[str, Arrival], starter_sold: bool,
+             cards: PricingCards) -> PlansLines:
     """What each card says of its plan. A paid card begins with everything in the card before it, Starter's
-    once it is sold (`starter_sold`), then ticks how soon it sees a new job where that is sooner: every one at
-    once (no wait, `waits`, or a share of 1), or more of them at once (`shares`); then every line of
-    what it adds, but what it gives as a bonus, which it shows apart. A bonus is the card's own: what the card
-    before has is in its "Everything in". Free's ticks how soon, and what every account has. Each also says
+    once it is sold (`starter_sold`), then ticks how soon it sees a new job where that is sooner, by the rule
+    the Jobs list shows them by (`arrivals`, `libs.membership.arrival`): every one at once, or more of them
+    at once; then every line of what it adds, but what it gives as a bonus, which it shows apart. A bonus is
+    the card's own: what the card before has is in its "Everything in". Free's ticks how soon, and what every
+    account has. Each also says
     what it adds to Free, for the upgrade page (`PlanLines.adds`). The members' chat is said only while it has
     a link (`members_channel_url`): what the site cannot give yet, no card promises."""
     said = [area for area in LINED_AREAS if area != "team_access" or settings.get(db, "members_channel_url")]
     before = {FREE: None, STARTER: FREE, MEMBER: STARTER if starter_sold else FREE}
 
-    def at_once(plan: str) -> bool:
-        return not waits[plan] or shares[plan] == 1
-
     def soon(plan: str, than: str | None) -> list[LineKey]:
-        if at_once(plan):
-            return ["now"] if than is None or not at_once(than) else []
-        return ["share"] if shares[plan] and (than is None or _more(shares[plan], shares[than])) else []
+        mine, before_it = arrivals[plan], arrivals[than] if than else None
+        if not mine.wait:
+            return ["now"] if before_it is None or before_it.wait else []
+        return ["share"] if mine.share > (before_it.share if before_it else 0) else []
 
     def card(plan: str) -> PlanLines:
         own, under = getattr(cards, plan), before[plan]
@@ -198,11 +193,12 @@ def _pricing(db: Database, cards: PricingCards | None = None) -> Pricing:
     stored = settings.snapshot(db)
     was = settings.get(stored, "price_was")
     starter = billing_routes.plan(db, STARTER)
-    waits = {plan: wait_hours(stored, plan) for plan in PLANS}
-    shares = {plan: one_in(stored, plan) for plan in PLANS}
-    return Pricing(lines=lines_of(stored, waits=waits, shares=shares, starter_sold=starter is not None,
+    arrivals = {plan: arrival(stored, plan) for plan in PLANS}
+    return Pricing(lines=lines_of(stored, arrivals=arrivals, starter_sold=starter is not None,
                                   cards=cards or cards_of(stored)),
-                   waits=waits, shares=shares, trial_days=trial_days(stored, MEMBER),
+                   waits={plan: arrivals[plan].wait for plan in PLANS},
+                   shares={plan: one_in(stored, plan) for plan in PLANS},
+                   trial_days=trial_days(stored, MEMBER),
                    plan=billing_routes.plan(db), starter=starter,
                    # A figure only: anything else saved there shows no reduced-from price, not an error.
                    was={name: amount for name, amount in (was if isinstance(was, dict) else {}).items()

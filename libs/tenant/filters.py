@@ -14,6 +14,7 @@ from libs.corpus.repository import TYPED
 from libs.db.models import CorpusJob, UserJobState
 from libs.db.models.corpus import EMPLOYMENT, WORKPLACES
 from libs.limits import limit_default
+from libs.membership import arrival_of
 
 # The catalogue's ceiling, for a caller with no user to resolve against — a test, or a direct construction.
 CATALOGUE_APPLICANT_CAP = limit_default("applicant_cap")
@@ -175,3 +176,16 @@ def theirs_among(db, user_id, job_ids) -> set[int]:
 def theirs_to_open(db, user_id, job_id: int) -> bool:
     """Whether this one job is theirs to open (`theirs_among`)."""
     return job_id in theirs_among(db, user_id, [job_id])
+
+
+def theirs_now(db, user_id, job_ids) -> set[int]:
+    """Which of these jobs are theirs (`theirs_among`) and on their plan's list by now
+    (`libs.membership.Arrival`): what an account may read the text of, mark, or have a document written for,
+    asked by a job's number. A plan that waits is not shown the rest of a job its list does not have yet, and
+    a letter is written from the whole of one. A job they wrote in themselves waits for nothing."""
+    theirs = sorted(theirs_among(db, user_id, job_ids))
+    waited = arrival_of(db, user_id).reached()
+    if not waited or not theirs:
+        return set(theirs)
+    return set(db[CorpusJob.COLLECTION].distinct(
+        "_id", {"_id": {"$in": theirs}, "$or": [{"source": TYPED}, {"$and": waited}]}))

@@ -18,9 +18,11 @@ cannot disagree), and a match score (`libs.fit`). On 500 accounts the per-accoun
 What was caught goes on the person's row for the job (`UserJobState.alerted_at`, `alerts`), once however many
 of their alerts caught it, and the `notify` lane sends it (`services.notifier.deliver`).
 
-**When a job reaches an alert** is when it joins the person's list: as soon as its whole text is read for a
-member, and that long after for a plan that waits (`libs.membership.WAITS`; owner, 2026-11-17: Starter's
-alerts keep its three days). So a pass reads once per wait, each from its own cursor (`AlertCursor`).
+**When a job reaches an alert** is when it joins the person's list (`libs.membership.Arrival`): as soon as its
+whole text is read for a member, and for a plan that waits, then too for a job in its share and its wait
+later for the rest (owner, 2026-11-17: Starter's alerts keep its three days; 2026-12-23: and its one in two
+at once). So a pass reads once per wait, each from its own cursor (`AlertCursor`), and a job is heard in the
+pass of the wait it has for that person.
 """
 from __future__ import annotations
 
@@ -44,7 +46,7 @@ from libs.corpus.words import norm, terms_of
 from libs.db import find, insert, lease, next_ids, now
 from libs.db.models import Alert, AlertCursor, CorpusJob, User, UserConfig, UserJobState, Word
 from libs.matching import Ask, green_words, narrowing, on_lists
-from libs.membership import STARTER, having, starters, wait_hours
+from libs.membership import STARTER, Arrival, arrival, having, starters, wait_hours
 from libs.queue import enqueue_many
 
 logger = logging.getLogger(__name__)
@@ -68,7 +70,9 @@ EVERY_SECONDS = 10.0
 # one in when it is due, and no second clock decides it (CLAUDE.md §6).
 LEASE_SECONDS = EVERY_SECONDS
 # What a posting is read with: all an alert looks at before the database is asked.
-_FIELDS = {"title": 1, "terms": 1, "terms_at": 1, "described_at": 1}
+_FIELDS = {"title": 1, "terms": 1, "terms_at": 1, "described_at": 1, "lot": 1}
+# How a job reaches a member's list: at once, every one.
+AT_ONCE = Arrival(1.0, 0)
 
 
 @dataclass(frozen=True)
@@ -108,17 +112,21 @@ def route(db: Database) -> Pass:
             return Pass()
         accounts = db[User.COLLECTION].distinct("_id", {"$and": [{"status": "active"}, having("alerts")]})
         waiting = set(db[User.COLLECTION].distinct("_id", {"$and": [{"_id": {"$in": accounts}}, starters()]}))
-        starter_wait = wait_hours(db, STARTER)
-        by_wait: dict[int, list[Alert]] = {0: [], starter_wait: []}
+        late = arrival(db, STARTER)
+        plans = {account: late if account in waiting else AT_ONCE for account in accounts}
+        # A pass for Starter's wait whether or not a job waits it now, so its cursor never falls behind: one
+        # left standing while every job came at once would send days of old jobs when a share is set again.
+        by_wait: dict[int, list[Alert]] = {0: [], wait_hours(db, STARTER): []}
         for alert in find(db, Alert, {"on": True, "user_id": {"$in": accounts}}):
-            by_wait[starter_wait if alert.user_id in waiting else 0].append(alert)
-        done = [_pass(db, wait, alerts) for wait, alerts in by_wait.items()]
+            for wait in plans[alert.user_id].waits:
+                by_wait[wait].append(alert)
+        done = [_pass(db, wait, alerts, plans) for wait, alerts in by_wait.items()]
         return Pass(sum(each.read for each in done), sum(each.caught for each in done))
 
 
-def _pass(db: Database, wait: int, alerts: list[Alert]) -> Pass:
-    """The jobs that joined a list `wait` hours after their text was read, since this wait's cursor, against
-    these alerts."""
+def _pass(db: Database, wait: int, alerts: list[Alert], plans: dict[_uuid.UUID, Arrival]) -> Pass:
+    """The jobs whose text was read `wait` hours ago, since this wait's cursor, against these alerts: each
+    hears of those that waited that long for its person (`plans`, how jobs reach each one's list)."""
     upto = now() - timedelta(hours=wait) - SETTLE
     cursor = db[AlertCursor.COLLECTION].find_one({"_id": str(wait)})
     # The first pass starts from now, alerts announce what is new, not what the Jobs page already shows, and
@@ -135,7 +143,7 @@ def _pass(db: Database, wait: int, alerts: list[Alert]) -> Pass:
         rows = [row for row in rows if row["described_at"] < reached] or rows
         reached = rows[-1]["described_at"]
 
-    caught = _caught(db, wait, alerts, _with_words(db, rows)) if rows else {}
+    caught = _caught(db, wait, alerts, _with_words(db, rows), plans) if rows else {}
     if caught:
         at = now()
         db[UserJobState.COLLECTION].bulk_write([UpdateOne(
@@ -156,15 +164,18 @@ def _pass(db: Database, wait: int, alerts: list[Alert]) -> Pass:
 def would_have_found(db: Database, alert: Alert, days: int) -> int:
     """How many jobs `alert` would have found in the last `days` days: said as it is made or changed, so an
     alert that will find nothing is seen to at once rather than after days of silence. Asked as a pass asks,
-    of the jobs that joined their list in those days, so it cannot count by another rule than the one that
-    sends. A week is about 9,000 postings, read in 0.2 s (2026-11-17)."""
+    of the jobs that joined their list in those days, each by the wait it had for them, so it cannot count by
+    another rule than the one that sends. A week is about 9,000 postings, read in 0.2 s (2026-11-17)."""
     starter = db[User.COLLECTION].count_documents({"$and": [{"_id": alert.user_id}, starters()]}, limit=1)
-    wait = wait_hours(db, STARTER) if starter else 0
-    upto = now() - timedelta(hours=wait)
-    since = upto - timedelta(days=days)
+    plan = arrival(db, STARTER) if starter else AT_ONCE
     # As if made before them: otherwise it hears only of what joins after it was made.
-    made_before = replace(alert, created_at=since)
-    return len(_caught(db, wait, [made_before], _with_words(db, _joined(db, since, upto))))
+    made_before = replace(alert, created_at=now() - timedelta(days=days))
+    found = 0
+    for wait in plan.waits:
+        upto = now() - timedelta(hours=wait)
+        rows = _with_words(db, _joined(db, upto - timedelta(days=days), upto))
+        found += len(_caught(db, wait, [made_before], rows, {alert.user_id: plan}))
+    return found
 
 
 def _joined(db: Database, since: datetime, upto: datetime, most: int = 0) -> list[dict]:
@@ -189,8 +200,11 @@ def _with_words(db: Database, rows: list[dict]) -> list[dict]:
     return rows
 
 
-def _caught(db: Database, wait: int, alerts: list[Alert], rows: list[dict]) -> dict[tuple, set[int]]:
-    """Which of these postings each person's alerts caught: `(user, job) -> alert ids`."""
+def _caught(db: Database, wait: int, alerts: list[Alert], rows: list[dict],
+            plans: dict[_uuid.UUID, Arrival]) -> dict[tuple, set[int]]:
+    """Which of these postings each person's alerts caught: `(user, job) -> alert ids`. Only one that waited
+    `wait` hours for that person (`plans`): a job in a plan's share is heard as its text is read and not
+    again when the rest arrive, and the rest not before."""
     following = sorted({alert.user_id for alert in alerts if alert.words is None})
     configs = db[UserConfig.COLLECTION].find({"user_id": {"$in": following}}, {"user_id": 1, "config": 1})
     greens = {row["user_id"]: frozenset(green_words(row.get("config"))) for row in configs}
@@ -205,7 +219,8 @@ def _caught(db: Database, wait: int, alerts: list[Alert], rows: list[dict]) -> d
     for row in rows:
         joined = row["described_at"] + timedelta(hours=wait)
         for rule in rules:
-            if rule.alert.created_at <= joined and rule.catches(row):
+            if (plans[rule.alert.user_id].wait_for(row.get("lot")) == wait
+                    and rule.alert.created_at <= joined and rule.catches(row)):
                 hits[rule.alert.id].append(row["_id"])
     if not hits:
         return {}

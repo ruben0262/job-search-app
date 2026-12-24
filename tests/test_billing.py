@@ -386,11 +386,14 @@ def searching(db, **fields) -> User:
     return user
 
 
-def posting(days_ago: float) -> CorpusJob:
-    """A job for those words, found and read that long ago."""
+def posting(days_ago: float, lot: float | None = 0.99) -> CorpusJob:
+    """A job for those words, found and read that long ago. `lot` is the number it was given as it was stored,
+    which says whose share of the new jobs it is in (`libs.membership.Arrival`): in no plan's, unless a test
+    gives it one that is (under a fifth for Free's, under a half for Starter's), or none, as a job stored
+    before the shares has."""
     at = now() - timedelta(days=days_ago)
     return CorpusJob(url=f"https://example.com/{uuid.uuid4()}", source="test", title="Backend Engineer",
-                     description="we build things", first_seen_at=at, described_at=at)
+                     description="we build things", first_seen_at=at, described_at=at, lot=lot)
 
 
 def listed(http, query: str = "") -> set[int]:
@@ -465,23 +468,27 @@ EVERYTHING = ["early_jobs", "alerts", "match_scores", "cvs", "covers", "ats_chec
 
 
 def test_each_plan_gives_what_it_includes_and_refuses_the_rest(db, http, monkeypatch):
-    """Owner, 2026-11-16, the three plans "from now on". Free: each job once it is 7 days old, and the rest of
-    the site. Starter: everything in Free, each job once it is 3 days old, alerts and match scores. Member:
-    everything in Starter, each job the moment it is found, CVs and cover letters, a job added by its link and
-    the members' chat. Every page and route gives a plan exactly that, and refuses the rest."""
+    """Owner, 2026-11-16, the three plans "from now on", and 2026-12-23, a share of the new jobs at once.
+    Free: one new job in five at once and the rest once 7 days old, and the rest of the site. Starter:
+    everything in Free, one new job in two at once and the rest once 3 days old, alerts, match scores and
+    cover letters. Member: everything in Starter, each job the moment it is found, CVs, a job added by its
+    link and the members' chat. Every page and route gives a plan exactly that, and refuses the rest."""
     from libs.membership import has
     from libs.secrets import generate_key
 
     monkeypatch.setenv("SECRETS_KEK", generate_key())
     settings.put(db, "members_channel_url", CHAT)
-    found = {days: insert(db, posting(days)).id for days in (1, 3.2, 8)}
+    # Three found yesterday, in Free's share, in Starter's and in nobody's, and two older in nobody's.
+    found = {name: insert(db, posting(days, lot)).id for name, days, lot in (
+        ("one in five", 1, 0.1), ("one in two", 1, 0.3), ("new", 1, 0.9), ("three days", 3.2, 0.9),
+        ("week", 8, 0.9))}
 
-    def jobs_seen() -> set[float]:
+    def jobs_seen() -> set[str]:
         shown = listed(http)
-        return {days for days, job in found.items() if job in shown}
+        return {name for name, job in found.items() if job in shown}
 
     def made(kind: str) -> int:
-        asked = {"job_id": found[8], "kind": kind, "mode": "ai"}
+        asked = {"job_id": found["week"], "kind": kind, "mode": "ai"}
         return http.post("/documents/build", json=asked).status_code
 
     def gave(answer: int) -> bool:
@@ -490,14 +497,15 @@ def test_each_plan_gives_what_it_includes_and_refuses_the_rest(db, http, monkeyp
 
     member_plan = searching(db, subscription_status="active", subscription_plan="member")
     for account, plan, jobs, wait, areas in (
-            (searching(db), "free", {8}, 168, []),
-            (on_starter(db), "starter", {3.2, 8}, 72, ["alerts", "covers"]),
-            (member_plan, "member", {1, 3.2, 8}, 0, EVERYTHING)):
+            (searching(db), "free", {"one in five", "week"}, 168, []),
+            (on_starter(db), "starter", {"one in five", "one in two", "three days", "week"}, 72,
+             ["alerts", "covers"]),
+            (member_plan, "member", set(found), 0, EVERYTHING)):
         sign_in(http, account)
         member = plan == "member"
         assert http.get("/billing").json()["tier"] == plan
         assert http.get("/dashboard").json()["areas"] == areas
-        # Starter's list holds a job found three days ago and not one found yesterday; Free's, neither.
+        # A new job in a plan's share is on its list at once, and the rest once they are as old as its wait.
         assert (jobs_seen(), http.get("/feed").json()["delay_hours"]) == (jobs, wait), plan
         # A cover letter for each job is Starter's too, a CV the membership's (owner, 2026-12-23).
         assert [gave(made(kind)) for kind in ("cv", "cover")] == [member, plan != "free"], plan
@@ -521,7 +529,7 @@ def test_each_plan_gives_what_it_includes_and_refuses_the_rest(db, http, monkeyp
         sign_in(http, whole)
         assert http.get("/billing").json()["tier"] == "member"
         assert http.get("/dashboard").json()["areas"] == EVERYTHING
-        assert jobs_seen() == {1, 3.2, 8} and gave(made("cover"))
+        assert jobs_seen() == set(found) and gave(made("cover"))
 
 
 def test_the_members_chat_is_shown_to_members_only_while_it_has_a_link(db, http):
@@ -1016,83 +1024,207 @@ def test_the_key_check_names_each_permission_the_stripe_key_lacks(monkeypatch):
 
 def test_starter_is_alerted_of_a_job_when_its_own_list_has_it(db):
     """Owner, 2026-11-16: alerts are Starter's too (who else's: the test of the lanes, below); 2026-11-17: and
-    keep its three days. What an alert catches is what reached the person's own list, so Starter hears of a
-    job three days after a member does."""
+    keep its three days; 2026-12-23: and its one new job in two at once. What an alert catches is what
+    reached the person's own list, so Starter hears of a job in its share when a member does and of the rest
+    three days after, each once; and never of one its list had before the alert was made, which the rest
+    arriving three days later would otherwise bring up again."""
     from libs.alerts import route
     from libs.db.models import AlertCursor, UserJobState
 
     joined = {"telegram_status": "connected", "created_at": now() - timedelta(days=10)}
     starter, member = on_starter(db, **joined), searching(db, subscription_status="active", **joined)
-    for user in (starter, member):
+    lately = on_starter(db, **{**joined, "created_at": now() - timedelta(days=2)})
+    for user in (starter, member, lately):
         insert(db, Alert(user_id=user.id, name="My search", created_at=user.created_at))
-    yesterday, four_days = insert(db, posting(1)).id, insert(db, posting(4)).id
+    shared, yesterday, four_days, shared_then = (insert(db, posting(days, lot)).id for days, lot in (
+        (1, 0.3), (1, 0.9), (4, 0.9), (4, 0.3)))
     for wait in ("0", "72"):
         db[AlertCursor.COLLECTION].insert_one({"_id": wait, "at": now() - timedelta(days=5)})
-    route(db)
+    caught = route(db).caught
 
     def heard(user: User) -> set[int]:
         return set(db[UserJobState.COLLECTION].distinct(
             "job_id", {"user_id": user.id, "alerted_at": {"$ne": None}}))
 
-    assert (heard(starter), heard(member)) == ({four_days}, {yesterday, four_days})
+    assert heard(member) == {shared, yesterday, four_days, shared_then}
+    assert heard(starter) == {shared, four_days, shared_then}, "its share, and what is three days old"
+    assert heard(lately) == {shared, four_days}, "not the one its list had two days before the alert"
+    assert caught == 4 + 3 + 2, "each of them once"
 
 
-def test_a_free_account_sees_each_job_a_week_late_until_it_leaves_everybodys_list(db, http):
+def test_a_free_account_sees_one_new_job_in_five_at_once_and_the_rest_a_week_late(db, http):
     """Owner, 2026-11-12: "only jobs that have passed the 7 day mark should appear for them", and jobs stay
-    30 days for everybody. A newer job's text and its marks are not theirs yet either, asked by its number."""
-    new, week_old, month_old, gone = (insert(db, posting(days)).id for days in (0.1, 8, 29, 31))
+    30 days for everybody; 2026-12-23: one new job in five is theirs at once, and the week is for the rest.
+    A newer job outside their share is not theirs yet, its text or its marks either, asked by its number."""
+    shared, new, week_old, month_old, gone = (insert(db, posting(days, lot)).id for days, lot in (
+        (0.1, 0.1), (0.1, 0.9), (8, 0.9), (29, 0.9), (31, 0.1)))
+    ours = {shared, new, week_old, month_old, gone}
 
     sign_in(http, searching(db, subscription_status="active"))
     body = http.get("/feed").json()
     assert (body["delay_hours"], body["shelf_longest_hours"]) == (0, 720)
-    assert {new, week_old, month_old} <= listed(http) and gone not in listed(http)
+    assert listed(http) & ours == ours - {gone}
 
     sign_in(http, searching(db))
     assert http.get("/feed").json()["delay_hours"] == 168
-    assert listed(http) & {new, week_old, month_old, gone} == {week_old, month_old}
-    # "Posted" shorter than their wait would be empty, and is all of their list; a longer one narrows it.
-    assert listed(http, "?since_hours=24") & {new, week_old, month_old} == {week_old, month_old}
-    assert listed(http, "?since_hours=336") & {new, week_old, month_old} == {week_old}
-    assert http.get(f"/jobs/{new}/description").status_code == 404
-    assert http.put(f"/jobs/{new}/applied").status_code == 404
-    assert http.get(f"/jobs/{week_old}/description").status_code == 200
-    assert http.put(f"/jobs/{week_old}/applied").status_code == 200
-    # How late, for the bar at the top of every page, and no banner of its own on the Jobs page (2026-11-23).
+    assert listed(http) & ours == {shared, week_old, month_old}
+    # "Posted" no longer than their wait would be their share of the new jobs alone, and is all of their list;
+    # a longer one narrows it.
+    assert listed(http, "?since_hours=24") & ours == {shared, week_old, month_old}
+    assert listed(http, "?since_hours=336") & ours == {shared, week_old}
+    # How late the rest are, for the way up on every page, and no banner of its own on the Jobs page
+    # (2026-11-23).
     front = http.get("/dashboard").json()
     assert (front["wait_hours"], front["banners"]) == (168, [])
+    for job, answer in ((new, 404), (shared, 200), (week_old, 200)):
+        assert http.get(f"/jobs/{job}/description").status_code == answer
+        assert http.put(f"/jobs/{job}/applied").status_code == answer
 
 
-def test_starter_sees_each_job_three_days_late_and_the_operator_sets_how_late(db, http):
-    """Owner, 2026-11-16: Starter "sees jobs once they are 3 days old", `starter_delay_hours` in Admin. A job
-    its list does not have yet is not its to read or mark either, asked by its number."""
-    yesterday, three_days = (insert(db, posting(days)).id for days in (1, 3.2))
+def test_starter_sees_one_new_job_in_two_at_once_and_the_rest_three_days_late_as_the_operator_sets(db, http):
+    """Owner, 2026-11-16: Starter "sees jobs once they are 3 days old", `starter_delay_hours` in Admin;
+    2026-12-23: one new job in two at once. A job its list does not have yet is not its to read, to mark or
+    to have a cover letter written for either, asked by its number: a letter is written from the whole of a
+    job's text."""
+    shared, yesterday, three_days = (insert(db, posting(days, lot)).id for days, lot in (
+        (1, 0.3), (1, 0.9), (3.2, 0.9)))
+    ours = {shared, yesterday, three_days}
     sign_in(http, on_starter(db))
 
-    assert listed(http) & {yesterday, three_days} == {three_days}
+    def letter(job: int) -> int:
+        return http.post("/documents/build", json={"job_id": job, "kind": "cover", "mode": "ai"}).status_code
+
+    assert listed(http) & ours == {shared, three_days}
     assert (http.get(f"/jobs/{yesterday}/description").status_code,
-            http.put(f"/jobs/{yesterday}/bookmarked").status_code) == (404, 404)
-    assert http.get(f"/jobs/{three_days}/description").status_code == 200
-    assert http.get("/dashboard").json()["wait_hours"] == 72, "the bar at the top says Starter's own wait"
+            http.put(f"/jobs/{yesterday}/bookmarked").status_code, letter(yesterday)) == (404, 404, 404)
+    for job in (shared, three_days):
+        assert http.get(f"/jobs/{job}/description").status_code == 200
+        assert letter(job) not in (402, 404), "theirs to write for: on to the letter's own checks"
+    assert http.get("/dashboard").json()["wait_hours"] == 72, "the way up says Starter's own wait"
 
     settings.put(db, "starter_delay_hours", 12)
-    assert listed(http) & {yesterday, three_days} == {yesterday, three_days}
+    assert listed(http) & ours == ours
     assert http.get("/feed").json()["delay_hours"] == 12
+
+
+def test_a_plan_sees_its_share_of_the_new_jobs_at_once_and_the_same_ones_every_time(db):
+    """Owner, 2026-12-23: Free sees one new job in five at once and Starter one in two, "picked at random,
+    never by fit". Each job is given a number as it is stored, by nothing about it, and a plan's share is the
+    jobs whose number is under it: so of many new jobs Free has about a fifth and Starter about a half, the
+    same ones on every read and for every account of the plan, Free's among Starter's, and a member all of
+    them; and every one of them reaches a plan once its wait is over. The bounds are five standard deviations
+    either side: a red by chance under once in a million runs."""
+    from libs.corpus.repository import CorpusRepository
+    from libs.matching import their_jobs
+
+    store, corpus = CorpusRepository(db), db[CorpusJob.COLLECTION]
+    new = {store.add(url=f"https://example.com/{uuid.uuid4()}", source="test", title="Backend Engineer")
+           for _ in range(400)}
+    corpus.update_many({"_id": {"$in": sorted(new)}}, {"$set": {"described_at": now()}})
+
+    def has(account: User) -> set[int]:
+        return {match.job.id for match in their_jobs(db, account)}
+
+    free, starter, member = searching(db), on_starter(db), searching(db, subscription_status="active")
+    fifth, half = has(free), has(starter)
+    assert 40 <= len(fifth) <= 120 and 150 <= len(half) <= 250, (len(fifth), len(half))
+    assert fifth < half < new and has(member) == new
+    assert (has(free), has(searching(db)), has(starter)) == (fifth, fifth, half), "the same, whoever asks"
+
+    week_ago = now() - timedelta(days=8)
+    corpus.update_many({"_id": {"$in": sorted(new)}},
+                       {"$set": {"described_at": week_ago, "first_seen_at": week_ago}})
+    assert has(free) == has(starter) == new, "every one of them, once the wait is over"
+
+
+def test_a_job_is_new_to_a_plan_when_it_reaches_its_list_not_when_a_member_got_it(db, http):
+    """The Jobs page counts the jobs that reached the list since it was read (`found_after`), marks those New
+    (`reached_at`) and lists the last to arrive first when asked (`sort=arrived`). On a plan that waits a job
+    reaches the list as its text is read if it is in the plan's share, and the plan's wait after that if not:
+    so the job whose three days ended an hour ago is new to Starter, and came after the one of its share read
+    yesterday, though a member has had it for three days."""
+    waited, shared, before = (insert(db, posting(days, lot)).id for days, lot in (
+        (3 + 1 / 24, 0.9), (1, 0.3), (5, 0.9)))
+    asked = {"found_after": (now() - timedelta(hours=2)).isoformat(), "sort": "arrived"}
+
+    def arrived() -> tuple[int, list[int], list[datetime]]:
+        body = http.get("/feed", params=asked).json()
+        return (body["arrived"], [job["id"] for job in body["jobs"]],
+                [datetime.fromisoformat(job["reached_at"]).replace(tzinfo=UTC) for job in body["jobs"]])
+
+    sign_in(http, on_starter(db))
+    new, order, reached = arrived()
+    assert (new, order) == (1, [waited, shared, before])
+    assert now() - timedelta(hours=2) < reached[0] <= now(), "an hour ago, when its three days ended"
+    assert reached == sorted(reached, reverse=True)
+
+    sign_in(http, searching(db, subscription_status="active"))
+    assert arrived()[:2] == (0, [shared, waited, before]), "a member's, as each was read"
+
+
+def test_the_operator_sets_how_many_of_the_new_jobs_a_plan_sees_at_once(db, http):
+    """`free_one_in` and `starter_one_in`, in Admin (owner, 2026-12-23): one in so many of the new jobs at
+    once. 1 is every one of them, so the plan waits for nothing; 0 is none, each job after the plan's wait and
+    not before, as it was before the shares."""
+    new = [insert(db, posting(0.1, lot)).id for lot in (0.05, 0.3, 0.6, 0.95)]
+    week_old = insert(db, posting(8)).id
+    sign_in(http, searching(db))
+
+    def seen() -> tuple[list[bool], int, int]:
+        """Which of the new jobs are listed, how long the rest wait, and how many do."""
+        shown = listed(http)
+        return ([job in shown for job in new], http.get("/dashboard").json()["wait_hours"],
+                http.get("/feed/waiting").json()["jobs"])
+
+    assert seen() == ([True, False, False, False], 168, 3)
+    settings.put(db, "free_one_in", 3)
+    assert seen() == ([True, True, False, False], 168, 2)
+    settings.put(db, "free_one_in", 1)
+    assert seen() == ([True, True, True, True], 0, 0)
+    settings.put(db, "free_one_in", 0)
+    assert seen() == ([False, False, False, False], 168, 4) and week_old in listed(http)
+
+
+def test_a_job_stored_before_the_shares_is_in_none_until_it_is_given_its_number(db):
+    """A job stored by the code before has no number: it is in no plan's share and reaches each after its
+    wait, as every job did then. The deploy's schema step gives each of them one (`draw_lots`), drawn by the
+    database for every job apart, and leaves a job that has one with it."""
+    from libs.corpus.repository import draw_lots
+    from libs.matching import their_jobs
+
+    kept = insert(db, posting(0.1, 0.1)).id
+    before = {insert(db, posting(0.1, None)).id for _ in range(200)}
+    starter = on_starter(db)
+
+    def has() -> set[int]:
+        return {match.job.id for match in their_jobs(db, starter)}
+
+    assert has() == {kept}
+    assert draw_lots(db) == 200
+    lots = {row["_id"]: row["lot"] for row in db[CorpusJob.COLLECTION].find({}, {"lot": 1})}
+    assert lots.pop(kept) == 0.1 and all(0 <= lot < 1 for lot in lots.values())
+    assert len(set(lots.values())) == 200, "a number of its own each, not one for them all"
+    assert 65 <= len(has() & before) <= 135, "about half of them now, as of any new jobs"
+    assert draw_lots(db) == 0
 
 
 def test_a_plan_that_waits_is_told_how_many_new_jobs_of_the_last_day_members_see_now(db, http):
     """Owner, 2026-11-23: "they are seeing x old posts but if they upgrade they get to see it instantly"; and
     2026-12-22: "a 24h mark on it ... to see how many new jobs in the last 24h". The count is of the jobs a
-    member with the same search got in the last day and their list does not have yet, Free's and Starter's
-    alike; of the whole wait where an operator makes it shorter than that; none for a member, who waits for
-    nothing. Counted by the Jobs list's own read with no wait, so it is exactly what moving up adds to their
-    list."""
+    member with the same search got in the last day and their list does not have yet, the ones outside their
+    plan's share (2026-12-23): more of them for Free than for Starter; of the whole wait where an operator
+    makes it shorter than that; none for a member, who waits for nothing. Counted by the Jobs list's own read
+    as a member's, so it is exactly what moving up adds to their list."""
     hour, half_day, two_days, nine_days = (insert(db, posting(days)).id for days in (0.04, 0.5, 2, 9))
+    fifth, half = (insert(db, posting(0.2, lot)).id for lot in (0.1, 0.3))
+    ours = {hour, half_day, two_days, nine_days, fifth, half}
 
     sign_in(http, searching(db))
-    assert http.get("/feed/waiting").json() == {"jobs": 2, "hours": 24}, "of the last day, not of the week"
-    assert listed(http) & {hour, half_day, two_days, nine_days} == {nine_days}, "not the two it counts"
+    assert http.get("/feed/waiting").json() == {"jobs": 3, "hours": 24}, "of the last day, not of the week"
+    assert listed(http) & ours == {fifth, nine_days}, "not the three it counts"
     sign_in(http, on_starter(db))
-    assert http.get("/feed/waiting").json() == {"jobs": 2, "hours": 24}
+    assert http.get("/feed/waiting").json() == {"jobs": 2, "hours": 24}, "less the one in Starter's share"
+    assert listed(http) & ours == {fifth, half, nine_days}
     settings.put(db, "starter_delay_hours", 6)
     assert http.get("/feed/waiting").json() == {"jobs": 1, "hours": 6}, "what a member has and their list not"
     sign_in(http, searching(db, subscription_status="active"))

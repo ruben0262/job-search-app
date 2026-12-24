@@ -5180,25 +5180,44 @@ work, or opening and closing sessions faster, would help):
     "the 1 in 5 and 1 in 2 models are great"; "fork this talk to a new chat so there we can build the model and make
     sure that anything it touches is not broken either since this is a big change"). Free sees one in five new jobs
     at once and Starter one in two, picked at random, never by fit; every job reaches them after their wait (Free
-    168 h, Starter 72 h); a member sees every one at once. **Not built yet, while the cards and the Terms already say
-    it: the commits of 2026-12-23 that say it are not to be pushed before this lands.**
+    168 h, Starter 72 h); a member sees every one at once. **Built 2026-12-23 (CHANGELOG, "the share model") and
+    not yet pushed. The cards and the Terms have said it on the live site since the push of 20:25 that evening
+    (610e79f, which holds 7ac9dd0), while the server still holds every job back for its whole wait: this goes
+    out in the next push.**
     - **Already in the tree** (CHANGELOG 2026-12-23, last): the settings `free_one_in` (5) and `starter_one_in` (2),
       read by `libs.membership.one_in` (1 for a plan with `early_jobs`; 0 is none at once, 1 every one); their
       controls in Admin → Subscriptions, which refuse a negative value and a Starter share smaller than Free's; the
       pricing's `shares` and the cards' `share` line; the Terms' plans paragraph (`free_share`, `starter_share`,
       filled by `libs/legal/documents.py`), `LEGAL_VERSION` 2026-12-23.
-    - **To build:**
-      - A lot drawn at random for every job, written once where a job is stored, with a one-time back-fill of the
-        jobs already kept: one field, so a job is in a share or not the same way on every read and every device.
-      - Everywhere a plan's wait decides what it sees, "in its share, or older than its wait" instead: the Jobs
-        list and its counts, the map, the Jobs page's way up ("2 new jobs in the last 24 hours", `/feed/waiting`:
-        now the jobs outside their share), the daily email, and the notifications (Starter's share at once, the
-        rest after its wait; Free has none). Found by their reading of the wait (`wait_hours`, `delay_hours`), so
-        none is left on the old rule.
-      - The Jobs page under 300 ms with it (CLAUDE.md §0), measured before and after on the production-size copy
-        (`production-scale-2026-12-12`), with an index if the condition needs one.
-      - Tests of what a person sees: a plan's share near its figure over many jobs and the same on each read; a job
-        outside it there after the wait; a share of 1 and of 0; a member sees all; notifications on the same rule.
+    - **Built:**
+      - A number drawn at random for every job as it is stored (`CorpusJob.lot`), and given by the deploy's schema
+        step to every job already kept (`libs.corpus.repository.draw_lots`: 2,100,000 in 45 s on the
+        production-size copy, 2 to 3 s on a run that finds none): one field, so a job is in a share or not the same
+        way on every read and every device.
+      - One rule (`libs.membership.Arrival`) everywhere a plan's wait decided what it sees, "in its share, or older
+        than its wait": the Jobs list, its counts and what is new on it, the map's list, the Jobs page's way up
+        (`/feed/waiting`: the jobs outside their share), a job's text, marks and documents asked by its number,
+        the daily email, the notifications (Starter's share at once, the rest after its wait; Free has none) and
+        the pricing cards. `delay_hours` and `jobs_as_of` are gone, so nothing is left on the old rule.
+      - The Jobs page with it, at 2,100,000 jobs, busiest account: a member's list 167 ms, Starter's 187 and
+        Free's 208, under the 300 ms of CLAUDE.md §0. A plan that waits has its share of the new jobs read from an
+        index of its own (`open_terms_newest_early`, the half of the open jobs any such plan can see at once), and
+        the rest of its list as a member's is read. As one question of the words index, the first version here,
+        Free's took 271 ms: the database walked past every new job outside the share (owner, 2026-12-23: "i don't
+        know why we get speed issues there"). On a wide search a plan that waits is now the faster (eight of the
+        commonest words across Europe: Free 288 ms, Starter 233, a member 315).
+      - Tests of what a person sees: a plan's share near its figure over 400 jobs and the same on each read; a job
+        outside it there after the wait; a share of 1 and of 0; a member sees all; the email, the map and the
+        notifications on the same rule.
+    - **Waits for the owner:**
+      - **Free's list is still 38 ms over a member's on the busiest account** (14 ms on an ordinary one): its
+        share is read apart and then again by number, and the index of the half holds Starter's jobs too. An index
+        of the quarter beside it reads Free's share in 44 ms for 61 there, 17 ms of the 208, for one more index on
+        every job stored. Not built: say if you want it.
+      - **On the day it deploys** a free account's Jobs page gains about one in five of the last week's jobs at
+        once. They are not counted as new, emailed or notified: a member's list had them already. The schema step
+        says "corpus: N posting(s) given the number that says which plans see them at once": N is every stored job
+        the first time.
     - Nobody was on Starter when it lost match scores and gained cover letters (owner, 2026-12-23: "no one is
       signed up on starter so its fine"). Each paying account is emailed 30 days before a new `LEGAL_VERSION`
       (Phase 12, 8): there is still no tool to.

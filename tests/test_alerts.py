@@ -1405,7 +1405,7 @@ def test_an_alerts_page_lists_what_it_found_and_counts_it(api):
 def test_an_alert_says_what_it_would_have_found_this_week_as_it_is_saved(api):
     """Said as it is made or changed (owner, 2026-11-17), so an alert that will find nothing is seen to then
     rather than after days of silence: the postings of the last week it catches, by the rule that sends them,
-    and for Starter the week its own list had, three days behind."""
+    and for Starter the week its own list had: three days behind, but for its share of the new jobs."""
     from libs.db.models import User
 
     http, db, user = api
@@ -1422,6 +1422,9 @@ def test_an_alert_says_what_it_would_have_found_this_week_as_it_is_saved(api):
     db[User.COLLECTION].update_one({"_id": user.id}, {"$set": {"subscription_plan": "starter"}})
     assert http.put(f"/alerts/{made['id']}", json=bricks).json()["would_have_found"] == 1, (
         "Starter's list had only the five-day-old one this week")
+    _posting(db, "Brick Designer at once", company=company, minutes_ago=24 * 60, lot=0.3)
+    assert http.put(f"/alerts/{made['id']}", json=bricks).json()["would_have_found"] == 2, (
+        "and yesterday's, which is in Starter's share of the new jobs")
 
 
 @needs_db

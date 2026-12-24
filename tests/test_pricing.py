@@ -183,7 +183,7 @@ def test_what_each_card_promises_is_what_an_account_on_that_plan_gets(api, monke
     "Everything in" and the bonus included, and every line of each, and nothing else; and it sees new jobs at
     once exactly when its card says so. A card that promised an area its plan does not give, or left out one
     it does, fails here."""
-    from libs.membership import delay_hours, has
+    from libs.membership import arrival_of, has
     from services.api import billing_routes
     from services.api.billing_routes import Plan
 
@@ -201,7 +201,7 @@ def test_what_each_card_promises_is_what_an_account_on_that_plan_gets(api, monke
         account, gives = on(db, plan), ticked(lines, plan)
         for area in AREAS:
             if area == "early_jobs":
-                assert (MOMENT in gives) == (delay_hours(db, account) == 0), plan
+                assert (MOMENT in gives) == (arrival_of(db, account.id).wait == 0), plan
                 continue
             held = has(db, account.id, area)
             shown = area != "team_access" or bool(channel)
@@ -217,7 +217,7 @@ def test_what_moving_up_from_free_adds_is_what_that_plan_has_and_free_does_not(a
     sooner than Free's, then every line of what the plan has, each once, its bonus last. Put
     together from the cards, Member's ("Everything in Starter plan" once Starter is sold) said a member sees
     new jobs after 3 days, and right away (owner, 2026-11-22: "which is not true but it appears")."""
-    from libs.membership import delay_hours, has
+    from libs.membership import arrival_of, has
     from services.api import billing_routes
     from services.api.billing_routes import Plan
 
@@ -234,7 +234,7 @@ def test_what_moving_up_from_free_adds_is_what_that_plan_has_and_free_does_not(a
     assert lines["free"]["adds"] == [], "Free adds nothing to itself"
     for plan in ("starter", "member"):
         account, adds = on(db, plan), lines[plan]["adds"]
-        wait = delay_hours(db, account)
+        wait = arrival_of(db, account.id).wait
         soon = [line for line in adds if line in (MOMENT, SHARE)]
         # One in two new jobs is more than Free's one in five; no wait is every one of them.
         assert soon == ([MOMENT if not wait else SHARE] if waits[0] else []), (plan, "once, or never")

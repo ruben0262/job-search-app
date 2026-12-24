@@ -40,7 +40,7 @@ from libs.llm import own
 from libs.membership import has
 from libs.obs import audit
 from libs.queue import enqueue
-from libs.tenant.filters import theirs_to_open
+from libs.tenant.filters import theirs_now
 from services.api.deps import current_user, get_db, rate_limit
 
 logger = logging.getLogger(__name__)
@@ -274,7 +274,9 @@ def build_document(body: BuildRequest, db: Database = Depends(get_db),
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, detail=(
             "Making a CV for each job comes with the membership." if body.kind == "cv"
             else "Making cover letters comes with Starter and the membership."))
-    if not theirs_to_open(db, user_id, body.job_id):
+    # Only for a job their list has: a letter is written from the whole of its text, which a plan that
+    # waits is not shown before the job is on its list (`theirs_now`).
+    if body.job_id not in theirs_now(db, user_id, [body.job_id]):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="That job is no longer here.")
     key = f"{body.mode}:{body.kind}:{body.job_id}"
     build_id = _waiting(db, user_id, key)

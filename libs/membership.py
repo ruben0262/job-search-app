@@ -7,7 +7,8 @@ job a week later; Starter, one in two and every job sooner, notifications, and a
 and Member, every job the moment it is found, match scores, CVs, a job added by its link and the team's own
 chat. What an account may do is asked by area (`has`, `having`), never by plan, so a page asks "does this
 account have alerts", not "which plan is it on". How many new jobs reach a plan that waits as they are found
-(`SHARES`), and how long the rest take (`WAITS`), are the operator's.
+(`SHARES`), and how long the rest take (`WAITS`), are the operator's; which jobs those are, and when each
+reaches a plan's list, is one rule, asked wherever a job is listed, counted, opened or sent (`Arrival`).
 
 The site is everybody's (owner, 2026-11-12): a free account signs up, sets up its search and uses every page.
 A paid plan is a Stripe subscription, billed automatically and managed at Stripe: the membership's after its
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import os
 import uuid as _uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from pymongo.database import Database
@@ -223,18 +225,95 @@ def trial_for(db: Database | settings.Snapshot, user: User, plan: str = MEMBER) 
     return trial_days(db, plan) if user.subscription_id is None else 0
 
 
-def delay_hours(db: Database, user: User) -> int:
-    """How long after it is found a job reaches this account's list, in hours (owner, 2026-11-12: "only jobs
-    that have passed the 7 day mark should appear for them"; 2026-11-16: Starter "once they are 3 days
-    old")."""
-    return wait_hours(db, tier(db, user.id))
+@dataclass(frozen=True)
+class Arrival:
+    """When a new job reaches the list of an account on a plan (owner, 2026-12-23: "the 1 in 5 and 1 in 2
+    models are great"): at once where the number the job was given at random as it was stored
+    (`CorpusJob.lot`, from 0 up to 1) is under `share`, and `wait` hours after its text is read where it is
+    not, or where it has no number yet. Never by how well a job fits anybody: one number a job, the same for
+    every account and on every read, so a second free account sees the same jobs at once as the first, and a
+    dearer plan's share holds all of a cheaper one's.
+
+    The one definition of it (CLAUDE.md §1), as conditions on a posting for the database, and for a posting in
+    hand: the Jobs list and its counts (`libs.matching`), a job opened, marked or written for by its number
+    (`libs.tenant.filters.theirs_now`), the map's list, the daily email and the notifications (`libs.alerts`).
+    Made by `arrival`, which leaves `wait` 0 where nothing waits and `share` 0 where every job does."""
+
+    share: float
+    wait: int
+
+    @property
+    def waits(self) -> tuple[int, ...]:
+        """How long a job can take to reach the list, in hours: no time, the wait, or either."""
+        return (0,) if not self.wait else (0, self.wait) if self.share else (self.wait,)
+
+    def wait_for(self, lot: float | None) -> int:
+        """How long a job with this number waits, in hours: none inside the share."""
+        return 0 if lot is not None and lot < self.share else self.wait
+
+    def _inside(self) -> dict:
+        """A condition: the job is in the share. Never met by a job with no number."""
+        return {"lot": {"$lt": self.share}}
+
+    def reached(self) -> list[dict]:
+        """The conditions a posting meets once it has reached the list: in the share, or its text read the
+        wait ago."""
+        if not self.wait:
+            return []
+        waited = {"described_at": {"$lte": now() - timedelta(hours=self.wait)}}
+        return [{"$or": [self._inside(), waited]}] if self.share else [waited]
+
+    def by_found(self) -> tuple[list[dict] | None, list[dict]]:
+        """The list's jobs by when they were found, for a read of an index in that order (`libs.matching`):
+        the conditions met by those found inside the wait, which are on the list only in the share (None
+        where none of them is), and by those found before it. A job is found before its text is read, so
+        every job `reached` keeps is one or the other."""
+        if not self.wait:
+            return None, []
+        before = now() - timedelta(hours=self.wait)
+        early = [{"first_seen_at": {"$gt": before}}, self._inside()] if self.share else None
+        return early, [{"first_seen_at": {"$lte": before}}]
+
+    def waiting(self) -> list[dict] | None:
+        """The conditions a posting meets while its text is read and the list does not have it yet: what a
+        member sees now and this plan does not. None where nothing waits."""
+        if not self.wait:
+            return None
+        late = [{"described_at": {"$gt": now() - timedelta(hours=self.wait)}}]
+        return [*late, {"$nor": [self._inside()]}] if self.share else late
+
+    def since(self, moment: datetime) -> list[dict]:
+        """The conditions a posting meets if it reached the list at `moment` or after: its text read since
+        then, or that long before it for one that waited."""
+        if not self.wait:
+            return [{"described_at": {"$gte": moment}}]
+        waited = [{"described_at": {"$gte": moment - timedelta(hours=self.wait)}}]
+        if not self.share:
+            return waited
+        return [*waited, {"$or": [{"described_at": {"$gte": moment}}, {"$nor": [self._inside()]}]}]
+
+    def when(self) -> dict | str:
+        """An expression: when a posting reached the list. A missing number is no number under the share: an
+        expression would read it as the smallest there is."""
+        if not self.wait:
+            return "$described_at"
+        later = {"$dateAdd": {"startDate": "$described_at", "unit": "hour", "amount": self.wait}}
+        if not self.share:
+            return later
+        return {"$cond": [{"$lt": [{"$ifNull": ["$lot", 1]}, self.share]}, "$described_at", later]}
 
 
-def jobs_as_of(db: Database, user: User, delay: int | None = None) -> datetime | None:
-    """The newest a job can have reached a member's list and be in this account's (`libs.matching`): None, no
-    limit, for a member. `delay` is `delay_hours`, for a caller that has it already."""
-    delay = delay_hours(db, user) if delay is None else delay
-    return now() - timedelta(hours=delay) if delay else None
+def arrival(db: Database | settings.Snapshot, plan: str) -> Arrival:
+    """How new jobs reach the list of an account on this plan (`Arrival`): each at once with `early_jobs`,
+    with no wait, or with a share of every one; else one in so many at once (`one_in`) and the rest after
+    the plan's wait (`wait_hours`)."""
+    wait, among = wait_hours(db, plan), one_in(db, plan)
+    return Arrival(share=1 / among if among else 0.0, wait=wait) if wait and among != 1 else Arrival(1.0, 0)
+
+
+def arrival_of(db: Database, user_id: _uuid.UUID) -> Arrival:
+    """How new jobs reach this account's list (`arrival`), by the plan it is on."""
+    return arrival(db, tier(db, user_id))
 
 
 # Where the plans' prices were kept before Admin had them (`prices_from_environment`).

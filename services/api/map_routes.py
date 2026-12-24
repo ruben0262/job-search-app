@@ -25,7 +25,7 @@ from libs.db import find_one, get, now
 from libs.db.models import CorpusJob, CountedMap, User
 from libs.documents.saved import for_jobs
 from libs.matching import green_words, marks, narrowing, with_words
-from libs.membership import PLANS, jobs_as_of, tier
+from libs.membership import PLANS, arrival, tier
 from libs.tenant.repository import TenantRepository
 from services.api.dashboard_routes import Employer, FeedSource, bookmarked
 from services.api.deps import current_user, get_db
@@ -309,7 +309,8 @@ def map_jobs(narrow: list[dict] = Depends(narrowed), *,
     """The newest jobs of a country, a region of one (`regions`), a town in one (`towns`) or a continent,
     narrowed as the map is
     (`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's
-    the newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,
+    the newest its list has by now (`libs.membership.Arrival`), with how many wait for it. Less one they
+    skipped or applied to,
     which leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has
     the same buttons."""
     shown = mapcount.shown(db, narrow)
@@ -323,17 +324,18 @@ def map_jobs(narrow: list[dict] = Depends(narrowed), *,
     elif country and region:
         held = worldmap.regions(country).get(region)
         shown.append({"city": {"$in": sorted(held.towns) if held else []}})
+    plan = tier(db, user_id)
+    mine_by = arrival(db, plan)
     waiting = 0
-    if (behind := jobs_as_of(db, get(db, User, user_id))) is not None:
-        waiting = db[CorpusJob.COLLECTION].count_documents(
-            {"$and": [*shown, {"described_at": {"$gt": behind}}]})
-        shown.append({"described_at": {"$lte": behind}})
+    if (late := mine_by.waiting()) is not None:
+        waiting = db[CorpusJob.COLLECTION].count_documents({"$and": [*shown, *late]})
+        shown += mine_by.reached()
     listed = {**_SHOWN, "company": 1, "url": 1, "source": 1}
     rows = list(db[CorpusJob.COLLECTION].find({"$and": shown}, listed).sort("described_at", -1).limit(LISTED))
     ids = [row["_id"] for row in rows]
     kept, made = (bookmarked(db, user_id, ids), for_jobs(db, user_id, ids)) if rows else (set(), {})
     user = get(db, User, user_id)
-    scored = "match_scores" in PLANS[tier(db, user_id)] and fit.profile(db, user) is not None
+    scored = "match_scores" in PLANS[plan] and fit.profile(db, user) is not None
     sources = sorted(counted(db).sources.items(), key=lambda each: (-each[1], each[0]))
     return MapJobs(waiting=waiting, words=green_words(TenantRepository(db).get_config(user_id)),
                    match_scores=scored, sources=[FeedSource(name=name, label=board_name(name), jobs=jobs)

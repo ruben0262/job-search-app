@@ -84,6 +84,137 @@ Tests: `tests/test_deploy_config.py` (every base by digest, one copy of each), s
 the first `FROM`. Checked: every image built, by `deploy/compose.sh`, on the old Dockerfiles and on these, the same
 change on each, logs read step by step.
 
+## 2026-12-23, the share model — each plan sees its share of the new jobs at once, and the rest after its wait
+
+**Why.** ROADMAP 75. The owner: "the 1 in 5 and 1 in 2 models are great", and of building it: "make sure that
+anything it touches is not broken either since this is a big change". The cards and the Terms have said it since
+the entry "2026-12-23, last" below, while every plan still saw every job only after its wait. Now the site does what
+they say: Free sees one new job in five as it is found and Starter one in two, the rest after their wait (168 h and
+72 h), and a member every one at once.
+
+**The rule, defined once** (`libs.membership.Arrival`, made by `arrival(db, plan)`):
+
+- **A number for each job, drawn at random as it is stored** (`CorpusJob.lot`, from 0 up to 1;
+  `CorpusRepository.add` and `add_typed`). A plan's share is the jobs whose number is under it (a fifth, a half), so
+  nothing about a job or a person decides it, which is what the Terms promise ("a number each job is given at
+  random, never by how well it fits you"). One number a job, not one a person: the same jobs on every read and every
+  device, a second free account sees the same ones as the first, and Starter's half holds all of Free's fifth.
+- **A job with no number is in no share**, and reaches each plan after its wait, as every job did before. The
+  deploy's schema step gives every stored job with none its number (`libs.corpus.repository.draw_lots`, drawn by the
+  database, `$rand`, 100,000 job numbers a question): all of them the first time, and after that the few stored by
+  the code before, which runs until the deploy restarts it (as `read_employment` does for its field).
+- **Asked everywhere a plan's wait was** (found by every reader of `wait_hours` and `delay_hours`, none left):
+  the Jobs list and its counts (`libs.matching`); "new since you looked", the New mark and "arrived last" (by when a
+  job reached *their* list: at once in their share, the wait later outside it); the Jobs page's way up
+  (`/feed/waiting`: the jobs of the last day outside their share); a job's text, its marks and a document for it,
+  asked by its number (`libs.tenant.filters.theirs_now`); the list beside the map and its "newer jobs" count; the
+  daily email; the notifications (Starter hears of a job in its share when a member does, of the rest three days
+  later, and of none twice); and the pricing cards, which now read how soon from the same rule.
+- **The operator's figures decide it** (`free_one_in`, `starter_one_in`, beside the waits in Admin →
+  Subscriptions): 1 is every new job at once, so the plan waits for nothing; 0 is none at once, the rule as it was.
+- **The Jobs page itself is as it was for a plan that waits.** "Posted" offers only the times longer than its
+  wait, and a shorter one asked for is all of its list. A first version here read "Last 24 hours", the time the
+  page opens on, as the plan's share of that day alone: a new free account with a narrow search opened on "0 jobs
+  match your keywords" while a week of its jobs sat under "Any time". The browser test of the free plan caught it
+  (`test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_where_it_is_missed`).
+
+**Removed, replaced by the rule** (CLAUDE.md §3): `libs.membership.delay_hours` and `jobs_as_of`; the pricing
+routes' own `_more` and `at_once`, a second definition of "sees every job at once" beside the list's.
+
+**Changed in the API's contract.** A listed job says `reached_at` (when it reached their list) where it said
+`described_at`. The dashboard's `wait_hours`, the feed's `delay_hours` and the pricing's `waits` are 0 for a plan
+whose share is every job. The list a phone keeps is kept per build, so no kept copy is read in the old shape.
+
+**A gap closed on the way.** Since this morning Starter makes cover letters, and a letter is written from the whole
+text of a job; `/documents/build` asked only whether the job was one the account may open. It now refuses a job
+their list does not have yet ("That job is no longer here."), by the same rule as its text and its marks.
+
+**How a plan that waits has its list read** (owner, 2026-12-23, of the first version here: "they will still have
+access to less jobs than a member which means their search times even with key words should be much faster, i don't
+know why we get speed issues there"). Every plan's list is the newest of *its* jobs up to the same length, so a plan
+with fewer new jobs reads no fewer postings, only further back. What made it slower was the way to them: the rule
+was one more condition on the member's question, and the database walked the words index past every new job outside
+the plan's share, four in five of a week's for Free, opening each to ask it the rule. Now the list is read in the two
+parts the rule makes (`Arrival.by_found`): the plan's share of the jobs found inside its wait, which are the newest
+on its list, from an index that holds only the jobs a plan that waits can see at once (`open_terms_newest_early`:
+the words index's keys with the number last, for the half of the open jobs whose number is under one in two); then
+as many of the jobs found before the wait as that left room for, from the words index, as a member's are read.
+
+**Measured** (CLAUDE.md §4), on a production-size copy: 2,100,000 jobs, 84,000 new a day, MongoDB on two cores
+with a 3 GB cache, the API in-process, median of five after a warm-up, the two ways alternated three times (twice
+for the widest search).
+
+| The list, any time / the count of new jobs the page asks for | the rule as one question | read in two parts |
+|---|---|---|
+| The busiest account (5 words, Europe and the UK, 1,700 matches a day), Free | 271 / 247 ms | 208 / 181 ms |
+| The same, Starter | 198 / 172 ms | 187 / 164 ms |
+| The same, a member (the same code both times) | 167 / 142 ms | 170 / 144 ms |
+| A second account (3 words, the UK, 930 matches a day), Free | 162 / 138 ms | 151 / 126 ms |
+| The same, Starter | 141 / 118 ms | 144 / 120 ms |
+| The same, a member | 134 / 107 ms | 137 / 106 ms |
+| Eight of the commonest words across Europe (wider than any account), Free | 550 / 516 ms | 288 / 260 ms |
+| The same, Starter | 378 / 337 ms | 233 / 210 ms |
+| The same, a member | 308 / 265 ms | 315 / 264 ms |
+
+- **What did not move, and what is left.** A member's read is the same code and the same figures. Starter's on an
+  ordinary search is within the spread either way (198 to 187 ms, 141 to 144): half of three days is little to walk
+  past. Free's is 63 ms shorter on the busiest account and still 38 ms over a member's there (14 ms on the second
+  account): its share is read apart and then read again by number for the list, and the index of the half holds the
+  three in ten new jobs that are Starter's and not Free's. On a wide search a plan that waits is now the faster, as
+  the owner expected: its newest jobs fill the list from the small index. The way up's count (`/feed/waiting`) is
+  142 to 148 ms on both. Before the shares every plan's list was a member's (146 to 152 ms that evening).
+- **The index**: 32 MB on the copy beside the words index's 37 MB, built in 5 s there by the deploy's schema step
+  before anything restarts. The words index is untouched, so the code that is running while it is built reads as it
+  did.
+- **Tried and not kept.** The number as the last key of the words index, and the list asked as two questions with
+  an "or": the database opened half the postings (8,506 for 15,909) and took as long (73 ms for 74), because it
+  still stepped over every new job's key (17,900 keys where a member's read has 8,558), and twice the ranges put the
+  busiest account past the 200 the database reads in order (270 ms became 294). An "or" over the index's own keys
+  (the number, when found) is asked after a posting is opened like any other. A number in whole steps, before the
+  time in an index, read a share fastest (33 ms for the 57 of the index kept), but each step is a seek for every
+  word in every country, so it needs a ceiling on the "one in how many" an operator may set: not built.
+- **Offered, not built**: an index of the quarter beside the half reads Free's share in 44 ms for 61 on the busiest
+  account, 17 ms of its 208. One more index on every job stored, for that.
+- **The back-fill**: 2,100,000 jobs given their number in 45 s; a run that finds none, 2 to 3 s. Of them 19.98% are
+  under a fifth and 49.99% under a half.
+
+**What changes for people on the day it deploys.** A free account's Jobs page gains about one in five of the last
+week's jobs at once, and Starter's one in two of the last three days'. Those were on a member's list before the
+deploy, so they are not "new since" to anybody, the first daily email after it does not list them, and a Starter
+account is not notified of them (nobody is on Starter; owner, 2026-12-23). From then on each is told as it arrives.
+
+**Set in code, and why** (CLAUDE.md §5): `LOTS_AT_ONCE` (100,000 job numbers a question of the back-fill, so none
+runs near the five minutes a connection waits) is an operating detail, not a product decision; `WAITING_HOURS`
+(the way up counts the last 24 hours) is the owner's of 2026-12-22 and was already in code. Either can move to
+Admin. `EARLY` (one in two, what the new index holds) is arithmetic and not a setting: a plan set to every job
+waits for none, so one in two is the most a plan that waits can have.
+
+Tests, each of what a person sees: of 400 jobs stored as the harvest stores them, Free has about a fifth and Starter
+about a half (five standard deviations either side), the same ones on every read and for a second account, Free's
+among Starter's, a member all, and every one once its wait is over; a job in a share listed at once with its text,
+marks and letter, and one outside it refused until its wait is over; shares of 1, 0 and 3 set by the operator; a job
+with no number in no share until the schema step gives it one, and a job that has one keeping it; "new since", the
+New mark and the arrival order by when a job reached that plan's list; the way up's count; the daily email (the
+share job read today and the job whose week ended, not the share job of a week ago); the map's list and count for
+Free and Starter; Starter's notifications (its share at once, the rest after three days, none twice, none its list
+had before the notification was made) and what one would have found (`tests/test_billing.py`,
+`tests/test_emails.py`, `tests/test_map.py`, `tests/test_alerts.py`, `tests/test_pricing.py`). The twelve new or
+changed tests were seen failing on the last commit with only the new field added to it (12 failed, 148 passed).
+And of the read: a free account's list of 30 over a hundred new jobs is its share of them and then the newest that
+waited, and reading it opens those 30 and none of the new jobs outside its share, on one word in one country and on
+ten across Europe, where a list is read a few words at a time (`tests/test_matching.py`). Both failed on the rule
+as one question: 110 postings opened for 30, and 164.
+
+Checked: the gates with every test (`--all`), on this change alone in a clean worktree on fda6bb7: contracts 2
+kept, ruff, schema, the API's contract written again (`reached_at`), the site built, 2,294 passed, 5 skipped
+(Stripe's test keys, as before). The run before it, at 00:12, had one red that is not this change's:
+`test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job_read_whole` fails on the last commit
+too in the hour after midnight in Germany (two in summer), where `_went_up` compares the day of a moment in UTC with
+the day a German page names. Reported to the owner, not changed here. Earlier runs, of the first version on
+0e1fee8: 2,291 passed, 5 skipped, after a first with two red: the free plan's browser test, for the reason above,
+and `test_the_jobs_filters_narrow_the_list_stay_as_they_were_left_and_clear_back`, which passed alone three times
+and in the second run (the machine was busy: a reload before the saved filters had landed).
+
 ## 2026-12-23, last — Each section of the landing page is a page of its own, for a link and a search engine
 
 **Why.** The owner: "can you quickly build the pages different section in / so we have /what /how /contact and so

@@ -1820,9 +1820,10 @@ export interface paths {
          * Waiting
          * @description What a plan that waits is missing (owner, 2026-11-23: "they are seeing x old posts but if they upgrade
          *     they get to see it instantly"): the jobs a member's list gained in the last day (`WAITING_HOURS`) and
-         *     theirs does not have yet, or in the whole of their wait where it is shorter, counted by the Jobs list's
-         *     own read with no wait. As much as a count of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so
-         *     a page asks once, after the list has answered; 0 at once for a plan that does not wait.
+         *     theirs does not have yet, the ones outside its share (`libs.membership.Arrival.waiting`), or in the whole
+         *     of their wait where it is shorter, counted by the Jobs list's own read as a member's. As much as a count
+         *     of their list costs, 0.2-0.8 s on the dev copy (2026-11-23), so a page asks once, after the list has
+         *     answered; 0 at once for a plan that does not wait.
          */
         get: operations["waiting_feed_waiting_get"];
         put?: never;
@@ -2082,7 +2083,8 @@ export interface paths {
          * @description The newest jobs of a country, a region of one (`regions`), a town in one (`towns`) or a continent,
          *     narrowed as the map is
          *     (`narrowed`), as the person's plan shows them: a member's are every one the map shows, a waiting account's
-         *     the newest it can see (`jobs_as_of`), with how many wait for it. Less one they skipped or applied to,
+         *     the newest its list has by now (`libs.membership.Arrival`), with how many wait for it. Less one they
+         *     skipped or applied to,
          *     which leaves their Jobs page for good (`libs.matching.their_jobs`) and so this list too, now that it has
          *     the same buttons.
          */
@@ -3839,8 +3841,6 @@ export interface components {
             company: string | null;
             /** Country */
             country: string | null;
-            /** Described At */
-            described_at: string | null;
             /** Documents */
             documents: components["schemas"]["JobDocument"][];
             /** First Seen At */
@@ -3855,6 +3855,8 @@ export interface components {
             location: string | null;
             /** Posted At */
             posted_at: string | null;
+            /** Reached At */
+            reached_at: string | null;
             salary: components["schemas"]["FeedSalary"] | null;
             /** Source */
             source: string;

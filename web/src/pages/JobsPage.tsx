@@ -362,7 +362,7 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
   const addJob = () => (lacks("add_job") ? openLocked("add_job") : go("/add"));
   const card = (job: Job, isFocus = false) => (
     <JobCard key={job.id} job={job} focus={isFocus} done={marked.get(job.id)} onMark={onMark}
-             fresh={seenUntil !== null && job.described_at !== null && job.described_at > seenUntil} />
+             fresh={seenUntil !== null && job.reached_at !== null && job.reached_at > seenUntil} />
   );
   return (
     <>

@@ -24,10 +24,10 @@ from libs.corpus.texts import JOINED
 from libs.corpus.words import norm
 from libs.db import find
 from libs.db.models import CorpusJob, User, UserConfig, UserJobState, Word
-from libs.db.models.corpus import WORDS_INDEX
+from libs.db.models.corpus import EARLY_INDEX, WORDS_INDEX
 from libs.db.models.user import LIGHT
 from libs.fit import JOINED as FEATURES
-from libs.membership import FREE, MEMBER, STARTER, jobs_as_of, members, starters, wait_hours
+from libs.membership import FREE, MEMBER, PLANS, STARTER, Arrival, arrival, arrival_of, members, starters
 from libs.tenant.filters import UserFilters, candidate_conditions, filters_for
 from libs.tenant.repository import TenantRepository
 
@@ -49,6 +49,9 @@ class Match:
     in_title: tuple[str, ...]
     # How well it fits them, 1 to 10 with a fraction (`libs.fit.scored`); None where it was not asked for.
     fit: float | None = None
+    # When it reached their list, as their plan shows it (`libs.membership.Arrival.when`); None where the job
+    # was not read from their list.
+    reached: datetime | None = None
 
     @property
     def rank(self) -> tuple[int, int]:
@@ -107,10 +110,10 @@ _UNSEARCHED = {"$eq": [{"$ifNull": ["$terms_at", None]}, None]}
 ORDERS = {
     "best": {"nwords": -1, "ntitle": -1, "first_seen_at": -1, "_id": -1},
     "newest": {"when": -1, "nwords": -1, "ntitle": -1, "first_seen_at": -1, "_id": -1},
-    "arrived": {"described_at": -1, "_id": -1},
+    "arrived": {"reached": -1, "_id": -1},
 }
 # What the read adds to a posting, taken off again before it is a `CorpusJob`.
-_ADDED = ("words", "in_title", "nwords", "ntitle", "when", "_visible", "fit_score")
+_ADDED = ("words", "in_title", "nwords", "ntitle", "when", "reached", "_visible", "fit_score")
 
 
 def indexed(db: Database, words: list[str]) -> list[str]:
@@ -130,23 +133,31 @@ def with_words(db: Database, words: list[str]) -> dict:
     return {"$or": either} if either else {"_id": {"$in": []}}
 
 
-def _in_order(db: Database, where: list[dict], searched: list[str], scan: int) -> dict | None:
-    """The newest `scan` postings with these words, under `where`, as a condition on which they are, where the
-    words in the countries asked are more ranges of the words index than the database reads in order
-    (`_IN_ORDER`): read a few words at a time, each newest first and stopped. None where one question reads
-    in order. One account's 8 words in 31 countries, 248 ranges, read every match in production, 632,335 of
-    them in 7.5 s; 10 in 29 on the copy, 6.5 s, and 0.8 s asked this way (2026-12-12)."""
-    places = next((len(each["country"]["$in"]) for each in where if "country" in each), None)
-    if places is None or len(searched) * places <= _IN_ORDER:
-        return None
+def _newest(db: Database, where: list[dict], searched: list[str], scan: int, index: str) -> list[int]:
+    """The newest `scan` postings with these words, under `where`, newest first: read from `index`, which is
+    in the words index's order, a few words at a time, each newest first and stopped, so never more ranges of
+    it at once than the database reads in order (`_IN_ORDER`)."""
+    places = next((len(each["country"]["$in"]) for each in where if "country" in each), 1)
     per = max(1, _IN_ORDER // places)
     found: dict[int, datetime] = {}
     for start in range(0, len(searched), per):
         some = {"$and": [*where, {"terms": {"$in": searched[start:start + per]}}]}
-        rows = db[CorpusJob.COLLECTION].find(some, {"first_seen_at": 1}).hint(WORDS_INDEX)
+        rows = db[CorpusJob.COLLECTION].find(some, {"first_seen_at": 1}).hint(index)
         found |= {row["_id"]: row["first_seen_at"] for row in rows.sort([("first_seen_at", -1), ("_id", -1)])
                   .limit(scan)}
-    return {"_id": {"$in": sorted(found, key=lambda job: (found[job], job), reverse=True)[:scan]}}
+    return sorted(found, key=lambda job: (found[job], job), reverse=True)[:scan]
+
+
+def _in_order(db: Database, where: list[dict], searched: list[str], scan: int) -> dict | None:
+    """The newest `scan` postings with these words, under `where`, as a condition on which they are, where the
+    words in the countries asked are more ranges of the words index than the database reads in order
+    (`_IN_ORDER`): read a few words at a time (`_newest`). None where one question reads in order. One
+    account's 8 words in 31 countries, 248 ranges, read every match in production, 632,335 of them in 7.5 s;
+    10 in 29 on the copy, 6.5 s, and 0.8 s asked this way (2026-12-12)."""
+    places = next((len(each["country"]["$in"]) for each in where if "country" in each), None)
+    if places is None or len(searched) * places <= _IN_ORDER:
+        return None
+    return {"_id": {"$in": _newest(db, where, searched, scan, WORDS_INDEX)}}
 
 
 def _has(word: str, stored: str, fields: tuple[str, ...], by_text: bool) -> dict:
@@ -168,35 +179,34 @@ def _words(mine: list[str], pending: set[str]) -> dict:
                            "in_title": which("$title_terms", ("$title",))}}
 
 
-def _asked(config: dict | None, filters: UserFilters, as_of: datetime | None,
+def _asked(config: dict | None, filters: UserFilters, plan: Arrival,
            words: list[str] | None = None) -> tuple[list[str], list[dict]] | None:
     """What one person's list asks of a posting: their green words, one of which it must have, and every other
-    condition (`candidate_conditions`, the plan's wait, a minimum salary). None when they have no words. The
-    one definition behind `_read` and `on_lists`. `words` stands in for their green words, for an alert
-    with words of its own (`libs.alerts`): none of them is no word asked for, and every other condition still
-    is."""
+    condition (`candidate_conditions`, that it has reached their plan's list, a minimum salary). None when
+    they have no words. The one definition behind `_read` and `on_lists`. `words` stands in for their green
+    words, for an alert with words of its own (`libs.alerts`): none of them is no word asked for, and every
+    other condition still is."""
     mine = green_words(config) if words is None else words
     if words is None and not mine:
         return None
-    where = candidate_conditions(filters)
-    if as_of is not None:
-        # Found by then, which the words index reads by and stops at; and read by then, the rule itself.
-        where += [{"first_seen_at": {"$lte": as_of}}, {"described_at": {"$lte": as_of}}]
+    where = [*candidate_conditions(filters), *plan.reached()]
     if (floor := pay.floor_eur(config)) is not None:
         where.append({"$or": [{"salary_top_eur": None}, {"salary_top_eur": {"$gte": floor}}]})
     return mine, where
 
 
-def _read(db: Database, user: User, *, described_since: datetime | None = None,
+def _read(db: Database, user: User, *, reached_since: datetime | None = None,
           since: datetime | None = None, scan: int = SCAN, fit: bool = False,
           skip: set[int] | frozenset[int] = frozenset(), only: int | None = None,
-          delay: int | None = None, windows: PlatformWindows | None = None) -> tuple[list[dict], dict] | None:
-    """The stages that read this person's matches, the newest `scan` of them, each with `words` and
-    `in_title`: the one question behind the Jobs page and the alerts (CLAUDE.md §1). None when they have
-    no words.
+          plan: Arrival | None = None, windows: PlatformWindows | None = None
+          ) -> tuple[list[dict], dict] | None:
+    """The stages that read this person's matches, the newest `scan` of them, each with `words`, `in_title`
+    and `reached`, when it reached their list: the one question behind the Jobs page and the alerts
+    (CLAUDE.md §1). None when they have no words.
 
-    A job is one once its whole text is read (`candidate_conditions`), so `described_since` keeps those that
-    became one since: what alerts send. `since` is the oldest the caller will show, so the budget is spent
+    A job is one once its whole text is read (`candidate_conditions`) and their plan's list has it
+    (`libs.membership.Arrival`), so `reached_since` keeps those that reached their list since: what the daily
+    email lists. `since` is the oldest the caller will show, so the budget is spent
     inside it: a posting found a day before it can still have been posted inside it, by a board whose clock
     runs ahead of ours. `skip` is jobs never to read: those they skipped or applied to. `only` is the one job
     to read, if it is a match of theirs: where an alert's link lands, asked of that job alone and not found
@@ -210,8 +220,16 @@ def _read(db: Database, user: User, *, described_since: datetime | None = None,
     postings the busiest person's match read 4,996 postings in 1.2 s against 160,000 in over two minutes
     (2026-11-04).
 
-    A free account's are the jobs a member's list had `free_delay_hours` ago and still has
-    (`libs.membership.jobs_as_of`), so a job reaches it a week late and leaves it when it leaves everybody's.
+    An account on a plan that waits has its plan's share of the new jobs as a member has them, and every
+    other job its plan's wait later (`libs.membership.Arrival`), until it leaves everybody's list. Its list
+    is read in the two parts that makes (`Arrival.by_found`): its share of the jobs found inside the wait,
+    the newest on the list, from the index of the jobs a plan that waits can have at once (`EARLY_INDEX`);
+    then as many of those found before the wait as that left room for, from the words index. Asked as one
+    question of the words index with the plan's rule in it, the database walked past every new job outside
+    the share: the rule is an "or", which it asks of a posting it has opened and never of an index's keys,
+    whatever they hold. At 2,100,000 jobs the busiest account's list took Free 271 ms and Starter 198 where
+    a member's took 167, and read apart 208 and 187; eight of the commonest words across Europe 550 and 378
+    where a member's took 310, and read apart 288 and 233 (2026-12-24).
     A minimum salary is the top of a posting's stated pay (`libs.corpus.pay`), stored with its text: unknown
     is never underpaid.
 
@@ -221,17 +239,23 @@ def _read(db: Database, user: User, *, described_since: datetime | None = None,
     of them for 5,883 matches, where the index reads 13,870 (215 ms against 119, 2026-11-20). Not for one job
     or for the jobs read since a moment ago, which are found faster by what names them.
 
-    `delay` and `windows` are their plan's wait and the platform's windows, for a caller that has read them
-    already (`libs.membership.wait_hours`, `platform_windows`): a page asked for the plan three times and
-    the windows twice (2026-11-20)."""
+    `plan` and `windows` are how jobs reach their plan's list and the platform's windows, for a caller that
+    has read them already (`libs.membership.arrival`, `platform_windows`): a page asked for the plan three
+    times and the windows twice (2026-11-20)."""
     config = TenantRepository(db).get_config(user.id)
-    asked = _asked(config, filters_for(db, user, windows=windows, config=config),
-                   jobs_as_of(db, user, delay))
+    plan = arrival_of(db, user.id) if plan is None else plan
+    asked = _asked(config, filters_for(db, user, windows=windows, config=config), plan)
     if asked is None:
         return None
     mine, where = asked
-    if described_since is not None:
-        where.append({"described_at": {"$gte": described_since}})
+    # The list by when its jobs were found, which is the order the words index is read in and stopped. With
+    # none found inside the plan's wait, every question here is bounded by it; with a share of them, they are
+    # read apart (below).
+    early, older = plan.by_found()
+    if early is None:
+        where = [*where, *older]
+    if reached_since is not None:
+        where += plan.since(reached_since)
     if since is not None:
         where.append({"first_seen_at": {"$gte": since - timedelta(days=1)}})
     if skip:
@@ -258,12 +282,19 @@ def _read(db: Database, user: User, *, described_since: datetime | None = None,
         # postings 177,000 for a list of 60,000 in 31 s (2026-12-12). Let go after, where a posting still
         # carries its text: 25 ms of the dev copy's 425 (2026-12-12). With a word still pending, the text is
         # read for it, and leaves after.
-        question = {"$and": [*where, {"terms": {"$in": searched}}]}
-        how = {} if only is not None or described_since is not None else {"hint": WORDS_INDEX}
-        if how and (them := _in_order(db, where, searched, scan)) is not None:
+        how = {} if only is not None or reached_since is not None else {"hint": WORDS_INDEX}
+        # A plan's share of the jobs found inside its wait, the newest on its list, read first and from the
+        # index that holds only such jobs: then the rest of the list is the jobs found before the wait, and
+        # as many of them as the share left room for.
+        head = _newest(db, [*where, *early], searched, scan, EARLY_INDEX) if how and early else None
+        tail, room = (where, scan) if head is None else ([*where, *older], max(1, scan - len(head)))
+        question = {"$and": [*tail, {"terms": {"$in": searched}}]}
+        if how and (them := _in_order(db, tail, searched, room)) is not None:
             question, how = them, {}
-        searches.insert(0, [{"$match": question}, *newest, {"$unset": left}, *(JOINED if pending else []),
-                            *found_there])
+        read = [{"$unset": left}, *(JOINED if pending else []), *found_there]
+        searches.insert(0, [{"$match": question}, newest[0], {"$limit": room}, *read])
+        if head:
+            searches.append([{"$match": {"_id": {"$in": head}}}, *read])
     if pending:
         # A word not searched for yet, read in the newest candidates' text meanwhile. Only that word: when
         # every word was read this way, adding one cut a list from ~1,500 jobs to 458 (2026-11-04).
@@ -274,30 +305,30 @@ def _read(db: Database, user: User, *, described_since: datetime | None = None,
     once = [{"$group": {"_id": "$_id", "row": {"$first": "$$ROOT"}}}, {"$replaceRoot": {"newRoot": "$row"}}]
     return [*first, *joined, *(once if rest else []), *newest, *(FEATURES if fit else []),
             {"$addFields": {"nwords": {"$size": "$words"}, "ntitle": {"$size": "$in_title"},
-                            "when": {"$ifNull": ["$posted_at", "$first_seen_at"]}}}], how
+                            "when": {"$ifNull": ["$posted_at", "$first_seen_at"]},
+                            "reached": plan.when()}}], how
 
 
 def _match(row: dict) -> Match:
     words, in_title = tuple(sorted(row["words"])), tuple(sorted(row["in_title"]))
     job = CorpusJob.from_doc({key: value for key, value in row.items() if key not in _ADDED})
-    return Match(job, words, in_title, row.get("fit_score"))
+    return Match(job, words, in_title, row.get("fit_score"), row.get("reached"))
 
 
-def matching_jobs(db: Database, user: User, *, described_since: datetime | None = None,
+def matching_jobs(db: Database, user: User, *, reached_since: datetime | None = None,
                   since: datetime | None = None, scan: int = SCAN,
                   skip: set[int] | frozenset[int] = frozenset()) -> Matches:
     """This person's matches, the most of their words first, then newest first (`_read`). Only the words
-    come back, unless `text` asks for the description too, for a caller that shows it (an alert's salary
-    line)."""
-    read = _read(db, user, described_since=described_since, since=since, scan=scan, skip=skip)
+    come back, never a posting's text."""
+    read = _read(db, user, reached_since=reached_since, since=since, scan=scan, skip=skip)
     if read is None:
         return Matches()
     stages, how = read
     rows = list(db[CorpusJob.COLLECTION].aggregate([*stages, {"$sort": ORDERS["best"]}], **how))
-    if described_since and len(rows) == scan:
+    if reached_since and len(rows) == scan:
         # The caller's watermark will pass every older match this never reached.
-        logger.warning("matching: %s has at least %d new matches; only the newest %d were read, so older "
-                       "ones will not be alerted (the jobs page still lists them)", user.id, scan, scan)
+        logger.warning("matching: %s has at least %d new matches; only the newest %d were read, so the "
+                       "daily email lists none older (the jobs page still lists them)", user.id, scan, scan)
     matches = Matches(_match(row) for row in rows)
     # Cut short only if the budget ran out inside the time asked: spent in the day before it, it has read
     # all of it.
@@ -383,7 +414,7 @@ class Page:
 def page(db: Database, user: User, *, since: datetime | None, scan: int, wanted: dict, order: str,
          offset: int, limit: int, found_after: datetime | None = None, fit: list[dict] | None = None,
          unkept: dict | None = None, only: int | None = None, counts: bool = False,
-         delay: int | None = None, windows: PlatformWindows | None = None) -> Page:
+         plan: Arrival | None = None, windows: PlatformWindows | None = None) -> Page:
     """A page of this person's Jobs list, as the database makes it: their matches (`_read`, less a job they
     skipped or applied to), those shown in the time asked (`since`, by when a job was posted, else found),
     narrowed by the page's own filters (`wanted`, a condition on a match, its `words` and `nwords`
@@ -396,10 +427,12 @@ def page(db: Database, user: User, *, since: datetime | None, scan: int, wanted:
     (`libs.fit.at_least`), which works out a score there and then for each of them: so with it, every job of
     the list is given its features (`libs.fit.JOINED`), and without it none is. `only` makes the list one
     job, if it is theirs (`_read`): 4 ms where finding it in the whole list took 380 (2026-11-20). `counts`
-    asks for how many there are and nothing else: no page, and none of what the filters offer."""
+    asks for how many there are and nothing else: no page, and none of what the filters offer. `arrived` is
+    of the jobs that reached the list since `found_after`, by their plan's own rule (`plan`, as `_read`
+    takes it)."""
     skipped, applied = marks(db, user.id)
     read = _read(db, user, since=since, scan=scan, fit=unkept is not None, skip=skipped | set(applied),
-                 only=only, delay=delay, windows=windows)
+                 only=only, plan=plan, windows=windows)
     if read is None:
         return Page([], 0, None if found_after is None else 0, [], [], [], [], cut=False)
     stages, how = read
@@ -419,7 +452,7 @@ def page(db: Database, user: User, *, since: datetime | None, scan: int, wanted:
     if unkept is not None:
         facets["live"] = [{"$match": unkept}, {"$count": "n"}]
     if found_after is not None:
-        facets["arrived"] = [{"$match": {"$and": [shown, wanted, {"described_at": {"$gte": found_after}}]}},
+        facets["arrived"] = [{"$match": {"$and": [shown, wanted, {"reached": {"$gte": found_after}}]}},
                              {"$count": "n"}]
     visible = True if since is None else {"$gte": ["$when", since]}
     [made] = db[CorpusJob.COLLECTION].aggregate([*stages, {"$addFields": {"_visible": visible}},
@@ -446,12 +479,12 @@ def marks(db: Database, user_id) -> tuple[set[int], dict[int, datetime]]:
             {row["job_id"]: row["applied_at"] for row in rows if row.get("applied_at")})
 
 
-def their_jobs(db: Database, user: User, *, described_since: datetime | None = None,
+def their_jobs(db: Database, user: User, *, reached_since: datetime | None = None,
                since: datetime | None = None, scan: int = SCAN) -> Matches:
     """What this person's Jobs page lists: their matches, less a job they skipped or applied to, which is
-    gone from it for good; for a free account, only those a member's list had a week ago (`_read`)."""
+    gone from it for good; on a plan that waits, only those that have reached its list (`_read`)."""
     skipped, applied = marks(db, user.id)
-    return matching_jobs(db, user, described_since=described_since, since=since, scan=scan,
+    return matching_jobs(db, user, reached_since=reached_since, since=since, scan=scan,
                          skip=skipped | set(applied))
 
 
@@ -482,7 +515,7 @@ def on_lists[K](db: Database, asks: dict[K, Ask]) -> dict[K, set[int]]:
         {"user_id": {"$in": people}}, {"user_id": 1, "config": 1})}
     paying = set(db[User.COLLECTION].distinct("_id", {"$and": [{"_id": {"$in": people}}, members()]}))
     waiting = set(db[User.COLLECTION].distinct("_id", {"$and": [{"_id": {"$in": people}}, starters()]}))
-    waits = {plan: wait_hours(db, plan) for plan in (FREE, STARTER, MEMBER)}
+    reaches = {plan: arrival(db, plan) for plan in PLANS}
     windows = platform_windows(db)
     every = sorted({job for ask in asks.values() for job in ask.jobs})
     gone = {(row["user_id"], row["job_id"]) for row in db[UserJobState.COLLECTION].find(
@@ -498,16 +531,15 @@ def on_lists[K](db: Database, asks: dict[K, Ask]) -> dict[K, set[int]]:
     for user_id, user in users.items():
         plan = STARTER if user_id in waiting else MEMBER if user_id in paying else FREE
         config = configs.get(user_id)
-        lists[user_id] = (config, filters_for(db, user, windows=windows, config=config),
-                          jobs_as_of(db, user, waits[plan]))
+        lists[user_id] = (config, filters_for(db, user, windows=windows, config=config), reaches[plan])
     keys, facets = {}, {}
     for key, ask in asks.items():
         if ask.user_id not in lists:
             continue
-        config, filters, as_of = lists[ask.user_id]
+        config, filters, plan = lists[ask.user_id]
         if ask.own_places:
             filters = replace(filters, countries=None)
-        asked = _asked(config, filters, as_of, ask.words)
+        asked = _asked(config, filters, plan, ask.words)
         jobs = [job for job in ask.jobs if (ask.user_id, job) not in gone]
         if asked is None or not jobs:
             continue

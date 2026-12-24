@@ -184,8 +184,8 @@ def test_a_job_read_since_the_last_look_comes_next(running, db, jobs):
 
 def test_the_list_beside_the_map_follows_the_plan(running, db, jobs):
     """A member's list is every job the map shows, each with the CV or letter made for it, less one they
-    skipped or applied to, as on their Jobs page; a free account's the newest it can see, and how many
-    wait."""
+    skipped or applied to, as on their Jobs page; an account's on a plan that waits the newest its list has,
+    its share of the new jobs among them (owner, 2026-12-23), and how many wait."""
     member_user = _signed_in(running, db, subscription_status="active")
     member = running.get("/map/jobs", params={"country": "DE"}).json()
     assert ([job["title"] for job in member["jobs"]], member["waiting"]) == (
@@ -208,9 +208,18 @@ def test_the_list_beside_the_map_follows_the_plan(running, db, jobs):
         "a job skipped or applied to leaves the map's list as it leaves the Jobs page"
     assert [made["kind"] for made in marked[1]["documents"]] == ["cv"], "its CV, to download again"
 
+    def listed() -> tuple[list[str], int]:
+        there = running.get("/map/jobs", params={"country": "DE"}).json()
+        return [job["title"] for job in there["jobs"]], there["waiting"]
+
     _signed_in(running, db)
-    free = running.get("/map/jobs", params={"country": "DE"}).json()
-    assert ([job["title"] for job in free["jobs"]], free["waiting"]) == (["Night Nurse"], 3)
+    assert listed() == (["Night Nurse"], 3)
+    # Two more found an hour ago, one in Free's share of the new jobs and one in Starter's alone.
+    _job(db, "Ward Nurse", "DE", "Berlin", lot=0.1)
+    _job(db, "Theatre Nurse", "DE", "Berlin", lot=0.3)
+    assert listed() == (["Ward Nurse", "Night Nurse"], 4)
+    _signed_in(running, db, subscription_status="active", subscription_plan="starter")
+    assert sorted(listed()[0]) == ["Night Nurse", "Theatre Nurse", "Ward Nurse"] and listed()[1] == 3
 
     running.cookies.clear()
     assert running.get("/map/jobs").status_code == 401

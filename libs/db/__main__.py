@@ -27,7 +27,8 @@ And Workday's jobs in no country never read, stored from its whole lists before 
 deleted once ever (`libs.corpus.archive.workday_elsewhere_once`). And every stored Profession.hu posting
 abroad put in its country, once ever (`libs.corpus.repository.profession_abroad_once`), and every Net-Empregos
 one (`libs.corpus.repository.net_empregos_abroad_once`), and every Workday job in no country put in the one
-its address names (`libs.corpus.repository.workday_addresses_once`).
+its address names (`libs.corpus.repository.workday_addresses_once`). And every stored job with no number of
+its own is given the one that says which plans see it at once (`libs.corpus.repository.draw_lots`).
 And with `--prune`, the stored rows of settings removed since
 (`libs.settings.drop_removed`).
 """
@@ -40,6 +41,7 @@ from libs.corpus.archive import workday_elsewhere_once
 from libs.corpus.ats import forget_teamtailor_tags_once, revive_all_once
 from libs.corpus.repository import (
     canonical_once,
+    draw_lots,
     net_empregos_abroad_once,
     profession_abroad_once,
     read_employment,
@@ -83,7 +85,8 @@ def main() -> int:
              "corpus: {} Net-Empregos posting(s) abroad, put in Portugal by its reader before, put in their "
              "country"),
             (workday_addresses_once,
-             "corpus: {} Workday posting(s) in no country put in the one their address names")):
+             "corpus: {} Workday posting(s) in no country put in the one their address names"),
+            (draw_lots, "corpus: {} posting(s) given the number that says which plans see them at once")):
         if done := step(db):
             print(said.format(done))
     prune = "--prune" in sys.argv[1:]

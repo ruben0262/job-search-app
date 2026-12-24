@@ -1,8 +1,8 @@
 """The daily email: once a day, at their own morning, the new jobs on their Jobs page since the last one, to
 every account on the list (owner, 2026-12-22: "daily messages about jobs to people that have signed up, even
 on the free plan"). Until then only the alerts of a paid plan that ticked it sent one. It lists what their
-Jobs page lists (`libs.matching.their_jobs`), so a free account's has each job when its page does, a week
-late, never sooner.
+Jobs page lists (`libs.matching.their_jobs`), so an account on a plan that waits has each job when its page
+does, never sooner: its plan's share of the new ones, and the rest once their wait is over.
 
 One a day at most, since every email shares the mailbox's daily cap with sign-up mail (owner, 2026-11-01), and
 none when nothing is new. Queued by the notifier's sweep (`dispatch`), not by a clock of its own, and sent by
@@ -22,7 +22,6 @@ from libs.db import now
 from libs.db.models import User
 from libs.mail import DigestJob, EmailSender, MailError, digest_email, send_within_cap, unsubscribe
 from libs.matching import their_jobs
-from libs.membership import delay_hours
 from libs.notify import site_url
 from libs.queue import enqueue
 
@@ -60,10 +59,8 @@ def dispatch(db: Database) -> int:
 
 def compose(db: Database, user: User, since: datetime) -> tuple[str, str, str, int] | None:
     """Subject, text, HTML and how many jobs it lists, of the email of what reached their Jobs page since
-    `since`; None when nothing did. A job reaches a page that waits (`libs.membership.delay_hours`) that long
-    after its text is read, so the jobs read that long before `since` are the ones new to it."""
-    wait = timedelta(hours=delay_hours(db, user))
-    matches = their_jobs(db, user, described_since=since - wait)
+    `since`, as their plan shows them (`libs.membership.Arrival`); None when nothing did."""
+    matches = their_jobs(db, user, reached_since=since)
     if not matches:
         return None
     shown = [DigestJob(title=match.job.title or "A new job",

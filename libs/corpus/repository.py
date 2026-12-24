@@ -1,6 +1,7 @@
 """The shared corpus repository — the storage half of the `store.py` port."""
 from __future__ import annotations
 
+import random
 import re
 import secrets
 from collections.abc import Iterable
@@ -259,6 +260,7 @@ class CorpusRepository:
             employment=employment.read(employment_stated, title, None),
             # How the row got here.
             discovered_via=discovered_via,
+            lot=draw(),
         )
         try:
             job_id = insert(self._db, job).id
@@ -286,7 +288,7 @@ class CorpusRepository:
         country, city = posting_place(location, title=title)
         job = CorpusJob(url=f"{url.split('#', 1)[0]}#typed-{secrets.token_hex(6)}", source=TYPED, title=title,
                         company=company or None, location=location or None, country=country, city=city,
-                        discovered_via=TYPED)
+                        discovered_via=TYPED, lot=draw())
         job_id = insert(self._db, job).id
         self.set_description(job_id, description)
         return job_id
@@ -424,6 +426,30 @@ class CorpusRepository:
     # trimming nulled the description and vector in place, which dropped the row out of every future
     # training set without raising, and `pinned` was a denormalised copy of "somebody labelled or
     # acted on this" that two of the three label writers never set.
+
+
+def draw() -> float:
+    """A job's number, from 0 up to 1 (`CorpusJob.lot`): drawn once, as it is stored."""
+    return random.random()  # noqa: S311 - which jobs a plan sees at once, not a secret
+
+
+# How many job numbers one question of `draw_lots` covers: a few seconds of writing each, far inside the time
+# a connection waits for an answer (`libs.db.database`), which one question for every stored job is not.
+LOTS_AT_ONCE = 100_000
+
+
+def draw_lots(db: Database) -> int:
+    """Every stored job with no number of its own given one (`CorpusJob.lot`), and how many: all of them the
+    first time, and after that the few stored by the code before, which runs until the deploy restarts it.
+    Drawn by the database for each (`$rand`), so none is read here."""
+    corpus = db[CorpusJob.COLLECTION]
+    ends = [row["_id"] for row in (corpus.find_one({}, {"_id": 1}, sort=[("_id", way)]) for way in (1, -1))
+            if row]
+    drawn = 0
+    for start in range(ends[0], ends[-1] + 1, LOTS_AT_ONCE) if ends else ():
+        drawn += corpus.update_many({"_id": {"$gte": start, "$lt": start + LOTS_AT_ONCE}, "lot": None},
+                                    [{"$set": {"lot": {"$rand": {}}}}]).modified_count
+    return drawn
 
 
 def canonical_once(db: Database) -> int:
