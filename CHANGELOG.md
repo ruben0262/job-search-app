@@ -14,6 +14,129 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-24 — "Posted" means the same on every plan: Free and Starter open on the last 24 hours, their share of the new jobs; a job dated in the hour after midnight
+
+**Why.** The owner: "fix the test that fails by the clock, lets also add the filters to free and starter too so we
+have 24 hour filters as well and users can see those jobs coming in as well. lets also do tests on speed and make
+sure incoming jobs are being filtered correctly per sub type, and everyone on those has access to those jobs as
+well".
+
+### "Posted" on a plan that waits
+
+Until the share model a plan that waits had no job newer than its wait, so a "Posted" no longer than the wait was
+always empty: the page offered a free account "Any time" and "Last 2 weeks" alone, and the server read a shorter
+time as all of its list. Since 2026-12-23 such a plan has its share of the new jobs at once, and the rule was still
+there, hiding them among a week of older ones.
+
+- **`GET /feed`** reads a time under "Posted" on every plan as it reads a member's: the jobs on their list posted
+  inside it. On Free that is one in five of the new jobs, on Starter one in two (`libs.membership.Arrival`), and a
+  longer time takes in what has waited. Nothing changed in `libs.matching`: the read was already in two parts, and
+  inside the wait only the first has anything in it.
+- **A free or Starter account's Jobs page opens on the last 24 hours**, the time everybody's opens on (owner,
+  2026-11-07), where it opened on its whole list: their share of the day's jobs, "coming in". "Any time" is the
+  whole list as before, one tap away, and kept once picked. The page's own code is unchanged: it offers the times
+  the server's `delay_hours` leaves.
+- **Where the jobs that waited are.** A job that reaches a free account after its week was posted a week ago, so
+  it is not under "Last 24 hours", "Last 3 days" or "Last week": it is under "Last 2 weeks" and "Any time" (on
+  Starter, from "Last week" up), in the daily email, and opened by its link whatever time is picked
+  (`/feed?job=`). The page's "new jobs" button counts what arrives inside the time shown, so on the last 24
+  hours it counts the share. Before today a plan that waits had all of this on the one list it was given.
+- **`Feed.delay_hours`** is now how old a job is before the list *can* have it: none for a plan with a share, and
+  the plan's wait only where the operator gives it no share (`free_one_in` 0). There a short time is still always
+  empty, so it is still not offered and one kept from before is still all of the list, not an empty page. It is no
+  longer the plan's wait: that is the dashboard's `wait_hours`, where five assertions that read it off the feed now
+  read it.
+
+### Measured (CLAUDE.md §4)
+
+The production-size copy again: dev's newest 25,000 described jobs repeated to 2,100,000 over 25 days, every job
+given its number by the schema step's own `draw_lots` (81.8 s this time, the laptop on battery, where 40.5 s on
+2026-12-23), a second mongod on two cores with a 3 GB cache, the API in-process. The code before (`1ef0d73`) and
+after alternated, three rounds, each figure the median of three medians of five, ms, with how many jobs the list
+then holds. The busiest account:
+
+| "Posted" | Free before | Free now | Starter before | Starter now | Member before | Member now |
+|---|---|---|---|---|---|---|
+| Last 24 hours | 214 (all of its list, 5,000+) | **50** (338) | 186 (5,000+) | **77** (844) | 122 (1,690) | 124 (1,690) |
+| Last 3 days | 205 (5,000+) | **81** (1,076) | 198 (5,000+) | 171 (2,651) | 177 | 179 |
+| Last week | 218 (5,000+) | 177 (2,540) | 201 | 186 | 179 | 172 |
+| Any time | 214 | 203 | 193 | 186 | 172 | 167 |
+| The minute's count, 24 hours | 189 | **43** | 172 | **73** | 106 | 102 |
+
+- **The shares, as counted there.** Of a member's 1,690 jobs of the last 24 hours Starter's list has 844 (49.9%)
+  and Free's 338 (20.0%); on the second account 935, 444 and 181.
+- **The second account**, last 24 hours: Free 147 → 27, Starter 155 → 41, a member 59 and 57.
+- **The widest search** (eight of the commonest words across Europe, two rounds), last 24 hours: Free 255 and 259
+  → 80 and 105 (653 jobs), Starter 215 and 214 → 140 and 153 (1,584), a member 244 and 254, then 253 and 318
+  (3,197; its code did not change, and the last round was the noisier).
+- **What the database does for it.** Free's last 24 hours on the busiest account is one read of the index of the
+  new jobs a plan that waits can have (`open_terms_newest_early`: 5,225 keys, 1,456 postings opened, 728 kept, two
+  days of them, since a job posted inside a day can have been found the day before it), and the question for the
+  older jobs reads no key and opens no posting: found before the wait and inside the time asked is no range at all.
+- **What did not move.** A member's times, and "Any time" for every plan: the same code, within a few ms either
+  way. The page the first figures of 2026-12-23 were about ("Any time": Free 208, Starter 187, a member 167) is as
+  it was; it is no longer the page a free account opens on. A first pass of these timings ran under another
+  session's browser tests (load 12) and is not quoted.
+
+So the owner's reading holds on the page they see first: a plan with fewer jobs has the faster list.
+
+### A job dated in the hour after midnight, and the test that failed by the clock
+
+`tests/test_harvester_sources.py::test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job_read_whole`
+failed every night from midnight to one, German time, on any commit (found 2026-12-24 00:12, while gating the
+share model). Not the test's fault: `services.harvester.sources.http_apis._went_up` dates a job by the moment it
+changed where that is the day its page says it went up, and compared the two days in UTC (`parse_date`). A job
+changed at 00:30 in Berlin is 23:30 the day before in UTC, so the days differed and the job was dated by its day
+alone: midnight UTC, up to an hour after it really went up, two in summer. The same for Czechia's labour office
+(Prague), whose test, by the same reading, fails from two to three (its job changed two hours before the run);
+that one was not seen failing.
+
+- **`_went_up`** now compares the day each names on the board's own clock (`_day`): `2026-12-24T00:30:00+01:00`
+  against `2026-12-24` gives the moment, where it gave `2026-12-24`. An edit days after, a sitemap that dates by
+  the day alone, and either one missing read as before.
+- **The test** now reads a job changed at half past midnight in Berlin today, whatever the hour it runs at: seen
+  failing on `1ef0d73` at 10:37 in the morning, where the old one failed only in its hour.
+- **Left as it was, and why:** a board whose sitemap is in UTC and whose page names its own day alone still dates
+  a job by the day in that hour: nothing in the two says they are on different clocks. Telling them apart needs the
+  board's zone on `SitemapBoard`; none was looked up.
+
+### Tests
+
+- `tests/test_billing.py`: a free account's last 24 hours is its share of the new jobs alone, and two weeks takes
+  in the week-old one (fails on the code before, which gave all of its list). **Incoming jobs per plan**, through
+  the storing path and the Jobs page's own route on the last 24 hours: of 400 stored, Free has about a fifth and
+  Starter about a half (five standard deviations either side), Free's among Starter's, a member all, a second free
+  account exactly the first's; and by its number a job of a plan's share is kept (a bookmark) by every such
+  account and a new job outside it is refused. With no share (`free_one_in` 0) no short time is offered and one
+  kept is all of the list. These two pass on the code before as well: what they ask already held, and is now
+  asked the way a person meets it.
+- `tests/test_e2e_site.py`, the free account's walk: its Jobs page opens on the last 24 hours with the one job of
+  its share found today, "Any time" lists the week-old one with it, and back. The list of the option's words it
+  pinned is gone (CLAUDE.md §2: a test of wording). No new walk.
+- `tests/test_harvester_sources.py`: above.
+
+### Raised (CLAUDE.md §5)
+
+- **`Feed.delay_hours` now serves one case only**, a plan the operator gives no share. If no plan is ever to be
+  without one, the field and the page's two lines that read it can go. Kept: one line on the server, and it keeps
+  a page from opening empty. The owner's call.
+- **A free account's first page is shorter than yesterday's**: its share of one day, not its whole list, and
+  with a narrow search that can be no job at all. The page then says what it says to a member with an empty day
+  ("Nothing from the last 24 hours matches your search yet. Choose a longer time under “Posted”, or try other
+  keywords in My search."), so it is not a dead end, but it is a first screen with no job on it. This is the
+  version of the share model that was built first on 2026-12-23 and taken back for that reason; it is here
+  now because it was asked for. If a plan that waits should open on "Any time" until its person picks a time,
+  that is the default of `JobFilters.since_hours` by plan: worth saying before the push.
+
+**Checked.** `scripts/gates.sh` alone in a scratch worktree on `91cf9f3` with these eight files and nothing
+else (another session's work sat in the tree while this was built, and was committed as `91cf9f3` before the run):
+contracts 2 kept, ruff clean, schema ok, the API's contract current, the site built, `affected: 57 of 96 test
+files`, 1,424 passed, none skipped; `no test reaches: CHANGELOG.md, docs/saas/ROADMAP.md`, which are words. The six
+files of code and tests are byte for byte what it ran; this entry and ROADMAP 75 had words added after. On
+`91cf9f3`'s code with these tests, three fail as they must (a free account's last 24 hours, its browser walk,
+Germany's job search at 10:55 in the morning) and the two named above pass. The laptop was on battery
+throughout: the timings are for comparing with each other, taken the same hour.
+
 ## 2026-12-24 — the ATS figure without "all"; the legal pages name who runs the site and where, and nothing else
 
 **Why.** The owner: "lets correct and remove the 'all' from all official ats checks. then lets remove from the legal

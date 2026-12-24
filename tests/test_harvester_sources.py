@@ -874,14 +874,17 @@ def test_czechias_labour_office_is_read_from_each_days_file_not_read_yet_however
 def test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job_read_whole(monkeypatch):
     """The Bundesagentur's list is newest change first: it is read back to the last full read, and each job
     first published inside the window and not held is read from its details, its markdown taken off; a
-    change to an older job and a job held already are not read (2026-12-02)."""
-    from datetime import UTC, datetime, timedelta
+    change to an older job and a job held already are not read (2026-12-02). Dated by the moment it changed,
+    the day it went up: also in the hour after midnight there, when UTC's day is still the one before, and
+    the job was dated by its day alone (and this test failed, every night from midnight to one;
+    2026-12-24)."""
+    from datetime import datetime, timedelta
 
     from libs.corpus.filters import parse_date
     from services.harvester.sources import http_apis
 
     berlin = http_apis._BERLIN
-    now = datetime.now(berlin).replace(tzinfo=None, microsecond=0)
+    now = datetime.now(berlin).replace(hour=0, minute=30, second=0, microsecond=0, tzinfo=None)
     today = f"{now:%Y-%m-%d}"
 
     def job(ref: str, changed: datetime, first: str = today) -> dict:
@@ -912,7 +915,7 @@ def test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job
     monkeypatch.setattr(http_apis, "make_shared_client", lambda **kw: httpx.Client(
         headers=kw.get("headers"), transport=httpx.MockTransport(api)))
     held = "https://www.arbeitsagentur.de/jobsuche/jobdetail/10000-3-S"
-    cfg = {"since": datetime.now(UTC) - timedelta(hours=1), "max_age_hours": 48,
+    cfg = {"since": now.replace(tzinfo=berlin) - timedelta(hours=1), "max_age_hours": 48,
            "stored": lambda urls: {held} & set(urls)}
     jobs = _read(http_apis.gather_arbeitsagentur(cfg, logging.getLogger("test")))
 

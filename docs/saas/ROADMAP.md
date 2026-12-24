@@ -5181,9 +5181,8 @@ work, or opening and closing sessions faster, would help):
     sure that anything it touches is not broken either since this is a big change"). Free sees one in five new jobs
     at once and Starter one in two, picked at random, never by fit; every job reaches them after their wait (Free
     168 h, Starter 72 h); a member sees every one at once. **Built 2026-12-23 (CHANGELOG, "the share model") and
-    not yet pushed. The cards and the Terms have said it on the live site since the push of 20:25 that evening
-    (610e79f, which holds 7ac9dd0), while the server still holds every job back for its whole wait: this goes
-    out in the next push.**
+    pushed 2026-12-24 (1ef0d73). "Posted" on every plan, 2026-12-24 (CHANGELOG, "Posted" means the same on every
+    plan), not yet pushed.**
     - **Already in the tree** (CHANGELOG 2026-12-23, last): the settings `free_one_in` (5) and `starter_one_in` (2),
       read by `libs.membership.one_in` (1 for a plan with `early_jobs`; 0 is none at once, 1 every one); their
       controls in Admin → Subscriptions, which refuse a negative value and a Starter share smaller than Free's; the
@@ -5209,11 +5208,25 @@ work, or opening and closing sessions faster, would help):
       - Tests of what a person sees: a plan's share near its figure over 400 jobs and the same on each read; a job
         outside it there after the wait; a share of 1 and of 0; a member sees all; the email, the map and the
         notifications on the same rule.
+      - **"Posted" on every plan (2026-12-24;** owner: "add the filters to free and starter too so we have 24 hour
+        filters as well and users can see those jobs coming in"). A plan that waits is offered every time under
+        "Posted", and its Jobs page opens on the last 24 hours as a member's does: its share of the day's jobs.
+        At 2,100,000 jobs, busiest account, Free's 338 of a member's 1,690 in 50 ms and Starter's 844 in 77,
+        where a member's takes 124 and each took 214 and 186 for the whole list it was given before. Only a plan
+        the operator gives no share (`free_one_in` 0) is still offered no time shorter than its wait
+        (`Feed.delay_hours`). Tested through the storing path and the page's own route: each plan's share of 400
+        incoming jobs, the same for every account of a plan, each kept by its number and no other.
     - **Waits for the owner:**
       - **Free's list is still 38 ms over a member's on the busiest account** (14 ms on an ordinary one): its
         share is read apart and then again by number, and the index of the half holds Starter's jobs too. An index
         of the quarter beside it reads Free's share in 44 ms for 61 there, 17 ms of the 208, for one more index on
         every job stored. Not built: say if you want it.
+      - **A free or Starter account's Jobs page now opens on its share of the last 24 hours**, where it opened on
+        its whole list: "Posted" as everybody's opens (2026-11-07), "Any time" one tap away and kept once picked.
+        With a narrow search that share can be no job at all, and the page says to choose a longer time. The
+        jobs whose wait ended are under the longer times ("Last 2 weeks" and "Any time" on Free), in the daily
+        email and by their link, not on the page as it opens. If a plan that waits should open on "Any time"
+        until its person picks a time, say so: it is the default of `JobFilters.since_hours`, by plan.
       - **On the day it deploys** a free account's Jobs page gains about one in five of the last week's jobs at
         once. They are not counted as new, emailed or notified: a member's list had them already. The schema step
         says "corpus: N posting(s) given the number that says which plans see them at once": N is every stored job

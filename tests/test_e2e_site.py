@@ -3554,7 +3554,8 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
         site, db, capsys, monkeypatch):
     """Owner, 2026-11-12: a free account, with no card asked, sees the jobs a week after members do; the
     documents and the alerts are a member's, and each place they are missed says so with the way to the
-    membership."""
+    membership. Their share of the new jobs is theirs at once (2026-12-23), under "Posted" as it opens for
+    everybody, on the last 24 hours (2026-12-24)."""
     from libs.db import insert, now
     from libs.db.models import CorpusJob
     from services.api import billing_routes
@@ -3563,21 +3564,29 @@ def test_a_free_account_sees_each_job_a_week_late_and_the_way_to_a_membership_wh
     monkeypatch.setattr(billing_routes, "plan", lambda db, which="member": billing_routes.Plan(
         amount=499, currency="gbp", interval="month", interval_count=1, trial_days=7)
         if which == "member" else None)
-    week_old = now() - timedelta(days=8)
-    insert(db, CorpusJob(url=f"https://jobs.example.com/{uuid.uuid4()}", source="test", company="Acme",
-                         title="Backend Engineer, a week ago", location="Berlin, Germany", country="DE",
-                         language="en", first_seen_at=week_old, described_at=week_old,
-                         description="Backend Engineer. Python, Postgres."))
+    # One found a week ago, and one today whose number is in Free's share: the site's own three have none.
+    for title, found, lot in (("Backend Engineer, a week ago", now() - timedelta(days=8), None),
+                              ("Backend Engineer, one in five", now(), 0.1)):
+        insert(db, CorpusJob(url=f"https://jobs.example.com/{uuid.uuid4()}", source="test", company="Acme",
+                             title=title, location="Berlin, Germany", country="DE", language="en",
+                             first_seen_at=found, described_at=found, lot=lot,
+                             description="Backend Engineer. Python, Postgres."))
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
         page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
         _sign_up(page, base, email, capsys, member=False)
         _onboard(page)
 
-        # The week-old job, and not the three found today.
+        # The last 24 hours: the job of their share, and not the three others found today. Any time: the
+        # week-old job with it.
         expect(page.get_by_role("heading", name="1 job matches your keywords")).to_be_visible()
         _the_way_up(page, base)
-        expect(page.get_by_label("Posted").locator("option")).to_have_text(["Any time", "Last 2 weeks"])
+        posted, cards = page.get_by_label("Posted"), page.locator("article.job-card")
+        expect(posted).to_have_value("24")
+        posted.select_option("")
+        expect(cards).to_have_count(2)
+        posted.select_option("24")
+        expect(cards).to_have_count(1)
         _what_their_plan_lacks_is_locked(page)
         _applying(page, page.locator("article.job-card").first)
         # Their plan makes no documents: the button is locked, and tapped, the pop-up and its way up.

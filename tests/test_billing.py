@@ -506,7 +506,7 @@ def test_each_plan_gives_what_it_includes_and_refuses_the_rest(db, http, monkeyp
         assert http.get("/billing").json()["tier"] == plan
         assert http.get("/dashboard").json()["areas"] == areas
         # A new job in a plan's share is on its list at once, and the rest once they are as old as its wait.
-        assert (jobs_seen(), http.get("/feed").json()["delay_hours"]) == (jobs, wait), plan
+        assert (jobs_seen(), http.get("/dashboard").json()["wait_hours"]) == (jobs, wait), plan
         # A cover letter for each job is Starter's too, a CV the membership's (owner, 2026-12-23).
         assert [gave(made(kind)) for kind in ("cv", "cover")] == [member, plan != "free"], plan
         assert gave(http.post("/jobs/link", json={"url": "not a link"}).status_code) is member, plan
@@ -1066,12 +1066,13 @@ def test_a_free_account_sees_one_new_job_in_five_at_once_and_the_rest_a_week_lat
     assert listed(http) & ours == ours - {gone}
 
     sign_in(http, searching(db))
-    assert http.get("/feed").json()["delay_hours"] == 168
     assert listed(http) & ours == {shared, week_old, month_old}
-    # "Posted" no longer than their wait would be their share of the new jobs alone, and is all of their list;
-    # a longer one narrows it.
-    assert listed(http, "?since_hours=24") & ours == {shared, week_old, month_old}
+    # "Posted" is theirs as it is a member's (owner, 2026-12-24: "add the filters to free and starter too so
+    # we have 24 hour filters as well and users can see those jobs coming in"): the last day is their share of
+    # the new jobs, and a longer time takes in what has waited. Every time is offered them.
+    assert listed(http, "?since_hours=24") & ours == {shared}
     assert listed(http, "?since_hours=336") & ours == {shared, week_old}
+    assert http.get("/feed").json()["delay_hours"] == 0
     # How late the rest are, for the way up on every page, and no banner of its own on the Jobs page
     # (2026-11-23).
     front = http.get("/dashboard").json()
@@ -1104,37 +1105,53 @@ def test_starter_sees_one_new_job_in_two_at_once_and_the_rest_three_days_late_as
 
     settings.put(db, "starter_delay_hours", 12)
     assert listed(http) & ours == ours
-    assert http.get("/feed").json()["delay_hours"] == 12
+    assert http.get("/dashboard").json()["wait_hours"] == 12
 
 
-def test_a_plan_sees_its_share_of_the_new_jobs_at_once_and_the_same_ones_every_time(db):
+def test_a_plan_sees_its_share_of_the_new_jobs_at_once_and_the_same_ones_every_time(db, http):
     """Owner, 2026-12-23: Free sees one new job in five at once and Starter one in two, "picked at random,
     never by fit". Each job is given a number as it is stored, by nothing about it, and a plan's share is the
     jobs whose number is under it: so of many new jobs Free has about a fifth and Starter about a half, the
     same ones on every read and for every account of the plan, Free's among Starter's, and a member all of
     them; and every one of them reaches a plan once its wait is over. The bounds are five standard deviations
-    either side: a red by chance under once in a million runs."""
+    either side: a red by chance under once in a million runs.
+
+    Asked as the Jobs page opens for everybody, on the last 24 hours (owner, 2026-12-24: "so we have 24 hour
+    filters as well and users can see those jobs coming in"; a plan that waits was given all of its list
+    for that time, until then). And a job of a plan's share is every such account's to keep by its number,
+    and no other new job is."""
     from libs.corpus.repository import CorpusRepository
-    from libs.matching import their_jobs
 
     store, corpus = CorpusRepository(db), db[CorpusJob.COLLECTION]
     new = {store.add(url=f"https://example.com/{uuid.uuid4()}", source="test", title="Backend Engineer")
            for _ in range(400)}
     corpus.update_many({"_id": {"$in": sorted(new)}}, {"$set": {"described_at": now()}})
 
-    def has(account: User) -> set[int]:
-        return {match.job.id for match in their_jobs(db, account)}
+    def has(account: User, posted: str = "since_hours=24") -> set[int]:
+        """Their Jobs list for that time, every page of it."""
+        sign_in(http, account)
+        pages = [http.get(f"/feed?{posted}&limit=100&offset={offset}").json()["jobs"]
+                 for offset in range(0, len(new), 100)]
+        return {job["id"] for jobs in pages for job in jobs}
 
-    free, starter, member = searching(db), on_starter(db), searching(db, subscription_status="active")
+    def keeps(account: User, job: int) -> bool:
+        sign_in(http, account)
+        return http.put(f"/jobs/{job}/bookmarked").status_code == 200
+
+    free, another, starter = searching(db), searching(db), on_starter(db)
+    member = searching(db, subscription_status="active")
     fifth, half = has(free), has(starter)
     assert 40 <= len(fifth) <= 120 and 150 <= len(half) <= 250, (len(fifth), len(half))
     assert fifth < half < new and has(member) == new
-    assert (has(free), has(searching(db)), has(starter)) == (fifth, fifth, half), "the same, whoever asks"
+    assert (has(free), has(another), has(starter)) == (fifth, fifth, half), "the same, whoever asks"
+    for account, theirs in ((free, fifth), (another, fifth), (starter, half)):
+        assert keeps(account, min(theirs)) and not keeps(account, min(new - theirs))
+    assert keeps(member, min(new - half))
 
     week_ago = now() - timedelta(days=8)
     corpus.update_many({"_id": {"$in": sorted(new)}},
                        {"$set": {"described_at": week_ago, "first_seen_at": week_ago}})
-    assert has(free) == has(starter) == new, "every one of them, once the wait is over"
+    assert has(free, "") == has(starter, "") == new, "every one of them, once the wait is over"
 
 
 def test_a_job_is_new_to_a_plan_when_it_reaches_its_list_not_when_a_member_got_it(db, http):
@@ -1183,6 +1200,9 @@ def test_the_operator_sets_how_many_of_the_new_jobs_a_plan_sees_at_once(db, http
     assert seen() == ([True, True, True, True], 0, 0)
     settings.put(db, "free_one_in", 0)
     assert seen() == ([False, False, False, False], 168, 4) and week_old in listed(http)
+    # With no share nothing is on their list inside the wait: "Posted" offers no time that short
+    # (`delay_hours`), and one kept from before is all of their list, not an empty page.
+    assert http.get("/feed").json()["delay_hours"] == 168 and week_old in listed(http, "?since_hours=24")
 
 
 def test_a_job_stored_before_the_shares_is_in_none_until_it_is_given_its_number(db):
@@ -1237,7 +1257,7 @@ def test_the_operator_sets_how_far_behind_a_free_account_is(db, http):
     sign_in(http, searching(db))
     assert new not in listed(http)
     settings.put(db, "free_delay_hours", 0)
-    assert new in listed(http) and http.get("/feed").json()["delay_hours"] == 0
+    assert new in listed(http)
     assert http.get("/dashboard").json()["wait_hours"] == 0, "the bar at the top says no wait, only the rest"
 
 
@@ -1449,7 +1469,7 @@ def test_stripe_says_paid_failed_and_paid_again_and_the_membership_comes_goes_an
 
     assert deliver(http, "invoice.paid", {"object": "invoice", "id": "in_1", "customer": "cus_5"}).json() == \
         {"status": "ok"}
-    assert is_member(http) and http.get("/feed").json()["delay_hours"] == 0
+    assert is_member(http) and http.get("/dashboard").json()["wait_hours"] == 0
     first = get(db, User, member.id)
     assert (first.subscription_status, first.last_paid_amount, first.currency) == ("active", 999, "eur")
 
@@ -1457,7 +1477,7 @@ def test_stripe_says_paid_failed_and_paid_again_and_the_membership_comes_goes_an
     subscription.update(status="past_due",
                         latest_invoice={**paid(999, 0), "status": "open", "amount_paid": 0})
     deliver(http, "invoice.payment_failed", {"object": "invoice", "id": "in_2", "customer": "cus_5"})
-    assert not is_member(http) and http.get("/feed").json()["delay_hours"] == 168
+    assert not is_member(http) and http.get("/dashboard").json()["wait_hours"] == 168
     assert get(db, User, member.id).last_paid_at == first.last_paid_at, "a failed payment is not a payment"
 
     # Paid at Stripe's portal: open again, and the payment is the last one.

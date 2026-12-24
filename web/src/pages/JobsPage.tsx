@@ -348,8 +348,9 @@ export function JobsPage({ dashboard, focus, onChanged, onRead }: {
 
   const total = feed ? feed.total - marked.size : 0;
   // How long the longest-kept jobs stay, once an answer says: "Any time" under "Posted" is all of it. And how
-  // old a job is before their plan shows it: a shorter time would be empty, so the server reads it as all
-  // of their list (`/feed`), and so does "Posted" here.
+  // old a job is before a plan with no share of the new jobs shows it (`delay_hours`, none on any other): a
+  // shorter time would be empty, so the server reads it as all of their list (`/feed`), and so does "Posted"
+  // here.
   const longest = feed?.shelf_longest_hours ?? Infinity;
   const delay = feed?.delay_hours ?? 0;
   const within = since && since > delay && since < longest ? since : null;

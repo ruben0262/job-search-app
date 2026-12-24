@@ -270,8 +270,8 @@ class Feed(Offers):
     # The longest a job stays on the page, in hours (`freshness.shelf_life`): what "Posted" offers no time
     # longer than.
     shelf_longest_hours: int
-    # How long after a member this list has the jobs outside their plan's share, in hours
-    # (`libs.membership.Arrival.wait`): none for a member. "Posted" offers only the times longer than it.
+    # How old a job is before this list can have it, in hours: their plan's wait where it has no share of the
+    # new jobs (`libs.membership.Arrival`), else none. "Posted" offers only the times longer than it.
     delay_hours: int = 0
     # More of their jobs matched than one read takes in (`libs.settings.list_most`): the list is the newest
     # of them, and the page says so rather than call it all of them.
@@ -435,15 +435,16 @@ def feed(*, db: Database = Depends(get_db), user_id: _uuid.UUID = Depends(curren
     filters offer. It was asked as a whole page of one job, scored and counted every way, to read two numbers.
 
     A job they skipped or applied to is gone from it for good: Applied lists the second."""
-    # An account on a plan that waits has most of its jobs that long after a member does
-    # (`libs.membership.Arrival`), so a "Posted" no longer than the wait would be its share of the new ones
-    # alone, or nothing: it is all of their list instead, as the page shows it. New jobs are counted from
-    # now, by when each reached their list.
+    # "Posted" means on every plan what it means for a member (owner, 2026-12-24: "add the filters to free
+    # and starter too so we have 24 hour filters as well and users can see those jobs coming in"): on a plan
+    # that waits, a time no longer than its wait lists its share of the new jobs. Only where the operator
+    # gives a plan no share is such a time always empty: it is all of their list instead, as the page shows
+    # it. New jobs are counted from now, by when each reached their list.
     # The platform's settings read once, all of them: the plan's share and wait, the shelf life and the list's
     # length.
     user, plan, stored = get(db, User, user_id), tier(db, user_id), snapshot(db)
     mine_by = arrival(stored, plan)
-    delay = mine_by.wait
+    delay = 0 if mine_by.share else mine_by.wait
     if since_hours and since_hours <= delay:
         since_hours = None
     as_of = now()

@@ -57,7 +57,7 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from email.utils import format_datetime, parsedate_to_datetime
 from time import monotonic
 from typing import Any
@@ -722,10 +722,21 @@ def _went_up(changed: str | None, posted: str | None) -> str | None:
     day, else the page's own date. An ad edited is listed again at the moment of the edit: 5 of 25 Profession ads
     changed in a day had gone up from 1 to 20 days before (2026-12-01). A sitemap that dates it by the day alone
     gives the page's own moment that day."""
-    moment, day = parse_date(changed), parse_date(posted)
-    if day is None or (moment is not None and moment.date() == day.date() and len((changed or "").strip()) > 10):
+    day = _day(posted)
+    if day is None or (_day(changed) == day and len((changed or "").strip()) > 10):
         return changed
     return posted
+
+
+def _day(when: str | None) -> date | None:
+    """The day a board's time names, on the board's own clock. Read as UTC's day (`parse_date`), a moment between
+    midnight and one in Berlin, two in summer, was the day before the one its page names, so a job that went up
+    in that hour was dated by its day alone (2026-12-24)."""
+    try:
+        return datetime.fromisoformat((when or "").strip()).date()
+    except ValueError:
+        read = parse_date(when)
+        return read.date() if read else None
 
 
 def sitemap_listed(client, board: SitemapBoard, edge: datetime, *,
