@@ -1369,7 +1369,7 @@ export const hu: Messages = {
       ["Minden jelentkezésed egy helyen", <>Jelentkezés, interjú, ajánlat, felvétel: mindegyik egy kattintás.
         Nem kell többé Excel-táblázatot vagy Google Táblázatokat vezetned.</>],
     ] as [string, ReactNode][],
-    passed: (rate: number) => `Az önéletrajzok ${rate}%-a minden hivatalos ATS-ellenőrzésen átment.`,
+    passed: (rate: number) => `Az önéletrajzok ${rate}%-a átment a hivatalos ATS-ellenőrzéseken.`,
     madeToPass: <><strong>A hivatalos ATS-ellenőrzésekre készül</strong> és mindegyiket ellenőrizzük, mielőtt
       megkapod.</>,
     ownAi: "Az önéletrajzokat és a motivációs leveleket a saját ChatGPT- vagy Claude-fiókod írja.",

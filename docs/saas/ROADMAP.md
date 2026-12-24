@@ -5391,8 +5391,9 @@ deleted after three years and acknowledged by email; `deploy/scripts/export_acco
 
 **Before the site takes real payments — the owner's:**
 
-1. **Legal details** in Admin → Settings: name, address, registration and tax numbers, phone, and the hosting
-   provider's name, address and email (Ekertv. 4. §). Every page says "[not filled in yet]" until then.
+1. ~~**Legal details**~~ **Done 2026-12-24**: the name and the address, in `libs/legal/__init__.py` (`OPERATOR`).
+   The registration and tax numbers, the phone and the hosting provider were taken off the pages by the owner
+   ("remove from the legal form info that we don't need"), where Ekertv. 4. § lists them.
 2. **The withdrawal button** (45/2014. Korm. r. 22. § (1a)–(1c); the EU's Article 11a, since 2026-06-19). For the
    14 days after a paid plan starts, a button reading "Withdraw from contract here" / "elállás a szerződéstől",
    a confirming step "Confirm withdrawal" / "elállás megerősítése", and a receipt by email giving what was sent,

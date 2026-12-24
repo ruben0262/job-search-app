@@ -16,9 +16,7 @@ The controller of your personal data, under the EU General Data Protection Regul
 
 - **Name:** {operator_name}
 - **Address:** {operator_address}
-- **Registration number:** {operator_registration}
 - **Email:** [{email}](mailto:{email})
-- **Phone:** {operator_phone}
 
 We have not appointed a data protection officer, because the law does not require one for a service of our kind and size. Write to [{email}](mailto:{email}) about anything in this policy.
 

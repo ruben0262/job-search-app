@@ -35,6 +35,10 @@ device keeps are in `libs.legal.disclosure`; the pages themselves in `libs.legal
 #   notifications in the Terms (5.1), the Privacy Policy (3 and what is needed) and the Data Use Policy (6.1),
 #   and in the Telegram and service worker lines. The owner: "we should update the terms and legal version as
 #   well, and rename alerts to notifications ... and the legals too".
+#   On 2026-12-24 the operator's address was filled in, and the registration number, tax number, phone and
+#   hosting provider taken off the pages (owner: "remove from the legal form info that we don't need like
+#   hosting, phone, tax number, or registration number"). The version kept: who runs the site is not something
+#   a person agrees to, and a new version would date every page again.
 LEGAL_VERSION = "2026-12-23"
 
 # Each page's address on the site (`/terms` …) and its title. Here, with nothing imported, so the docgen
@@ -53,13 +57,10 @@ DOCUMENTS = {
 # act, the EU's consumer rights rules, the GDPR): the Terms and the Privacy Policy name them (`documents`),
 # and the request for a review names the maker (`libs.mail.review`). Here since 2026-12-05, as Admin had them
 # (owner: "we can actually write the legal details into the files"); one left empty reads as
-# `documents.NOT_SET`. `hosting` is the hosting provider's name, address and email (Ekertv. 4. § h)). In this
-# file, with nothing imported, so the notifier can name the maker without the sign-in code (argon2).
+# `documents.NOT_SET`. The name and the address only (owner, 2026-12-24: no registration number, tax number,
+# phone or hosting provider). In this file, with nothing imported, so the notifier can name the maker without
+# the sign-in code (argon2).
 OPERATOR: dict[str, str] = {
     "name": "FlowSolutions",
-    "address": "",
-    "registration": "",
-    "tax_number": "",
-    "phone": "",
-    "hosting": "FlowSolutions, 60 Southend Road, hello@flow-solutions.xyz",
+    "address": "11-13, Vágóhíd utca, Középső-Ferencváros, Budapest, 1097, Hungary",
 }

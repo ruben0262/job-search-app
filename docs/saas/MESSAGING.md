@@ -50,7 +50,7 @@ numbers here are the PDF's.
 | Driver | What they feel | What Mahoraga does (the how) | Where the page shows it |
 |---|---|---|---|
 | **Dream outcome** | "I just want someone to say yes." | Applications followed from applied to interview, offer and the job | How: *Every application tracked*; the phone reaches "You got the job" |
-| **Likelihood** | "It won't work for me. Robots reject me. I'm one of hundreds." | A CV made for each job and checked the way an ATS reads it (99% passed all ATS checks, our tests), so a person gets to read it; a match score on every job | Hero: *Get seen first.*; How: CV tile with its figure; match tile |
+| **Likelihood** | "It won't work for me. Robots reject me. I'm one of hundreds." | A CV made for each job and checked the way an ATS reads it (99% passed ATS checks, our tests), so a person gets to read it; a match score on every job | Hero: *Get seen first.*; How: CV tile with its figure; match tile |
 | **Time** | "I find jobs when hundreds have already applied. Every application takes an evening." | Every site read every 15 minutes; members see each job right away; instant alerts; a CV in seconds | Hero: *Get seen first.*; How: *New jobs in minutes, not days*, *Instant alerts on your phone*, the lede "Hours of searching, rewriting and tracking, done for you." |
 | **Effort** | "Six sites every morning. Rewriting my CV every night. A spreadsheet of where I applied." | One list from LinkedIn, job boards and company career pages; filters; red words hide what they don't want; never the same job twice; bookmarks; one-tap CV; tracking with no spreadsheet; no tutorial; any phone or laptop | What it is: *Every job site. One list for you.*; How: *You apply. We do the rest.*; Get started: "No complex setup, nothing to install." |
 | **Price** (shown, not said) | "I can't pay £100 for a CV writer or £30 a month for LinkedIn Premium." | Free plan with no card; Member at £4.99 with a 7-day trial | Plan cards; "No card needed." under each button |
@@ -241,7 +241,7 @@ could rename the pricing to plans instead").
      kept, until you apply or it closes. *(picture: a job's bookmark filling)*
   5. **A CV made for each job, in seconds.** One tap: a CV and a cover letter for that job, from your own
      CV. Nothing made up, nothing to rewrite. Under it, small and starred as a side note (owner, 2026-12-23):
-     *\*99% passed all official ATS checks.* (Served by `/stats` only while the measured CV wording is live.
+     *\*99% passed official ATS checks.* (Served by `/stats` only while the measured CV wording is live.
      Without it: **Made to pass official ATS checks,** each one checked before you get it.) *(picture: the CV read as an ATS reads it, "Passes official ATS
      checks")*
   6. **Every application tracked.** Applied, interview, offer, the job: one tap each. No more Excel or

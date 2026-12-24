@@ -583,7 +583,7 @@ def test_the_legal_pages_are_plain_text_from_the_foot_and_say_who_runs_the_site(
                 expect(page.locator("nav")).to_have_count(0)
                 assert page.evaluate(FAULTS) == NO_FAULTS, f"{title} at {width}px"
             page.goto(f"{base}/#/terms")
-            expect(page.locator("main.legal")).to_contain_text("Registration number: [not filled in yet]")
+            expect(page.locator("main.legal")).to_contain_text(f"Address: {OPERATOR['address']}")
             page.locator("main.legal").get_by_role("link", name="Back").click()
             expect(page.locator(".foot-row")).to_be_attached()
         browser.close()

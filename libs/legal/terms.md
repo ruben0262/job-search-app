@@ -21,11 +21,7 @@ Mahoraga ({site}) is run by:
 
 - **Name:** {operator_name}
 - **Address:** {operator_address}
-- **Registration number:** {operator_registration}
-- **Tax number:** {operator_tax_number}
 - **Email:** [{email}](mailto:{email})
-- **Phone:** {operator_phone}
-- **Hosting:** {operator_hosting}
 
 In these terms, "we", "us" and "our" mean the operator named above, and "you" means the person using Mahoraga.
 

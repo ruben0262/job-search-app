@@ -14,6 +14,25 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-24 — the ATS figure without "all"; the legal pages name who runs the site and where, and nothing else
+
+**Why.** The owner: "lets correct and remove the 'all' from all official ats checks. then lets remove from the legal
+form info that we don't need like hosting, phone, tax number, or registration number. lets add the address, 11-13,
+Vágóhíd utca, Középső-Ferencváros, Budapest, 1097, Hungary".
+
+- **The ATS figure** under the landing page's CV line now reads "99% passed official ATS checks." (in Hungarian "Az
+  önéletrajzok 99%-a átment a hivatalos ATS-ellenőrzéseken.", where it said "minden"). `docs/saas/MESSAGING.md`
+  says the same.
+- **Who runs the site** (`libs/legal/__init__.py` `OPERATOR`) is the name and the address, the address as the owner
+  gave it. The Terms (1) no longer list a registration number, tax number, phone or hosting provider, nor the
+  Privacy Policy (1) a registration number or phone, so no page says "[not filled in yet]" any more. The Affiliate
+  Terms and the withdrawal address in the Terms (their form) now carry the address. `LEGAL_VERSION` kept, as on
+  2026-12-18: who runs the site is not something a person agrees to. ROADMAP Phase 12, item 1, done.
+
+Tests: `tests/test_legal.py` now also reads every legal page as it is and finds nothing missing, seen failing on the
+last commit ("terms: a detail is missing"); the browser walk of the legal pages finds the address on the Terms, where
+it found the registration number missing.
+
 ## 2026-12-23, at the close — the landing's pages in Hungarian (`/hu/how`), and Pricing is Plans
 
 **Why.** The owner: "for hun we can make the pages as well, and when someone moves between those pages, we don't

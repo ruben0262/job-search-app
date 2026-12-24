@@ -52,13 +52,15 @@ def test_every_page_is_whole_with_nothing_left_unfilled(api):
 
 def test_the_operators_details_are_on_the_pages(api, monkeypatch):
     """Who runs the site, as the law wants it said before anybody signs up or pays (`documents.OPERATOR`,
-    in the code since 2026-12-05): said where it belongs on the pages, or said to be missing."""
-    from libs.legal import documents
+    in the code since 2026-12-05): said where it belongs on the pages, or said to be missing. As it is, none
+    is missing (owner, 2026-12-24: the name and the address, and nothing else asked for)."""
+    from libs.legal import DOCUMENTS, documents
 
     http, _ = api
-    details = {"name": "Example Kft.", "address": "1111 Budapest, Példa utca 1.",
-               "registration": "01-09-123456", "tax_number": "12345678-2-42", "phone": "+36 1 234 5678",
-               "hosting": "Example Hosting Zrt., 1111 Budapest, hosting@example.com"}
+    for name in DOCUMENTS:
+        page = http.get(f"/legal/{name}").json()["markdown"]
+        assert documents.NOT_SET not in page, f"{name}: a detail is missing"
+    details = {"name": "Example Kft.", "address": "1111 Budapest, Példa utca 1."}
     monkeypatch.setattr(documents, "OPERATOR", details)
 
     terms = http.get("/legal/terms").json()["markdown"]
@@ -67,7 +69,7 @@ def test_the_operators_details_are_on_the_pages(api, monkeypatch):
     assert documents.NOT_SET not in terms
     assert details["name"] in http.get("/legal/privacy").json()["markdown"], "the controller is named"
 
-    monkeypatch.setattr(documents, "OPERATOR", {**details, "phone": ""})
+    monkeypatch.setattr(documents, "OPERATOR", {**details, "address": ""})
     assert documents.NOT_SET in http.get("/legal/terms").json()["markdown"], "an empty detail is said missing"
 
 

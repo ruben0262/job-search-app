@@ -1210,7 +1210,7 @@ export const en = {
         Sheets to keep up.</>],
     ] as [string, ReactNode][],
     // A side note under the tile, small and starred (owner, 2026-12-23).
-    passed: (rate: number) => `${rate}% passed all official ATS checks.`,
+    passed: (rate: number) => `${rate}% passed official ATS checks.`,
     madeToPass: <><strong>Made to pass official ATS checks,</strong> each one checked before you get it.</>,
     ownAi: "CVs and cover letters are written with your own ChatGPT or Claude account.",
     live: ["See it", "working."],
