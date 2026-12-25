@@ -14,6 +14,85 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-25 — The landing page after a reader's notes: one title less, the menu in the middle, a comparison that is a table on a phone, plain plan buttons, and See it working is the real thing: type a job, see the real ones coming in
+
+**Why.** The owner passed on a reader's notes ("3 titles is too much on the opening page", "the header is
+misaligned", "make the phrases shorter in the comparison", of the plans' buttons "the wording is shit there", of See
+it working "a bit cheap ... it doesn't tell shit to me", "a bit off when checking it from a phone") and added that
+"the comparisons table is crap on phone screens". Proposed with measurements, and answered "yes on all". Shown, the
+owner said "the rest is fine", but See it working, three still pictures by then, "has to actually show it working in
+real time or do something more useful cause this is terrible at the moment".
+
+- **The hero** has its title and its paragraph. "Be first to every new job." between them is gone from both languages.
+  On a phone the wheel no longer runs behind Sign in and Start free.
+- **The menu stands in the middle of the screen.** The room left in the bar was shared out between two sides of
+  unlike width, so it stood 82 px to the left at every size. The bar is three columns now, the outer two equal but
+  never narrower than what is in them, so where the words leave no room the menu gives way and does not run under the
+  buttons (2026-12-07). Its wheel went: the same mark, with the same link, is beside it. Languages other than English
+  keep the short names to 1440 px.
+- **The comparison** is one table on every screen, two to four words an answer.
+- **The plans**: Start free, Get Starter, Try 7 days free (from the plan's own days; Get Member with none, where the
+  button promised a trial Admin had switched off). "After your 7-day free trial" stands under the price and not under
+  "Price locked for life". One under another, as on a phone, a card lists what the cards below it give: "Everything in
+  Starter plan" came before Starter there.
+- **See it working works** (`landing/Live.tsx`, `GET /jobs/live`). A board of the site's own jobs, for anybody: title,
+  town, job site, how long ago, each new one landing by itself. A visitor types a job, with a town or a country if they
+  like, and sees how many are new there and the newest. Their own country comes first (`data-country`, as Cloudflare
+  names it); a place with fewer than six from the last day is counted over the last week, which is what makes it true
+  on a Sunday and was found on the day it was built, Christmas; one with none, over its country, then anywhere. Each job
+  site has its turn, or six of one site's stood there. A search nothing answers says so over the jobs coming in. Never
+  the company or the address (owner, 2026-12-05). No AI, nothing kept about the visitor, asked every ten seconds only
+  while it is on the screen. The tour of a made-up day (seven steps, half a minute) and its made-up jobs are deleted.
+- **With nothing typed, the board is the newest posted**, from an index of its own (`open_newest_posted`). It was
+  picked from the last 2,000 read, until a run read 5,695 older jobs after an afternoon's and that morning's stood
+  under "Coming in right now".
+- **An open job's title index** carries its country and when its text was read (`titles_by_place`, in place of
+  `title_keys`): a search among a place's newest reads those alone. The deploy's schema step builds the new one and
+  then drops the old; the map's search reads the new one as it read the old.
+- **A phone's page** also drops the pictures from What it is and a quarter of the map's scroll. The question marks and
+  the foot's links take a tap as far as 44 px, where they were 18 and 22. A review's tag ("Interview in 9 days") goes
+  under its stars where it has no room beside them: it hung off its card at 320 px.
+
+**Measured**, on the same data before and after (WebKit, iPhone 15; Chromium for the laptop):
+
+| | Before | After |
+|---|---|---|
+| The menu from the middle, 1280 to 1920 px, both languages | 82 px (English), 96 (Hungarian) | 0 |
+| The comparison on an iPhone | 1,832 px | 996 |
+| What it is on an iPhone | 1,639 px | 789 |
+| See it working on an iPhone, with the sample reviews | 2,201 px | 1,801 |
+| The plans on an iPhone | 2,160 px | 2,379 (the lists said in full) |
+| The whole page on an iPhone | 15,089 px | 12,796 |
+
+The search, on the local copy (122,000 open jobs, the laptop), the count of a day's jobs:
+
+| | By the words alone | With the country and the day in the index |
+|---|---|---|
+| "manager", anywhere: 3,627 jobs | 9,134 jobs read, 76 ms | 3,640, 36 ms |
+| "manager", Germany: 1,020 | 9,134, 83 ms | 1,022, 13 ms |
+| "manager", Hungary: 39 | 9,135, 87 ms | 39, 4 ms |
+| The index | 15.3 MB | 11.1 MB |
+
+Left to choose for itself with the old index, the database read 115,977 jobs for the first of them, 2.0 s. An answer
+of `/jobs/live` takes 15 to 60 ms there, whatever is typed. **Not measured at production's 2.1 million jobs**: by the
+jobs read, a day's jobs of one word in one country grow with what a day brings, not with the corpus.
+The board with nothing typed: 43 ms and 2,000 jobs read from the last read, 11 ms and 500 by when they were posted;
+its index is 1.3 MB of the copy's. Both indexes are named to the database, as the Jobs page's is: left to choose, it
+tried six against each other, and Hungary's board took 16 to 182 ms where it takes 17.
+
+What did not move: How it works, the longest part of a phone's page (2,664 px), was not in the notes and is as it was.
+Between 1024 and about 1050 px in English, and to about 1210 in Hungarian, the menu still stands a little left, by
+what its words need.
+
+**Tests.** The walk of every size asserts the menu is within 2 px of the middle from 1280 px, in both languages (82
+and 96 before). The plan page's test reads what each card shows on a phone and side by side. See it working: what a
+visitor is given for a job, a town, a quiet day, a place with none and a word with none, and that a run of older jobs
+leaves the newest on the board (`tests/test_map.py`, the last failing on the code before it); that a
+search reads its own place's jobs alone (66 read for one on the index before); and a browser walk where a job stored
+while the visitor looks lands in the list with no reload.
+
+---
+
 ## 2026-12-24 — "Posted" means the same on every plan: Free and Starter open on the last 24 hours, their share of the new jobs; a job dated in the hour after midnight
 
 **Why.** The owner: "fix the test that fails by the clock, lets also add the filters to free and starter too so we

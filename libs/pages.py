@@ -55,11 +55,11 @@ SECTIONS = {
     },
     "/demo": {
         "en": ("See it working",
-               "Your Jobs page at work: a job going from found to applied, and a notification on your phone "
-               "the moment a job you want is posted."),
+               "Type the job you want and see real ones as they're posted: how many are new near you, where "
+               "they are and which job site they're on. No account needed."),
         "hu": ("Működés közben",
-               "Ez az Állások oldalad: egy állás útja a megtalálástól a jelentkezésig és egy értesítés a "
-               "telefonodon, amint megjelenik egy neked való állás."),
+               "Írd be, milyen munkát keresel, és nézd meg a valódi állásokat, ahogy megjelennek: mennyi új "
+               "van a közeledben, hol vannak és melyik oldalon. Regisztráció nélkül."),
     },
     "/plans": {
         "en": ("Plans",

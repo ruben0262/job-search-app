@@ -1161,7 +1161,7 @@ export const en = {
   landing: {
     sections: "Sections",
     dock: {
-      top: ["Mahoraga", "Top"], map: ["Map", "Map"], what: ["What it is", "What"], how: ["How it works", "How"],
+      map: ["Map", "Map"], what: ["What it is", "What"], how: ["How it works", "How"],
       live: ["See it working", "See"], price: ["Plans", "Plans"], ask: ["Contact", "Contact"],
     } satisfies Record<string, [name: string, short: string]>,
     signIn: "Sign in",
@@ -1171,12 +1171,11 @@ export const en = {
     // What a person gets in the end, in the owner's words (2026-12-23: "start landing interviews or something along
     // those lines"), and the speed they came for ("people that are looking to find jobs fast, in a hurry").
     hero: ["Land interviews", "faster."],
-    // The advantage that gets them there, said as a benefit (owner, 2026-12-23: "its true but we need to focus on
-    // main benefit of the app for users just like the title"); "The job search that runs itself." is the footer's.
-    tagline: "Be first to every new job.",
     // What it does and why it beats doing it alone (owner, 2026-12-23: "a clear description of what the app
     // actually does for users and why its beneficial"): every job in one list as it is posted, then a CV made for
-    // it, sooner than people still searching site by site.
+    // it, sooner than people still searching site by site. Straight under the title: "Be first to every new job." stood
+    // between them, a third title that said what this does (owner, 2026-12-25: "3 titles is too much on the opening
+    // page").
     heroSub: <>Mahoraga puts every new job from every job site in one list and notifies you{" "}
       <strong>the moment it's posted.</strong> Apply first with <strong>a CV made for the job</strong>, while others
       are still searching.</>,
@@ -1214,11 +1213,7 @@ export const en = {
     madeToPass: <><strong>Made to pass official ATS checks,</strong> each one checked before you get it.</>,
     ownAi: "CVs and cover letters are written with your own ChatGPT or Claude account.",
     live: ["See it", "working."],
-    liveLede: <>This is your Jobs page. Watch a job go from <strong>found</strong> to <strong>applied</strong>.</>,
-    onPhone: "New jobs on your phone",
-    // As a phone shows it (`services/notifier/card.py` `notification`): a tap opens the job on the site, where its
-    // CV is made (owner, 2026-12-23: "lets make sure this is accurate").
-    onPhoneLede: "A notification the moment a job you want is posted. One tap opens the job, and one more makes its CV.",
+    liveLede: <><strong>Real jobs</strong>, as they're posted. Type the one you want.</>,
     // The same search three ways, after How it works (owner, 2026-12-09, of what people asked after reading the
     // page: "why is this better than chatgpt or claude or ai finding me jobs", "than me just generating cv or
     // cover letter via ai", "why should i pay for something that is free, like finding jobs"). Each row a thing a
@@ -1233,16 +1228,14 @@ export const en = {
     versusLede: <>ChatGPT and job sites leave the searching and the rewriting to you. Mahoraga does both, so{" "}
       <strong>you apply first, with a CV made for the job.</strong></>,
     rivals: ["ChatGPT or Claude", "Job sites"],
+    // Two to four words an answer, so that three columns of them are a table on a phone too (owner, 2026-12-25: "make
+    // the phrases shorter in the comparison"; "the comparisons table is crap on phone screens").
     tasks: [
-      // New jobs and their alerts in one row, which said the same twice, and tracking added (2026-12-23).
-      ["New jobs", "On your phone, the moment they're posted", "When you ask", "When you check each site"],
-      ["Where it looks", "LinkedIn, job boards and company career pages", "What a web search finds",
-       "One site at a time"],
-      ["What fits you", "A match score on every job", "You paste your CV and every job", "You read every job"],
-      ["A CV and cover letter", "One tap each, made to pass official ATS checks",
-       "You paste, prompt and fix the layout", "The same CV for every job"],
-      ["Applications", "All in one place, from applied to offer", "You keep a spreadsheet",
-       "Each site keeps its own"],
+      ["New jobs", "The moment they're posted", "When you ask", "When you check"],
+      ["Where it looks", "Every job site", "A web search", "One site at a time"],
+      ["What fits you", "A score on every job", "You paste each job", "You read each job"],
+      ["CV and cover letter", "One tap each", "You prompt and fix", "Same CV every time"],
+      ["Applications", "Tracked for you", "A spreadsheet", "A spreadsheet"],
     ] as [task: string, ours: string, ai: string, sites: string][],
     // What the plans lead to, as a title (owner, 2026-12-23: "land your interviews ... and apply first"), with no
     // line under it ("just remove it because there is no point").
@@ -1300,46 +1293,18 @@ export const en = {
     },
   },
 
-  // The app on a phone, on the landing page, going through a day's use by itself (owner, 2026-12-23: "in a normal
-  // order, and in a fun way where people can follow the actions"), each step said under it (`steps`). Made-up
-  // jobs, posted minutes before, the first of them the one applied to.
-  demo: {
-    jobs: [
-      ["Warehouse Team Leader", "Acme Logistics", "Berlin", 2, 9],
-      ["Logistics Coordinator", "Northwind", "Hamburg", 6, 8],
-      ["Shift Supervisor", "Contoso", "Munich", 11, 6],
-      ["Stock Control Lead", "Fabrikam", "Berlin", 19, 7],
-    ] as [title: string, company: string, city: string, minutes: number, fit: number][],
-    country: "Germany",
-    steps: ["New jobs, posted minutes ago", "Filter by match score", "Save a job for later", "A CV made for the job",
-            "Mark it applied", "Your saved jobs", "Track every application"],
-    // The CV, the parts that fit this job first.
-    cv: [
-      ["h", "Jordan Ellery"],
-      ["m", "Team Leader · Berlin, Germany"],
-      ["s", "Experience"],
-      ["b", "Team Leader, Northwind · 2021 – now"],
-      ["l", "Lead a shift of 14 pickers and loaders"],
-      ["l", "Cut picking errors by a third in a year"],
-      ["b", "Forklift Driver, Contoso · 2018 – 2021"],
-      ["l", "Loaded 20 lorries a day"],
-    ] as [kind: "h" | "m" | "s" | "b" | "l", text: string][],
-    phone: "The Jobs page, on a phone",
-    last24: "Last 24 hours",
-    applications: [["Warehouse Team Leader", "Acme Logistics"], ["Logistics Coordinator", "Northwind"],
-                   ["Shift Supervisor", "Contoso"]] as [string, string][],
-    thisWeek: "Applied this week",
-    // A phone's notification as the platform sends one (`services/notifier/card.py` `notification`): the job's
-    // title, then the alert that caught it, the company and the place.
-    alerts: [
-      ["Warehouse Team Leader", "Warehouse jobs · Northwind · Rotterdam"],
-      ["Logistics Coordinator", "Logistics · Contoso · Amsterdam"],
-      ["Shift Supervisor, Distribution", "Warehouse jobs · Fabrikam · Berlin"],
-      ["Transport Planner", "Logistics · Tailspin · Dublin"],
-      ["Stock Control Team Leader", "Warehouse jobs · Litware · Lisbon"],
-    ] as [title: string, body: string][],
-    alertsLabel: "New jobs arriving as notifications on a phone",
-    minutesAgo: (n: number) => `${n} min ago`,
+  // The landing page's See it working (`landing/Live.tsx`): real jobs, as they come in.
+  live: {
+    label: "The job you want, and a town or country if you like",
+    example: "Nurse in Vienna",
+    // Jobs with new ones most days in most countries, a tap each.
+    tries: ["Sales", "Engineer", "Nurse"],
+    now: "Coming in right now",
+    found: (days: number) => `new in the last ${days === 1 ? "24 hours" : `${days} days`}`,
+    none: (days: number) => `Nothing new for that in the last ${days} days. These just came in.`,
+    list: "The newest jobs",
+    start: "See who's hiring, free",
+    failed: "The jobs didn't load. Trying again…",
   },
 
   reviews: {
@@ -1353,14 +1318,17 @@ export const en = {
   offer: {
     cards: {
       // `promise`: what the plan is for, in a line under its name (owner, 2026-12-23, of heyprosby.com's cards:
-      // "quite simple").
+      // "quite simple"). `button`: what tapping it gets (owner, 2026-12-25, of "Start with Starter" and "Start your
+      // free trial"), the membership's with its free days as Stripe or Admin has them, and none where it has none.
       free: { name: "Free", promise: "Find jobs on every site, for free.", highlight: "", button: "Start free",
-              note: "No card needed. Upgrade when you like." },
+              note: "No card needed." },
       starter: { name: "Starter", promise: "Get notified, with cover letters.",
-                 highlight: "Price locked for life", button: "Start with Starter", note: "Card needed. Cancel any time." },
+                 highlight: "Price locked for life", button: "Get Starter", note: "Card needed. Cancel any time." },
       member: { name: "Member", promise: "Apply first, with a CV for each job.", highlight: "Price locked for life",
-                button: "Start your free trial", note: "Card needed. Free to cancel in the trial." },
-    } satisfies Record<PlanName, { name: string; promise: string; highlight: string; button: string; note: string }>,
+                button: (days: number) => (days ? `Try ${days} days free` : "Get Member"),
+                note: "Card needed. Cancel any time." },
+    } satisfies Record<PlanName, { name: string; promise: string; highlight: string; note: string;
+                                   button: string | ((days: number) => string) }>,
     // How soon a plan sees a new job (owner, 2026-12-23: "the 1 in 5 and 1 in 2 models are great"): one in so
     // many of them at once (`share`), its figure from Admin, said as the membership's `now` is, so the cards read
     // across. Short (owner, 2026-12-23: "1 in 2 new jobs as they're posted ... is poor description it should be

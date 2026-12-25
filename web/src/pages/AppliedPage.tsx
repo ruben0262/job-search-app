@@ -437,8 +437,8 @@ const ON = <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8.5 4l4
  * along the application timeline or they stop because they didn't get a reply"). The steps it reached ticked, the
  * next one an arrow to tap when it happens, and apart at the end a cross that stops it, for a no or no answer;
  * each named by its answer for a screen reader and in its hint. The arrow back at the far end undoes the last
- * tap. The landing page's phone draws it too. */
-export function Track({ reached, ended, busy = false, onMove, onUndo }: {
+ * tap. */
+function Track({ reached, ended, busy = false, onMove, onUndo }: {
   reached: number;
   ended: boolean;
   busy?: boolean;

@@ -153,6 +153,86 @@ def test_a_search_reads_the_keys_of_its_words_and_no_others(db, jobs):
     assert plan["totalKeysExamined"] < 50, f"read {plan['totalKeysExamined']} keys for two words"
 
 
+def test_a_search_among_a_places_newest_reads_those_jobs_alone(db, jobs):
+    """See it working asks for one place's jobs of the last days, again every few seconds. By the words alone
+    it read every open job with them, wherever and however old: 9,135 for a day's 39 managers in Hungary, of
+    122,000 jobs, where production has 2.1 million (2026-12-25)."""
+    for n in range(60):
+        _job(db, f"Nurse {n}", "PL", None)
+        _job(db, f"Nurse {n}", "DE", None, hours=24 * 9)
+    asked = mapcount.shown(db, [titles.asked("nurse"), {"country": "DE"},
+                                {"described_at": {"$gt": now() - timedelta(days=1)}}])
+    plan = db.command("explain", {"find": CorpusJob.COLLECTION, "filter": {"$and": asked}},
+                      verbosity="executionStats", codec_options=db.codec_options)["executionStats"]
+    assert plan["nReturned"] == 1
+    assert plan["totalDocsExamined"] <= 5, f"read {plan['totalDocsExamined']} jobs for one"
+
+
+def _live(running, **params) -> dict:
+    running.cookies.clear()
+    return running.get("/jobs/live", params=params, headers={"Accept": "application/json"}).json()
+
+
+def _said(answer: dict) -> tuple:
+    return answer["found"], answer["days"], answer["country"], answer["town"]
+
+
+def test_a_visitor_sees_the_real_jobs_of_the_job_they_type_from_the_nearest_place_that_has_any(
+        running, db, jobs):
+    """See it working (owner, 2026-12-25: "has to show it working in real time or do something more useful"):
+    anybody types a job and sees real ones. The last day's near them; the last week's where a day has few, as
+    at Christmas, when "Könyvelő" in Hungary found none; their country's where the town they name has none;
+    and anybody's where that has none. Never the company, the address, a closed job, somebody's own, or one a
+    site dates tomorrow."""
+    for n in range(6):
+        _job(db, f"Welder {n}", "PL", "Gdansk", posted_at=now() - timedelta(hours=n + 1))
+    _job(db, "Welder", "PL", "Gdansk", hours=48, first_seen_at=now() - timedelta(hours=48))
+    _job(db, "Welder of tomorrow", "PL", "Gdansk", posted_at=now() + timedelta(days=1))
+    _job(db, "Nurse", "FR", "Lyon", hours=50, first_seen_at=now() - timedelta(hours=50))
+    # As the last harvest run left it: the places with jobs are the ones a search can name.
+    mapcount.recount(db)
+
+    welders = _live(running, q="welder", country="PL")
+    assert _said(welders) == (7, 1, "PL", None), "the day's: the six, and the one the site gave no time"
+    assert [job["title"] for job in welders["jobs"]][1:] == [f"Welder {n}" for n in range(6)]
+    assert {"company", "url"}.isdisjoint(welders["jobs"][0])
+
+    lyon = _live(running, q="nurses in Lyon", country="DE")
+    assert (_said(lyon), lyon["jobs"][0]["city"]) == ((1, 7, "FR", "Lyon"), "Lyon"), "the place they name"
+    assert _said(_live(running, q="nurse in Munich")) == (2, 7, "DE", None), "none there: its country's"
+    assert _said(_live(running, q="welder", country="HU")) == (7, 1, None, None), "none there: anywhere"
+
+
+def test_the_jobs_coming_in_are_shown_from_every_site_and_a_search_with_none_still_shows_them(
+        running, db, jobs, monkeypatch):
+    """With nothing typed, the jobs as they come in: near them where there is a list of them, else anywhere.
+    A site is read in one go, so the newest alone were all one site's: each has its turn. A search nothing
+    answers, as a word half typed, says so over the same jobs, and never over an empty box."""
+    from services.api import map_routes
+
+    for n in range(20):
+        _job(db, f"Baker {n}", "DE", "Berlin", posted_at=now() - timedelta(minutes=n))
+    _job(db, "Teacher", "DE", "Berlin", source="teachingvacancies", posted_at=now() - timedelta(hours=9))
+
+    coming = _live(running, country="DE")
+    assert _said(coming) == (None, 1, "DE", None)
+    assert {"linkedin", "teachingvacancies"} == {job["source"] for job in coming["jobs"]}
+    ages = [job["at"] for job in coming["jobs"]]
+    assert ages == sorted(ages, reverse=True), "newest first"
+    assert _said(_live(running, country="FR")) == (None, 1, None, None), "one job is no list"
+
+    # A run that reads many older jobs after the newest: that afternoon's gave way to that morning's.
+    monkeypatch.setattr(map_routes, "LATELY", 7)
+    for n in range(8):
+        _job(db, f"Clerk {n}", "DE", "Berlin", hours=0, posted_at=now() - timedelta(hours=20))
+    assert _live(running, country="DE")["jobs"][0]["title"] == "Baker 0"
+
+    assert _said(_live(running, q="!!!", country="DE")) == (None, 1, "DE", None), "no word is nothing typed"
+    none = _live(running, q="zzyzx", country="DE")
+    assert none["found"] == 0
+    assert none["jobs"], "the jobs coming in, under the word that nothing answers"
+
+
 def test_a_job_written_before_its_title_was_kept_for_the_search_is_found_after_the_deploy(running, db, jobs):
     """A posting is given its title's keys as it is written (`CorpusJob.title_keys`); one written by the code
     before is given them by the deploy's database step (`read_titles`), or a search never finds it."""

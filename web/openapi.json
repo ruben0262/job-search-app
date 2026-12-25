@@ -4567,6 +4567,123 @@
         "title": "LinkRequest",
         "type": "object"
       },
+      "LiveJob": {
+        "description": "A new job as the landing page shows it to anybody: what, where, how new and the job site it is on;\nnever its company or its address, as on the map.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "board": {
+            "title": "Board",
+            "type": "string"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "country",
+          "city",
+          "source",
+          "board",
+          "at"
+        ],
+        "title": "LiveJob",
+        "type": "object"
+      },
+      "LiveJobs": {
+        "description": "The newest jobs, newest first, and where they are: a town, a country, or anywhere. With a job searched\nfor, how many of it the last `days` brought there (`found`).",
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/LiveJob"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "town": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Town"
+          }
+        },
+        "required": [
+          "found",
+          "days",
+          "country",
+          "town",
+          "jobs"
+        ],
+        "title": "LiveJobs",
+        "type": "object"
+      },
       "Location": {
         "enum": [
           "europe",
@@ -13805,6 +13922,68 @@
         "summary": "Save Typed",
         "tags": [
           "links"
+        ]
+      }
+    },
+    "/jobs/live": {
+      "get": {
+        "description": "See it working, on the landing page (owner, 2026-12-25: \"has to show it working in real time or do\nsomething more useful\"): the newest jobs, for anybody, as they come in. A search is read as the map's is\n(`searched`: \"nurse in Vienna\"). The last day's jobs in the town it names, or in the visitor's own country\nwhere it names none (`country`, as the page was told it); where that is only a few, as on a Sunday or at\nChristmas, the last week's; and where there are none, its whole country's, then anybody's. So a search\nthat has any job shows one, and says from where and how long; one that has none is told so, over the jobs\ncoming in. Each job site has its turn (`_in_turn`).",
+        "operationId": "live_jobs_jobs_live_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Z]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveJobs"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live Jobs",
+        "tags": [
+          "map"
         ]
       }
     },

@@ -53,7 +53,7 @@
 }
 
 /* Headings in lines of even length, and no paragraph ending on a word of its own. */
-.landing :is(h1, h2, h3, .hero-tag, .cta p) {
+.landing :is(h1, h2, h3, .cta p) {
   text-wrap: balance;
 }
 
@@ -156,6 +156,12 @@
     padding: 0 14px;
     font-size: var(--text-meta);
   }
+
+  .landing .lp-top .btn-sm::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--circle) - var(--control)) / 2) 0;
+  }
 }
 
 /* Hungarian's words in the bar are longer ("Belépés", "Regisztráció"): on the smallest phones the wheel stands for
@@ -167,21 +173,31 @@
 }
 
 /* The sections, a pill of light on the one you are in, in the bar's row on a laptop, in words, level with its
-   logo and buttons, the room either side of it shared out (centred on the screen it ran under the buttons, whose
-   words are the longer, at 1024px in English and to 1280px in Hungarian, 2026-12-07). A phone and a tablet have
-   none (owner, 2026-12-23: "all those buttons"): the page is one scroll. */
+   logo and buttons and in the middle of the screen, as the page under it is (owner, 2026-12-25: "the header is
+   misaligned": sharing out the room between two sides of unlike width, it stood 82px to the left at every size).
+   Where a language's words leave no room for the middle it gives way rather than run under the buttons
+   (2026-12-07): the columns either side are never narrower than what is in them. A phone and a tablet have none
+   (owner, 2026-12-23: "all those buttons"): the page is one scroll. */
 .dock {
   display: none;
 }
 
 @media (min-width: 1024px) {
+  .lp-top {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  }
+
+  .lp-top .brand {
+    justify-self: start;
+  }
+
   .dock {
     position: relative;
     z-index: 55;
     display: flex;
     align-items: center;
     gap: 2px;
-    margin: 0 auto;
     padding: 5px;
     border: 1px solid var(--glass-line);
     border-radius: 999px;
@@ -192,6 +208,7 @@
   }
 
   .lp-actions {
+    justify-self: end;
     margin-left: 0;
   }
 
@@ -201,7 +218,7 @@
     display: grid;
     place-items: center;
     height: 38px;
-    padding: 0 14px;
+    padding: 0 10px;
     border-radius: 999px;
     color: var(--muted);
     font-size: var(--text-sm);
@@ -216,20 +233,8 @@
     color: var(--accent-ink);
   }
 
-  /* The wheel, back to the top, only where there is room for it: below that the name beside it does the same. */
-  .dock a:first-of-type,
   .dock .long {
     display: none;
-  }
-
-  .dock svg {
-    width: 22px;
-    height: 22px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 
   .dock-pill {
@@ -245,12 +250,21 @@
 }
 
 @media (min-width: 1280px) {
-  .dock a:first-of-type {
-    display: grid;
-    width: 38px;
-    padding: 0;
+  .dock a {
+    padding: 0 14px;
   }
 
+  .dock:lang(en) .short {
+    display: none;
+  }
+
+  .dock:lang(en) .long {
+    display: inline;
+  }
+}
+
+/* The other languages' longer words, once they and the middle both fit. */
+@media (min-width: 1440px) {
   .dock .short {
     display: none;
   }
@@ -424,6 +438,17 @@
   pointer-events: none;
 }
 
+/* On a phone, clear of the bar over it and of the title under it: it ran behind Sign in and Start free. */
+@media (max-width: 719.98px) {
+  .landing .hero {
+    padding-block: calc(84px + env(safe-area-inset-top)) 72px;
+  }
+
+  .landing .halo {
+    translate: 0 calc(var(--s) * -0.05);
+  }
+}
+
 /* Lying flat until `Landing.tsx` raises it with the scroll and leans it to the pointer, writing the
    transform here and nowhere else. */
 .landing .halo-tilt {
@@ -491,15 +516,9 @@
   white-space: nowrap;
 }
 
-.landing .hero-tag {
-  margin-top: 14px;
-  font: 500 clamp(1.25rem, min(5.6vw, 5.2svh), 2.2rem)/1.15 var(--font-body);
-  letter-spacing: -0.035em;
-}
-
 .landing .hero-sub {
   max-width: 44ch;
-  margin-top: clamp(14px, 2.4svh, 20px);
+  margin-top: clamp(18px, 3svh, 26px);
   color: var(--muted);
 }
 
@@ -644,13 +663,24 @@
 }
 
 /* What it is, drawn (`Flow`): the job sites, what is left out, and your list, jobs travelling between them.
-   Each part says what it is under its picture, big, for somebody scrolling past. Across on a laptop, down on
-   a phone. Every picture rests in its last state: what a still screen shows (reduced motion). */
+   Each part says what it is under its picture, big, for somebody scrolling past. Every picture rests in its last state: what a still screen shows (reduced motion). */
 .landing .flow {
   display: grid;
   justify-items: center;
   max-width: 1100px;
   margin: 0 auto;
+}
+
+/* On a phone the three parts are their words: with a picture each they were two and a half screens (owner,
+   2026-12-25: "a bit off when checking it from a phone"), and How it works, next, has its pictures there. */
+@media (max-width: 899.98px) {
+  .landing .flow {
+    gap: 32px;
+  }
+
+  .landing .flow :is(.flow-art, .flow-on) {
+    display: none;
+  }
 }
 
 @media (min-width: 900px) {
@@ -695,19 +725,19 @@
   line-height: 1.5;
 }
 
-/* The way on: a line, and jobs travelling along it to the next part. */
+/* The way on: a line level with the middle of the pictures, and jobs travelling along it to the next part. */
 .landing .flow-on {
   position: relative;
-  width: 2px;
-  height: 64px;
-  margin: 18px 0;
+  width: 56px;
+  height: 2px;
+  margin-top: 107px;
   background: var(--hairline);
 }
 
 .landing .flow-on i {
   position: absolute;
-  left: -3px;
-  top: 0;
+  left: 0;
+  top: -3px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -716,7 +746,7 @@
 }
 
 .landing .flow.in .flow-on i {
-  animation: lp-down 1.8s linear infinite backwards;
+  animation: lp-across 1.8s linear infinite backwards;
 }
 
 .landing .flow-on i:nth-child(2) {
@@ -725,21 +755,6 @@
 
 .landing .flow-on i:nth-child(3) {
   animation-delay: 1.2s;
-}
-
-@keyframes lp-down {
-  0% {
-    opacity: 0;
-    transform: translateY(0);
-  }
-  20%,
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(56px);
-  }
 }
 
 @keyframes lp-across {
@@ -757,23 +772,6 @@
   }
 }
 
-@media (min-width: 900px) {
-  /* Across, level with the middle of the pictures. */
-  .landing .flow-on {
-    width: 56px;
-    height: 2px;
-    margin: 107px 0 0;
-  }
-
-  .landing .flow-on i {
-    left: 0;
-    top: -3px;
-  }
-
-  .landing .flow.in .flow-on i {
-    animation-name: lp-across;
-  }
-}
 
 /* The job sites, each blinking in turn as it hands over its jobs. */
 .landing .flow-sources span {
@@ -1000,429 +998,221 @@
 }
 
 
-/* Your jobs: the app on a phone, its card working, and an alert beside it. */
-.landing .live-grid {
+/* See it working (`Live.tsx`): the search, how many it found, and the jobs coming in, as a board of departures. On a
+   phone one under another, each job in two lines; on a laptop in columns. */
+.landing .live {
   display: grid;
-  gap: 36px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  max-width: 980px;
+  margin-inline: auto;
+  padding: 20px;
 }
 
-/* The phone's column by the phone's width: sized to its contents, it took the width of their longest
-   line unwrapped, and the alert beside it was squeezed to a sliver. */
-@media (min-width: 1024px) {
-  .landing .live-grid {
-    grid-template-columns: 360px minmax(0, 1fr);
-    gap: 72px;
-  }
-}
-
-.landing .phone {
-  width: min(360px, 100%);
-  margin: 0 auto;
-}
-
-/* Shaped as a phone's screen (owner, 2026-12-23: "a bit longer like an iphone ... just screen size"), and never
-   taller than the window it is seen in. */
-.landing .phone-screen {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  aspect-ratio: 9 / 19.5;
-  max-height: 88svh;
-  overflow: hidden;
-  border: 10px solid #08080a;
-  border-radius: 44px;
-  background: rgb(var(--bg-rgb));
-  box-shadow: 0 0 0 1px var(--faint), 0 40px 80px -40px rgba(0, 0, 0, 0.5);
-}
-
-/* `--tabs` is the foot the tab bar covers: kept clear, and where a thing brought into sight stops. */
-.landing .phone-body {
-  --tabs: 96px;
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  overflow-y: auto;
-  padding: 26px 14px var(--tabs);
-  scroll-padding-bottom: var(--tabs);
-  font-size: 15px;
-  text-align: left;
-  scrollbar-width: none;
-}
-
-.landing .phone-body::-webkit-scrollbar {
-  display: none;
-}
-
-.landing .phone-title {
-  margin-bottom: 6px;
-  font: 600 22px/1.15 var(--font-body);
-  letter-spacing: -0.04em;
-}
-
-.landing .phone .job-card {
-  margin-top: 14px;
-}
-
-/* How far back and the filters, as the Jobs page has them on a phone, whatever the window around it is. */
-.landing .phone .finder {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  margin: 12px 0 4px;
-}
-
-.landing .phone .finder :is(select, button) {
-  height: 40px;
-  min-height: 0;
-  font-size: 14px;
-}
-
-/* A job the match score filter takes off folds away, and the ones under it close up. */
-.landing .phone-fold {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 0.5s var(--out), opacity 0.3s;
-}
-
-.landing .phone-fold > div {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.landing .phone-fold.out {
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
-
-/* The filters' sheet, up from the foot of the screen over the tab bar, as the Jobs page opens it. */
-.landing .phone-sheet {
-  position: absolute;
-  z-index: 5;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 22px 18px 34px;
-  border-radius: 22px 22px 0 0;
-  background: var(--panel);
-  box-shadow: 0 -20px 50px -20px rgba(0, 0, 0, 0.45);
-  transform: translateY(105%);
-  transition: transform 0.45s var(--out);
-}
-
-.landing .phone-sheet.open {
-  transform: none;
-}
-
-.landing .phone-sheet .filter-group {
-  margin: 0;
-}
-
-/* What the phone is doing, said under it, each step coming in as it begins. */
-.landing .phone-step {
-  margin-top: 18px;
-  color: var(--ink);
-  font-weight: 600;
-  text-align: center;
-  animation: lp-phone-page 0.45s var(--out) both;
-}
-
-/* A card on the phone, as narrow as a small phone's: a little less room round its insides, as there. */
-.landing .phone .job-card {
-  padding-inline: 16px;
-}
-
-/* A page of the phone coming in as its tab is tapped (`Phone`). */
-.landing .phone-page {
-  animation: lp-phone-page 0.45s var(--out) both;
-}
-
-@keyframes lp-phone-page {
-  from {
-    opacity: 0;
-    translate: 12px 0;
-  }
-}
-
-/* Where the tour's tap lands: a touch, there and gone. */
-.landing .phone-touch {
-  position: absolute;
-  z-index: 4;
-  width: 40px;
-  height: 40px;
-  margin: -20px 0 0 -20px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.35);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
-  pointer-events: none;
-  animation: lp-touch 0.8s var(--out) both;
-}
-
-@keyframes lp-touch {
-  0% {
-    opacity: 0;
-    scale: 1.7;
-  }
-
-  30% {
-    opacity: 1;
-    scale: 1;
-  }
-
-  100% {
-    opacity: 0;
-    scale: 0.85;
-  }
-}
-
-/* The app's tab bar on a phone (`styles.css`): across the foot of the screen, a picture over each word, the
-   page's own in a pill of the purple. */
-.landing .phone-tabs {
-  position: absolute;
-  z-index: 3;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  padding: 6px 6px 16px;
-  border-top: 1px solid var(--glass-line);
-  background: rgba(var(--bg-rgb), 0.94);
-}
-
-.landing .phone-tabs span {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  color: var(--dim);
-  font-size: 10.5px;
-  font-weight: 600;
-}
-
-.landing .phone-tabs svg {
-  width: 44px;
-  height: 26px;
-  padding: 3px 12px;
+.landing .live input {
+  height: 58px;
   border-radius: 999px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  font-size: var(--text-lg);
 }
 
-.landing .phone-tabs span.on {
+.landing .live-tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.landing .live-tries .chip {
+  min-height: var(--control);
+  font-size: var(--text-sm);
+}
+
+.landing .live-found {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  transition: opacity var(--fade) var(--ease);
+}
+
+.landing .live :is(.live-found, .live-jobs)[aria-busy="true"] {
+  opacity: 0.55;
+}
+
+.landing .live-found strong {
   color: var(--ink);
+  font: 600 3.5rem/1 var(--font-body);
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
 }
 
-.landing .phone-tabs span.on svg {
-  background: rgba(var(--accent-rgb), 0.2);
-  color: var(--accent-text);
+/* Beating while every new job is shown as it comes. */
+.landing .live-found i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--score);
+  animation: live-beat 1.8s var(--ease) infinite;
 }
 
+@keyframes live-beat {
+  50% { opacity: 0.25; }
+}
 
-/* The CV, written on its page while you watch (`Demo.tsx`). Paper is white in either theme. */
-.landing .paper {
+.landing .live-found p {
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.landing .live-found span {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-base);
+  font-weight: 400;
+}
+
+/* Every job in its place by its number in the list, so a new one lands and the rest move down one, by transforms
+   alone. The one past the last is cut off by the edge. */
+.landing .live-jobs {
+  --row: 68px;
   position: relative;
+  height: calc(var(--rows) * var(--row));
+  margin: 0;
+  padding: 0;
   overflow: hidden;
-  margin: 14px 0 4px;
-  padding: 20px 18px 18px;
-  border-radius: 16px;
-  background: #fff;
-  color: #15161a;
-  font-size: 12.5px;
-  line-height: 1.5;
-  box-shadow: 0 0 0 1px var(--faint), 0 24px 50px -24px rgba(0, 0, 0, 0.45);
-  cursor: default;
-  animation: lp-paper 0.8s var(--spring);
+  border-top: 1px solid var(--hairline);
+  list-style: none;
+  transition: opacity var(--fade) var(--ease);
 }
 
-@keyframes lp-paper {
-  from {
-    opacity: 0;
-    scale: 0.92;
-    translate: 0 -8px;
-  }
-}
-
-.landing .paper-bar {
+.landing .live-job {
   position: absolute;
   inset: 0 0 auto;
-  height: 3px;
-  background: #eceef6;
+  height: var(--row);
+  border-bottom: 1px solid var(--hairline);
+  transform: translateY(calc(var(--at) * var(--row)));
+  transition: transform 0.6s var(--glide);
 }
 
-.landing .paper-bar span {
-  display: block;
+.landing .live-job a {
+  display: grid;
+  grid-template: "logo title title" auto "logo where age" auto / 32px minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 14px;
   height: 100%;
-  background: var(--accent);
-  transform-origin: left;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  animation: live-land 0.6s var(--glide);
 }
 
-.landing .paper-rest {
+@keyframes live-land {
+  from { opacity: 0; transform: translateY(-60%); }
+}
+
+.landing .live-job img {
+  grid-area: logo;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.landing .live-job :is(b, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.landing .live-job b {
+  grid-area: title;
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.landing .live-place {
+  grid-area: where;
+}
+
+/* On a phone the job site is its logo; its name is read out. */
+.landing .live-board {
+  position: absolute;
   opacity: 0;
 }
 
-.landing .paper .paper-h {
-  font: 600 17px var(--font-body);
-  letter-spacing: -0.02em;
+.landing .live-job time {
+  grid-area: age;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.landing .paper .paper-m {
-  margin-bottom: 8px;
-  color: #6b6f7c;
+@media (min-width: 760px) {
+  .landing .live {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 24px;
+    padding: 32px;
+  }
+
+  .landing .live-jobs {
+    --row: 58px;
+    grid-column: 1 / -1;
+  }
+
+  /* The way in, beside what it found. */
+  .landing .live .btn {
+    grid-area: 2 / 2;
+  }
+
+  .landing .live-job a {
+    grid-template: "logo title where board age" 100% / 32px minmax(0, 5fr) minmax(0, 2fr) minmax(0, 2.4fr) 5.5rem;
+    column-gap: 18px;
+  }
+
+  .landing .live-board {
+    grid-area: board;
+    position: static;
+    opacity: 1;
+  }
+
+  .landing .live-job time {
+    text-align: right;
+  }
 }
 
-.landing .paper .paper-s {
-  margin: 12px 0 6px;
-  padding-bottom: 5px;
-  border-bottom: 1px solid #eceef6;
-  color: var(--accent);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+@media (hover: hover) {
+  .landing .live-job a:hover b {
+    color: var(--accent-text);
+  }
 }
 
-.landing .paper .paper-b {
-  margin-top: 6px;
-  font-weight: 600;
-}
-
-.landing .paper .paper-l {
-  position: relative;
-  padding-left: 12px;
-}
-
-.landing .paper-l::before {
+/* The places the first jobs take, while they are on their way. */
+.landing .live-job.waiting::before {
   content: "";
   position: absolute;
-  left: 2px;
-  top: 0.62em;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--accent);
+  inset: 20px 30% 20px 0;
+  border-radius: 9px;
+  background: var(--hairline);
 }
 
-.landing .paper .paper-p {
-  margin-top: 8px;
-}
-
-.landing .paper .typing .paper-done::after {
-  content: "";
-  display: inline-block;
-  width: 2px;
-  height: 1.1em;
-  margin-left: 1px;
-  vertical-align: -2px;
-  background: var(--accent);
-  animation: lp-caret 0.7s steps(1) infinite;
-}
-
-@keyframes lp-caret {
-  50% {
-    opacity: 0;
-  }
-}
-
-/* New jobs as alerts on a phone say them (`services/notifier/card.py`), one arriving at the top every few
-   seconds (`Alerts`): its slot opens from nothing, pushing the older ones down, and it drops in, springing;
-   the oldest folds away. */
-.landing .alerts {
-  display: grid;
-  align-content: start;
-  max-width: 420px;
-  margin-top: 24px;
-  /* Its height is the room of three alerts (`Alerts`): one arriving or folding away stays inside it. */
-  overflow: hidden;
-}
-
-.landing .alert-slot {
-  display: grid;
-  grid-template-rows: 1fr;
-  animation: lp-alert-in 0.9s var(--spring) both;
-}
-
-.landing .alert-slot.leaving {
-  animation: lp-alert-out 0.6s var(--out) both;
-}
-
-.landing .alert-fold {
-  min-height: 0;
-  overflow: hidden;
-  padding-bottom: 12px;
-}
-
-@keyframes lp-alert-in {
-  from {
-    grid-template-rows: 0fr;
-    opacity: 0;
-    translate: 0 -18px;
-  }
-}
-
-@keyframes lp-alert-out {
-  to {
-    grid-template-rows: 0fr;
-    opacity: 0;
-  }
-}
-
-.landing .alert-card {
-  padding: 14px 16px;
-  border: 1px solid var(--glass-line);
-  border-radius: 22px;
-  background: var(--bg-raised);
-}
-
-.landing .alert-app {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-  color: var(--dim);
-  font-size: 12.5px;
-}
-
-.landing .alert-app i {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
-.landing .alert-app svg {
-  width: 13px;
-  height: 13px;
-}
-
-.landing .alert-app span {
-  margin-left: auto;
-}
-
-.landing .alert-title {
-  font: 600 16px var(--font-body);
-  letter-spacing: -0.02em;
-}
-
-.landing .alert-meta {
+.landing .live-failed {
+  padding-top: 18px;
   color: var(--muted);
-  font-size: 14px;
 }
 
-/* The alert's own title, beside the phone: what it gives, in the size of a heading. */
+/* The reviews' title. */
 .landing .side-title {
   margin-bottom: 10px;
   font: 600 clamp(1.7rem, 6vw, 2.4rem)/1.06 var(--font-body);
   letter-spacing: -0.04em;
 }
 
-/* What people say, under the phone: their stars at a glance, then every review on rows that drift past
+/* What people say, under the live jobs: their stars at a glance, then every review on rows that drift past
    (`Reviews.tsx`). The rows run edge to edge, fading at both ends; each stops under a pointer or a finger. */
 .landing .reviews {
   margin-top: 88px;
@@ -1518,6 +1308,7 @@
 
 .landing .review-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -1801,6 +1592,17 @@
 .lp-foot .foot-row a {
   color: var(--muted);
   text-decoration: none;
+}
+
+/* On a phone, a thumb's height each. */
+@media (max-width: 719.98px) {
+  .lp-foot .foot-row {
+    row-gap: 0;
+  }
+
+  .lp-foot .foot-row a {
+    line-height: var(--control);
+  }
 }
 
 .lp-foot .foot-row a:hover {
@@ -2399,158 +2201,113 @@
 
 /* ── the same search, three ways (`Versus`) ────────────────────────────────────────────────── */
 
-/* Each thing a search needs, a row: its name, what Mahoraga does of it, lit and ticked, and what the two other
-   ways leave to you, crossed and quiet, so the lit one is read without reading. On a phone ours runs across and
-   the other two sit side by side under it, each under its own name. */
+/* A table on every screen: the names once over their columns, ours lit, and a row for each thing a search needs. On a
+   phone the row's name stands over its three answers, whose columns take the width, and the crosses and the tick go
+   (owner, 2026-12-25: "the comparisons table is crap on phone screens": three screens of it, each answer under a
+   name of its own); with room for it, the name has a column and each answer its mark. */
 .landing .versus {
   max-width: 1040px;
   margin: 0 auto;
 }
 
+.landing :is(.versus-names, .versus-row) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+  column-gap: 8px;
+}
+
 .landing .versus-names {
-  display: none;
+  align-items: end;
+  padding-bottom: 12px;
 }
 
-.landing .versus-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding-block: 24px;
-  border-top: 1px solid var(--hairline);
-}
-
-.landing .versus-row h3,
-.landing .versus-row .ours {
-  grid-column: 1 / -1;
-}
-
-/* The narrowest phones: the other two one under the other, where side by side each was four lines of two words. */
-@media (max-width: 359px) {
-  .landing .versus-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.landing .versus-row h3 {
-  font: 600 var(--text-xl)/1.2 var(--font-body);
-  letter-spacing: -0.03em;
-}
-
-.landing .versus-row p {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
+.landing .versus-names b {
   color: var(--muted);
-  font-size: var(--text-control);
-  line-height: 1.4;
+  font: 600 var(--text-meta)/1.25 var(--font-body);
 }
 
-.landing .versus-row p b {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--dim);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.landing .versus-row .ours {
-  padding: 14px;
-  border: 1px solid rgba(var(--accent-rgb), 0.45);
-  border-radius: 18px;
-  background: rgba(var(--accent-rgb), 0.12);
-  color: var(--ink);
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
-.landing .versus-row .ours b {
+.landing .versus-names .ours {
+  padding-inline: 6px;
   color: var(--accent-text);
 }
 
-/* The marks: a cross in a grey ring, and ours a tick on the purple itself. */
-.landing .versus-row p > svg {
-  width: 22px;
-  height: 22px;
-}
-
-.landing .versus-row p > svg circle {
-  fill: rgba(var(--ink-rgb), 0.07);
-}
-
-.landing .versus-row p > svg path {
-  fill: none;
-  stroke: var(--dim);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.landing .versus-row .ours > svg circle {
-  fill: var(--accent);
-}
-
-.landing .versus-row .ours > svg path {
-  stroke: var(--accent-ink);
-}
-
-/* ChatGPT's and Claude's marks with the AI's name: over its column on a laptop, and on a phone on a line over the
-   name each of its answers carries, where beside it they took the name to two lines. "Job sites" is set as low, so
-   the two answers start level. */
-.landing .versus-ai {
+.landing .versus-names > b > :is(.mark, .versus-ai) {
   display: flex;
-  gap: 4px;
-  margin-bottom: 4px;
+  gap: 6px;
+  width: auto;
+  height: 22px;
+  margin-bottom: 6px;
 }
 
 .landing .versus-ai svg {
-  width: 16px;
-  height: 16px;
-}
-
-@media (max-width: 859px) {
-  .landing .versus-row p:not(.ours) b {
-    display: grid;
-    align-content: end;
-    min-height: calc(1lh + 20px);
-  }
-}
-
-.landing .versus-names .versus-ai {
-  display: inline-flex;
-  gap: 6px;
-  margin: 0 10px 0 0;
-  vertical-align: -4px;
-}
-
-.landing .versus-names .versus-ai svg {
   width: 22px;
   height: 22px;
 }
 
-/* With room for it, a table: the names once over their columns, ours lit from its name to its last answer. */
+.landing .versus-row {
+  row-gap: 8px;
+  padding-block: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.landing .versus-row h3 {
+  grid-column: 1 / -1;
+  padding-inline: 6px;
+  color: var(--dim);
+  font: 500 var(--text-sm)/1.2 var(--font-body);
+}
+
+.landing .versus-row p {
+  align-self: center;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.landing .versus-row .ours {
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.landing .versus-row p > svg {
+  display: none;
+}
+
 @media (min-width: 860px) {
-  .landing .versus-names,
-  .landing .versus-row {
-    display: grid;
-    grid-template-columns: minmax(0, 0.7fr) repeat(3, minmax(0, 1fr));
+  .landing :is(.versus-names, .versus-row) {
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
     gap: 0;
     padding: 0;
     border: 0;
   }
 
-  .landing .versus-names b {
+  .landing .versus-names {
+    align-items: stretch;
+  }
+
+  .landing :is(.versus-names, .versus-row) > * {
     padding: 20px 22px;
-    color: var(--muted);
-    font: 600 var(--text-lg)/1.2 var(--font-body);
+  }
+
+  .landing .versus-names b {
+    display: flex;
+    align-items: center;
+    font-size: var(--text-lg);
     letter-spacing: -0.02em;
+  }
+
+  .landing .versus-names > b > :is(.mark, .versus-ai) {
+    height: 24px;
+    margin: 0 10px 0 0;
   }
 
   .landing .versus-names .ours {
     grid-column: 2;
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    padding: 20px 22px;
     border: 1px solid rgba(var(--accent-rgb), 0.45);
     border-bottom: 0;
     border-radius: 22px 22px 0 0;
@@ -2558,35 +2315,39 @@
     color: var(--ink);
   }
 
-  .landing .versus-names .mark {
-    width: 24px;
-    height: 24px;
+  .landing .versus-names .ours .mark {
     color: var(--accent-text);
   }
 
-  .landing .versus-row h3,
-  .landing .versus-row .ours {
-    grid-column: auto;
-  }
-
   .landing .versus-row > * {
-    padding: 20px 22px;
     border-top: 1px solid var(--hairline);
   }
 
   .landing .versus-row h3 {
+    grid-column: auto;
     padding-left: 0;
-    font-size: var(--text-lg);
+    color: var(--ink);
+    font: 600 var(--text-lg)/1.4 var(--font-body);
+    letter-spacing: -0.03em;
   }
 
   .landing .versus-row p {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 10px;
+    align-self: stretch;
+    align-items: start;
     font-size: var(--text-base);
+    line-height: 1.4;
   }
 
   .landing .versus-row .ours {
-    border-color: var(--hairline) rgba(var(--accent-rgb), 0.45);
+    padding: 20px 22px;
+    border: 1px solid rgba(var(--accent-rgb), 0.45);
+    border-top-color: var(--hairline);
     border-bottom: 0;
     border-radius: 0;
+    background: rgba(var(--accent-rgb), 0.12);
   }
 
   .landing .versus-row:last-child .ours {
@@ -2594,14 +2355,31 @@
     border-radius: 0 0 22px 22px;
   }
 
-  /* Said once, over the columns: each answer keeps its own for whatever reads the words and not the table. */
-  .landing .versus-row p b {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  /* The marks: a cross in a grey ring, and ours a tick on the purple itself. */
+  .landing .versus-row p > svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
+
+  .landing .versus-row p > svg circle {
+    fill: rgba(var(--ink-rgb), 0.07);
+  }
+
+  .landing .versus-row p > svg path {
+    fill: none;
+    stroke: var(--dim);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .landing .versus-row .ours > svg circle {
+    fill: var(--accent);
+  }
+
+  .landing .versus-row .ours > svg path {
+    stroke: var(--accent-ink);
   }
 }
 
@@ -2622,9 +2400,23 @@
   padding-top: 16px;
 }
 
+/* One card under another, the membership first: each lists what the cards it stands over give, for somebody who has
+   not come to them yet (owner, 2026-12-25). Side by side, "Everything in Free plan" is read off the card beside it. */
+.landing .price-list .everything {
+  display: none;
+}
+
 @container (min-width: 700px) {
   .landing .price-cards:not(.three) {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .landing .price-cards:not(.three) .everything {
+    display: grid;
+  }
+
+  .landing .price-cards:not(.three) .inherited {
+    display: none;
   }
 }
 
@@ -2638,6 +2430,14 @@
   /* Equal columns: by content, a card of short lines (Free, in Hungarian) was squeezed until they wrapped. */
   .landing .price-cards.three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .landing .price-cards.three .everything {
+    display: grid;
+  }
+
+  .landing .price-cards.three .inherited {
+    display: none;
   }
 
   .landing .price-cards.three .price-card {
@@ -2824,7 +2624,7 @@
 }
 
 .landing .price-card .price-after {
-  margin-top: 10px;
+  margin-top: 6px;
   color: var(--muted);
   font-size: var(--text-control);
   font-weight: 600;

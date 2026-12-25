@@ -808,6 +808,14 @@ TITLES_OFF = """() => [...document.querySelectorAll('.landing :is(h1, h2, h3)')]
   .filter((title) => title.scrollWidth > title.clientWidth + 1).map((title) => title.textContent)"""
 
 
+# How far the bar's sections stand from the middle of a laptop's screen: 82px to the left at every width, the
+# room shared out between two sides of unlike width (owner, 2026-12-25: "the header is misaligned").
+BAR_OFF = """() => {
+  const {left, right} = document.querySelector('.dock').getBoundingClientRect();
+  return Math.abs((left + right) / 2 - document.documentElement.clientWidth / 2);
+}"""
+
+
 def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, capsys):
     """A phone, a tablet and a laptop: on the landing page and the Jobs page, nothing past the screen's
     edge, and nothing in the top bar on top of anything else in it. A tablet held upright had the laptop's
@@ -830,6 +838,7 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
             assert hungarian.evaluate(FAULTS) == NO_FAULTS, f"Hungarian landing at {width}px"
             assert hungarian.evaluate(CARDS_OFF) == [], f"Hungarian landing at {width}px"
             assert hungarian.evaluate(TITLES_OFF) == [], f"Hungarian landing at {width}px"
+            assert width < 1280 or hungarian.evaluate(BAR_OFF) < 2, f"Hungarian sections at {width}px"
             _one_line_each(hungarian)
 
         page = browser.new_context(**STILL, viewport={"width": 1280, "height": 900}).new_page()
@@ -840,6 +849,7 @@ def test_nothing_runs_off_the_screen_or_over_something_else_at_any_size(site, ca
             assert page.evaluate(FAULTS) == NO_FAULTS, f"landing at {width}px"
             assert page.evaluate(CARDS_OFF) == [], f"landing at {width}px"
             assert page.evaluate(TITLES_OFF) == [], f"landing at {width}px"
+            assert width < 1280 or page.evaluate(BAR_OFF) < 2, f"the sections in the bar at {width}px"
 
         _sign_up(page, base, email, capsys, member=False)
         page.goto(f"{base}/#/upgrade")
@@ -3645,14 +3655,9 @@ def test_the_plan_is_picked_after_the_email_link_on_the_landing_pages_cards(site
         cards = page.locator(".price-card")
         expect(cards.locator(".price-name")).to_have_text(["Free", "Starter", "Member"])
         _priced(cards)
-        # Each paid card begins with everything in the card before it, then how many new jobs its plan sees at
-        # once, read across as a step up from Free's (owner, 2026-12-23): the figures from Admin.
-        firsts = cards.locator(".price-list li:first-child .line")
-        expect(firsts.first).to_contain_text("1 in 5")
-        expect(cards.nth(1).locator(".price-list li:nth-child(2) .line")).to_contain_text("1 in 2")
-        _only_what_each_gives_and_the_bonus(cards)
+        _each_lists_all_it_gives(cards)
         _one_line_each(page)
-        expect(cards.last.locator(".price-note")).to_have_text("Card needed. Free to cancel in the trial.")
+        expect(cards.last.locator(".price-note")).to_have_text("Card needed. Cancel any time.")
         # The price kept for life, in a band on each paid card that is read without reading.
         expect(cards.locator(".price-band")).to_have_count(2)
         # On a phone the offer comes first: Member, then Starter, then Free.
@@ -3663,6 +3668,8 @@ def test_the_plan_is_picked_after_the_email_link_on_the_landing_pages_cards(site
         page.set_viewport_size({"width": 1024, "height": 844})
         tops = cards.evaluate_all("cards => cards.map((card) => card.getBoundingClientRect().top)")
         assert abs(tops[0] - tops[2]) < 40, f"three to a row: {tops}"
+        _only_what_each_gives_and_the_bonus(cards, 4, 4, 6)
+        expect(cards.last.locator(".everything")).to_be_visible()
         _one_line_each(page)
         page.set_viewport_size({"width": 390, "height": 844})
         _starter_without_a_trial(page, cards)
@@ -3686,13 +3693,25 @@ def test_the_plan_is_picked_after_the_email_link_on_the_landing_pages_cards(site
         browser.close()
 
 
-def _only_what_each_gives_and_the_bonus(cards) -> None:
+def _each_lists_all_it_gives(cards) -> None:
+    """One under another on a phone, where the membership comes first: how many new jobs the plan sees at
+    once, by Admin's figures (owner, 2026-12-23), then all else it gives, the cards' further down too, where
+    "Everything in Starter plan" spoke of a card not come to yet (owner, 2026-12-25)."""
+    lines = [card.locator(".price-list li:visible .line") for card in cards.all()]
+    expect(lines[0].first).to_contain_text("1 in 5")
+    expect(lines[1].first).to_contain_text("1 in 2")
+    _only_what_each_gives_and_the_bonus(cards, 4, 6, 10)
+    free, starter, member = (set(each.all_inner_texts()) for each in lines)
+    assert len(free - starter) == len(starter - member) == 1, f"all but how soon: {free}, {starter}, {member}"
+
+
+def _only_what_each_gives_and_the_bonus(cards, free: int, starter: int, member: int) -> None:
     """Free gives its share and a line for each thing every account has, Starter its share and what it adds,
     and the membership its bonus apart; nothing a plan lacks is said (owner, 2026-12-23, of the lines each
     card crossed out: "that might be too much")."""
-    expect(cards.first.locator(".price-list li")).to_have_count(4)
-    expect(cards.nth(1).locator(".price-list li")).to_have_count(4)
-    expect(cards.last.locator(".price-list li")).to_have_count(6)
+    expect(cards.first.locator(".price-list li:visible")).to_have_count(free)
+    expect(cards.nth(1).locator(".price-list li:visible")).to_have_count(starter)
+    expect(cards.last.locator(".price-list li:visible")).to_have_count(member)
     expect(cards.last.locator(".price-list li.bonus .line")).to_have_text("Official ATS checks")
 
 
@@ -3714,7 +3733,7 @@ def _starter_without_a_trial(page, cards) -> None:
     expect(cards.nth(1).locator(".price-after")).to_have_count(0)
     expect(cards.nth(1).locator(".price-badge")).to_have_count(0)
     expect(cards.nth(1).locator(".price-note")).to_have_text("Card needed. Cancel any time.")
-    cards.nth(1).get_by_role("button", name="Start with Starter").click()
+    cards.nth(1).get_by_role("button", name="Get Starter").click()
     expect(page.get_by_role("heading", name="Start with Starter")).to_be_visible()
     expect(page.locator(".plan-price")).to_have_text("£2.99 a month")
     expect(page.get_by_text("Paid securely through Stripe. Cancel any time.")).to_be_visible()
@@ -5237,6 +5256,49 @@ def test_the_landing_page_is_a_file_a_visitor_is_sent_at_once_and_its_map_asks_f
         visitor.wait_for_function(LIGHTS, timeout=15_000)
         assert visitor.evaluate("window.lights") == {"landed": 4, "bare": 0, "orphaned": 0}
         assert not {"/map", "/map/pings"} & set(asked)
+        browser.close()
+
+
+def test_see_it_working_shows_a_visitor_real_jobs_as_they_come_in_and_the_ones_they_type(site, db):
+    """The landing page's See it working, the real thing (owner, 2026-12-25: "has to show it working in real
+    time or do something more useful"): a visitor with no account sees the site's own jobs, types a job and
+    sees those with how many there are, and one that comes in while they look lands in the list by itself. A
+    job tapped is the way to sign up. Before it was scrolled to, nothing was asked for it."""
+    from libs.db.models import CorpusJob
+
+    base, _, _ = site
+    # As their sites say it: the jobs coming in are the newest posted.
+    posted = datetime.now(UTC) - timedelta(minutes=5)
+    db[CorpusJob.COLLECTION].update_many({}, {"$set": {"posted_at": posted}})
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
+        page = browser.new_context(**STILL, viewport={"width": 390, "height": 844}).new_page()
+        page.clock.install()
+        asked: list[str] = []
+        page.on("request", lambda request: asked.append(_path(request.url)))
+        page.goto(base)
+        expect(page.locator(".landing")).to_be_visible()
+        assert "/jobs/live" not in asked
+
+        page.goto(f"{base}/demo")
+        rows = page.locator("#live li:not([aria-hidden]) a")
+        expect(rows).to_have_count(len(TITLES))
+        page.get_by_role("searchbox").fill(TITLES[2])
+        page.get_by_role("searchbox").press("Enter")
+        expect(rows).to_have_count(1)
+        expect(rows).to_contain_text(TITLES[2])
+        expect(page.locator("#live [role=status] strong")).to_have_text("1")
+
+        new = f"{TITLES[2]} at night"
+        _jobs(db, uuid.uuid4().hex[:8], [new])
+        for _ in range(40):
+            if rows.count() == 2:
+                break
+            page.clock.fast_forward(5_000)
+            page.wait_for_load_state("networkidle")
+        expect(rows.filter(has_text=new)).to_be_visible()
+        rows.first.click()
+        expect(page).to_have_url(f"{base}/signup")
         browser.close()
 
 

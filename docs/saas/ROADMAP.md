@@ -4678,6 +4678,13 @@ work, or opening and closing sessions faster, would help):
       szűrhetsz is rá.", "Minden álláshoz külön önéletrajz és motivációs levél a saját önéletrajzodból.", "Máshol
       talált állást is hozzáadhatsz. Az önéletrajzot és a levelet itt készíted el hozzá."; the card's
       "Illeszkedés ?/10".
+    - **The landing page's comparison, plan buttons and See it working, in Hungarian** (2026-12-25), for the native
+      reader, in place of the same parts' phrases below: the rows "Amint megjelennek / Amikor rákérdezel / Amikor
+      megnézed", "Minden állásoldalon / A weben / Egyszerre egy oldalon", "Pontszám minden álláson / Bemásolod mindet /
+      Elolvasod mindet", "Egy-egy kattintás / Kérdezel és javítasz / Mindig ugyanaz", "Egy helyen követed /
+      Táblázatot vezetsz"; the buttons "Válaszd az Alapot" and, with no free days, "Válaszd a Tagságot"; and See it
+      working's "Valódi állások, ahogy megjelennek. Írd be, mit keresel.", "Most érkeznek", "új állás az elmúlt 7
+      napban", "Erre nem jött új állás az elmúlt 7 napban. Ezek most érkeztek." and "Nézd meg ingyen" (short, for a 320 px phone).
     - **The landing page made simpler, in Hungarian** (2026-12-23), for the native reader: the title over the
       prices, "Jelentkezz elsőként / Juss el az interjúig"; the hero, "Hívjanak be interjúra" and "A Mahoraga minden
       állásoldal új állásait egy listába gyűjti, amint megjelennek. Jelentkezz elsőként az álláshoz szabott

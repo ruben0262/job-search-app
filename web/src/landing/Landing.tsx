@@ -18,7 +18,7 @@ import { SocialMark, useSocials } from "../socials";
 import { ThemeToggle } from "../theme";
 import { Error, Field, useAction } from "../ui";
 import { Mark, Wheel } from "../wheel";
-import { Alerts, Phone } from "./Demo";
+import { Live } from "./Live";
 import { Arrow, CROSS, PriceCards, TICK, type Pricing } from "./pricecards";
 import { Reviews } from "./Reviews";
 import { SECTION_PAGES, type SectionPage } from "./sections";
@@ -41,8 +41,8 @@ const after = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
  * screen. "Why it works" is gone (owner, 2026-11-17): its promise leads the hero, and what it did for people is
  * How it works. A phone has no bar of sections (owner, 2026-12-23: "overcomplicated with all those buttons"): its
  * page is one scroll, as most are. */
-const SECTIONS: (keyof typeof t.landing.dock)[] = ["top", "map", "what", "how", "live", "price", "ask"];
-type Dockable = (typeof SECTIONS)[number];
+const SECTIONS = ["map", "what", "how", "live", "price", "ask"] as const;
+type Dockable = "top" | (typeof SECTIONS)[number];
 /** Where a section is when it is not on the page drawn, in the language the address names: its own page, the map
  * on the whole page, the top the whole page. */
 const away = (id: Dockable, language: Language) =>
@@ -83,7 +83,8 @@ export function Landing({ only }: { only?: SectionPage } = {}) {
   const root = useRef<HTMLDivElement>(null);
   const [reach, setReach] = useState<Reach | null>(null);
   const [pricing, setPricing] = useState<Pricing | null>(null);
-  const [at, setAt] = useState(only ? (SECTIONS as string[]).indexOf(only) : 0);
+  // The section they are in, as its place in the bar; over all of them, none (-1).
+  const [at, setAt] = useState((SECTIONS as readonly (string | undefined)[]).indexOf(only));
   const socials = useSocials();
   const known = KNOWN.flatMap((key) => reach?.boards.find((board) => board.key === key)?.name ?? []);
 
@@ -152,7 +153,7 @@ export function Landing({ only }: { only?: SectionPage } = {}) {
       gliding = requestAnimationFrame(glide);
     };
 
-    let at = -1;
+    let at: number | undefined;
     let queued = false;
     const draw = () => {
       queued = false;
@@ -166,7 +167,7 @@ export function Landing({ only }: { only?: SectionPage } = {}) {
         aim();
       }
       if (only) return;
-      let here = 0;
+      let here = -1;
       SECTIONS.forEach((id, i) => {
         const el = document.getElementById(id);
         if (el && el.getBoundingClientRect().top <= innerHeight * 0.4) here = i;
@@ -215,7 +216,7 @@ export function Landing({ only }: { only?: SectionPage } = {}) {
         <a className="brand" aria-label="Mahoraga" {...link("top")}>
           <Mark /><span className="brand-name">Mahoraga</span>
         </a>
-        {/* In the bar's own row on a laptop, between the name and the buttons however long their words are. */}
+        {/* In the bar's own row on a laptop, in the middle of the screen. */}
         <Dock at={at} link={link} />
         <div className="lp-actions">
           <LanguagePicker compact />
@@ -248,9 +249,6 @@ export function Landing({ only }: { only?: SectionPage } = {}) {
                 <Words from={t.landing.hero[0]!.split(" ").length}>{t.landing.hero[1]!}</Words>
               </span>
             </h1>
-            <p className="hero-tag" style={{ "--base": "0.3s" } as CSSProperties}>
-              <Words>{t.landing.tagline}</Words>
-            </p>
             {/* What it does, and why applying first matters, the figures behind that taken off the page (owner,
                 2026-11-17) and kept here. More people apply: a record 140 applications for
                 each UK graduate job (Institute of Student Employers, 2024,
@@ -339,18 +337,11 @@ export function Landing({ only }: { only?: SectionPage } = {}) {
         </section>}
 
         {on("live") && <section id="live" className="section">
-          <div className="head" data-reveal>
+          <div className="head center" data-reveal>
             <H>{t.landing.live[0]} <span className="glow">{t.landing.live[1]}</span></H>
             <p className="lp-lede">{t.landing.liveLede}</p>
           </div>
-          <div className="live-grid">
-            <Phone />
-            <div data-reveal style={after(0.12)}>
-              <h3 className="side-title">{t.landing.onPhone}</h3>
-              <p className="lp-lede">{t.landing.onPhoneLede}</p>
-              <Alerts />
-            </div>
-          </div>
+          <Live />
           <Reviews />
         </section>}
 
@@ -416,17 +407,18 @@ export function Landing({ only }: { only?: SectionPage } = {}) {
   );
 }
 
-/** The sections, a pill of light on the one you are in, in words at the head of a laptop: the wheel back to the
- * top, then each section. */
+/** The sections, a pill of light on the one you are in, in words at the head of a laptop, and none lit at the top of
+ * the page. The name beside them leads back there: the wheel that did the same in here stood twice in one bar, and
+ * its room is what lets the words stand in the middle (owner, 2026-12-25: "the header is misaligned"). */
 function Dock({ at, link }: { at: number; link: Link }) {
   const dock = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const place = () => {
       const link = dock.current?.querySelectorAll("a")[at];
-      if (!link || !pill.current) return;
-      pill.current.style.translate = `${link.offsetLeft}px 0`;
-      pill.current.style.width = `${link.offsetWidth}px`;
+      if (!pill.current) return;
+      pill.current.style.width = `${link?.offsetWidth ?? 0}px`;
+      if (link) pill.current.style.translate = `${link.offsetLeft}px 0`;
     };
     place();
     addEventListener("resize", place);
@@ -441,7 +433,7 @@ function Dock({ at, link }: { at: number; link: Link }) {
         return (
         <a key={id} {...link(id)} className={i === at ? "on" : undefined}
            aria-label={name} aria-current={i === at ? "true" : undefined}>
-          {i ? <><span className="short">{short}</span><span className="long">{name}</span></> : <Mark />}
+          <span className="short">{short}</span><span className="long">{name}</span>
         </a>
         );
       })}
@@ -547,8 +539,9 @@ function AtsArt() {
 
 /** The same job search three ways (`#why`): each thing a search needs, what Mahoraga does of it, ticked and lit,
  * and what is left to somebody asking an AI or checking job sites, crossed, as a pricing card marks what it gives
- * and lacks. Across under the three names on a laptop; on a phone ours over the other two, each under its own
- * name. Every answer carries its name, so it reads whole to whatever does not see the columns. Each name its mark:
+ * and lacks. Three columns under the three names on every screen (owner, 2026-12-25: "crap on phone screens"): a
+ * phone had each answer under a name of its own, three screens of them, and has the row's name over its answers now.
+ * Every answer carries its name unseen, so it reads whole to whatever does not see the columns. Each name its mark:
  * ours the wheel, the AI's ChatGPT's and Claude's own (owner, 2026-12-12). */
 function Versus() {
   const names = ["Mahoraga", ...t.landing.rivals];
@@ -569,7 +562,7 @@ function Versus() {
           {answers.map((answer, i) => (
             <p key={names[i]} className={i ? undefined : "ours"}>
               {i ? CROSS : TICK}
-              <span><b>{i ? marks[i] : null}{names[i]}</b> {answer}</span>
+              <span><b className="unseen">{names[i]}</b> {answer}</span>
             </p>
           ))}
         </div>

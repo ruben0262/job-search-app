@@ -1048,6 +1048,13 @@
   height: 240svh;
 }
 
+/* A phone's page is long as it is: the map rises, stands and goes in two thirds of the scroll (owner, 2026-12-25). */
+@media (max-width: 859.98px) {
+  .landing .lp-map {
+    height: 180svh;
+  }
+}
+
 .landing .lp-board {
   position: fixed;
   inset: 0;

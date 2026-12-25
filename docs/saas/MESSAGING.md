@@ -173,9 +173,9 @@ could rename the pricing to plans instead").
   candidates: *Start landing interviews.* (the owner's own words, too long for one line on a phone) · *Get
   interviews faster.* Before it, *Get seen first.* (2026-11-17), and that night's "Be first. Be seen. Get the
   call.", "way too long ... something powerful, punchy, one liner".
-- **Be first to every new job.** (2026-12-23, a draft for the owner's yes, who asked for the line under the title
-  to "focus on main benefit of the app for users just like the title"). In place of *The job search that runs
-  itself.*, which was true but said how it works, not what the reader gets; it stays the footer's line.
+- **No second title** (owner, 2026-12-25: "3 titles is too much on the opening page"). *Be first to every new job.*
+  stood between the title and the paragraph for two days, in place of *The job search that runs itself.*, which stays
+  the footer's line. The paragraph says it: "every new job", "the moment it's posted", "apply first".
 - What it does and why it beats doing it alone (owner, 2026-12-23: "a clear description of what the app actually
   does for users and why its beneficial"): *Mahoraga puts every new job from every job site in one list and
   notifies you **the moment it's posted.** Apply first with **a CV made for the job**, while others are still
@@ -184,7 +184,6 @@ could rename the pricing to plans instead").
   of "More people apply for every job, and hiring starts in its first week. Mahoraga gets you there **early**,
   with **a CV made for the job**." The figures behind applying first stay as a comment in `Landing.tsx`.
 - Buttons: **Start free →** · How it works. "Sign in" left the hero because the bar already has it.
-- Under the buttons: *No card needed.*
 - The four counts that stood under the buttons are gone: the strip under the hero shows the sources instead
   (owner, 2026-11-24).
 
@@ -276,18 +275,23 @@ could rename the pricing to plans instead").
 
   | | Mahoraga | ChatGPT or Claude | Job sites |
   |---|---|---|---|
-  | **New jobs** | On your phone, the moment they're posted | When you ask | When you check each site |
-  | **Where it looks** | LinkedIn, job boards and company career pages | What a web search finds | One site at a time |
-  | **What fits you** | A match score on every job | You paste your CV and every job | You read every job |
-  | **A CV and cover letter** | One tap each, made to pass official ATS checks | You paste, prompt and fix the layout | The same CV for every job |
-  | **Applications** | All in one place, from applied to offer | You keep a spreadsheet | Each site keeps its own |
+  | **New jobs** | The moment they're posted | When you ask | When you check |
+  | **Where it looks** | Every job site | A web search | One site at a time |
+  | **What fits you** | A score on every job | You paste each job | You read each job |
+  | **CV and cover letter** | One tap each | You prompt and fix | Same CV every time |
+  | **Applications** | Tracked for you | A spreadsheet | A spreadsheet |
+
+  **Two to four words an answer** (owner, 2026-12-25: "make the phrases shorter in the comparison"). They were up to
+  seven, and what went is said elsewhere on the page: the ATS checks in How it works and on the Member card, the
+  kinds of site under *Straight from the source*.
 
   2026-12-23: *Alerts* went into *New jobs*, which said the same thing twice ("the moment they're posted" and "on
   your phone, the moment a job is posted"); the CV row names the cover letter, which the site makes too; and
   *Applications* came in, the Applied tab, which neither of the other two has at all. Still five rows.
 
-  On a phone each row is its name, Mahoraga's answer across in the purple, and the other two under it, each
-  under its own name.
+  On a phone it is the same table, three columns under the three names, each row's name over its answers and
+  Mahoraga's in the purple (owner, 2026-12-25: "the comparisons table is crap on phone screens"). Until then every
+  answer had its own name over it there, nearly three screens of them.
 - **Shown, never asked.** A question in a title ("Why not just ChatGPT?") hands the doubt to a visitor who did
   not have it; three ways side by side answer the one who did and only show the other what they get.
 - **Every cell of the other two is what the reader does themselves** ("when you ask", "you paste, prompt and
@@ -298,20 +302,17 @@ could rename the pricing to plans instead").
 - No button. Not in the laptop's menu: How it works stays lit over it.
 
 ### See it working (`#live`)
-- **See it working.** This is your Jobs page. Watch a job go from **found** to **applied**.
-- The phone (owner, 2026-12-23: "simple ... easier to understand what is going on", in "a normal order"): a phone's
-  shape with no maker's mark, the app as it is now (the Jobs page's title, its filter bar and the tab bar), and one
-  thing happening at a time, a dot where it is tapped and a line under the phone saying what it is: *New jobs,
-  posted minutes ago* (the list scrolls), *Filter by match score* (the filter sheet, 7 and up), *Save a job for
-  later*, *A CV made for the job* (written as you watch), *Mark it applied*, *Your saved jobs* (the Saved tab),
-  *Track every application* (Applied, a step reached), then back to Jobs and round again.
-- **New jobs on your phone.** *A notification the moment a job you want is posted. One tap opens the job, and
-  one more makes its CV.* Until 2026-12-23 it said "with a link straight to its CV", which was not true: the
-  notification (`services/notifier/card.py`, `notification()`) opens the job on the site, and its CV is a tap from
-  there. The sample notifications are drawn as the real ones are: the job's title, then *notification name ·
-  company · place*, no buttons and no emoji. They come from "Mahoraga" under the site's wheel, with no platform's
-  name or logo. "The moment" is the membership's: Starter's notifications come after its wait (and, once the share
-  model is built, its share of new jobs at once), and Free has none.
+- **See it working.** **Real jobs**, as they're posted. Type the one you want.
+- The real thing, for anybody (owner, 2026-12-25, of three still pictures that had replaced a phone playing by itself:
+  "has to actually show it working in real time or do something more useful cause this is terrible at the moment"). A
+  board of the site's own jobs, each new one landing by itself: title, town, job site, how long ago.
+- **They type a job, or tap an example, and get their own answer**: "565 new in the last 7 days, United Kingdom", and
+  the newest of them. A town or a country typed with it is understood ("Nurse in Vienna"). Their own country comes
+  first; a place with few from the last day is counted over the last week, and it always says which.
+- **Never an empty box.** A word nothing answers says so, over the jobs coming in.
+- **Never the company or the link**, as on the map (owner, 2026-12-05: "dots, counts, title and city"): that is what the
+  button gives, *See who's hiring, free*. A job tapped goes to the same place.
+- Nothing on it is typed by us: no made-up job, no figure that is not the server's, and never how often a site is read.
 
 ### Plans (`#price`)
 - **Apply first. Land the interview.** (2026-12-23, a draft for the owner's yes: "land your interviews or land
@@ -334,6 +335,13 @@ could rename the pricing to plans instead").
   line was *1 in 2 new jobs as they're posted* for an hour (owner: "poor description it should be shorter").
   Before the share model, *New jobs every day* and *New jobs 4 days sooner* (from the waits), and before those
   "See new jobs after 7 days", which read as a drawback.
+- **On a phone each card lists all it gives** (owner, 2026-12-25). The membership comes first there, and "Everything
+  in Starter plan" spoke of a card further down. Side by side, on a laptop, the line stays.
+- **The buttons say what tapping gets** (owner, 2026-12-25: "the wording is shit there"): **Start free**, **Get
+  Starter**, **Try 7 days free** (the days are the plan's own; with none, **Get Member**). Under them *No card
+  needed.* on Free and *Card needed. Cancel any time.* on both paid ones (owner: "cancel any time is better than
+  adding 0"). "After your 7-day free trial" stands straight under the price it is about, over *Price locked for
+  life*. Before: *Start with Starter*, *Start your free trial*, *Free to cancel in the trial.*
 - **What each plan has** (owner, 2026-12-23: "move the match score benefits to the member role ... add a new
   benefit that is strong in starter plan ... then it would be a no brainer to get the member sub"): Free 4 (its
   share, every site in one list, filters, save and track); Starter 4 (everything in Free, its share, *Job

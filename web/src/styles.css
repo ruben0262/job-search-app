@@ -8032,6 +8032,7 @@ button.toggle[aria-pressed="true"]::before {
 }
 
 .explain-mark {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 1.1rem;
@@ -8047,6 +8048,13 @@ button.toggle[aria-pressed="true"]::before {
   line-height: 1;
   opacity: 0.55;
   cursor: help;
+}
+
+/* A thumb's room round it, a --control each way, where it is drawn a small circle. */
+.explain-mark::after {
+  content: "";
+  position: absolute;
+  inset: calc((1.1rem - var(--control)) / 2);
 }
 
 .explain-mark:hover,

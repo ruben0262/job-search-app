@@ -1962,6 +1962,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live Jobs
+         * @description See it working, on the landing page (owner, 2026-12-25: "has to show it working in real time or do
+         *     something more useful"): the newest jobs, for anybody, as they come in. A search is read as the map's is
+         *     (`searched`: "nurse in Vienna"). The last day's jobs in the town it names, or in the visitor's own country
+         *     where it names none (`country`, as the page was told it); where that is only a few, as on a Sunday or at
+         *     Christmas, the last week's; and where there are none, its whole country's, then anybody's. So a search
+         *     that has any job shows one, and says from where and how long; one that has none is told so, over the jobs
+         *     coming in. Each job site has its turn (`_in_turn`).
+         */
+        get: operations["live_jobs_jobs_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{job_id}/description": {
         parameters: {
             query?: never;
@@ -4358,6 +4384,47 @@ export interface components {
         LinkRequest: {
             /** Url */
             url: string;
+        };
+        /**
+         * LiveJob
+         * @description A new job as the landing page shows it to anybody: what, where, how new and the job site it is on;
+         *     never its company or its address, as on the map.
+         */
+        LiveJob: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Board */
+            board: string;
+            /** City */
+            city: string | null;
+            /** Country */
+            country: string | null;
+            /** Id */
+            id: number;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * LiveJobs
+         * @description The newest jobs, newest first, and where they are: a town, a country, or anywhere. With a job searched
+         *     for, how many of it the last `days` brought there (`found`).
+         */
+        LiveJobs: {
+            /** Country */
+            country: string | null;
+            /** Days */
+            days: number;
+            /** Found */
+            found: number | null;
+            /** Jobs */
+            jobs: components["schemas"]["LiveJob"][];
+            /** Town */
+            town: string | null;
         };
         /**
          * Location
@@ -8864,6 +8931,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinkAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    live_jobs_jobs_live_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                country?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveJobs"];
                 };
             };
             /** @description Validation Error */

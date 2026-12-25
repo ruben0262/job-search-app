@@ -7,8 +7,9 @@ does (owner: "titles 7 days late")."""
 from __future__ import annotations
 
 import uuid as _uuid
+from collections import Counter
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
@@ -23,6 +24,7 @@ from libs.corpus.geo import CONTINENTS, continent_of, countries_in, search_of, t
 from libs.corpus.words import norm
 from libs.db import find_one, get, now
 from libs.db.models import CorpusJob, CountedMap, User
+from libs.db.models.corpus import POSTED_INDEX, TITLES_INDEX
 from libs.documents.saved import for_jobs
 from libs.matching import green_words, marks, narrowing, with_words
 from libs.membership import PLANS, arrival, tier
@@ -37,6 +39,10 @@ router = APIRouter(tags=["map"])
 # over the time to the next look (`live.ts`): 60 were the map's first fifteen seconds at four a second, half a
 # slowed phone's main thread in their words alone; twelve are some seven seconds (2026-12-06).
 PINGS, LISTED = 12, 40
+# The jobs See it working on the landing page is sent at a look, and, while nothing is searched for, how many
+# of the newest they are picked from, so that every job site has its turn. A place whose last day has fewer
+# than `FEW`, a list's length, is looked at over its last `WEEK` days.
+LIVE, LATELY, FEW, WEEK = 12, 500, 6, 7
 # The words of a search looked for in a title, at most.
 SEARCH_WORDS = 4
 # The towns offered under the map's search as a name is typed: a few, so the one wanted is seen at a glance.
@@ -71,6 +77,30 @@ class MapView(BaseModel):
 class Pings(BaseModel):
     as_of: datetime
     pings: list[Ping]
+
+
+class LiveJob(BaseModel):
+    """A new job as the landing page shows it to anybody: what, where, how new and the job site it is on;
+    never its company or its address, as on the map."""
+    id: int
+    title: str
+    country: str | None
+    city: str | None
+    # The site's key, which names its logo, and its name as people write it (`board_name`).
+    source: str
+    board: str
+    # When it was posted, as a Jobs page's card says it: the site's own time, else when it was found.
+    at: datetime
+
+
+class LiveJobs(BaseModel):
+    """The newest jobs, newest first, and where they are: a town, a country, or anywhere. With a job searched
+    for, how many of it the last `days` brought there (`found`)."""
+    found: int | None
+    days: int
+    country: str | None
+    town: str | None
+    jobs: list[LiveJob]
 
 
 class MapTown(BaseModel):
@@ -241,6 +271,75 @@ def pings(since: datetime, narrow: list[dict] = Depends(narrowed),
     """The jobs read since the last look, the newest `PINGS` of them, oldest first."""
     as_of = now()
     return Pings(as_of=as_of, pings=_newest(db, mapcount.shown(db, narrow), since))
+
+
+@router.get("/jobs/live", response_model=LiveJobs)
+def live_jobs(q: str = Query("", max_length=100), country: str | None = Query(None, pattern=r"^[A-Z]{2}$"),
+              db: Database = Depends(get_db)) -> LiveJobs:
+    """See it working, on the landing page (owner, 2026-12-25: "has to show it working in real time or do
+    something more useful"): the newest jobs, for anybody, as they come in. A search is read as the map's is
+    (`searched`: "nurse in Vienna"). The last day's jobs in the town it names, or in the visitor's own country
+    where it names none (`country`, as the page was told it); where that is only a few, as on a Sunday or at
+    Christmas, the last week's; and where there are none, its whole country's, then anybody's. So a search
+    that has any job shows one, and says from where and how long; one that has none is told so, over the jobs
+    coming in. Each job site has its turn (`_in_turn`)."""
+    typed, named = searched(db, q)
+    # As titles are kept: "!!!" is no word, and is nothing typed.
+    words = titles.words(" ".join(typed))
+    near = named[0] if named else (country, "")
+    whole, anywhere = (near[0], ""), (None, "")
+    # Where, over how many days, and how many jobs are enough to look no further: the nearest first.
+    if words:
+        looks = [(near, 1, FEW), (near, WEEK, 1), (whole, WEEK, 1), (anywhere, 1, FEW), (anywhere, WEEK, 1)]
+    else:
+        enough = 1 if named else FEW
+        looks = [(near, 1, enough), (whole, 1, enough), (anywhere, 1, 1)]
+    for place, days, enough in dict.fromkeys(looks):
+        rows = _lately(db, words, days, *place)
+        if len(rows) >= enough:
+            break
+    found = len(rows) if words else None
+    if found == 0:
+        rows = _lately(db, [], 1, None, "")
+    return LiveJobs(found=found, days=days, country=place[0], town=place[1] or None,
+                    jobs=[LiveJob(id=row["_id"], title=row["title"], country=row.get("country"),
+                                  city=row.get("city"), source=row["source"], board=board_name(row["source"]),
+                                  at=row["at"]) for row in _in_turn(rows)])
+
+
+def _lately(db: Database, words: list[str], days: int, country: str | None, town: str) -> list[dict]:
+    """The jobs of a place posted in the last days with these words in their titles, newest first. Posted
+    inside a time is read inside it too, which is what keeps a search to the jobs of those days
+    (`TITLES_INDEX`). With no words, the newest `LATELY` whose site says when (`POSTED_INDEX`). Each reads by
+    the index named: left to choose, the database tried six against each other, and took 16 to 182 ms for
+    Hungary's newest where the one named takes 17 (2026-12-25)."""
+    at = now()
+    since = at - timedelta(days=days)
+    here = {**({"country": country} if country else {}), **({"city": town} if town else {})}
+    # Never one a site dates ahead of now: it would stand first until then.
+    inside = {"$gt": since, "$lte": at}
+    if words:
+        asked, newest = [{"described_at": {"$gt": since}}, titles.asked(" ".join(words))], []
+    else:
+        asked, newest = [{"posted_at": inside}], [{"$sort": {"posted_at": -1}}, {"$limit": LATELY}]
+    return list(db[CorpusJob.COLLECTION].aggregate([
+        {"$match": {"$and": mapcount.shown(db, [here, *asked])}}, *newest,
+        {"$project": {"title": 1, "country": 1, "city": 1, "source": 1,
+                      "at": {"$ifNull": ["$posted_at", "$first_seen_at"]}}},
+        {"$match": {"at": inside}}, {"$sort": {"at": -1, "_id": -1}}],
+        hint=TITLES_INDEX if words else POSTED_INDEX))
+
+
+def _in_turn(rows: list[dict]) -> list[dict]:
+    """The `LIVE` to show, newest first: the newest of each job site, then each one's second, and so on. A
+    site is read in one go, and the newest alone were six of one site's (2026-12-25)."""
+    turns: Counter[str] = Counter()
+    turn = []
+    for row in rows:
+        turns[row["source"]] += 1
+        turn.append((turns[row["source"]], row))
+    shown = [row for _, row in sorted(turn, key=lambda each: each[0])[:LIVE]]
+    return sorted(shown, key=lambda row: row["at"], reverse=True)
 
 
 @router.get("/map/towns", response_model=MapTowns)

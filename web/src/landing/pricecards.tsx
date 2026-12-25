@@ -83,38 +83,53 @@ export function PriceCards({ pricing, preview = false, onChoose, busy = false }:
   // membership's setting says the membership's, and Starter has none.
   const trial = (of: Pricing["plan"], free: number) =>
     (free ? (of ? t.offer.afterTrial(free) : t.offer.firstDays(free)) : null);
+  const memberDays = plan?.trial_days ?? days;
+  const cards = t.offer.cards;
   return (
     <div className="price-room">
       <div className={three ? "price-cards three" : "price-cards"}>
-        <PriceCard kind="free" said={lines.free} share={shareOf(pricing, "free")} href="/signup"
+        <PriceCard kind="free" lines={lines} button={cards.free.button} share={shareOf(pricing, "free")} href="/signup"
                    preview={preview} busy={busy}
                    onChoose={onChoose && (() => onChoose("free"))}
                    amount={plan ? <><strong>{nothing(plan.currency)}</strong>{" "}<span>{t.offer.forGood}</span></> : null}
                    under={null} />
         {three ? (
-          <PriceCard kind="starter" said={lines.starter} share={shareOf(pricing, "starter")} href="/signup?plan=starter"
-                     preview={preview}
+          <PriceCard kind="starter" lines={lines} button={cards.starter.button} share={shareOf(pricing, "starter")}
+                     href="/signup?plan=starter" preview={preview}
                      busy={busy} onChoose={onChoose && (() => onChoose("starter"))}
                      amount={cost("starter", starter)} under={trial(starter, starter?.trial_days ?? 0)} />
         ) : null}
-        <PriceCard kind="member" said={lines.member} share={shareOf(pricing, "member")} href="/signup?plan=member"
-                   preview={preview} lit busy={busy} onChoose={onChoose && (() => onChoose("member"))}
-                   badge={(plan?.trial_days ?? days) ? t.offer.daysFree(plan?.trial_days ?? days) : null}
-                   amount={cost("member", plan)} under={trial(plan, plan?.trial_days ?? days)} />
+        <PriceCard kind="member" lines={lines} button={cards.member.button(memberDays)}
+                   share={shareOf(pricing, "member")} href="/signup?plan=member" preview={preview} lit busy={busy} onChoose={onChoose && (() => onChoose("member"))}
+                   badge={memberDays ? t.offer.daysFree(memberDays) : null}
+                   amount={cost("member", plan)} under={trial(plan, memberDays)} />
       </div>
     </div>
   );
 }
 
+/** What a card has from the cards before it, line by line: all they give but how many new jobs they see at once,
+ * which it says for itself. */
+function inherited(lines: Pricing["lines"], kind: "free" | Paid): LineKey[] {
+  const { everything_in: before, gives, bonus } = lines[kind];
+  return before ? [...lines[before].gives, ...(lines[before].bonus ?? []), ...inherited(lines, before)]
+    .filter((key) => key !== "share" && !gives.includes(key) && !bonus?.includes(key)) : [];
+}
+
 /** One card: its name and what it is for in a line (owner, 2026-12-23, of heyprosby.com: "quite simple"), what
  * it costs, what it gives, and its button at the foot. A paid card begins with everything in the card before it
  * (owner, 2026-11-16: "so people know what we are referring to"; 2026-11-17: "Everything in Free plan"), then
- * how soon it sees a job, so the three read across at a glance, then what it adds. What its plan lacks is not
+ * how soon it sees a job, so the three read across at a glance, then what it adds. One under another, where the
+ * membership comes first and nobody has read the cards it speaks of, it lists what they give instead
+ * (`landing.css`; owner, 2026-12-25). What its plan lacks is not
  * said (owner, 2026-12-23: crossed out, "that might be too much"). Each line is a few words; the CV and cover
  * letter's with a question mark that says more (`EXPLAINED`). */
-function PriceCard({ kind, said, share, href, preview, onChoose, busy, lit = false, badge = null, amount, under }: {
+function PriceCard({ kind, lines, button: does, share, href, preview, onChoose, busy, lit = false, badge = null, amount,
+                     under }: {
   kind: "free" | Paid;
-  said: Said;
+  lines: Pricing["lines"];
+  /** What its button says. */
+  button: string;
   /** One in how many new jobs this plan gets at once: what its `share` line says. */
   share: number;
   href: string;
@@ -128,6 +143,7 @@ function PriceCard({ kind, said, share, href, preview, onChoose, busy, lit = fal
 }) {
   const button = lit ? "btn btn-primary price-cta" : "btn btn-glass price-cta";
   const card = t.offer.cards[kind];
+  const said = lines[kind];
   const line = (key: LineKey) => ({ ...worded(key, share), key });
   const more = (text: string, about: string, key?: LineKey) =>
     (key && EXPLAINED.has(key) ? <Explain text={text} about={about} /> : null);
@@ -140,9 +156,10 @@ function PriceCard({ kind, said, share, href, preview, onChoose, busy, lit = fal
       {amount || under ? (
         <div>
           {amount ? <p className="price-amount">{amount}</p> : null}
+          {/* Straight under the price it is about: "£4.99/month after your 7-day free trial". */}
+          {under ? <p className="price-after">{under}</p> : null}
           {/* What the price is for, in a band read at a glance: "Price locked for life" (`highlight`). */}
           {card.highlight && amount ? <p className="price-band">{LOCK}{card.highlight}</p> : null}
-          {under ? <p className="price-after">{under}</p> : null}
         </div>
       ) : null}
       <ul className="price-list">
@@ -158,6 +175,12 @@ function PriceCard({ kind, said, share, href, preview, onChoose, busy, lit = fal
             <span><span className="line">{text}</span>{more(said, text, key)}</span>
           </li>
         ))}
+        {inherited(lines, kind).map(line).map(({ text, more: said, key }) => (
+          <li key={text} className="inherited">
+            {TICK}
+            <span><span className="line">{text}</span>{more(said, text, key)}</span>
+          </li>
+        ))}
         {/* A bonus (owner, 2026-11-17: "people tend to react to them great"): given apart, in a box of its own,
             marked so at a glance, after what the plan gives. */}
         {(said.bonus ?? []).map(line).map(({ text, more: said, key }) => (
@@ -168,9 +191,9 @@ function PriceCard({ kind, said, share, href, preview, onChoose, busy, lit = fal
           </li>
         ))}
       </ul>
-      {onChoose ? <button type="button" className={button} disabled={busy} onClick={onChoose}>{card.button}<Arrow /></button>
-        : preview ? <span className={button}>{card.button}<Arrow /></span>
-          : <a className={button} href={href}>{card.button}<Arrow /></a>}
+      {onChoose ? <button type="button" className={button} disabled={busy} onClick={onChoose}>{does}<Arrow /></button>
+        : preview ? <span className={button}>{does}<Arrow /></span>
+          : <a className={button} href={href}>{does}<Arrow /></a>}
       {card.note ? <p className="price-note">{card.note}</p> : null}
     </article>
   );

@@ -20,6 +20,8 @@ WORDS_INDEX = "open_terms_newest"
 # And the index of the new jobs a plan that waits has at once, with the most of them such a plan can have: one
 # in two, the largest share short of every one (`libs.membership.arrival`).
 EARLY_INDEX, EARLY = "open_terms_newest_early", 1 / 2
+# The indexes the landing page's See it working reads by, named there too (`services.api.map_routes`).
+TITLES_INDEX, POSTED_INDEX = "titles_by_place", "open_newest_posted"
 
 
 @dataclass(kw_only=True)
@@ -116,8 +118,17 @@ class CorpusJob(Document):
                IndexModel([("terms_at", 1), ("first_seen_at", DESCENDING), ("_id", DESCENDING)],
                           name="terms_at_newest"),
                # An open job's title, as the map's search finds it (`libs.corpus.titles`), where a pattern
-               # read each of 2.1 million titles, 8.3 s a search (2026-12-12).
-               IndexModel("title_keys", partialFilterExpression={"closed_at": None}, name="title_keys"))
+               # read each of 2.1 million titles, 8.3 s a search (2026-12-12). With its country and when its
+               # text was read, so a search among a place's newest reads those alone (`map_routes.live_jobs`):
+               # a day's "manager" in Hungary read 9,135 of a copy's 122,000 jobs for its 39, and reads 39, in
+               # an index no larger (2026-12-25).
+               IndexModel([("title_keys", 1), ("country", 1), ("described_at", DESCENDING)],
+                          partialFilterExpression={"closed_at": None}, name=TITLES_INDEX),
+               # The newest posted, anywhere or in a country: See it working with nothing typed
+               # (`map_routes.live_jobs`). Picked from the last read instead, a run that read 5,695 older
+               # jobs put that morning's over that afternoon's (2026-12-25).
+               IndexModel([("posted_at", DESCENDING), ("country", 1)],
+                          partialFilterExpression={"closed_at": None}, name=POSTED_INDEX))
 
     id: int | None = None
     url: str

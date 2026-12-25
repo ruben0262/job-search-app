@@ -1332,7 +1332,7 @@ export const hu: Messages = {
   landing: {
     sections: "Részek",
     dock: {
-      top: ["Mahoraga", "Fel"], map: ["Térkép", "Térkép"], what: ["Miről szól", "Mi ez"],
+      map: ["Térkép", "Térkép"], what: ["Miről szól", "Mi ez"],
       how: ["Így működik", "Hogyan"], live: ["Működés közben", "Demó"], price: ["Csomagok", "Csomagok"],
       ask: ["Kapcsolat", "Kapcsolat"],
     },
@@ -1340,7 +1340,6 @@ export const hu: Messages = {
     startFree: "Kezdd el ingyen",
     signUp: "Regisztráció",
     hero: ["Hívjanak be", "interjúra"],
-    tagline: "Légy az első minden új állásnál.",
     heroSub: <>A Mahoraga minden állásoldal új állásait egy listába gyűjti és szól,{" "}
       <strong>amint megjelennek.</strong> Jelentkezz elsőként <strong>az álláshoz szabott önéletrajzzal</strong>, amíg mások még keresgélnek.</>,
     howItWorks: "Így működik",
@@ -1374,25 +1373,17 @@ export const hu: Messages = {
       megkapod.</>,
     ownAi: "Az önéletrajzokat és a motivációs leveleket a saját ChatGPT- vagy Claude-fiókod írja.",
     live: ["Nézd meg", "működés közben"],
-    liveLede: <>Ez az Állások oldalad. Nézd végig egy állás útját a <strong>megtalálástól</strong> a
-      <strong> jelentkezésig</strong>.</>,
-    onPhone: "Új állások a telefonodon",
-    onPhoneLede: "Szólunk, amint megjelenik egy neked való állás. Egy kattintással megnyitod, még eggyel elkészül "
-      + "hozzá az önéletrajz.",
+    liveLede: <><strong>Valódi állások</strong>, ahogy megjelennek. Írd be, mit keresel.</>,
     versus: ["Kevesebb keresgélés", "Több interjú"],
     versusLede: <>A ChatGPT és az állásoldalak rád hagyják a keresgélést és az önéletrajz átírását. A Mahoraga
       mindkettőt elvégzi, így <strong>elsőként jelentkezel, az álláshoz szabott önéletrajzzal.</strong></>,
     rivals: ["ChatGPT vagy Claude", "Állásoldalak"],
     tasks: [
-      ["Új állások", "A telefonodon, amint megjelennek", "Amikor rákérdezel", "Amikor megnézed az oldalt"],
-      ["Hol keres", "LinkedIn, állásportálok és cégek karrieroldalai", "Amit egy webes keresés kidob",
-       "Egyszerre csak egy oldalon"],
-      ["Mi illik hozzád", "Illeszkedési pontszám minden álláson", "Bemásolod az önéletrajzod és minden állást",
-       "Minden hirdetést végigolvasol"],
-      ["Önéletrajz és levél", "Egy-egy kattintás, a hivatalos ATS-ellenőrzésekre készül",
-       "Másolgatsz, kérdezgetsz, formázol", "Ugyanaz az önéletrajz megy mindenhova"],
-      ["Jelentkezések", "Egy helyen, a jelentkezéstől az ajánlatig", "Táblázatot vezetsz",
-       "Minden oldal külön vezeti"],
+      ["Új állások", "Amint megjelennek", "Amikor rákérdezel", "Amikor megnézed"],
+      ["Hol keres", "Minden állásoldalon", "A weben", "Egyszerre egy oldalon"],
+      ["Mi illik hozzád", "Pontszám minden álláson", "Bemásolod mindet", "Elolvasod mindet"],
+      ["Önéletrajz és levél", "Egy-egy kattintás", "Kérdezel és javítasz", "Mindig ugyanaz"],
+      ["Jelentkezések", "Egy helyen követed", "Táblázatot vezetsz", "Táblázatot vezetsz"],
     ],
     price: ["Jelentkezz elsőként", "Juss el az interjúig"],
     start: "Kezdd el pár perc alatt",
@@ -1447,40 +1438,16 @@ export const hu: Messages = {
     },
   },
 
-  demo: {
-    jobs: [
-      ["Raktári csoportvezető", "Acme Logistics Kft.", "Budapest", 2, 9],
-      ["Logisztikai koordinátor", "Northwind Kft.", "Győr", 6, 8],
-      ["Műszakvezető", "Contoso Kft.", "Debrecen", 11, 6],
-      ["Készletkezelési vezető", "Fabrikam Kft.", "Budapest", 19, 7],
-    ],
-    country: "Magyarország",
-    steps: ["Új állások, pár perccel a megjelenésük után", "Szűrés illeszkedés szerint", "Ments el egy állást későbbre",
-            "Önéletrajz az álláshoz", "Jelöld, ha jelentkeztél", "A mentett állásaid", "Kövesd a jelentkezéseidet"],
-    cv: [
-      ["h", "Kovács Péter"],
-      ["m", "Csoportvezető · Budapest"],
-      ["s", "Szakmai tapasztalat"],
-      ["b", "Csoportvezető, Northwind Kft. · 2021 – jelenleg"],
-      ["l", "14 fős komissiózó és rakodó műszak vezetése"],
-      ["l", "Egy év alatt harmadával kevesebb komissiózási hiba"],
-      ["b", "Targoncavezető, Contoso Kft. · 2018 – 2021"],
-      ["l", "Napi 20 kamion rakodása"],
-    ],
-    phone: "Az Állások oldal, telefonon",
-    last24: "Elmúlt 24 óra",
-    applications: [["Raktári csoportvezető", "Acme Logistics Kft."], ["Logisztikai koordinátor", "Northwind Kft."],
-                   ["Műszakvezető", "Contoso Kft."]],
-    thisWeek: "Jelentkezés: ezen a héten",
-    alerts: [
-      ["Raktári csoportvezető", "Raktári állások · Northwind Kft. · Győr"],
-      ["Logisztikai koordinátor", "Logisztika · Contoso Kft. · Budapest"],
-      ["Műszakvezető, disztribúció", "Raktári állások · Fabrikam Kft. · Székesfehérvár"],
-      ["Szállítmányozási tervező", "Logisztika · Tailspin Kft. · Debrecen"],
-      ["Készletkezelési csoportvezető", "Raktári állások · Litware Kft. · Bécs"],
-    ],
-    alertsLabel: "Új állások értesítésként egy telefonon",
-    minutesAgo: (n: number) => `${n} perce`,
+  live: {
+    label: "Keresett állás, akár várossal együtt",
+    example: "Könyvelő Budapest",
+    tries: ["Eladó", "Mérnök", "Könyvelő"],
+    now: "Most érkeznek",
+    found: (days) => `új állás az elmúlt ${days === 1 ? "24 órában" : `${days} napban`}`,
+    none: (days) => `Erre nem jött új állás az elmúlt ${days} napban. Ezek most érkeztek.`,
+    list: "A legújabb állások",
+    start: "Nézd meg ingyen",
+    failed: "Az állások nem töltődtek be. Újrapróbáljuk…",
   },
 
   reviews: {
@@ -1492,13 +1459,13 @@ export const hu: Messages = {
   offer: {
     cards: {
       free: { name: NAMES.free, promise: "Keress ingyen állást minden oldalon.", highlight: "", button: "Kezdd el ingyen",
-              note: "Nem kell bankkártya. Bármikor válthatsz nagyobb csomagra." },
+              note: "Nem kell bankkártya." },
       starter: { name: NAMES.starter, promise: "Értesítéssel és motivációs levéllel.",
-                 highlight: "Élethosszig rögzített ár", button: "Kezdd az Alappal",
+                 highlight: "Élethosszig rögzített ár", button: "Válaszd az Alapot",
                  note: "Bankkártya kell. Bármikor lemondhatod." },
       member: { name: NAMES.member, promise: "Jelentkezz elsőként, szabott önéletrajzzal.",
-                highlight: "Élethosszig rögzített ár", button: "Próbáld ki ingyen",
-                note: "Bankkártya kell. A kipróbálás alatt ingyen lemondhatod." },
+                highlight: "Élethosszig rögzített ár", button: (days: number) => (days ? "Próbáld ki ingyen" : "Válaszd a Tagságot"),
+                note: "Bankkártya kell. Bármikor lemondhatod." },
     },
     // "Minden 5. új állás": an ordinal, so no ending sits on the value ("5-ből").
     share: (oneIn: number) => ({ text: `Minden ${oneIn}. új állás azonnal`,
