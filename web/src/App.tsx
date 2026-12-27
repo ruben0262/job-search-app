@@ -170,6 +170,11 @@ export function App() {
 
   // Telegram's Start is pressed outside this tab, so coming back is when the banners change.
   const signedIn = session.state === "in";
+  // The tab says the site's name and no more (owner, 2026-11-25), where it was opened as the landing page or a section
+  // of it, whose title is what a search result says.
+  useEffect(() => {
+    if (signedIn) document.title = "Mahoraga";
+  }, [signedIn]);
   useEffect(() => {
     if (!signedIn) return;
     const again = () => void reload();

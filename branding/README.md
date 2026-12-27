@@ -32,7 +32,7 @@ Both are free from Google Fonts.
 | `app-icon/` | The purple square with the white wheel, 1024 px. `-rounded` has its corners cut; `-dark` is graphite. | SVG, PNG, WebP, JPG |
 | `favicon/` | The browser-tab and home-screen icons, at every size browsers ask for. | ICO, SVG, PNG |
 | `member/` | The member badge and seal. | SVG, PNG, WebP |
-| `social/` | A profile picture (`avatar`, 800 px), a link preview (`og-image`, 1200×630) and a header (`banner`, 1500×500). | PNG, JPG |
+| `social/` | A profile picture (`avatar`, 800 px), a link preview in each language the site is read in (`og-image`, `og-image-hu`, 1200×630) and a header (`banner`, 1500×500). | PNG, JPG |
 | `colours.png` | The four colours, for pasting into a design tool or a doc. | PNG |
 
 Each logo comes in four colourings:
@@ -73,7 +73,6 @@ The browser tab still shows the site's own `web/public/favicon.svg`. To switch t
 ```html
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta property="og:image" content="https://<your domain>/og-image.png">
 ```
 
 ## Changing anything

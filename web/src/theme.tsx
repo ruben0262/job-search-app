@@ -1,4 +1,4 @@
-/** Dark by default, light by choice. */
+/** Light by default, dark by choice. */
 import { useSyncExternalStore, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 

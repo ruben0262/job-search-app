@@ -14,6 +14,55 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-27 — A search result and a shared link say what the landing page says now, in the reader's language
+
+**Why.** The owner: "make sure the seo if fixed so the old description and title are different for the site, when we are
+sending a mahoraga link as well please, it should show updated values and descriptions". On the live site the title was
+the name alone, the description was from November, and the picture under every link said "The job search that runs
+itself.", in English for the Hungarian page too.
+
+- **Title**: *Mahoraga · Land job interviews faster* / *Mahoraga · Hívjanak be állásinterjúra* (`libs.languages.TITLES`).
+  This replaces the title kept on 2026-11-25, "Mahoraga" alone, for the landing page only: a signed-in person's tab says
+  the name alone, also where it was opened as a section of the landing page, which left "How it works" on it.
+- **Description**: the hero's paragraph in short, in both languages.
+- **Picture**: the hero's title under the name, on the site's light background, one a language (`og-image.png`,
+  `og-image-hu.png`). Its address carries a sum of the file (`?v=`), since apps and Cloudflare keep a picture by its
+  address: the old one would have gone on being shown under the new words.
+- The sections' pages (`/how` and the rest) and the legal pages keep their own titles and descriptions, checked against
+  the page and current; they share the new picture.
+
+**What this cannot do**: a chat, Facebook or LinkedIn keeps the preview of a link it has already seen for a time of its
+own, and Google changes a result when it next reads the page.
+
+**Tests.** Each landing page's preview has a title that says more than the name, the search result's description, its own
+language's picture, and a new address for a new picture: the live site before it fails each. A signed-in tab says the
+name: it fails without the line in `App.tsx` that sets it.
+
+---
+
+## 2026-12-27 — The site opens in light, and "interview" is in two of the landing page's titles and not three
+
+**Why.** The owner: "make the default app brightmode when users first visit on the landing page, and if the users switch
+it, then it can stay that way", and "change the word interview in the title above the comparisons table ... so we dont
+have interview word appearing 3 times in titles across the landing page".
+
+- **Light is the default** (`web/public/theme.js`), on every page and whatever the device is set to; dark was, since the
+  redesign. A theme somebody switched to is kept in their browser as before. **Somebody who never switched has nothing
+  kept**, so an account that has only ever seen the dark default opens in light from now on, until they press Dark once:
+  a browser cannot tell them from a first visit. The phone's own bars start light with the page (`index.html`).
+- **The installed app's opening screen** was dark whatever the theme (2026-12-15) and would have led into a light page; the
+  owner: "make that screen light too". It is in the page's own theme now, light where nobody switched, and the phone's
+  launch screen before it (`manifest.webmanifest`) is light. That one cannot follow a choice: somebody in dark sees it
+  light for the moment before the site's own. An app already installed keeps its dark launch screen until its phone reads
+  the manifest again, which Chrome does by itself and an iPhone may do only when the app is added again.
+- **The comparison's title** is *Less searching. More replies.* (*Kevesebb keresgélés / Több visszajelzés*). The hero
+  (*Land interviews faster.*) and the plans (*Land the interview.*) keep the word.
+
+**Tests.** A first visit on a device set to dark is light, and a theme picked is there on the next visit, on another page
+and after a reload; it fails on the code before. Four tests that began in dark begin in light.
+
+---
+
 ## 2026-12-25 — The landing page after a reader's notes: one title less, the menu in the middle, a comparison that is a table on a phone, plain plan buttons, and See it working is the real thing: type a job, see the real ones coming in
 
 **Why.** The owner passed on a reader's notes ("3 titles is too much on the opening page", "the header is

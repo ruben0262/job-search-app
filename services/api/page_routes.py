@@ -19,6 +19,7 @@ import logging
 import os
 import re
 import struct
+import zlib
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -35,8 +36,9 @@ from services.api.deps import get_db
 
 logger = logging.getLogger(__name__)
 
-# What a link to the site shows, and the brand's square mark: `branding/build.py` writes both there.
-PREVIEW, LOGO = "/og-image.png", "/icon-512.png"
+# What a link to the site shows, in each language, and the brand's square mark: `branding/build.py` writes
+# them there.
+PREVIEWS, LOGO = {"en": "/og-image.png", "hu": "/og-image-hu.png"}, "/icon-512.png"
 
 # About how much of a description a search result shows before it cuts it off.
 DESCRIBED_IN = 160
@@ -123,33 +125,32 @@ def _country(request: Request, shell: str) -> str:
 
 
 def _head(db: Database, shell: str, path: str) -> str:
-    """`index.html` saying which public page it is. The brand is the file's own title. The English landing
-    page's description is the file's own, another language's its own (`libs.languages`); a section's title
-    and description are its own, in its language (`pages.SECTIONS`); a legal page's description is the start
-    of its "short version", in its own words. A landing page or a section names itself in each other language
-    the site is read in (`hreflang`), English for everybody else."""
+    """`index.html` saying which public page it is. The brand is the file's own title. A landing page's title
+    and description are its language's (`libs.languages`; the English description is the file's own); a
+    section's are its own, in its language (`pages.SECTIONS`); a legal page's description is the start of its
+    "short version", in its own words. A landing page or a section names itself in each other language the
+    site is read in (`hreflang`), English for everybody else."""
     brand = _TITLE.search(shell).group(1)
     landing = next((each for each in languages.LANGUAGES if languages.landing(each) == path), None)
     section, language = pages.SECTION_PAGES.get(path, (None, landing))
     if section:
         named, description = pages.SECTIONS[section][language]
         title = f"{named} · {brand}"
-    elif landing == "en":
-        described = _DESCRIPTION.search(shell)
-        title, description = brand, html.unescape(described.group(1)) if described else None
     elif landing:
-        title, description = brand, languages.DESCRIPTIONS[landing]
+        described = _DESCRIPTION.search(shell)
+        title = f"{brand} · {languages.TITLES[landing]}"
+        description = languages.DESCRIPTIONS.get(landing) or (
+            html.unescape(described.group(1)) if described else None)
     else:
         title, description = f"{DOCUMENTS[path.strip('/')]} · {brand}", _short_version(db, path.strip("/"))
-    if landing != "en":
-        own = f'\n    <meta name="description" content="{html.escape(description)}" />' if description else ""
-        shell = _DESCRIPTION.sub(lambda _: own, shell, count=1)
-        shell = shell.replace(f"<title>{brand}</title>", f"<title>{title}</title>", 1)
-        if language:
-            shell = shell.replace('<html lang="en"', f'<html lang="{language}"', 1)
+    own = f'\n    <meta name="description" content="{html.escape(description)}" />' if description else ""
+    shell = _DESCRIPTION.sub(lambda _: own, shell, count=1)
+    shell = shell.replace(f"<title>{brand}</title>", f"<title>{title}</title>", 1)
+    if language:
+        shell = shell.replace('<html lang="en"', f'<html lang="{language}"', 1)
     said = {"og:type": "website", "og:site_name": brand, "og:title": title, "og:url": site_url(path),
             **({"og:locale": languages.LOCALES[language]} if language else {}),
-            **({"og:description": description} if description else {}), **_preview(brand)}
+            **({"og:description": description} if description else {}), **_preview(brand, language or "en")}
     tags = [f'<link rel="canonical" href="{html.escape(site_url(path))}" />',
             # A search engine may show the page's picture large, in results and Discover.
             '<meta name="robots" content="max-image-preview:large" />',
@@ -183,17 +184,21 @@ def _short_version(db: Database, name: str) -> str | None:
     return said or None
 
 
-def _preview(brand: str) -> dict[str, object]:
+def _preview(brand: str, language: str) -> dict[str, object]:
     """The picture a link shows, with its size read from the file itself: a link previewer that knows the
-    size draws the card at once, the first time the link is shared, instead of after fetching it."""
-    said: dict[str, object] = {"og:image": site_url(PREVIEW), "og:image:alt": brand}
+    size draws the card at once, the first time the link is shared, instead of after fetching it. Its address
+    says which picture it is (`?v=`): an app keeps one by its address, and would go on showing the old one for
+    a new picture at the same address (2026-12-27)."""
+    name = PREVIEWS[language]
     try:
-        header = (web() / PREVIEW.lstrip("/")).read_bytes()[:24]
+        picture = (web() / name.lstrip("/")).read_bytes()
     except OSError:
-        logger.warning("pages: %s is not in the web build; link previews show no picture", PREVIEW)
+        logger.warning("pages: %s is not in the web build; link previews show no picture", name)
         return {}
-    if header[:8] == b"\x89PNG\r\n\x1a\n":
-        width, height = struct.unpack(">II", header[16:24])
+    said: dict[str, object] = {"og:image": f"{site_url(name)}?v={zlib.crc32(picture):08x}",
+                               "og:image:alt": f"{brand} · {languages.TITLES[language]}"}
+    if picture[:8] == b"\x89PNG\r\n\x1a\n":
+        width, height = struct.unpack(">II", picture[16:24])
         said |= {"og:image:type": "image/png", "og:image:width": width, "og:image:height": height}
     return said
 

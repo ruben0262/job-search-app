@@ -38,7 +38,8 @@ def shell(tmp_path, monkeypatch):
     built = built.replace("</head>", CODE + "</head>")
     (tmp_path / "index.html").write_text(built, encoding="utf-8")
     # As a build has it: `web/public` copied beside the page.
-    (tmp_path / "og-image.png").write_bytes((WEB / "public" / "og-image.png").read_bytes())
+    for picture in (WEB / "public").glob("og-image*.png"):
+        (tmp_path / picture.name).write_bytes(picture.read_bytes())
     monkeypatch.setenv("WEB_DIR", str(tmp_path))
     return built
 
@@ -61,11 +62,10 @@ def _head(answer) -> str:
 def test_each_public_page_says_which_it_is_and_every_other_address_is_for_no_index(http):
     home, terms = http.get("/", headers={"accept": "*/*"}), http.get("/terms", headers={"accept": "*/*"})
     assert home.status_code == terms.status_code == 200
-    assert "<title>Mahoraga</title>" in home.text, "the landing page keeps the owner's title"
+    assert f"<title>Mahoraga · {languages.TITLES['en']}</title>" in home.text
     assert f"<title>{DOCUMENTS['terms']} · Mahoraga</title>" in terms.text
     assert f'<link rel="canonical" href="{site_url("/")}" />' in _head(home)
     assert f'<link rel="canonical" href="{site_url("/terms")}" />' in _head(terms)
-    assert f'<meta property="og:image" content="{site_url("/og-image.png")}" />' in _head(terms)
     [described] = re.findall(r'<meta name="description" content="([^"]*)"', _head(terms))
     assert described not in _head(home), "a legal page says what it is itself, not what the landing page is"
     for answer in (home, terms):
@@ -234,10 +234,11 @@ def test_every_public_address_answers_head_as_it_answers_get(http):
 def test_a_link_to_a_public_page_shows_its_picture_whole_and_large(http):
     """A previewer told the picture's size draws the card the first time a link is shared; and a search
     engine may show the picture large only when the page says it may. The size said is the picture's own."""
-    from services.api.page_routes import PREVIEW
+    from services.api.page_routes import PREVIEWS
 
-    width, height = struct.unpack(">II", (WEB / "public" / PREVIEW.lstrip("/")).read_bytes()[16:24])
-    for path in ("/", "/terms"):
+    for path, language in (("/", "en"), ("/hu", "hu"), ("/terms", "en")):
+        picture = (WEB / "public" / PREVIEWS[language].lstrip("/")).read_bytes()
+        width, height = struct.unpack(">II", picture[16:24])
         head = _head(http.get(path, headers={"accept": "*/*"}))
         assert '<meta name="robots" content="max-image-preview:large" />' in head, path
         assert f'<meta property="og:image:width" content="{width}" />' in head, path
@@ -245,17 +246,53 @@ def test_a_link_to_a_public_page_shows_its_picture_whole_and_large(http):
         assert re.search(r'<meta property="og:image:alt" content="[^"]+" />', head), path
 
 
+def _said(head: str, name: str) -> str:
+    [said] = re.findall(rf'<meta (?:name|property)="{name}"\s+content="([^"]*)"', head)
+    return html.unescape(said)
+
+
+def test_a_shared_link_says_what_the_landing_page_does_now_in_its_own_language(http, tmp_path):
+    """Owner, 2026-12-27: "when we are sending a mahoraga link ... it should show updated values and
+    descriptions". The preview said the site's name alone, over a picture with a line the page had dropped, in
+    English for the Hungarian page too. Each landing page's preview has a title that says more than the name,
+    the description a search result has, short enough to show whole, and its own language's picture; and a new
+    picture has a new address, or the apps that kept the last one go on showing it."""
+    from services.api.page_routes import DESCRIBED_IN, PREVIEWS
+
+    def head(language: str) -> str:
+        return _head(http.get(languages.landing(language), headers={"accept": "*/*"}))
+
+    seen = []
+    for language in languages.LANGUAGES:
+        page = head(language)
+        [title] = re.findall(r"<title>(.*?)</title>", page)
+        assert _said(page, "og:title") == html.unescape(title) != "Mahoraga", language
+        assert _said(page, "og:description") == _said(page, "description"), language
+        assert 0 < len(_said(page, "description")) <= DESCRIBED_IN, language
+        address = _said(page, "og:image")
+        assert address.startswith(site_url(PREVIEWS[language])), language
+        seen.append((title, _said(page, "description"), address))
+    for each in zip(*seen, strict=True):
+        assert len(set(each)) == len(languages.LANGUAGES), f"the same for two languages: {each}"
+
+    before = _said(head("en"), "og:image")
+    assert before == _said(head("en"), "og:image"), "the same picture, the same address"
+    (tmp_path / "og-image.png").write_bytes((tmp_path / "og-image-hu.png").read_bytes())
+    assert _said(head("en"), "og:image") != before
+
+
 def test_every_file_the_pages_name_is_one_of_the_sites():
     """`page_routes` names a picture for link previews and the brand's mark, and `index.html` its icons. A
     name with no file is a preview with no picture, or a link unfurled without its icon, and nothing would
     say so: `/favicon.ico` was a 404 (2026-11-25)."""
-    from services.api.page_routes import LOGO, PREVIEW
+    from services.api.page_routes import LOGO, PREVIEWS
 
     shell = (WEB / "index.html").read_text(encoding="utf-8")
-    named = {PREVIEW, LOGO, *re.findall(r'(?:href|src)="(/[^"]+)"', shell)}
+    named = {*PREVIEWS.values(), LOGO, *re.findall(r'(?:href|src)="(/[^"]+)"', shell)}
     missing = [path for path in sorted(named)
                if not path.startswith("/src/") and not (WEB / "public" / path.lstrip("/")).is_file()]
     assert not missing, f"named, and not a file of the site: {missing}"
     assert "/favicon.ico" in named
-    preview = (WEB / "public" / PREVIEW.lstrip("/")).read_bytes()
-    assert struct.unpack(">II", preview[16:24]) == (1200, 630), "the size link previews draw at full width"
+    for preview in PREVIEWS.values():
+        size = struct.unpack(">II", (WEB / "public" / preview.lstrip("/")).read_bytes()[16:24])
+        assert size == (1200, 630), f"{preview}: not the size link previews draw at full width"

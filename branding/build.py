@@ -41,6 +41,9 @@ COLOURS = [
     ("Paper", PAPER, "Light", "Text on graphite, and light backgrounds."),
 ]
 TAGLINE = "The job search that", "runs itself."
+# What a link to the site shows, by the picture's name: the landing page's own title in each language
+# (`web/src/i18n`, `landing.hero`), on its light background.
+LINKED = {"og-image": ("Land interviews", "faster."), "og-image-hu": ("Hívjanak be", "interjúra")}
 
 SPOKES = (
     "M12 2.4v6.9M12 14.7v6.9M2.4 12h6.9M14.7 12h6.9"
@@ -262,37 +265,42 @@ def member(out: Out) -> None:
     out.all(HERE / "member/member-seal-on-light", seal(PURPLE), 100, 100, 512)
 
 
-def banner(w: int, h: int, logo_w: int, tag_px: int, *, centred: bool = False) -> str:
-    """Graphite, the name and the tagline, and a large faint wheel off the right edge. `centred`: the name and
-    the tagline in the middle on two lines, the wheel behind them, so that a square cut from the middle, as
-    some apps show a link's picture, keeps all of it (owner, 2026-11-26: "centre the preview image")."""
+def banner(w: int, h: int, logo_w: int, tag_px: int, words: tuple[str, str] = TAGLINE, *,
+           centred: bool = False) -> str:
+    """Graphite, the name and the tagline, and a large faint wheel off the right edge. `centred`: on the light
+    page's background, the name and the words in the middle, the words on two lines and the wheel behind them,
+    so that a square cut from the middle, as some apps show a link's picture, keeps all of it (owner,
+    2026-11-26: "centre the preview image")."""
+    ground, ink, accent = (PAPER, GRAPHITE, PURPLE) if centred else (GRAPHITE, PAPER, LILAC)
     big = h * 1.5
     ghost = doc(wheel(50, 50, 100, PURPLE, 1.2), 0, 0, 100, 100)[0]
     place = ("align-items:center;text-align:center" if centred
              else f"padding-left:{round(w * 0.08)}px")
     behind = f"left:{(w - big) / 2}px" if centred else f"right:{-big * 0.3}px"
     return (
-        f'<div style="position:relative;width:{w}px;height:{h}px;overflow:hidden;background:{GRAPHITE};'
+        f'<div style="position:relative;width:{w}px;height:{h}px;overflow:hidden;background:{ground};'
         f'display:flex;flex-direction:column;justify-content:center;{place};box-sizing:border-box">'
         f'<div style="position:absolute;width:{big}px;{behind};top:{(h - big) / 2}px;'
-        f'opacity:0.16">{fit(ghost)}</div>'
-        f'<div style="width:{logo_w}px;position:relative">{fit(horizontal(PURPLE, PAPER)[0])}</div>'
+        f'opacity:{0.08 if centred else 0.16}">{fit(ghost)}</div>'
+        f'<div style="width:{logo_w}px;position:relative">{fit(horizontal(PURPLE, ink)[0])}</div>'
         f'<p style="position:relative;margin:{round(tag_px * 0.9)}px 0 0;font:600 {tag_px}px/1.15 Sora;'
-        f'letter-spacing:-0.02em;color:{PAPER}">{TAGLINE[0]}{"<br>" if centred else " "}'
-        f'<span style="color:{LILAC}">{TAGLINE[1]}</span></p>'
+        f'letter-spacing:-0.02em;color:{ink}">{words[0]}{"<br>" if centred else " "}'
+        f'<span style="color:{accent}">{words[1]}</span></p>'
         f"</div>"
     )
 
 
 def social(out: Out) -> None:
-    # w, h, logo, words, centred: the link preview is cut to a square by some apps, the profile banner never.
-    shapes = {"og-image": (1200, 630, 500, 48, True), "banner": (1500, 500, 520, 46, False)}
-    for name, (w, h, logo_w, tag, centred) in shapes.items():
-        drawn = banner(w, h, logo_w, tag, centred=centred)
+    # The link previews are cut to a square by some apps, the profile banner never.
+    drawings = {name: (1200, 630, banner(1200, 630, 340, 72, words, centred=True))
+                for name, words in LINKED.items()}
+    drawings["banner"] = (1500, 500, banner(1500, 500, 520, 46))
+    for name, (w, h, drawn) in drawings.items():
         img = out.png(drawn, w, h, HERE / f"social/{name}.png", html=True)
         img.convert("RGB").save(HERE / f"social/{name}.jpg", quality=92)
     # What a link to the site shows (`services/api/page_routes.py` names it in every public page's head).
-    (SITE / "og-image.png").write_bytes((HERE / "social/og-image.png").read_bytes())
+    for name in LINKED:
+        (SITE / f"{name}.png").write_bytes((HERE / f"social/{name}.png").read_bytes())
 
 
 SHEET_CSS = f"""

@@ -8,10 +8,13 @@ from __future__ import annotations
 # In the order the site lists them (`web/src/i18n/index.ts`, `LANGUAGES`, which a test holds this to).
 LANGUAGES = ("en", "hu")
 
-# The landing page in a search result, in each language but English, which is `web/index.html`'s own.
+# The landing page in a search result and a shared link, after the site's name: its own big title, with the
+# word "job" in it, since there it stands with nothing round it and "Mahoraga" is somebody else's name too.
+TITLES = {"en": "Land job interviews faster", "hu": "Hívjanak be állásinterjúra"}
+# And its description, in each language but English, which is `web/index.html`'s own.
 DESCRIPTIONS = {
-    "hu": "Új állások a LinkedInről, állásportálokról és cégek karrieroldalairól, amint megjelennek. Minden "
-          "álláshoz külön önéletrajz, a hivatalos ATS-ellenőrzésekre készítve. Kezdd el ingyen.",
+    "hu": "Minden állásoldal új állásai egy listában, amint megjelennek. Jelentkezz elsőként az álláshoz "
+          "szabott önéletrajzzal. Kezdd el ingyen.",
 }
 
 # A language as Open Graph names it, for a link preview.

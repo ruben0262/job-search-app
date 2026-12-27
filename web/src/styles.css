@@ -1,8 +1,8 @@
 /**
  * One design for the landing page, the signed-out pages and the app (owner, 2026-11-06: "C, in purple").
  *
- * **Three colours**: graphite, white, and one purple, flat. Dark is the default and light its inverse
- * for anyone who asks. Green and red keep the one meaning each they always had: a word that finds
+ * **Three colours**: graphite, white, and one purple, flat. Light is what a first visit is in (`public/theme.js`)
+ * and dark its inverse for anyone who asks. Green and red keep the one meaning each they always had: a word that finds
  * jobs and one that hides them, and red an error too. Everything structural is a step on one ramp of
  * the ink colour at falling opacity, which is what keeps both themes one set of rules.
  */
@@ -272,10 +272,11 @@ body {
   color: var(--muted);
 }
 
-/* The installed app's opening screen (`index.html`): the dark of the phone's own launch screen
-   (`manifest.webmanifest`) whatever the theme, the wheel where that screen's icon was, turning fast, and the
-   name under it (owner, 2026-12-15). A browser's tab never shows it. It fades as the page under it is drawn
-   (`App.tsx`), and lets every tap through from that moment. */
+/* The installed app's opening screen (`index.html`): in the theme of the page it gives way to (owner, 2026-12-27), so
+   light where nobody switched, as the phone's own launch screen is (`manifest.webmanifest`, which can name one colour
+   only). The wheel is where that screen's icon was, turning fast, and the name under it (owner, 2026-12-15). A
+   browser's tab never shows it. It fades as the page under it is drawn (`App.tsx`), and lets every tap through from
+   that moment. */
 #boot {
   display: none;
 }
@@ -287,8 +288,8 @@ body {
     z-index: 70;
     display: grid;
     place-items: center;
-    background: #0f1013;
-    color: #8b3dff;
+    background: var(--bg);
+    color: var(--accent);
     transition: opacity var(--fade) var(--ease), visibility 0s linear var(--fade);
   }
 }
@@ -305,7 +306,7 @@ body {
   left: 0;
   right: 0;
   text-align: center;
-  color: #f5f6f8;
+  color: var(--ink);
   font: 700 var(--text-xl) / 1 var(--font-body);
   letter-spacing: 0.02em;
 }

@@ -45,10 +45,10 @@ weight until 2026-07-28, which made "process your documents" look exactly like t
 settings; the panels remain where a page genuinely holds several unrelated things (the feed, the
 privacy disclosure, the settings forms).
 
-**Dark by default, light by choice** (changed 2026-07-30). The landing page and the app are one design
-(`landing.css` reads `styles.css`'s tokens), and dark is the default regardless of the system
-preference. The toggle offers light, an equivalent inverse, grows it from the button as a circle, and
-the choice sticks.
+**Light by default, dark by choice** (owner, 2026-12-27; dark was the default from 2026-07-30). The landing page
+and the app are one design (`landing.css` reads `styles.css`'s tokens), and light is the default regardless of the
+system preference. The toggle offers dark, an equivalent inverse, grows it from the button as a circle, and the
+choice sticks.
 
 **The attribute is set before first paint** by a snippet in `index.html`, not by a React effect. An
 effect runs after the first frame, so a dark-mode viewer would see one white flash on every load.

@@ -4702,7 +4702,7 @@ work, or opening and closing sessions faster, would help):
       "Kövesd a jelentkezéseidet", and over it "Ez az Állások oldalad. Nézd végig egy állás útját a megtalálástól a
       jelentkezésig."; the end band's "Kezdd el pár perc alatt"; the menu's "Kapcsolat". Later that night: the line
       under the hero's title, "Légy az első minden új állásnál."; the hero's lede, now "…egy listába gyűjti és szól,
-      amint megjelennek."; the comparison, "Kevesebb keresgélés / Több interjú" over "A ChatGPT és az állásoldalak
+      amint megjelennek."; the comparison, "Kevesebb keresgélés / Több visszajelzés" over "A ChatGPT és az állásoldalak
       rád hagyják a keresgélést és az önéletrajz átírását. A Mahoraga mindkettőt elvégzi, így elsőként jelentkezel,
       az álláshoz szabott önéletrajzzal.", its rows "A telefonodon, amint megjelennek", "Önéletrajz és levél" with
       "Egy-egy kattintás, a hivatalos ATS-ellenőrzésekre készül", and "Jelentkezések" with "Egy helyen, a
@@ -5144,11 +5144,11 @@ work, or opening and closing sessions faster, would help):
     - **For the owner to know: the list can change within a second of opening**, as the fresh one replaces the one
       kept from last time. The page already did this within a visit; from one visit to the next more has changed.
     - **Done: the count in the heading runs up from 0** to the list's length in 0.7 s as Jobs opens.
-    - **Done: the opening screen**, dark, the purple wheel turning, "Mahoraga" under it, in the installed app only.
+    - **Done: the opening screen**, the purple wheel turning, "Mahoraga" under it, in the installed app only. Dark until
+      2026-12-27; in the page's own theme since, and the phone's launch screen light.
     - **For the owner: the phone's own launch screen** comes before any page and shows the app's icon, the purple
-      square with the white wheel; it cannot turn. It would match the opening screen with the brand kit's dark icon
-      (`app-icon-dark`: the purple wheel on graphite, which is the launch screen's background) as the manifest's
-      icon, but Android uses the same icon on the home screen, so the app's icon would change there too. Phones
+      square with the white wheel; it cannot turn. It would match the opening screen with a purple wheel on the light
+      background (the brand kit has none yet) as the manifest's icon, but Android uses the same icon on the home screen, so the app's icon would change there too. Phones
       already installed take a new icon when Chrome next updates the app. Not done: a brand choice.
     - **For the owner: a browser's badge** (Brave's, Chrome's) on the icon and at launch comes from a browser that
       adds the site as a shortcut instead of installing it. Only an app in the Play Store (a Trusted Web Activity)

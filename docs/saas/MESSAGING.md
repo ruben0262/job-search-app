@@ -153,18 +153,24 @@ the wheel goes to the whole page. On the whole page they still scroll. The addre
 cards' data is read from, and the section is called Plans everywhere, Csomagok in Hungarian (owner, 2026-12-23: "we
 could rename the pricing to plans instead").
 
-### Page title and link preview (`web/index.html`)
-- Title: **Mahoraga** (owner, 2026-11-21, kept 2026-11-25). The page's own big title was *Get seen first.* until
-  the owner changed it on 2026-12-23 (Hero, below).
+### Page title and link preview (`libs/languages.py`, `web/index.html`)
+- Title: **Mahoraga · Land job interviews faster**, in Hungarian *Mahoraga · Hívjanak be állásinterjúra* (owner,
+  2026-12-27: "make sure ... the old description and title are different ... when we are sending a mahoraga link as
+  well"). The hero's own words, with "job" in them: in a search result or a chat nothing round them says what kind of
+  interview, and "Mahoraga" is somebody else's name too. It was *Mahoraga* alone (2026-11-21, kept 2026-11-25), which a
+  signed-in person's tab still says.
   A legal page puts its name before it, "Terms of Service · Mahoraga" (`services/api/page_routes.py`).
   A section's own page does the same with its name, and has a description of its own, in English, as the landing
   page's is (`libs/pages.py` `SECTIONS`): "How it works · Mahoraga".
-- Description, 151 characters so a search result shows it whole: *New jobs from LinkedIn, job boards and
-  company career pages, the moment they're posted. A CV for each, made to pass official ATS checks. Free
-  to start.* It gives no interval: how often the sites are read is confidential (owner, 2026-11-17). It
-  was 180 characters until 2026-11-25, and Google cut it off at about 155 (SEO audit).
-- Link preview: the brand kit's `og-image.png` (the wheel, the name and "The job search that runs
-  itself."), with the title and description above.
+- Description, the hero's paragraph in 123 characters, so a chat shows it whole as well as a search result (Google cuts
+  one off at about 155, SEO audit): *Every new job from every job site in one list, the moment it's posted. Apply first,
+  with a CV made for the job. Start free.* It gives no interval: how often the sites are read is confidential (owner,
+  2026-11-17). Until 2026-12-27: *New jobs from LinkedIn, job boards and company career pages, the moment they're posted.
+  A CV for each, made to pass official ATS checks. Free to start.*
+- Link preview: the title and description above under a picture of the hero's title, the name and the wheel, light as
+  the site opens, one for each language (`og-image.png`, `og-image-hu.png`, drawn by `branding/build.py`). It said "The
+  job search that runs itself." on graphite until 2026-12-27. **Change the hero's title and the picture, this title
+  and the description change with it.**
 
 ### Hero
 - **Land interviews faster.** (the h1; "faster." in the purple; 2026-12-23, a draft for the owner's yes, who asked
@@ -258,8 +264,9 @@ could rename the pricing to plans instead").
   RemoteJobsFinder with seven questions and answers.
 - **Under How it works and over See it working** (owner, 2026-12-09, of its first place, before the prices:
   "below the how it works section and above the see it working section that's a better spot").
-- **Less searching. More interviews.** ("More interviews." in the purple; 2026-12-23, a draft for the owner's
-  yes, who asked for it "bit shorter, once again focus on the benefits"). Under it, the table in one sentence:
+- **Less searching. More replies.** ("More replies." in the purple; 2026-12-27). It was *More interviews.* (2026-12-23,
+  asked for "bit shorter, once again focus on the benefits") until the owner counted the word in three of the page's
+  titles: the hero's and the plans' keep it. A reply is what a job seeker waits for, and is no promise of the job. Under it, the table in one sentence:
   *ChatGPT and job sites leave the searching and the rewriting to you. Mahoraga does both, so **you apply first,
   with a CV made for the job.*** Before it: **Ask ChatGPT. Check job sites. Or be first.**, with *Apply first,
   with a CV made for the job. That's how you land the interview.*, which said the outcome but not why this is

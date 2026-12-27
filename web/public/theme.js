@@ -1,13 +1,13 @@
 // Loaded by `index.html` in its head, before anything is drawn.
 (function () {
+  // Light is the default (owner, 2026-12-27); dark is a choice, kept under the same key `theme.tsx` writes.
+  var choice = "light";
   try {
-    // Dark is the default; light is a choice, kept under the same key `theme.tsx` writes.
-    var choice = localStorage.getItem("theme");
-    if (choice !== "light" && choice !== "dark") choice = "dark";
-    document.documentElement.setAttribute("data-theme", choice);
+    if (localStorage.getItem("theme") === "dark") choice = "dark";
   } catch (e) {
-    /* Private mode, or storage disabled. The CSS default is dark anyway. */
+    /* Private mode, or storage disabled: nothing can have been kept. */
   }
+  document.documentElement.setAttribute("data-theme", choice);
   try {
     // A visitor's landing page is a file of its own (`src/App.tsx`), named by the page itself: asked for
     // now, beside the site's script. Nobody was signed in here if the mark `src/session.ts` keeps is absent.

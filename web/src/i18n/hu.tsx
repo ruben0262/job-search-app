@@ -1374,7 +1374,7 @@ export const hu: Messages = {
     ownAi: "Az önéletrajzokat és a motivációs leveleket a saját ChatGPT- vagy Claude-fiókod írja.",
     live: ["Nézd meg", "működés közben"],
     liveLede: <><strong>Valódi állások</strong>, ahogy megjelennek. Írd be, mit keresel.</>,
-    versus: ["Kevesebb keresgélés", "Több interjú"],
+    versus: ["Kevesebb keresgélés", "Több visszajelzés"],
     versusLede: <>A ChatGPT és az állásoldalak rád hagyják a keresgélést és az önéletrajz átírását. A Mahoraga
       mindkettőt elvégzi, így <strong>elsőként jelentkezel, az álláshoz szabott önéletrajzzal.</strong></>,
     rivals: ["ChatGPT vagy Claude", "Állásoldalak"],

@@ -129,8 +129,10 @@ def test_a_new_person_goes_from_sign_up_to_their_jobs(site, capsys):
         _a_photo_while_setting_up(page, email)
         _onboard(page)
 
-        # Their jobs: the two that match, each saying why, and not the one that does not.
+        # Their jobs: the two that match, each saying why, and not the one that does not. The tab says the
+        # site's name alone from here (owner, 2026-11-25), not what a search result says.
         expect(page.get_by_role("heading", name="2 jobs match your keywords")).to_be_visible()
+        expect(page).to_have_title("Mahoraga")
         cards = page.locator("article.job-card")
         expect(cards).to_have_count(2)
         for title in TITLES[:2]:
@@ -180,6 +182,27 @@ def test_a_server_that_does_not_answer_is_said_out_loud_and_tried_again(built):
         browser.close()
 
 
+def test_a_first_visit_is_light_and_the_theme_somebody_picks_stays(site):
+    """Owner, 2026-12-27: light when somebody first visits, whatever their device is set to, "and if the users
+    switch it, then it can stay that way": on their next visit, and on the site's other pages."""
+    base, _, _ = site
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
+        context = browser.new_context(**STILL, viewport={"width": 1280, "height": 800}, color_scheme="dark")
+        for path, theme, other in (("/", "light", "dark"), ("/", "dark", "light"),
+                                   ("/signin", "light", "dark")):
+            page = context.new_page()
+            page.goto(f"{base}{path}")
+            expect(page.locator("html")).to_have_attribute("data-theme", theme)
+            page.get_by_role("button", name=f"Switch to {other} mode").first.click()
+            expect(page.locator("html")).to_have_attribute("data-theme", other)
+            page.reload()
+            expect(page.get_by_role("button", name=f"Switch to {theme} mode").first).to_be_visible()
+            expect(page.locator("html")).to_have_attribute("data-theme", other)
+            page.close()
+        browser.close()
+
+
 def test_the_theme_button_is_on_every_page_and_switches_the_theme(site, capsys):
     """Asked for on every page, the signed-out ones and onboarding included (2026-11-01): the landing page
     had none."""
@@ -215,24 +238,24 @@ def test_the_theme_button_is_on_every_page_and_switches_the_theme(site, capsys):
         page.get_by_role("button", name="Account", exact=True).click()
         theme = page.get_by_role("dialog", name="Account").get_by_role("group", name="Theme")
         light, dark = (theme.get_by_role("button", name=name) for name in ("Light", "Dark"))
-        expect(dark).to_have_attribute("aria-pressed", "true")
-        expect(page.locator('meta[name="theme-color"]')).to_have_attribute("content", "#0f1013")
-        light.click()
-        expect(page.locator("html")).to_have_attribute("data-theme", "light")
         expect(light).to_have_attribute("aria-pressed", "true")
-        expect(dark).to_have_attribute("aria-pressed", "false")
         expect(page.locator('meta[name="theme-color"]')).to_have_attribute("content", "#f5f6f8")
-        light.click()
-        expect(page.locator("html")).to_have_attribute("data-theme", "light")
-        page.keyboard.press("Escape")
-        # On a laptop, the same at the foot of the sidebar (owner, 2026-12-03).
-        page.set_viewport_size({"width": 1280, "height": 800})
-        dark = page.locator(".menu").get_by_role("group", name="Theme").get_by_role("button", name="Dark")
-        expect(dark).to_be_visible()
-        expect(dark).to_have_attribute("aria-pressed", "false")
         dark.click()
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         expect(dark).to_have_attribute("aria-pressed", "true")
+        expect(light).to_have_attribute("aria-pressed", "false")
+        expect(page.locator('meta[name="theme-color"]')).to_have_attribute("content", "#0f1013")
+        dark.click()
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        page.keyboard.press("Escape")
+        # On a laptop, the same at the foot of the sidebar (owner, 2026-12-03).
+        page.set_viewport_size({"width": 1280, "height": 800})
+        light = page.locator(".menu").get_by_role("group", name="Theme").get_by_role("button", name="Light")
+        expect(light).to_be_visible()
+        expect(light).to_have_attribute("aria-pressed", "false")
+        light.click()
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        expect(light).to_have_attribute("aria-pressed", "true")
         browser.close()
 
 
@@ -289,9 +312,9 @@ def test_what_moves_on_a_phone_is_drawn_by_the_compositor_and_only_while_it_is_s
             requestAnimationFrame(() => done(document.getAnimations()
               .filter((a) => a instanceof CSSTransition).map((a) => a.transitionProperty)));
           }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]})); }""")
-        page.get_by_role("dialog", name="Account").get_by_role("button", name="Light").click()
+        page.get_by_role("dialog", name="Account").get_by_role("button", name="Dark").click()
         assert page.evaluate("window.fading") == [], "the colours faded under the growing circle"
-        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         expect(page.locator("html")).not_to_have_class(re.compile("theming"))
 
         bar = page.get_by_role("button", name="Account", exact=True).bounding_box()
@@ -1232,7 +1255,7 @@ def test_no_page_of_the_site_asks_for_anything_its_own_policy_refuses(site, caps
         # A page loaded again drops what the last one was waiting for, and nothing says so of each.
         page.on("framenavigated", left)
         page.goto(f"{base}/")
-        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
         for place in ("signin", "privacy", "terms"):
             page.goto(f"{base}/#/{place}")
             drawn(page)
@@ -4849,10 +4872,10 @@ def test_a_browser_that_will_not_store_anything_still_switches_the_theme(site):
         page = context.new_page()
         page.goto(base)
 
-        page.get_by_role("button", name="Switch to light mode").first.click()
+        page.get_by_role("button", name="Switch to dark mode").first.click()
 
-        expect(page.locator("html")).to_have_attribute("data-theme", "light")
-        expect(page.get_by_role("button", name="Switch to dark mode").first).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        expect(page.get_by_role("button", name="Switch to light mode").first).to_be_visible()
         browser.close()
 
 

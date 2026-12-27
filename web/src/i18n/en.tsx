@@ -1223,8 +1223,9 @@ export const en = {
     // correlation between applying early, passing ATS systems ... a higher likelihood ... be confident and say
     // it"; and of "your chance of an interview goes up": "something like land your interview"). No figure.
     // Since 2026-12-23 what they get, in two parts (owner: "bit shorter, once again focus on the benefits we give"),
-    // and under it what the table shows, the two things left to them elsewhere and done here.
-    versus: ["Less searching.", "More interviews."],
+    // and under it what the table shows, the two things left to them elsewhere and done here. Replies and not
+    // interviews (owner, 2026-12-27): the hero's title and the plans' each say that word already.
+    versus: ["Less searching.", "More replies."],
     versusLede: <>ChatGPT and job sites leave the searching and the rewriting to you. Mahoraga does both, so{" "}
       <strong>you apply first, with a CV made for the job.</strong></>,
     rivals: ["ChatGPT or Claude", "Job sites"],
