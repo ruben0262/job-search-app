@@ -4906,6 +4906,16 @@ work, or opening and closing sessions faster, would help):
     jobs from a source, but all the jobs instead", "why has reed stopped", and France on their permission). Checked
     and fixed the same day (CHANGELOG 2026-12-12): Himalayas by its cursor, Teamtailor read whole, the check's
     sitemap reading, France Travail built, why a board stopped shown in Admin → Sources. **The owner's calls:**
+    - **From the check of 2026-12-27** (CHANGELOG):
+      - **eFinancialCareers blocks our address** since 24 December, with a page saying "Scheduled Maintenance": ask it to
+        let the server's address in, on the consent it gave. The reader needs no change once it does. Its robots.txt
+        allows the sitemap we read (2026-12-28), but its terms want its approval for any robot, and our address is
+        refused robots.txt too: another address or a disguise would be going round its block, and is not built.
+      - **HZZ (Croatia): a reader for its new job board, when it is up** ("at the latest in the second half of January
+        2027"; hzz.hr will say). Until then its seasonal site's 349 ads of 23 December are read (`hzz_page`), and none
+        of a later import: that reader goes when the new one comes.
+      - **eJobs answers about 16 pages a run.** Ask it for more, or measure on the server whether one page every two
+        seconds (as Jobbird's) gets more before its 429. A read it cuts short still counts as a full one in Admin.
     - **Keys on the server**, each a line in `certificates/server.env`, read by the next run with nothing restarted
       (owner, 2026-12-12 afternoon: "we just need the credentials to make sure these are running"). Each board
       without its key says so in Admin under its name. `WEB3CAREER_TOKEN`: an email and this site's address at
@@ -4998,8 +5008,6 @@ work, or opening and closing sessions faster, would help):
     - **Recruitee's job lists need a token from 2027-02-10** (docs.recruitee.com, authentication): each company
       makes its own (`X-Careers-Sites-Token`), and a list asked without one answers 401. Its 786 boards stop then
       unless Recruitee gives a reader like this one a way in: worth asking Recruitee before February.
-    - **HZZ's job board (burzarada.hzz.hr) is down** from every network tried since 2026-12-10, its main site up.
-      Nothing to change here; worth a line to HZZ if it stays down.
     - **web3.career and Adzuna store nothing with their keys set** (2026-12-13; none ever, in production). Since
       the next deploy, Admin says why for each: Adzuna every country's refusal, web3.career an answer with no jobs
       in it. The server's log says it now:

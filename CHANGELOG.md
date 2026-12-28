@@ -14,6 +14,58 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-28 — Just Join IT dated by the day an offer went up; Croatia's seasonal jobs while HZZ's board is off
+
+**Why.** The owner: "please also fix HZZ as well fully ... we could also fix the just join it as well like you said".
+
+- **Just Join IT**: `publishedAt` moves an offer up its list again every few days, and was the date shown: 450 of the 501
+  stored on 27 December had gone up over 21 days before. An offer is dated by `lastPublishedAt`, the date its own page
+  gives (`datePosted`, 12 of 12 pages). Over 96 hours that is 127 offers and not 8,712, 121 of them held (95.3%); five of
+  the six not held have the ending its addresses get when the same offer was listed before. Those stored with the later
+  date keep it until they are retired, by 18 January.
+- **HZZ (Croatia)**: its job board has answered nobody since 10 December (38 places in 26 countries timed out), its
+  system stops on 29 December, and the new one is due in the second half of January. Its seasonal site still shows the
+  349 ads it last took in, on 23 December, closing from January to March: none of the 130 newest was held. They are read from
+  its sitemap, as the other boards are, about three minutes for all. The site allows reuse with the source named.
+  Each import there makes every ad anew and gives the addresses out again, so an ad of a later import is not read.
+  The reader of the old board's county feeds is deleted with the system it read: the commit before this one has it.
+
+**What this does not do.** Bring back eFinancialCareers: its robots.txt allows the sitemap we read, and our address is
+refused both. Reading it from another address would be going round its block, which is not built.
+
+**Tests.** An offer moved up its list weeks after it went up is not new: it fails on the code before. A seasonal ad is
+read with its employer, town and requirements and without its employer's contact, and one of a later import is not kept.
+
+## 2026-12-27 — Three boards that looked read and were not: eFinancialCareers, eJobs, Germany's job search
+
+**Why.** The owner, of Admin → Sources: "make sure they are all working, and pulling near 100% of the jobs". Every board
+was checked against production, read only, on the Sunday after Christmas (few new jobs anywhere).
+
+- **eFinancialCareers: 0 jobs since 24 December, 750 to 1,150 a day before, every run a good read.** Its CloudFront
+  answers our address, on every page of every one of its sites, with "Scheduled Maintenance" and a 200; from another
+  network the site and its sitemap open. A small well-formed page read as a sitemap with no jobs in it. A page that is no
+  sitemap now ends the read unfinished with what the page says, so Admin says it. It does not bring the jobs back:
+  eFinancialCareers has to let our address in (ROADMAP 71).
+- **eJobs: 970 of the 8,786 jobs it lists never opened.** It answers about 16 pages a run, then asks us to slow down
+  (429), and dates every listing anew at 05:00: the 2,000 or so read before and not stored (another board's, or gone)
+  were read again every day, in no order beside those never read. A listing never read now goes first.
+- **Germany's job search: no run reached its end from 21 to 27 December.** A job held under its employer's own address was
+  not known until it was stored, so its details were read again every run: 1,381 to 1,470 a run, none new, and the time
+  ran out at page 70. The run now tells a board which jobs it holds as another board's (`held`), from the list alone.
+  Over the real list and production's jobs, read only: 100 pages, no details, its end in 154 s. No job was lost to it:
+  900 of 900 sampled from its pages 1 to 50 were held.
+
+**Measured, held of listed.** Over 96 hours: Arbeitnow 99.1%, Platsbanken 97.9%, No Fluff Jobs 98.1%, and all of Feina
+Activa, Jobicy, karriere, Net-Empregos, NHS Jobs, Remote OK and Teaching Vacancies. Over 72: Profession 98.5%, all of
+France Travail, Helplavoro and Reed's search. Over 24: all of Himalayas. Jobbird read all but 8 of 3,994. Of 40 random
+boards of each company-board family but Workday, over 150 hours, 268 of 272. Just Join IT: 10 of its last day's
+2,300 or so missing; 71.4% over 96 hours, for it dates old offers anew every day: most of those missing went up over 21
+days ago, the age a job is retired at here. Not measured: Workday (it refuses the laptop), LinkedIn (its places all
+swept that day), findwork and web3.career (no keys here).
+
+**Tests.** One for each, all failing on the code before: a job held as another board's is not read again, a listing never
+read is read before those dated anew, and a page that is no sitemap is a failed read that says what it was.
+
 ## 2026-12-27 — A search result and a shared link say what the landing page says now, in the reader's language
 
 **Why.** The owner: "make sure the seo if fixed so the old description and title are different for the site, when we are

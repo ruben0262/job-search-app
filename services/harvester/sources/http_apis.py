@@ -15,7 +15,7 @@ Field maps and quirks below were confirmed against the live APIs (2026-06/07):
   Reed             GET  jobs?pageno= (its site's list), sitemaps  displayDate (London)           url                     (UK, key)
   Úřad práce ČR    GET  volna-mista-prirustek-<day>.json (a day's changes)  datumZmeny (Prague)   portalId   (Czechia)
   Arbeitsagentur   GET  pc/v6/jobs (newest change first), v4 jobdetails  aenderungsdatum (Berlin)   referenznummer  (Germany)
-  HZZ Burza rada   GET  rss/rsszup<county>.xml, each new ad's printed page  pubDate (a day)  WebSifra  (Croatia)
+  HZZ              GET  sezonski.hzz.hr's sitemap, each ad's page  datePosted (a day)  (Croatia's seasonal jobs)
   Net-Empregos     GET  rss.asp (its 1,000 newest, their text cut)        pubDate (RFC 822)   link  (Portugal)
   France Travail   POST public/v2/offres/recherche (newest first, 150 a request)  dateCreationIso (Paris)  idOffre  (France)
 
@@ -83,7 +83,6 @@ from libs.corpus.site_limits import (
     HELPLAVORO_PAUSE,
     JOBBIRD_PAUSE,
     HIMALAYAS_LATE,
-    HZZ_AT_ONCE,
     JOBICY_MOST,
     NHS_PAGE,
     PLATSBANKEN_LAST,
@@ -170,6 +169,10 @@ def gather_justjoinit(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Just Join IT's own offer API, newest first by `publishedAt`, `itemsCount` a page from the cursor `from`, back
     to the last full read. One run added 323 offers in the three days to 2026-12-01, past the 300 three pages held.
 
+    `publishedAt` moves an offer up its list, again every few days: dated by it, 450 of the 501 stored on 2026-12-27
+    had gone up over three weeks before. An offer is dated by `lastPublishedAt`, as its own page dates it (12 of 12
+    pages' `datePosted`, 2026-12-28), and one moved up the list alone is not new.
+
     Moved 2026-11-02: `api.justjoin.it/v2/user-panel/offers/by-cursor` has answered 503 to everything
     since 2026-11-01, and the site itself reads `justjoin.it/api/candidate-api/offers`, which carries the
     same records."""
@@ -185,7 +188,7 @@ def gather_justjoinit(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
                                    until=cfg.get("until")):
             out = []
             for j in offers:
-                posted = j.get("publishedAt") or j.get("lastPublishedAt")
+                posted = j.get("lastPublishedAt") or j.get("publishedAt")
                 slug = j.get("slug")
                 if not slug or not is_within_hours(posted, max_age):
                     continue
@@ -557,6 +560,30 @@ def ejobs_page(response: httpx.Response) -> dict | None:
     return posting
 
 
+# The day HZZ's seasonal site last took in its ads, before its system was switched off.
+HZZ_IMPORTED = "2026-12-23"
+# An ad's page there: the post, its employer's name and then contact, and what it asks for and offers.
+_HZZ_AD = re.compile(r'job-detail-description">(.*?)<h3[^>]*>Poslodavac</h3>.*?<span>(.*?)</span>.*?'
+                     r'(<h3[^>]*>Posloprimac</h3>.*?)<div class="sharebox-job"', re.S)
+
+
+def hzz_page(response: httpx.Response) -> dict | None:
+    """An ad on the seasonal site of HZZ, Croatia's employment service: its JSON-LD names neither its employer nor
+    its country, so those, its town and its text are the page's, without its employer's contact. Its job board
+    (burzarada.hzz.hr), read until then, has answered nobody since 2026-12-10, and its system ends on 29 December for
+    a new one in late January. The seasonal site holds the 349 ads of its last import. Each import makes every ad
+    anew and gives the addresses out again (349 ads under 349 numbers in a row, the oldest from September), so one
+    from a later import is passed over: its address would open another employer's ad after the next."""
+    page = response.raise_for_status().text
+    posting, ad = jsonld_posting(page), _HZZ_AD.search(page)
+    if not posting or not ad or f'modified_time" content="{HZZ_IMPORTED}' not in page:
+        return {}
+    town = re.search(r"Lokacija:</strong>\s*<span>([^<]*)", ad.group(1))
+    return {**posting, "company": html.unescape(ad.group(2)).strip(), "country": "HR",
+            "location": html.unescape(town.group(1)).strip().title() if town else "",
+            "description": strip_html(ad.group(1) + ad.group(3))}
+
+
 @dataclass(frozen=True)
 class SitemapBoard:
     """A board read from the sitemaps it publishes for crawlers (`sitemap_board`): by a run, and by the completeness
@@ -606,6 +633,9 @@ SITEMAP_BOARDS: dict[str, SitemapBoard] = {
     "helplavoro": SitemapBoard(("https://www.helplavoro.it/sitemap.xml",), board_job("helplavoro"), "Italy",
                                at_once=1, pause=HELPLAVORO_PAUSE, files="/xmlofferte",
                                listings="/offerta-di-lavoro", newest_first=True),
+    # Croatia's seasonal jobs, reused with their source named, as the site asks ("uz navođenje izvora").
+    "hzz": SitemapBoard(("https://sezonski.hzz.hr/job_listing-sitemap.xml",), board_job("hzz"), "Croatia",
+                        read=hzz_page, listings="/sezonski-posao/"),
     # Finance's jobs: each country's site has one sitemap of every job it lists, dated by the day.
     "efinancialcareers": SitemapBoard(
         tuple(f"https://www.efinancialcareers.{site}/sitemap-secure/latestjobs/xml" for site in EFINANCIALCAREERS_SITES),
@@ -615,10 +645,12 @@ SITEMAP_BOARDS: dict[str, SitemapBoard] = {
 
 def sitemap_board(board: SitemapBoard, cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """A board read from its sitemaps: every listing they date inside the window that is not stored, and was not
-    read at that date before, is read from its own page, the newest first, `at_once` at a time and `pause` seconds
-    apart; its schema.org JobPosting gives its title, company, place and whole text (`job` makes it a job, dated by
-    `_went_up`). A listing gone but still in its sitemap answers a redirect or a 404 (41 of 589 on Profession,
-    2026-12-01), and is passed over.
+    read at that date before, is read from its own page, those never read first and the newest of them first (eJobs
+    dates every listing anew at 05:00 and answers about 16 pages a run: some 2,000 read already took a day's pages
+    while 970 of its 8,786 waited unread, 2026-12-27), `at_once` at a time and `pause` seconds apart; its
+    schema.org JobPosting gives its title, company, place and whole text (`job` makes it a job, dated by `_went_up`).
+    A listing gone but still in its sitemap answers a redirect or a 404 (41 of 589 on Profession, 2026-12-01), and
+    is passed over.
 
     Each listing read is remembered with its date beside the board's files' tags (`validators`), and read again only
     when a sitemap dates it anew: a listing stored under another board's posting, which `stored` never names, was
@@ -642,7 +674,7 @@ def sitemap_board(board: SitemapBoard, cfg: dict[str, Any], logger) -> Iterator[
         listed, tags = sitemap_listed(client, board, edge, seen=seen)
         held = stored(list(listed))
         new = sorted((url for url in listed if url not in held and seen.get(url) != listed[url]),
-                     key=lambda url: listed[url] or "", reverse=True)
+                     key=lambda url: (url not in seen, listed[url] or ""), reverse=True)
         marks = [(url, None, False) for url, at in seen.items()
                  if url in held or (parse_date(at) is not None and not is_since(at, edge))]
         done = 0
@@ -774,7 +806,9 @@ def _sitemap(client, address: str, tag: str | None,
     """A sitemap as it arrives: whether it is an index (`sitemap`) or a list of pages (`url`), each entry's address
     with when it last changed, and its tag; `None` when it is unchanged since the copy tagged `tag`. With `edge`, a
     list kept newest first is read only to the first entry before it. By the tags' own names: Reed's job sitemaps
-    name the standard's namespace with "https://", its index and everybody else's with "http://" (2026-12-01)."""
+    name the standard's namespace with "https://", its index and everybody else's with "http://" (2026-12-01). A page
+    that is no sitemap ends the read unfinished with what it says: eFinancialCareers' "Scheduled Maintenance", sent
+    with a 200 to our address alone, was read as a sitemap of no jobs for four days (2026-12-27)."""
     def named(element) -> str:
         return element.tag.rsplit("}", 1)[-1]
 
@@ -791,6 +825,8 @@ def _sitemap(client, address: str, tag: str | None,
                 element.clear()
                 if edge is not None and kind == "url" and not is_since(field.get("lastmod"), edge):
                     break
+        if not entries and named(element) not in ("urlset", "sitemapindex"):
+            raise Unfinished(f"its sitemap answered with another page: {' '.join(' '.join(element.itertext()).split())}")
         return kind, entries, response.headers.get("etag")
 
 
@@ -1256,14 +1292,16 @@ _BERLIN = ZoneInfo("Europe/Berlin")
 def gather_arbeitsagentur(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
     """Germany's employment agency's job search (990,388 jobs on 2026-12-02), the owner's permission given
     (2026-12-02): its list, newest change first, 100 a page, back to the last full read, as far as its 100th page
-    (16 hours of a weekday, 2026-12-02); each job first published inside the window and not held yet read whole
-    from its details, 8 at once (200 in 1.9 s with no refusal, 199 of them with 200 characters or more). A change
-    to an older job is in the list too, and its first publication keeps it out. A refusal (403, 429) ends the run's
-    read unfinished, the jobs not begun not asked. It closes a kept-alive connection as it is reused, now and then
-    ("Server disconnected without sending a response", after 1,264 jobs of a first run, 2026-12-02): such a
-    request is asked once more, on a new one."""
+    (16 hours of a weekday, 2026-12-02); each job first published inside the window and not held yet, here or as
+    another board's (`held`), read whole from its details, 8 at once (200 in 1.9 s with no refusal, 199 of them
+    with 200 characters or more). Known by its address alone, the 1,400 another board had were read whole again
+    every run, and no run reached the list's end from 21 to 27 December. A change to an older job is in the list
+    too, and its first publication keeps it out. A refusal (403, 429) ends the run's read unfinished, the jobs not
+    begun not asked. It closes a kept-alive connection as it is reused, now and then ("Server disconnected without
+    sending a response", after 1,264 jobs of a first run, 2026-12-02): such a request is asked once more, on a new
+    one."""
     since, max_age, until = since_of(cfg), cfg.get("max_age_hours", 48), cfg.get("until")
-    stored = cfg.get("stored") or (lambda urls: set())
+    stored, held = cfg.get("stored") or (lambda urls: set()), cfg.get("held") or (lambda link: False)
     with make_shared_client(headers={**_JSON, **ARBEITSAGENTUR_KEY}) as client:
         def page(number: int) -> list[dict]:
             if number >= ARBEITSAGENTUR_PAGES:
@@ -1289,7 +1327,7 @@ def gather_arbeitsagentur(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]
                      for job in jobs if job.get("referenznummer")
                      and is_within_hours(job.get("datumErsteVeroeffentlichung"), max_age)}
             known = stored(list(fresh))
-            new = [fresh[url] for url in fresh if url not in known]
+            new = [job for url, job in fresh.items() if url not in known and not held(_arbeitsagentur_job(job, {}))]
             yield [_arbeitsagentur_job(job, read) for job, read in
                    zip(new, each_at_once(details, new, ARBEITSAGENTUR_AT_ONCE), strict=True)]
 
@@ -1327,79 +1365,6 @@ def _arbeitsagentur_kinds(read: dict) -> str:
         ("befristet", read.get("vertragsdauer") == "BEFRISTET"),
         ("unbefristet", read.get("vertragsdauer") == "UNBEFRISTET"),
         ("freiberuflich", read.get("stellenangebotsart") == "SELBSTAENDIGKEIT")) if said)
-
-
-# ── HZZ Burza rada (Croatia's employment service) ────────────────────
-
-HZZ = "https://burzarada.hzz.hr"
-# Its feeds, one a county (and Zagreb): 1000 is the jobs abroad, which are their own countries' jobs.
-HZZ_FEEDS = (*range(1, 22),)
-
-
-def gather_hzz(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
-    """Every vacancy Croatia's employment service publishes (5,645 in its 21 county feeds on 2026-12-02), the owner's
-    permission given (2026-12-02): each county's feed, made once a day (about 03:30 UTC), asked with the ETag of the
-    copy last read (`validators`), so a run with nothing new reads nothing, and its tag kept once its ads are
-    stored; each ad dated inside the window and not held yet read from its printed page: its title, its employer,
-    and its own two parts, the post and what it asks for, without its employer's contact. The feed's own text is cut
-    short and its title empty. Dated without a time. Not as changed since our last run: a feed comes out after the
-    time it says it was made, and nothing was read from 5 to 7 December that way."""
-    max_age, until = cfg.get("max_age_hours", 48), cfg.get("until")
-    stored = cfg.get("stored") or (lambda urls: set())
-    known, keep = cfg.get("validators") or (dict, _forget)
-    tags, read = known(), []
-    listed: dict[str, str] = {}
-    with make_shared_client() as client:
-        for feed in map(str, HZZ_FEEDS):
-            if until is not None and monotonic() >= until:
-                raise Unfinished(f"the run's time ran out at its feed {feed}")
-            response = client.get(f"{HZZ}/rss/rsszup{feed}.xml",
-                                  headers={"If-None-Match": tags[feed]} if feed in tags else {})
-            if response.status_code == 304:
-                continue
-            read.append((feed, response.headers.get("etag"), True))
-            for item in ET.fromstring(response.raise_for_status().content).iter("item"):
-                number = re.search(r"WebSifra=(\d+)", item.findtext("link") or "")
-                day = (item.findtext("pubDate") or "").strip().rstrip(".").split(".")
-                posted = f"{day[2]}-{int(day[1]):02d}-{int(day[0]):02d}" if len(day) == 3 else None
-                if number and is_within_hours(posted, max_age):
-                    listed[f"{HZZ}/RadnoMjesto_Ispis.aspx?WebSifra={number.group(1)}"] = posted
-        known = stored(list(listed))
-        new = [url for url in listed if url not in known]
-        short = answered = 0
-        for url, ad in job_pages(client, new, at_once=HZZ_AT_ONCE, logger=logger, read=_hzz_ad):
-            if until is not None and monotonic() >= until:
-                raise Unfinished(f"the run's time ran out with {len(new) - answered} new ads to read")
-            answered += 1
-            if not ad:
-                continue
-            if len(ad["description"]) < MIN_DESCRIPTION:
-                short += 1
-                continue
-            yield [JobLink(url=url, title=ad["title"], company=ad["company"], location=ad["location"], source="hzz",
-                           date_posted=listed[url], snippet=ad["description"])]
-    if answered < len(new):
-        # Its feeds' tags kept, the ads whose pages did not answer would never be listed again.
-        raise Unfinished(f"{len(new) - answered} new ads' pages did not answer")
-    keep(read)
-    if short:
-        logger.info("hzz: %d new ads passed over, under %d characters", short, MIN_DESCRIPTION)
-
-
-def _hzz_ad(response) -> dict | None:
-    """An ad's printed page: its title the heading over its parts, its place and its employer's name read from
-    them, and its text its first two parts, up to its employer's."""
-    page = response.raise_for_status().text
-    headings = [strip_html(h) for h in re.findall(r"<h[1-4][^>]*>.*?</h[1-4]>", page, re.S)]
-    start, end = page.find(">Radno mjesto<"), page.find(">Poslodavac<")
-    if "Radno mjesto" not in headings or start < 0 or end < start:
-        return None
-    text, employer = strip_html(page[start + 1:end]), strip_html(page[end + 1:])
-    place = re.search(r"Mjesto rada:\s*([^\n]+?)\s+Broj traženih", text)
-    name = re.search(r"Poslodavac:\s*(.+?)(?:,|\s+Kontakt:|$)", employer)
-    town = (place.group(1) if place else "").split(",")[0].strip().title()
-    return {"title": headings[headings.index("Radno mjesto") - 1], "company": name.group(1).strip() if name else "",
-            "location": f"{town}, Croatia".lstrip(", "), "description": text}
 
 
 # ── Net-Empregos (Portugal) ──────────────────────────────────────────

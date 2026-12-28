@@ -316,21 +316,24 @@ def test_every_company_board_familys_workers_together_are_no_more_than_the_turns
 def test_just_join_it_is_read_page_by_page_back_to_the_last_full_read(monkeypatch):
     """Its old API answers 503 to everything since 2026-11-01; the site's own one lists newest first,
     a page at a time, read to the first page with nothing since the last full read. A page that fails ends the
-    read with what came before it handed over, and the read unfinished."""
+    read with what came before it handed over, and the read unfinished. An offer moved up the list again weeks
+    after it went up is not new (2026-12-27: 450 of the day's 501 had been)."""
     from datetime import UTC, datetime, timedelta
 
     import httpx
 
     from services.harvester.sources import http_apis
 
-    def offer(n: int, hours_ago: float) -> dict:
-        when = (datetime.now(UTC) - timedelta(hours=hours_ago)).isoformat()
+    def offer(n: int, hours_ago: float, went_up: float | None = None) -> dict:
+        moved, when = ((datetime.now(UTC) - timedelta(hours=hours)).isoformat()
+                       for hours in (hours_ago, went_up or hours_ago))
         return {"slug": f"acme-dev-{n}", "title": f"Python Developer {n}", "companyName": "Acme",
-                "city": "Kraków", "workplaceType": "remote", "publishedAt": when,
+                "city": "Kraków", "workplaceType": "remote", "publishedAt": moved, "lastPublishedAt": when,
                 "requiredSkills": [{"name": "Python"}], "workingTime": "part_time",
                 "employmentTypes": [{"type": "b2b"}]}
 
-    pages = {0: [offer(1, 1), offer(2, 5)], 2: [offer(3, 20), offer(4, 30)], 4: [offer(5, 40), offer(6, 50)]}
+    pages = {0: [offer(1, 1), offer(2, 5)], 2: [offer(3, 20), offer(7, 21, went_up=24 * 40)],
+             4: [offer(5, 40), offer(6, 50)]}
     asked: list[str] = []
 
     def api(request: httpx.Request) -> httpx.Response:
@@ -930,59 +933,54 @@ def test_germanys_job_search_is_read_back_to_the_last_full_read_and_each_new_job
     assert parse_date(one.date_posted) == now.replace(tzinfo=berlin)
 
 
-def test_croatias_county_feeds_are_asked_with_their_own_tags_and_each_new_ad_read_from_its_page(monkeypatch):
-    """Croatia's employment service makes a feed a county once a day: each is asked with the ETag of the copy
-    last read, its tag kept once its ads are stored (asked as changed since our own last run, none was read
-    from 5 to 7 December), and each ad dated inside the window is read from its printed page, its title its
-    heading, its employer's name without its address or contact (2026-12-02). The feed of jobs abroad is not
-    asked."""
-    from datetime import UTC, datetime, timedelta
+def test_croatias_seasonal_ads_are_read_whole_from_their_last_import_and_from_no_later_one(monkeypatch):
+    """Croatia's job board answers nobody since 2026-12-10 and its system ends; the employment service's
+    seasonal site still shows the ads it last took in (2026-12-28). Each is read from its page with the
+    employer, town and requirements its JSON-LD leaves out, and without the employer's contact. An import
+    gives the addresses out again, so an ad of a later one is not kept: its link would open another's."""
+    from libs.corpus.filters import parse_date
+    from libs.corpus.geo import posting_country
+    from libs.settings import Snapshot, freshness_hours
 
-    from services.harvester.sources import http_apis
+    base = "https://sezonski.hzz.hr"
+    duties = "Spremanje i čišćenje hotelskih soba u skladu sa standardima. " * 4
 
-    today, old = (f"{datetime.now(UTC) - timedelta(days=days):%d.%m.%Y}" for days in (0, 20))
-    duties = "KLASIRANJE I SLAGANJE OGRIJEVNOG DRVA I OSTALI POSLOVI U PROIZVODNJI. " * 3
-    feed = ("<rss><channel>"
-            f"<item><title></title><pubDate>{today}</pubDate>"
-            "<description>Opis posla: KLASIRANJE</description>"
-            "<link>http://burzarada.hzz.hr/RadnoMjesto_Ispis.aspx?WebSifra=1</link></item>"
-            f"<item><title></title><pubDate>{old}</pubDate><description>Opis posla: STARO</description>"
-            "<link>http://burzarada.hzz.hr/RadnoMjesto_Ispis.aspx?WebSifra=2</link></item></channel></rss>")
-    printed = ("<html><body><h3>Malo pričekajte ...</h3><h3>DRVOPRERAĐIVAČKI RADNIK</h3><h4>Radno mjesto</h4>"
-               "<p>Mjesto rada: NOVAKI PETROVINSKI, ZAGREBAČKA ŽUPANIJA Broj traženih radnika: 3 "
-               f"Opis posla: {duties}"
-               "</p><h4>Posloprimac</h4><p>Radno iskustvo: Nije važno</p><h4>Poslodavac</h4>"
-               "<p>Poslodavac: ŠOŠTARIĆ d.o.o., NOVAKI PETROVINSKI 6A "
-               "Kontakt: e-mailom: komercijala@sostaric.com</p>"
-               "</body></html>")
-    feeds: list[tuple[str, str | None]] = []
-    kept: list[tuple] = []
+    def ad(imported: str) -> str:
+        return (f'<meta property="article:modified_time" content="{imported}T07:34:59+00:00" />'
+                '<script type="application/ld+json">{"@type": "JobPosting", "title": "SOBAR\\/SOBARICA", '
+                '"datePosted": "2026-12-17T00:00:00+01:00", "description": "Opis", '
+                '"employmentType": ["TEMPORARY"], "hiringOrganization": {"name": ""}, '
+                '"jobLocation": {"@type": "Place", "address": "RABAC"}}</script>'
+                '<div class="job-detail-description"><h3 class="title">Radno mjesto</h3>'
+                "<div><strong>Lokacija:</strong> <span>RABAC</span></div>"
+                "<div><strong>Smještaj:</strong> <span>Zajednički smještaj</span></div>"
+                '<h3 class="title">Poslodavac</h3><div><strong>Poslodavac:</strong> '
+                "<span>Hoteli &amp; More d.d.</span></div>"
+                "<div><strong>Kontakt:</strong><ul><li>Email: ana@hoteli.hr</li></ul></div>"
+                '<h3 class="title">Posloprimac</h3><div><strong>Radno iskustvo:</strong> Nije potrebno</div>'
+                f'<h3 class=" title">Ostale informacije</h3><p>{duties}</p></div><div class="sharebox-job">')
 
     def site(request: httpx.Request) -> httpx.Response:
-        if request.url.path.startswith("/rss/"):
-            feeds.append((request.url.path, request.headers.get("if-none-match")))
-            number = request.url.path.removeprefix("/rss/rsszup").removesuffix(".xml")
-            if request.headers.get("if-none-match") == '"five"':
-                return httpx.Response(304)
-            body = feed if number == "21" else "<rss><channel></channel></rss>"
-            return httpx.Response(200, text=body, headers={"etag": f'"{number}"'})
-        return httpx.Response(200, text=printed)
+        if request.url.path == "/job_listing-sitemap.xml":
+            return httpx.Response(200, text=_urlset([
+                (f"{base}/sezonski-poslovi/", _ago(1)), (f"{base}/sezonski-posao/sobar-10/", _ago(24 * 6)),
+                (f"{base}/sezonski-posao/sobar-11/", _ago(1))]))
+        return httpx.Response(200, text=ad("2027-01-20" if "sobar-11" in request.url.path else "2026-12-23"))
 
-    monkeypatch.setattr(http_apis, "make_shared_client",
-                        lambda **_: httpx.Client(transport=httpx.MockTransport(site)))
-    since = datetime.now(UTC) - timedelta(hours=3)
-    cfg = {"since": since, "max_age_hours": 48, "validators": (lambda: {"5": '"five"'}, kept.extend)}
-    links = _read(http_apis.gather_hzz(cfg, logging.getLogger("test")))
+    asked = _sitemap_read(monkeypatch, site)
+    jobs = _read(REGISTRY["hzz"].adapter({"max_age_hours": freshness_hours(Snapshot(), "hzz")},
+                                         logging.getLogger("test")))
 
-    assert len(feeds) == 21 and "/rss/rsszup1000.xml" not in [path for path, _ in feeds]
-    assert dict(feeds)["/rss/rsszup5.xml"] == '"five"' and dict(feeds)["/rss/rsszup21.xml"] is None
-    assert kept == [(str(n), f'"{n}"', True) for n in range(1, 22) if n != 5], "each feed read, once stored"
-    assert [link.url for link in links] == ["https://burzarada.hzz.hr/RadnoMjesto_Ispis.aspx?WebSifra=1"]
-    one = links[0]
-    assert (one.title, one.company, one.location) == (
-        "DRVOPRERAĐIVAČKI RADNIK", "ŠOŠTARIĆ d.o.o.", "Novaki Petrovinski, Croatia")
-    assert duties.strip() in one.snippet and "Nije važno" in one.snippet
-    assert "komercijala@" not in one.snippet and "Kontakt" not in one.snippet
+    assert not any(url.endswith("/sezonski-poslovi/") for url in asked), "the list of them all is no ad"
+    assert [job.url for job in jobs] == [f"{base}/sezonski-posao/sobar-10/"]
+    job = jobs[0]
+    assert (job.title, job.company) == ("SOBAR/SOBARICA", "Hoteli & More d.d.")
+    assert job.location == "Rabac, Croatia"
+    assert posting_country(job.location) == "HR"
+    assert duties.strip() in job.snippet and "Zajednički smještaj" in job.snippet
+    assert "Nije potrebno" in job.snippet
+    assert "ana@" not in job.snippet and "Kontakt" not in job.snippet
+    assert f"{parse_date(job.date_posted):%Y-%m}" == "2026-12", "the day it went up, not its import's"
 
 
 def test_net_empregos_is_read_from_its_feed_alone_each_job_in_its_window_not_held(monkeypatch):
@@ -1796,6 +1794,50 @@ def test_a_board_read_from_its_sitemaps_reads_each_listing_once_a_date_however_l
     assert {f"{base}/static/sitemaps/sitemap-jobs-https.xml", f"{base}/jobs/twin-2"} <= set(remembered)
     assert not {f"{base}/jobs/went-up-yesterday-1", f"{base}/jobs/two-days-4"} & set(remembered), (
         "a listing stored is forgotten once listed again")
+
+
+def test_a_board_that_slows_us_down_gives_its_never_read_listings_first(monkeypatch):
+    """eJobs dates every listing anew at 05:00 and answers about 16 pages a run before it asks us to slow
+    down: listings read already, dated anew, took a day's pages while 970 of its 8,786 were never read
+    (2026-12-27). One never read is read before them, whatever its date."""
+    base = "https://www.ejobs.ro/user/locuri-de-munca"
+    read_before = {f"{base}/vazut/{n}": _ago(30) for n in range(5)}
+    listing = {**dict.fromkeys(read_before, _ago(1)), f"{base}/nou/9": _ago(3)}
+    answered: list[str] = []
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/sitemap-listings-index.xml":
+            return httpx.Response(200, text=_index(["https://www.ejobs.ro/sitemap-1.xml"]))
+        if request.url.path == "/sitemap-1.xml":
+            return httpx.Response(200, text=_urlset(list(listing.items())))
+        if len(answered) >= 2:
+            return httpx.Response(429)
+        answered.append(str(request.url))
+        return httpx.Response(200, text=_job_page("Zidar", town="Cluj", country="RO"))
+
+    _sitemap_read(monkeypatch, site)
+    cfg = {"max_age_hours": 48, "validators": (lambda: dict(read_before), lambda marks: None)}
+
+    jobs = _read(REGISTRY["ejobs"].adapter(cfg, logging.getLogger("test")))
+
+    assert f"{base}/nou/9" in [job.url for job in jobs]
+
+
+def test_a_page_that_is_no_sitemap_is_a_read_that_failed_and_says_what_it_was(monkeypatch):
+    """eFinancialCareers answered our address, and nobody else's, with a page saying "Scheduled Maintenance"
+    and a 200: read as a sitemap of no jobs, each run was a full read of nothing, and Admin said it had
+    listed nothing for four days (2026-12-27). A sitemap that is empty is still one."""
+    from services.harvester.sources.base import Unfinished
+
+    answers = {"text": "<html><title>System Maintenance</title><body>Try again later.</body></html>"}
+    _sitemap_read(monkeypatch, lambda request: httpx.Response(200, **answers))
+    adapter = REGISTRY["efinancialcareers"].adapter
+
+    with pytest.raises(Unfinished, match="System Maintenance"):
+        _read(adapter({"max_age_hours": 48}, logging.getLogger("test")))
+
+    answers["text"] = _urlset([])
+    assert _read(adapter({"max_age_hours": 48}, logging.getLogger("test"))) == []
 
 
 @pytest.mark.parametrize("case", [

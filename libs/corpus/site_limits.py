@@ -124,11 +124,6 @@ ARBEITSAGENTUR_PAGE, ARBEITSAGENTUR_PAGES = 100, 100
 # Jobs' details read at once: 200 in 1.9 s with no refusal (2026-12-02).
 ARBEITSAGENTUR_AT_ONCE = 8
 
-# ── HZZ Burza rada (Croatia) ─────────────────────────────────────────
-
-# Its ads' printed pages read at once: one takes 0.2 s, 28 KB (2026-12-02).
-HZZ_AT_ONCE = 4
-
 # ── NHS Jobs and Find an apprenticeship (England) ───────────────────
 
 # A page of each, the most each gives: NHS Jobs' `limit` and the apprenticeships API's `PageSize` ("max is

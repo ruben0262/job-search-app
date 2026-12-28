@@ -20,7 +20,7 @@ from libs.corpus.ats import AtsRepository
 from libs.corpus.ats_urls import tokens_from_urls
 from libs.corpus.freshness import candidate_since, platform_windows, read_since
 from libs.corpus.keys import content_key
-from libs.corpus.repository import MIN_DESCRIPTION, TYPED, CorpusRepository
+from libs.corpus.repository import MIN_DESCRIPTION, TYPED, CorpusRepository, DuplicateMatch
 from libs.corpus.site_limits import ATS_LOOKUP_AT_ONCE
 from libs.db import lease
 from libs.db.models import CorpusJob, SweptPlace
@@ -252,8 +252,10 @@ def _gather(db: Database, corpus: CorpusRepository, source_configs: dict[str, di
         # A board's own validators for the files it reads, the company boards' store by its name: Czechia's
         # day files, Croatia's county feeds, each asked with the ETag of the copy last read. Of a list's
         # addresses, the ones not stored with their whole text (`untexted`): Workday's, whose texts are read
-        # with its lists (`ats.fetch_workday`).
+        # with its lists (`ats.fetch_workday`). A job another board gave already (`held`), told before its
+        # details are read.
         cfg = {**source_configs[source.key], "until": until, "stored": corpus.stored_urls,
+               "held": partial(_held, corpus),
                "untexted": lambda urls: set(urls) - corpus.stored_urls(urls) | set(corpus.textless(urls)),
                "countries": wanted, "place": place,
                "validators": (partial(ats.etags, source.key), partial(ats.record_polls, source.key))}
@@ -336,9 +338,7 @@ def _store(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRepo
             if link.url in textless:
                 kept.append((textless[link.url], link, False))
             continue
-        duplicate = corpus.find_duplicate(
-            link.url, link.title, link.company, link.location,
-            application_url=link.application_url)
+        duplicate = _held(corpus, link)
         if duplicate is not None:
             report.duplicates[duplicate.matched_on] = \
                 report.duplicates.get(duplicate.matched_on, 0) + 1
@@ -351,6 +351,12 @@ def _store(corpus: CorpusRepository, links: Iterable[JobLink], report: CycleRepo
             continue
         kept.append((job_id, link, True))
     return kept
+
+
+def _held(corpus: CorpusRepository, link: JobLink) -> DuplicateMatch | None:
+    """The stored job a posting is, under its own address or another board's."""
+    return corpus.find_duplicate(link.url, link.title, link.company, link.location,
+                                 application_url=link.application_url)
 
 
 def _give_texts(corpus: CorpusRepository, kept: Iterable[tuple[int, JobLink, bool]]) -> int:

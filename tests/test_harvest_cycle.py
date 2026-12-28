@@ -232,6 +232,43 @@ def test_a_job_stored_without_its_text_is_given_it_when_its_board_lists_it_with_
 
 # ── who is in the fold ────────────────────────────────────────────────────────────────────────
 
+def test_a_job_another_board_gave_is_not_read_again_from_germanys_job_search(ctx, monkeypatch):
+    """More than half of the newest hundred jobs on Germany's job search were held under their employer's own
+    address (2026-12-27). Known by its address there alone, each was read whole again every run, some 1,400 a
+    run, and no run reached the end of the list for six days. Only the one nobody gave is read."""
+    import httpx
+
+    from services.harvester.sources import http_apis
+
+    s = ctx
+    user = _active_user(s)
+    TenantRepository(s).save_config(user.id, {"keywords": ["python"], "locations": ["germany"]})
+    employers = _link()
+    now = datetime.now(http_apis._BERLIN)
+    listing = [{"referenznummer": ref, "stellenangebotsTitel": title, "firma": "Bau GmbH",
+                "externeURL": apply,
+                "aenderungsdatum": f"{now:%Y-%m-%dT%H:%M:%S}.000",
+                "datumErsteVeroeffentlichung": f"{now:%Y-%m-%d}",
+                "stellenlokationen": [{"adresse": {"ort": "Berlin", "land": "DEUTSCHLAND"}}]}
+               for ref, title, apply in (("held-S", "Zimmerer", employers.url), ("new-S", "Maurer", None))]
+    read: list[str] = []
+
+    def api(request):
+        if "/jobdetails/" in request.url.path:
+            read.append(request.url.path)
+            return httpx.Response(200, json={"stellenangebotsBeschreibung": "Sie bauen Mauern. " * 20})
+        return httpx.Response(200, json={"ergebnisliste": listing})
+
+    monkeypatch.setattr(http_apis, "make_shared_client",
+                        lambda **_: httpx.Client(transport=httpx.MockTransport(api)))
+    cycle.CorpusRepository(s).add(**employers.as_corpus_row())
+
+    report = run_cycle(s, source_configs=_sources(arbeitsagentur={"max_age_hours": 48}))
+
+    assert (len(read), report.new_jobs) == (1, 1)
+    assert s[CorpusJob.COLLECTION].distinct("title", {"source": "arbeitsagentur"}) == ["Maurer"]
+
+
 def test_only_active_accounts_countries_keep_jobs(ctx):
     """An account an operator has stopped, or a signup not yet verified, widens nothing: a job in only their
     country is not stored (TENANT_SAFETY §5: a signup flood must cost nothing)."""
