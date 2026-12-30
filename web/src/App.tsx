@@ -68,9 +68,16 @@ const admin = () => import("./pages/AdminPage");
 const AdminPage = lazy(() => admin().then((pages) => ({ default: pages.AdminPage })));
 const AdminUserPage = lazy(() => import("./pages/AdminUserPage").then((pages) => ({ default: pages.AdminUserPage })));
 // The map comes in a file of its own too: a canvas and its feed nobody downloads as the site opens. Read ahead with
-// its outlines once the first page has its answer (`ahead`), so the first tap on Map draws it at once.
-const map = () => import("./pages/MapPage");
-const MapPage = lazy(() => map().then((pages) => ({ default: pages.MapPage })));
+// its outlines once the first page has its answer (`ahead`), so the first tap on Map draws it at once: a file that is
+// here is handed to React there and then, as a page it waits for at all it holds back 300 ms (2026-12-30).
+type MapFile = { default: typeof import("./pages/MapPage")["MapPage"] };
+let mapFile: MapFile | null = null;
+const map = () => import("./pages/MapPage").then((pages) => {
+  mapFile = { default: pages.MapPage };
+  return pages;
+});
+const MapPage = lazy(() => (mapFile ? { then: (take: (file: MapFile) => void) => take(mapFile!) } as Promise<MapFile>
+  : map().then(() => mapFile!)));
 
 /** What the pages kept dies with the session: the next account must not be drawn this one's, or send its marks. */
 function forget(): void {

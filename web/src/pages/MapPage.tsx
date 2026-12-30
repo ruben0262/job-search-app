@@ -12,7 +12,7 @@
  * button and in its design (owner, 2026-12-08): a match score and remote jobs in sight, and their own words, the
  * employers and the job sites folded; the places are the map's own. By default nothing is: every job coming in.
  * The list follows the person's plan, as their Jobs page does. */
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref, type RefObject } from "react";
 
 import { api, type Schema } from "../api";
 import { draggable, useDrawer } from "../drag";
@@ -70,6 +70,9 @@ function useShown(): boolean {
   }, []);
   return shown;
 }
+
+/** A point of the map, a tenth of a unit close, as one number. */
+const spotOf = (x: number, y: number) => Math.round(x * 10) * 10_000 + Math.round(y * 10);
 
 /** What the panels floating over the board cover, measured, so a place is fitted into what is left: a band
  * across it covers its top or its foot, a column down it a side, and a corner's panel the top or the foot. On a
@@ -196,6 +199,26 @@ function Clock() {
   return <time>{now.toISOString().slice(11, 19)} UTC</time>;
 }
 
+/** The pipeline, the jobs it has just put on the map and whose the data is, at the foot of the board. Apart from the
+ * page, so that a new job, every second or so, draws its own line again and not the page and its list as well. */
+function Ops({ pipe, map }: { pipe: Ref<PipeHandle>; map: RefObject<MapHandle | null> }) {
+  const [log, setLog] = useState<Ping[]>([]);
+  return (
+    <div className="map-ops" data-panel>
+      <Pipeline handle={pipe} onPlot={(ping, from) => {
+        map.current?.plot(ping, called(ping), from);
+        setLog((last) => [ping, ...last].slice(0, 5));
+      }} />
+      <ol className="map-log" aria-label={t.map.justFound}>
+        {log.map((ping) => (
+          <li key={ping.id}><time>{ping.at.slice(11, 16)}</time> {called(ping)}</li>
+        ))}
+      </ol>
+      <Credit />
+    </div>
+  );
+}
+
 /** A job of the list, opened: the posting, its bookmark, and the buttons a Jobs page's job has opened
  * (`useButtons`): its CV and cover letter, "Apply on …", "I applied" and Skip, then its Undo once marked. */
 function Opened({ job, done, onMark, onClose }: {
@@ -258,7 +281,6 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
       if (kind === "applied") onChanged();
     });
   };
-  const [log, setLog] = useState<Ping[]>([]);
   const now = useNow();
   // The question every part of the map asks: the search and the filters on.
   const question = new URLSearchParams({ ...(q ? { q } : {}), ...(narrow.mine ? { mine: "true" } : {}),
@@ -327,9 +349,11 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
   const here = world ? where(world, place, theirs) : null;
   const counts = view?.countries ?? {};
   // A town's and a region's, from their lights on the map, which are counted as the map is narrowed: each light
-  // once, as two towns close together are one.
-  const lights = useMemo(() => new Map(view?.spots.map(([x, y, n]) => [`${x},${y}`, n])), [view]);
-  const jobsAt = (towns: Town[]) => [...new Set(towns.map(({ x, y }) => `${x},${y}`))]
+  // once, as two towns close together are one. Only once in a country: 28,000 of them held a phone's map up as it
+  // opened, and nobody asks before.
+  const lights = useMemo(() => new Map(inCountry ? view?.spots.map(([x, y, n]) => [spotOf(x, y), n]) : []),
+                         [view, !inCountry]);
+  const jobsAt = (towns: Town[]) => [...new Set(towns.map(({ x, y }) => spotOf(x, y)))]
     .reduce((sum, at) => sum + (lights.get(at) ?? 0), 0);
   const jobsHere = !view || !world ? null : place?.kind === "town" ? jobsAt([place.town])
     : place?.kind === "region" ? jobsAt(place.region.towns)
@@ -370,18 +394,7 @@ export function MapPage({ starter, onChanged }: { starter: boolean; onChanged: (
             <span>{asking ? t.map.searching : t.map.jobs}</span>
           </p>
         </div>
-        <div className="map-ops" data-panel>
-          <Pipeline handle={pipe} onPlot={(ping, from) => {
-            map.current?.plot(ping, called(ping), from);
-            setLog((last) => [ping, ...last].slice(0, 5));
-          }} />
-          <ol className="map-log" aria-label={t.map.justFound}>
-            {log.map((ping) => (
-              <li key={ping.id}><time>{ping.at.slice(11, 16)}</time> {called(ping)}</li>
-            ))}
-          </ol>
-          <Credit />
-        </div>
+        <Ops pipe={pipe} map={map} />
       </div>
 
       {/* On a phone, what the drawer covers when it is down; nothing wider. */}

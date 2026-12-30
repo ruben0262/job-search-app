@@ -2,16 +2,19 @@
  * purple as the outlines of the map, countries, continents and labels"): the countries outlined in the purple on
  * a board that is always dark, each filled by how many of the jobs it has, the towns they are in as
  * lights, and each new job arriving as a ring with its words scrambling into place, flown in from the pipeline
- * where it has one. What stays put is one canvas, painted only when it changes (2026-12-06, when the map was most
- * of a phone's main thread): while the camera moves it is moved after it by the compositor, and painted again
- * where it no longer covers the board sharply. What moves on it is elements the compositor moves. Asleep, or
- * with nothing moving, it draws nothing. */
+ * where it has one. What stays put is one picture, wider than the board and painted by a thread of its own
+ * (`painting.ts`): the page only ever moves it after the camera, which the compositor does, and puts the next one
+ * in its place when that is painted, so the map moves as smoothly as the screen can whatever is on it
+ * (2026-12-30). What moves on it is elements the compositor moves. Asleep, or with nothing moving, it draws
+ * nothing. */
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 
 import { count, t } from "../i18n";
 import { useTheme } from "../theme";
 import type { MapView, Ping } from "./live";
-import type { Box, Country, World } from "./world";
+import { FONT, crosses, type Ask, type Camera, type Look, type Tones } from "./painter";
+import { paint, paintTowns } from "./painting";
+import { shapeOf, type Box, type Country, type World } from "./world";
 
 type Point = { x: number; y: number };
 /** `plot`: a new job, at its town, named by `words` where the map names jobs, flown in from `from`. `pulse`: a
@@ -43,77 +46,50 @@ type Props = {
   handle?: Ref<MapHandle>;
 };
 
-type Camera = { x: number; y: number; k: number; ox: number; oy: number };
 /** `box`: where its words are on the screen, once they are. */
 type Arrival = { at: Point; words?: string; named: boolean; element: HTMLElement; box?: Box };
 
-/** The board's colours, each "r, g, b", as the stylesheet sets them where it is (`map.css`): the purple, the
- * lines and names drawn in it, what has just arrived, and the edge round a name. Read from there, never typed here
- * as well: the map page's board is dark in either theme, the landing page's light in the light one (owner,
- * 2026-12-23: "the map is still dark"). */
-type Tones = { purple: string; line: string; hot: string; ink: string; grid: string };
+/** The board's colours, read from the stylesheet where it is, never typed here as well: the map page's board is
+ * dark in either theme, the landing page's light in the light one (owner, 2026-12-23: "the map is still dark"). */
 function tonesOf(element: Element): Tones {
   const style = getComputedStyle(element);
   const tone = (name: string) => style.getPropertyValue(name).trim();
   return { purple: tone("--accent-rgb"), line: tone("--m-line"), hot: tone("--m-hot"), ink: tone("--m-ink"),
            grid: tone("--m-grid") || "0.1" };
 }
-// The device's own letters, as the page's (`--font-body` in styles.css).
-const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, "Helvetica Neue", Arial, sans-serif';
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@/<>*+=";
 /** A new job's flight in from the pipeline, in ms; its ring and its words are `map.css`'s. */
 const FLIGHT = 800;
-/** The towns' lights: a glow, a body and a core, each a colour (the purple, the lines', what arrived) at a
- * strength and a share of the light's size, each laid over the map once however many towns' it covers, and added
- * to the others. */
-const GLOW = [0.2, 2] as const;
-const BODY = [0.55, 1] as const;
-const CORE = [0.9, 0.32] as const;
-/** The painted map, moved after the camera, is painted again once it is this much bigger than it was painted,
- * or no longer covers the board, but no sooner than `REPAINT` ms after the last; and once the camera has been still
- * for `SETTLE` ms. */
-const SHARP = 1.5;
-const REPAINT = 120;
+/** How far past the board its picture is painted on every side, in px: a finger moves the map that far before its
+ * edge shows. */
+const PAST = 256;
+/** The most of the device's pixels in a picture: a phone's holds no more in one, and a screen that would need more
+ * has its picture a little less sharp. */
+const MOST = 16_000_000;
+/** The most in the first one, so the map is there the sooner: a phone's whole screen, sharp. */
+const FIRST = 1_500_000;
+/** How many times the size it was painted a picture is shown before the next is wanted; `BLUR` on the way out, where a
+ * wider one covers the board sooner and is soon its own size. */
+const SHARP = 1.35;
+const BLUR = 3;
+/** Where a sharp picture takes longer than this, in ms, as on a slow phone, those painted on the move are rough. */
+const LONG = 500;
+/** Still for this long, in ms, a map moved by hand is painted where it is. */
 const SETTLE = 150;
+/** What is left of the way after each 60th of a second: to a place picked or a zoom, and after a flick, which carries
+ * on for `COAST` ms of its speed (in px a ms), as a phone's own lists do. Off to a place, the map is at its full speed
+ * after `START` ms: it sets off gently, and its next picture is there before the one shown runs out. */
+const GLIDE = 0.84;
+const FLICK = 0.95;
+const COAST = 325;
+const START = 240;
+/** A finger's speed is over this many ms, and slower than this, in px a ms, it was put down and not flicked. */
+const LATELY = 80;
+const SLOW = 0.15;
 /** Closest in: a unit is some 40 km, so a small country fills a phone. */
 const NEAREST = 90;
-/** The towns in a square this many of the board's pixels across are one light: as many lights as the board has
- * room for, however many towns have jobs (2026-12-06). */
-const MERGE = 4;
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** A light's size by its jobs, in the board's pixels: two thirds of what it was (owner, 2026-12-05: "make the
- * dots a little smaller"). The sheet holds it in quarter pixels from the smallest, a town of one job. */
-const lightStep = (jobs: number) => Math.max(0, Math.round((Math.min(8, 0.8 + Math.log2(1 + jobs)) - 1.8) * 4));
-
-/** Every size of light drawn once, solid, side by side, at the board's pixel ratio, in two rows: its glow, and its
- * body with its core inside it, each already at its strength over the glow's. A town is then two copies out of it,
- * where three circles each were most of what a repaint cost (2026-12-06). */
-function lightSheet(dpr: number, tones: Tones): { sheet: HTMLCanvasElement; from: number[]; cell: number[] } {
-  const sizes = Array.from({ length: lightStep(Infinity) + 1 }, (_, step) => 1.8 + step / 4);
-  const cell = sizes.map((size) => Math.ceil((4 * size + 2) * dpr));
-  const from = cell.map((_, step) => cell.slice(0, step).reduce((sum, each) => sum + each, 0));
-  const sheet = document.createElement("canvas");
-  sheet.width = from[from.length - 1]! + cell[cell.length - 1]!;
-  sheet.height = cell[cell.length - 1]! * 2;
-  const s = sheet.getContext("2d")!;
-  const added = (...layers: (readonly [string, number])[]) => `rgb(${[0, 1, 2].map((at) => Math.min(255,
-    layers.reduce((sum, [colour, alpha]) => sum + Number(colour.split(",")[at]) * alpha, 0))).join()})`;
-  const body = [tones.line, BODY[0]] as const;
-  const core = [tones.hot, CORE[0]] as const;
-  const discs: [number, string, number][] = [[0, `rgb(${tones.purple})`, GLOW[1]], [1, added(body), BODY[1]],
-                                             [1, added(body, core), CORE[1]]];
-  for (const [row, colour, grow] of discs) {
-    s.fillStyle = colour;
-    sizes.forEach((size, step) => {
-      s.beginPath();
-      s.arc(from[step]! + cell[step]! / 2, (row + 0.5) * sheet.height / 2, Math.max(0.6, size * grow) * dpr, 0, Math.PI * 2);
-      s.fill();
-    });
-  }
-  return { sheet, from, cell };
-}
 
 /** A camera `e` of the way from `a` to `b`: along it evenly, and in by the same ratio each step. */
 function toward(a: Camera, b: Camera, e: number): Camera {
@@ -137,9 +113,6 @@ export function tell(where: HTMLElement, text: string, timers: Set<number>) {
   timers.add(timer);
 }
 
-/** Whether two boxes on the screen overlap. */
-const crosses = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-
 /** Some of a text in random letters, fewer as `done` goes from 0 to 1: words decrypting. */
 function scramble(text: string, done: number): string {
   if (done >= 1) return text;
@@ -161,21 +134,33 @@ function latitude(world: World, y: number): number {
   return ((Math.atan(Math.exp(m / 1.25)) - Math.PI / 4) / 0.4) * (180 / Math.PI);
 }
 
+type Speed = [across: number, down: number, closer: number];
+/** A painted picture, or one asked for: what it shows, with `PAST` round it, and the camera it was painted at. One that
+ * is to be there soon is painted in a quarter of the time, and a whole one comes after it: a `rough` one, at the page's
+ * own pixels, or the `first`, no wider than the board and of `FIRST` pixels at most. `counted`: with the towns' lights,
+ * where it has any. */
+type Picture = Omit<Ask, "look"> & { at: Camera; soon?: "rough" | "first"; counted: boolean };
+
 class Board {
   cam: Camera = { x: 500, y: 250, k: 1, ox: 0, oy: 0 };
+  /** Where the camera is going, and what is left of the way after each 60th of a second (`GLIDE`, `FLICK`). */
   goal: Camera | null = null;
-  /** The camera the map below was painted at, and when. */
-  painted: Camera | null = null;
-  paintedAt = -Infinity;
-  /** When a drag, a pinch or the wheel last moved the camera. */
+  keep = GLIDE;
+  /** How long the glide takes to its full speed, in ms, and how long it has gone. */
+  start = 0;
+  gone = 0;
+  /** When a finger last moved the camera, and how fast: across and down, in px a ms, and closer, as `k`'s logarithm. */
   touched = -Infinity;
+  speed: Speed = [0, 0, 0];
+  /** The picture on each layer, and the one being painted: one at a time, the next asked for as it is wanted then. */
+  shown: Record<Ask["layer"], Picture | null> = { map: null, edges: null };
+  asked: Picture | null = null;
+  /** When it was asked for, and how long the last sharp one took, in ms. */
+  since = 0;
+  took = 0;
   w = 0;
   h = 0;
-  dpr = 1;
   tones: Tones;
-  lights: ReturnType<typeof lightSheet>;
-  /** Where a layer of the lights is put together before it is laid over the map. */
-  scratch = document.createElement("canvas");
   hit = document.createElement("canvas").getContext("2d")!;
   arrivals = new Set<Arrival>();
   timers = new Set<number>();
@@ -183,27 +168,22 @@ class Board {
   pointer: [number, number] | null = null;
   /** What the map shows has changed: the counts, the place picked, the country pointed at. */
   dirty = true;
-  widths = new Map<string, number>();
   /** Asks for frames again, after a time with nothing moving: set by the map while it is awake. */
   wake: () => void = () => undefined;
-  /** The places a tap goes into, lit round their edges on a layer of their own (`edges`): from when a level is
-   * shown until they have pulsed; painted once the camera is still, at the camera `edged`, and moved after it by
-   * the compositor after that. */
+  /** The places a tap goes into, lit round their edges on a layer of their own: from when a level is shown until they
+   * have pulsed. */
   lit = false;
-  edged: Camera | null = null;
   glowing: Animation | null = null;
 
   /** The map, the edges of the places a tap goes into over it, the new jobs over them and the crosshairs. */
   constructor(readonly under: HTMLCanvasElement, readonly glow: HTMLCanvasElement | null, readonly moves: HTMLElement,
               readonly cross: HTMLElement, readonly props: { current: Props }) {
     this.tones = tonesOf(under);
-    this.lights = lightSheet(1, this.tones);
   }
 
   /** The theme changed: its colours read again, and the map painted in them. */
   retone() {
     this.tones = tonesOf(this.under);
-    this.lights = lightSheet(this.dpr, this.tones);
     this.dirty = true;
     this.wake();
   }
@@ -215,20 +195,9 @@ class Board {
   size(w: number, h: number) {
     this.w = w;
     this.h = h;
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    if (dpr !== this.dpr) this.lights = lightSheet(dpr, this.tones);
-    this.dpr = dpr;
-    for (const canvas of [this.under, this.scratch]) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-    }
-    // The edges at the page's own pixels: a line of light needs no more, and at the device's it cost a slowed
-    // phone 113 ms at the world's view, at the page's 82 (2026-12-07).
-    if (this.glow) [this.glow.width, this.glow.height] = [Math.round(w), Math.round(h)];
     this.cam = this.fit();
     this.goal = null;
-    this.painted = null;
-    this.edged = null;
+    this.dirty = true;
     this.wake();
   }
 
@@ -251,8 +220,7 @@ class Board {
     return [(x - cam.x) * cam.k + cam.ox, (y - cam.y) * cam.k + cam.oy];
   }
 
-  toWorld(sx: number, sy: number): [number, number] {
-    const { cam } = this;
+  toWorld(sx: number, sy: number, cam = this.cam): [number, number] {
     return [(sx - cam.ox) / cam.k + cam.x, (sy - cam.oy) / cam.k + cam.y];
   }
 
@@ -260,225 +228,123 @@ class Board {
   at(sx: number, sy: number): Country | null {
     const [x, y] = this.toWorld(sx, sy);
     return this.world.countries.find((country) => country.id && country.box[0] <= x && x <= country.box[2]
-      && country.box[1] <= y && y <= country.box[3] && this.hit.isPointInPath(country.shape, x, y)) ?? null;
+      && country.box[1] <= y && y <= country.box[3] && this.hit.isPointInPath(shapeOf(country), x, y)) ?? null;
   }
 
-  /** Move the camera now, kept on the map: a drag, a wheel, a pinch. */
-  move(x: number, y: number, k: number) {
-    this.cam = { ...this.cam, x: Math.min(this.world.width, Math.max(0, x)),
-                 y: Math.min(this.world.height, Math.max(0, y)), k: this.within(k) };
+  /** The same view held by the board's middle, which stays on the map. */
+  kept(cam: Camera): Camera {
+    const { w, h, world } = this;
+    const [x, y] = this.toWorld(w / 2, h / 2, cam);
+    return { x: Math.min(world.width, Math.max(0, x)), y: Math.min(world.height, Math.max(0, y)), k: cam.k,
+             ox: w / 2, oy: h / 2 };
+  }
+
+  /** The map moved by hand: what is at `from` on the board is at `to`, `by` times as big. A finger's drag, and two
+   * fingers', which move it and zoom it at once. */
+  hold(from: [number, number], to: [number, number], by: number) {
+    const [x, y] = this.toWorld(...from);
+    this.cam = this.kept({ x, y, k: this.within(this.cam.k * by), ox: to[0], oy: to[1] });
     this.goal = null;
     this.touched = performance.now();
     this.wake();
   }
 
-  /** Zoom by `by` round a point of the board, which stays where it is. */
-  zoom(by: number, sx: number, sy: number) {
-    const [x, y] = this.toWorld(sx, sy);
-    const k = this.within(this.cam.k * by);
-    this.move(x - (sx - this.cam.ox) / k, y - (sy - this.cam.oy) / k, k);
+  /** Off to `goal`, a step a frame; there at once for somebody who asked for less motion. */
+  glide(goal: Camera, keep = GLIDE, start = 0) {
+    [this.goal, this.keep, this.start, this.gone] = [goal, keep, start, 0];
+    if (still()) [this.cam, this.goal] = [goal, null];
+    this.wake();
   }
 
-  width(text: string, context: CanvasRenderingContext2D): number {
-    const key = `${context.font}|${context.letterSpacing}|${text}`;
-    let width = this.widths.get(key);
-    if (width === undefined) this.widths.set(key, (width = context.measureText(text).width));
-    return width;
+  /** Let go: carried on the way it was going, slower and slower. */
+  coast() {
+    const way = this.way();
+    const fast = Math.hypot(this.speed[0], this.speed[1]);
+    this.speed = [0, 0, 0];
+    if (!still() && fast > SLOW) this.glide(way, FLICK);
   }
 
-  /** What stays put, painted below as the camera `cam` shows it: the grid, the countries, the towns, the target
-   * and the names. */
-  paint(cam: Camera) {
-    const { view, country: picked = null, continent = null, named: words } = this.props.current;
-    const { world, dpr, hover, w, h } = this;
-    const { purple: PURPLE, line: LINE, hot: HOT, ink: INK } = this.tones;
-    this.painted = cam;
-    this.paintedAt = performance.now();
-    this.dirty = false;
-    this.under.style.transform = "";
-    const s = this.under.getContext("2d")!;
-    s.setTransform(1, 0, 0, 1, 0, 0);
-    s.clearRect(0, 0, this.under.width, this.under.height);
-    const px = 1 / cam.k;
-    s.setTransform(cam.k * dpr, 0, 0, cam.k * dpr, (cam.ox - cam.x * cam.k) * dpr, (cam.oy - cam.y * cam.k) * dpr);
+  /** Where the camera is going: the end of its glide, or, under a finger, where it would be let go now. */
+  way(): Camera {
+    const { cam, speed: [across, down, closer] } = this;
+    if (this.goal || performance.now() - this.touched > SETTLE) return this.goal ?? cam;
+    return this.kept({ ...cam, x: cam.x - (across * COAST) / cam.k, y: cam.y - (down * COAST) / cam.k,
+                       k: this.within(cam.k * Math.exp(closer * COAST)) });
+  }
 
-    s.beginPath();
-    for (const x of world.grid.x) {
-      s.moveTo(x, 0);
-      s.lineTo(x, world.height);
-    }
-    for (const y of world.grid.y) {
-      s.moveTo(0, y);
-      s.lineTo(world.width, y);
-    }
-    s.setLineDash([2 * px, 6 * px]);
-    s.lineWidth = px;
-    s.strokeStyle = `rgba(${LINE}, ${this.tones.grid})`;
-    s.stroke();
-    s.setLineDash([]);
+  /** A finger put down on a map still carried on by a flick: it stops there. Whether it was. */
+  halt(): boolean {
+    if (!this.goal || this.keep !== FLICK) return false;
+    this.goal = null;
+    return true;
+  }
 
+  /** Zoom by `by`, glided to, round a point of the board, which stays where it is: each turn of a wheel adds to the
+   * last. */
+  zoom(by: number, [ox, oy]: [number, number]) {
+    const [x, y] = this.toWorld(ox, oy);
+    const k = this.within((this.goal ?? this.cam).k * by);
+    this.cam = { x, y, k: this.cam.k, ox, oy };
+    const goal = { ...this.cam, k };
+    const { x: mx, y: my } = this.kept(goal);
+    const [sx, sy] = this.toScreen(mx, my, goal);
+    // Held by the pointer, unless that would take the board's middle off the map.
+    this.glide(Math.hypot(sx - this.w / 2, sy - this.h / 2) < 1 ? goal : this.kept(goal));
+  }
+
+  /** What the map shows now, for its painter. */
+  look(): Look {
+    const { view, country: picked = null, continent = null, named } = this.props.current;
     const counts = view?.countries ?? {};
-    const most = Math.max(1, ...Object.values(counts));
-    for (const country of world.countries) {
-      const jobs = counts[country.id] ?? 0;
-      let a = jobs ? 0.06 + 0.3 * Math.sqrt(jobs / most) : 0.025;
-      if (hover?.continent && country.continent === hover.continent) a += 0.04;
-      if (country.id === picked || (continent && country.continent === continent)) a += 0.06;
-      if (country === hover) a += 0.14;
-      s.fillStyle = `rgba(${PURPLE}, ${a})`;
-      s.fill(country.shape);
-    }
-    s.lineWidth = 0.7 * px;
-    s.strokeStyle = `rgba(${LINE}, 0.45)`;
-    s.stroke(world.outline);
-    const lit = [hover, world.countries.find((country) => country.id === picked)];
-    for (const country of new Set(lit)) {
-      if (!country) continue;
-      s.lineWidth = 3 * px;
-      s.strokeStyle = `rgba(${PURPLE}, 0.55)`;
-      s.stroke(country.shape);
-      s.lineWidth = 1.1 * px;
-      s.strokeStyle = `rgba(${HOT}, 0.9)`;
-      s.stroke(country.shape);
-    }
-
-    // The towns on the board, as lights: the glows put together, and laid over the map at their strength; then the
-    // bodies and cores, the brighter kept where they meet, laid over it as they are. Each disc a copy from the
-    // sheet, to the device's pixel. The towns in one `MERGE` square are one light, at the busiest (the first: the
-    // server sends them busiest first), of all their jobs: a paint is the board's size, not the jobs' count, where
-    // 6,000 towns in Europe were 6,000 copies a layer on a phone and are 1,500 (2026-12-06).
-    const { sheet, from, cell } = this.lights;
-    const row = sheet.height / 2;
-    const merged = new Map<number, [number, number, number]>();
-    for (const [x, y, jobs] of view?.spots ?? []) {
-      const [sx, sy] = this.toScreen(x, y, cam);
-      if (sx < -16 || sy < -16 || sx > w + 16 || sy > h + 16) continue;
-      const square = Math.floor((sy + 16) / MERGE) * 4096 + Math.floor((sx + 16) / MERGE);
-      if (!merged.has(square)) merged.set(square, [sx, sy, jobs]);
-    }
-    const spots = [...merged.values()].map(([sx, sy, jobs]): [number, number, number] => {
-      const step = lightStep(jobs);
-      const size = cell[step]!;
-      return [step, Math.round(sx * dpr - size / 2), Math.round(sy * dpr - row / 2 + Math.floor((row - size) / 2))];
-    });
-    const g = this.scratch.getContext("2d")!;
-    s.setTransform(1, 0, 0, 1, 0, 0);
-    s.globalCompositeOperation = "lighter";
-    [GLOW[0], 1].forEach((alpha, layer) => {
-      g.clearRect(0, 0, this.scratch.width, this.scratch.height);
-      g.globalCompositeOperation = layer ? "lighten" : "source-over";
-      for (const [step, dx, dy] of spots) {
-        const size = cell[step]!;
-        g.drawImage(sheet, from[step]!, layer * row + Math.floor((row - size) / 2), size, size, dx, dy, size, size);
-      }
-      s.globalAlpha = alpha;
-      s.drawImage(this.scratch, 0, 0);
-    });
-    s.globalAlpha = 1;
-    s.globalCompositeOperation = "source-over";
-    s.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    // Brackets round the country picked: the target.
-    const target = picked ? world.countries.find((country) => country.id === picked) : null;
-    if (target) {
-      const [x0, y0] = this.toScreen(target.box[0], target.box[1], cam);
-      const [x1, y1] = this.toScreen(target.box[2], target.box[3], cam);
-      const arm = Math.min(14, (x1 - x0) / 3, (y1 - y0) / 3);
-      s.beginPath();
-      const corners: [number, number, number, number][] = [[x0 - 6, y0 - 6, 1, 1], [x1 + 6, y0 - 6, -1, 1],
-                                                           [x0 - 6, y1 + 6, 1, -1], [x1 + 6, y1 + 6, -1, -1]];
-      for (const [x, y, dx, dy] of corners) {
-        s.moveTo(x + dx * arm, y);
-        s.lineTo(x, y);
-        s.lineTo(x, y + dy * arm);
-      }
-      s.lineWidth = 1.4;
-      s.strokeStyle = `rgba(${HOT}, 0.85)`;
-      s.stroke();
-    }
-    if (!words) return;
-
-    // The names, in the board's own pixels: the continents' when the whole world is in view, else every
-    // country's that fits inside it, the busiest first; the picked one and the one pointed at always, with
-    // their count.
-    s.textAlign = "center";
-    s.textBaseline = "middle";
-    s.lineJoin = "round";
-    const far = cam.k * world.width < 1800;
-    const write = (text: string, x: number, y: number, colour: string) => {
-      s.lineWidth = 3;
-      s.strokeStyle = `rgba(${INK}, 0.85)`;
-      s.strokeText(text, x, y);
-      s.fillStyle = colour;
-      s.fillText(text, x, y);
-    };
-    if (far) {
-      s.font = `600 11px ${FONT}`;
-      s.letterSpacing = "0.4em";
-      for (const continent of world.continents) {
-        const [x, y] = this.toScreen((continent.box[0] + continent.box[2]) / 2, (continent.box[1] + continent.box[3]) / 2,
-                                     cam);
-        write(continent.name.toUpperCase(), x, y, `rgba(${LINE}, 0.55)`);
-      }
-    }
-    s.font = `600 10px ${FONT}`;
-    s.letterSpacing = "0.14em";
-    const taken: Box[] = [];
-    const order = world.countries.filter((country) => country.id)
-      .sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0));
-    for (const country of [...lit.filter((each): each is Country => !!each), ...order]) {
-      const named = country === hover || country.id === picked;
-      const text = country.name.toUpperCase();
-      const wide = this.width(text, s);
-      if (!named && (far || (country.box[2] - country.box[0]) * cam.k < wide * 1.15)) continue;
-      const [x, y] = this.toScreen(...country.label, cam);
-      const box: Box = [x - wide / 2 - 4, y - 8, x + wide / 2 + 4, y + (named ? 22 : 8)];
-      if (taken.some((other) => crosses(box, other))) continue;
-      taken.push(box);
-      write(text, x, y, named ? `rgba(${HOT}, 0.98)` : `rgba(${LINE}, 0.7)`);
-      if (named) write(t.map.jobsHere(count(counts[country.id] ?? 0)), x, y + 14, `rgba(${LINE}, 0.9)`);
-    }
-    s.letterSpacing = "0px";
+    const hover = this.hover?.id ?? null;
+    const said = [picked, hover].flatMap((id) => (id ? [[id, t.map.jobsHere(count(counts[id] ?? 0))]] : []));
+    return { tones: this.tones, counts, picked, continent, hover, named: !!named, said: Object.fromEntries(said) };
   }
 
-  /** The places a tap goes into from here, lit round their edges on a layer of their own, which pulses a few
-   * times as a level is shown (owner, 2026-12-07: "users probably can't percieve or know its interactable ...
-   * continents on the whole map ... pulsing on the outline"): from the world, the continents with jobs, each one
-   * shape, its edge just outside its coast; from a continent, its countries with jobs, each its own. Painted with
-   * the map while it pulses, and not at all after. */
-  edges() {
-    const { glow, world, cam } = this;
-    const { view, country: picked = null, continent = null } = this.props.current;
-    if (!glow || !view) return;
-    this.edged = cam;
-    glow.style.transform = "";
-    const g = glow.getContext("2d")!;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, glow.width, glow.height);
+  /** The picture a layer would have at the camera `at`: the board, and `PAST` round it where a hand can move it. */
+  picture(layer: Ask["layer"], at: Camera, soon?: Picture["soon"]): Picture {
+    const { onPick, view } = this.props.current;
+    const past = onPick && soon !== "first" ? PAST : 0;
+    const [w, h] = [Math.ceil(this.w) + 2 * past, Math.ceil(this.h) + 2 * past];
+    const most = Math.sqrt((soon === "first" ? FIRST : MOST) / (w * h));
+    const dpr = soon === "rough" ? 1 : Math.min(2, devicePixelRatio || 1, most);
+    return { layer, at, soon, counted: !!view || !onPick, cam: { ...at, ox: at.ox + past, oy: at.oy + past }, w, h, dpr };
+  }
+
+  ask(picture: Picture) {
+    this.asked = picture;
+    this.since = performance.now();
+    if (picture.layer === "map") this.dirty = false;
+    void paint({ ...picture, look: this.look() }).then((painted) => this.show(picture, painted));
+  }
+
+  /** The picture asked for, painted: put on its layer and moved to where the camera is by now, in one go. */
+  show(picture: Picture, painted: ImageBitmap) {
+    const { glow } = this;
+    this.asked = null;
+    if (!picture.soon) this.took = performance.now() - this.since;
+    const canvas = picture.layer === "edges" ? this.lit && glow : this.under;
+    if (!canvas) painted.close();
+    else {
+      this.shown[picture.layer] = picture;
+      canvas.style.width = `${picture.w}px`;
+      canvas.style.height = `${picture.h}px`;
+      canvas.getContext("bitmaprenderer")!.transferFromImageBitmap(painted);
+      this.follow(canvas, picture);
+      if (canvas === glow) this.pulsed(glow);
+    }
+    this.wake();
+  }
+
+  /** The edges pulse a few times as a level is shown, and are then let go; for somebody who asked for less motion they
+   * stay lit, still. */
+  pulsed(glow: HTMLCanvasElement) {
     if (still()) glow.style.opacity = "0.6";
     else if (!this.glowing) {
       this.glowing = glow.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.35 }, { opacity: 0 }],
                                   { duration: 1500, iterations: 3, easing: "ease-in-out" });
       this.glowing.onfinish = () => this.unlight();
     }
-    const counts = view.countries;
-    const busy = new Set(world.countries.filter((each) => counts[each.id]).map((each) => each.continent));
-    const lit = picked ? [] : world.countries.filter((each) => (continent
-      ? each.continent === continent && counts[each.id] : busy.has(each.continent)));
-    g.setTransform(cam.k, 0, 0, cam.k, cam.ox - cam.x * cam.k, cam.oy - cam.y * cam.k);
-    // One line, not a glow round it as well: a wide stroke of every outline was 295 ms on a slowed phone, three
-    // times the map's own paint (2026-12-07). The world's view draws the coarse outlines: the fine ones were 80 ms
-    // more as the map opened, for a line five pixels wide.
-    const shapes = lit.map((each) => continent ? each.shape : each.far);
-    g.lineJoin = "round";
-    g.lineWidth = (continent ? 2.5 : 5) / cam.k;
-    g.strokeStyle = `rgba(${this.tones.hot}, 0.95)`;
-    for (const shape of shapes) g.stroke(shape);
-    if (continent) return;
-    // A continent's countries' own borders inside it rubbed out, and the inner half of its coast: one edge.
-    g.globalCompositeOperation = "destination-out";
-    for (const shape of shapes) g.fill(shape);
-    g.globalCompositeOperation = "source-over";
   }
 
   /** A level shown: the places a tap goes into from it lit, once the camera is still. */
@@ -494,69 +360,81 @@ class Board {
     this.glowing?.cancel();
     this.glowing = null;
     this.lit = false;
-    if (!glow || !this.edged) return;
-    this.edged = null;
+    if (!glow || !this.shown.edges) return;
+    this.shown.edges = null;
     glow.style.opacity = "";
-    glow.getContext("2d")!.clearRect(0, 0, glow.width, glow.height);
+    glow.getContext("bitmaprenderer")!.transferFromImageBitmap(null);
   }
 
-  /** The map below moved and scaled by the compositor to show the camera: whether it then covers the board, no
-   * more than `SHARP` times the size it was painted at. */
-  place(): boolean {
-    const { painted: p, w, h } = this;
-    if (!p) return false;
-    const [x, y, r] = this.moved(this.under, p);
-    return r <= SHARP * 1.01 && x <= 1 && y <= 1 && x + r * w >= w - 1 && y + r * h >= h - 1;
-  }
-
-  /** A layer painted at the camera `p` moved and scaled by the compositor to show this one: by how much. */
-  moved(layer: HTMLElement, p: Camera): [number, number, number] {
-    const { cam } = this;
+  /** Where a picture is on the board as a camera shows it, and how many times the size it was painted. */
+  placed({ cam: p }: Picture, cam = this.cam): [x: number, y: number, r: number] {
     const r = cam.k / p.k;
-    const x = (p.x - cam.x) * cam.k + cam.ox - r * p.ox;
-    const y = (p.y - cam.y) * cam.k + cam.oy - r * p.oy;
+    return [(p.x - cam.x) * cam.k + cam.ox - r * p.ox, (p.y - cam.y) * cam.k + cam.oy - r * p.oy, r];
+  }
+
+  /** A layer moved after the camera, by the compositor. */
+  follow(layer: HTMLElement, picture: Picture) {
+    const [x, y, r] = this.placed(picture);
     layer.style.transform = `translate(${x}px, ${y}px) scale(${r})`;
-    return [x, y, r];
   }
 
-  /** Where to paint while the camera moves: on a glide out, where it will be once it shows half as much again, or
-   * its end, so the map covers the board until it is there; else where it is, and a glide in stays covered. */
-  ahead(): Camera {
-    const { cam, goal } = this;
-    if (!goal || goal.k >= cam.k) return cam;
-    const e = Math.log(SHARP) / Math.log(cam.k / goal.k);
-    return e >= 1 ? goal : toward(cam, goal, e);
+  /** Whether a picture covers the board as a camera shows it, at no more than `most` times its size. Past the world's
+   * own edge there is nothing to cover. */
+  covers(picture: Picture, cam: Camera, most = SHARP): boolean {
+    const [x, y, r] = this.placed(picture, cam);
+    const [left, top] = this.toScreen(0, 0, cam);
+    const [right, bottom] = this.toScreen(this.world.width, this.world.height, cam);
+    return r <= most && x <= Math.max(0, left) && y <= Math.max(0, top)
+      && x + r * picture.w >= Math.min(this.w, right) && y + r * picture.h >= Math.min(this.h, bottom);
   }
 
-  /** One frame: the camera a step along its glide, the map moved after it or painted again, and what is on it
-   * moved with it. Whether the camera is still moving, and so wants the next frame. */
+  /** The next picture while the camera moves: as far along its way as still covers the board now, so it is right when
+   * it is painted and for as long after as can be. */
+  ahead(way: Camera): Picture {
+    const { cam } = this;
+    // On the way out the board fills with what no picture has yet: a rough one, shown big, and the sooner for it.
+    const out = way.k < cam.k * 0.99;
+    const soon = out || this.took > LONG ? "rough" : undefined;
+    for (const far of [1, 0.7, 0.45, 0.25, 0.1]) {
+      const picture = this.picture("map", toward(cam, way, far), soon);
+      if (this.covers(picture, cam, out ? BLUR : SHARP)) return picture;
+    }
+    return this.picture("map", cam, soon);
+  }
+
+  /** One frame: the camera a step along its glide, the pictures moved after it, and what is on them; and the next
+   * picture asked for where it is time. Whether the camera is still moving, and so wants the next frame. */
   frame(now: number, gap: number): boolean {
-    const { goal } = this;
+    const { goal, shown, under, glow } = this;
     if (goal) {
-      const next = toward(this.cam, goal, 1 - 0.84 ** Math.min(6, gap / 16.7));
+      this.gone += gap;
+      const pace = Math.min(1, this.gone / Math.max(1, this.start));
+      const next = toward(this.cam, goal, 1 - this.keep ** (pace * Math.min(6, gap / 16.7)));
       const there = Math.abs(goal.k / next.k - 1) < 0.002 && Math.hypot((goal.x - next.x) * next.k,
         (goal.y - next.y) * next.k, goal.ox - next.ox, goal.oy - next.oy) < 0.4;
       this.cam = there ? goal : next;
       if (there) this.goal = null;
     }
     const moving = !!this.goal || now - this.touched < SETTLE;
-    let painted = false;
-    if (!moving) {
-      if ((painted = this.dirty || this.painted !== this.cam)) this.paint(this.cam);
-    } else if (!this.place() && now - this.paintedAt >= REPAINT) {
-      this.paint(this.ahead());
-      this.place();
+    if (this.asked) {
+      // One at a time.
+    } else if (moving) {
+      // As soon as the one shown will not do where the camera is going.
+      const way = this.way();
+      if (!shown.map || !this.covers(shown.map, way)) this.ask(this.ahead(way));
+    } else if (this.dirty || shown.map?.at !== this.cam || (shown.map.soon && shown.map.counted)) {
+      // The first with its lights is quick as well, and nothing is painted while they are on their way.
+      this.ask(this.picture("map", this.cam, shown.map?.counted ? undefined : "first"));
+    } else if (this.lit && shown.edges?.at !== this.cam) {
+      // A line of light needs no more.
+      this.ask(this.picture("edges", this.cam, "rough"));
     }
-    // The edges: never painted while the camera moves, only moved after it, and painted once it is still, in a
-    // frame of their own (2026-12-07: painted with the map, a glide on a slowed phone went from 42 frames a
-    // second to 32).
-    if (this.glow && this.edged && this.edged !== this.cam) this.moved(this.glow, this.edged);
-    const edging = this.lit && !moving && this.edged !== this.cam;
-    if (edging && !painted) this.edges();
+    if (shown.map) this.follow(under, shown.map);
+    if (glow && shown.edges) this.follow(glow, shown.edges);
 
     for (const arrival of this.arrivals) this.put(arrival);
     this.point();
-    return moving || (edging && painted);
+    return moving;
   }
 
   /** A new job's element where its town is on the board. */
@@ -635,7 +513,7 @@ class Board {
     const [x, y] = this.toScreen(at.x, at.y);
     this.hit.font = `600 10px ${FONT}`;
     this.hit.letterSpacing = "0.08em";
-    const wide = this.width(text, this.hit) + 14;
+    const wide = this.hit.measureText(text).width + 14;
     const left = x + 18 + wide > this.w - 8;
     const bx = Math.max(8, Math.min(this.w - 8 - wide, left ? x - 18 - wide : x + 18)) - x;
     const box: Box = [x + bx, y - 27, x + bx + wide, y - 1];
@@ -738,6 +616,7 @@ export function IntelMap(props: Props) {
 
     const down = new Map<number, [number, number]>();
     let moved = 0;
+    let lately: [at: number, x: number, y: number, closer: number][] = [];
     const local = (event: PointerEvent | WheelEvent): [number, number] => {
       const box = element.getBoundingClientRect();
       return [event.clientX - box.left, event.clientY - box.top];
@@ -750,10 +629,24 @@ export function IntelMap(props: Props) {
       element.style.cursor = country ? "pointer" : "";
       current.current.onHover?.(country);
     };
+    /** The middle of the fingers down, and how far apart the first two are: one is its own middle. */
+    const grip = (): [middle: [number, number], wide: number] => {
+      const [a, b = a] = [...down.values()] as [[number, number], [number, number]?];
+      return [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], Math.hypot(a[0] - b[0], a[1] - b[1])];
+    };
+    /** How fast the fingers have moved the map lately: not at all, once they have stopped. */
+    const speed = (now: number): Speed => {
+      lately = lately.filter(([at]) => now - at < LATELY);
+      const [first, last] = [lately[0], lately[lately.length - 1]];
+      if (!first || !last || now <= first[0]) return [0, 0, 0];
+      return [1, 2, 3].map((each) => (last[each]! - first[each]!) / (now - first[0])) as Speed;
+    };
     const press = (event: PointerEvent) => {
       element.setPointerCapture(event.pointerId);
       down.set(event.pointerId, local(event));
-      moved = 0;
+      // One that stops a map carried on by a flick is no tap, nor is a second finger.
+      moved = it.halt() || down.size > 1 ? 99 : 0;
+      lately = [];
     };
     const drag = (event: PointerEvent) => {
       const [x, y] = local(event);
@@ -761,26 +654,26 @@ export function IntelMap(props: Props) {
         it.pointer = [x, y];
         it.point();
       }
-      const before = down.get(event.pointerId);
-      if (!before) {
+      if (!down.has(event.pointerId)) {
         if (event.pointerType === "mouse") hover(it.at(x, y));
         return;
       }
-      if (down.size === 2) {
-        const [[ax, ay], [bx, by]] = [...down.values()] as [[number, number], [number, number]];
-        down.set(event.pointerId, [x, y]);
-        const [[cx, cy], [dx, dy]] = [...down.values()] as [[number, number], [number, number]];
-        it.zoom(Math.hypot(cx - dx, cy - dy) / Math.max(1, Math.hypot(ax - bx, ay - by)), (cx + dx) / 2, (cy + dy) / 2);
-        moved = 99;
-        return;
-      }
+      const [from, wide] = grip();
       down.set(event.pointerId, [x, y]);
-      moved += Math.hypot(x - before[0], y - before[1]);
-      if (moved > 5) it.move(it.cam.x - (x - before[0]) / it.cam.k, it.cam.y - (y - before[1]) / it.cam.k, it.cam.k);
+      const [to, wider] = grip();
+      moved += down.size > 1 ? 99 : Math.hypot(to[0] - from[0], to[1] - from[1]);
+      if (moved <= 5) return;
+      it.hold(from, to, wide && wider ? wider / wide : 1);
+      lately.push([event.timeStamp, ...to, Math.log(it.cam.k)]);
+      it.speed = speed(event.timeStamp);
     };
     const lift = (event: PointerEvent) => {
-      const was = down.delete(event.pointerId);
-      if (was && moved <= 5 && event.type === "pointerup") current.current.onPick?.(it.at(...local(event)));
+      if (!down.delete(event.pointerId)) return;
+      it.speed = speed(event.timeStamp);
+      lately = [];
+      if (event.type !== "pointerup") return;
+      if (moved <= 5) current.current.onPick?.(it.at(...local(event)));
+      else if (!down.size) it.coast();
     };
     const leave = () => {
       it.pointer = null;
@@ -789,7 +682,8 @@ export function IntelMap(props: Props) {
     };
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      it.zoom(Math.exp(-event.deltaY * (event.deltaMode ? 0.05 : 0.0016)), ...local(event));
+      // Two fingers spread on a trackpad come as a wheel with Ctrl held, a few px at a time.
+      it.zoom(Math.exp(-event.deltaY * (event.deltaMode ? 0.05 : event.ctrlKey ? 0.01 : 0.0016)), local(event));
     };
     element.addEventListener("pointerdown", press);
     element.addEventListener("pointermove", drag);
@@ -822,14 +716,14 @@ export function IntelMap(props: Props) {
   useEffect(() => {
     const it = board.current;
     if (!it?.w) return;
-    it.goal = it.fit();
-    if (still()) [it.cam, it.goal] = [it.goal, null];
-    it.wake();
+    // Not yet seen, as while the panels over it are measured, it is simply there.
+    if (it.shown.map) it.glide(it.fit(), GLIDE, START);
+    else it.size(it.w, it.h);
   }, [aimed]);
 
   // The places a tap goes into from here pulse three times as a level is shown, once its counts are in, and are
   // then let go; for somebody who asked for less motion they stay lit, still.
-  const { view, world, country, continent, named, onPick } = props;
+  const { view, country, continent, named, onPick } = props;
   const counted = !!view;
   useEffect(() => {
     const it = board.current;
@@ -838,13 +732,23 @@ export function IntelMap(props: Props) {
     return () => it.unlight();
   }, [country, continent, counted]);
 
-  // The counts, the world and what is picked change what stays put.
+  // What is picked and the counts change what stays put.
   useEffect(() => {
     const it = board.current;
     if (!it) return;
     it.dirty = true;
     it.wake();
-  }, [view, world, country, continent, named]);
+  }, [country, continent, named]);
+  useEffect(() => {
+    const it = board.current;
+    if (!it) return;
+    // None as well: the painter is the visit's, and may have another map's.
+    const spots = new Float32Array((view?.spots.length ?? 0) * 3);
+    view?.spots.forEach((spot, at) => spots.set(spot, at * 3));
+    paintTowns(spots);
+    it.dirty = true;
+    it.wake();
+  }, [view]);
 
   // Frames while awake and the camera moves or the map has changed; none once it is still, until something wakes
   // it. What moves on it is the compositor's.

@@ -14,6 +14,66 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-30 — The map moves as smoothly as the screen can, on a phone, a tablet and a laptop
+
+**Why.** The owner: "smoother and optimize the speed and smoothness of the map on all the devices so it doesn't lag nor
+load slowly or move slowly but its super smooth instead".
+
+**What was wrong.** The map's picture was exactly as big as its board. So any drag brought an edge into sight, and the
+whole map was painted again, on the page's own thread, every 120 ms. With the live site's 27,862 towns on it one painting
+was 300 to 750 ms, about half of it the towns' lights.
+
+**What changed.**
+
+- **A painter on a thread of its own** (`web/src/map/painter.ts`, `painting.ts`), one a visit, started as the map's outlines
+  are asked for. The page only moves the picture it has, and puts the next in its place when that is painted. Where a
+  browser gives it no thread (Safari before 16.4), or its file does not come, as after a deploy, the page paints it itself.
+- **The picture is 256 pixels wider than the board on every side**, and the next is asked for where the map is going, not
+  where it is. Zooming out, and on the move where a sharp one takes over half a second, a rough one comes first.
+- **The first picture is small**: no wider than the board, 1.5 million pixels at most, which is a phone's whole screen,
+  sharp. The full one follows once the counts are in.
+- **The lights are put together in memory**, not copied out of a sheet one by one, and the grid is drawn only where it shows.
+- **It is held as a phone's own maps are.** A flick carries on and slows down, a finger put down stops it, two fingers move
+  it and zoom it at once, a wheel's zoom glides, and two fingers on a trackpad zoom six times as fast as they did: they
+  hardly did. Somebody who asked for less motion gets no carrying on.
+- **React held the page back 300 ms** after a tap, as it does any page it has to wait for: the map's file, read ahead, is
+  handed over at once. A new job on the map no longer draws the page and its list again, and the towns are put in order by
+  place only once a country is open, the only time they are looked up.
+
+**Measured** on the live site's own towns and counts, headless Chromium with the graphics chip on, the old build and the new
+in turn, the middle of three runs. Frames a second, and the longest the picture stood still:
+
+| | Phone (processor slowed 4x) | Tablet (2x) | Laptop |
+| --- | --- | --- | --- |
+| Drag | 6 → 60, 267 → 17 ms | 5 → 60, 250 → 17 ms | 11 → 60, 167 → 33 ms |
+| Two fingers | 31 → 60, 200 → 17 ms | 12 → 60, 267 → 17 ms | 23 → 60, 183 → 17 ms |
+| Flick | 45 → 60, 200 → 17 ms | 44 → 60, 200 → 17 ms | 45 → 60, 150 → 17 ms |
+| Wheel | | | 26 → 60, 200 → 17 ms |
+| In to a place | 38 → 59, 233 → 50 ms | 34 → 58, 250 → 33 ms | 34 → 59, 217 → 33 ms |
+| Back out | 42 → 60, 167 → 17 ms | 47 → 60, 133 → 17 ms | 45 → 60, 183 → 17 ms |
+
+The page was held up for 1,806 ms of a phone's drag, and is now for none of it. With the painter slowed 3x as well, for an
+old phone: still 58 to 60 (an earlier build of the same day).
+
+How soon the map is seen, from the frames the screen showed (five to seven runs), with all its lights in brackets:
+
+| | Phone | Laptop |
+| --- | --- | --- |
+| A tap on Map | 782 → 520 ms (1,127 → 712) | 664 → 303 ms |
+| Opened by its address | 1,618 → 1,614 ms (2,024 → 1,814) | 852 → 808 ms |
+
+The landing page's map, as the page is scrolled: its longest stop 117 → 42 ms on the phone and 117 → 17 ms on
+the laptop, and it loads as soon as it did.
+
+**What did not get better.** Opened by its address, a laptop's map is fully sharp at 1,105 ms, from 852: the one before it is
+at 60% of the sharpness. While it is dragged the board can show an empty edge, 0.3% of it on average on the phone, 2.5% on the
+tablet and 1.7% on the laptop (there it was 4.5%). Everybody signed in has the painter's thread, started when the map's
+outlines are read ahead, whether they open the map or not.
+
+**Not checked.** A real iPhone or Android. Safari's own engine was run without a graphics chip only: a drag there was 13
+frames a second, from 2, where sliding any picture that size was 17. The browser test of a phone's drawer over the map failed
+once, then its drag passed 363 times on that day's builds and 363 on the last commit's: not explained.
+
 ## 2026-12-30 — Eleven more boards: Austria, Germany, Latvia, Lithuania, Estonia, Belarus, Ukraine
 
 **Why.** The owner: "is there any way that we can get jobs in from more places, for example, serbia, belarus, ukraine,

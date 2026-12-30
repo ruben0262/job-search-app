@@ -4583,9 +4583,9 @@ work, or opening and closing sessions faster, would help):
     a second, the risen landing a third of the main thread it was. For the owner:
     - **Behind the hero the map now stands still** (no rings, no scan; they start once it has risen): faint there,
       they were most of the work the page did while the hero is read. Yours to put back.
-    - **A glide on a slow phone is 42 frames a second, not 60**: its paints are still its long tasks.
-      Painting it off the main thread (a worker's `OffscreenCanvas`) would take that away, at the cost of a second
-      copy of the outlines and a message for every change; not done without your say.
+    - **Done 2026-12-30** (owner: "super smooth instead"; CHANGELOG): painted by a thread of its own and only moved by
+      the page, a slowed phone's drag went from 5 frames a second to 60 with the live site's 27,862 towns. Not tried on
+      a real iPhone or Android: say if it stutters on yours, and which phone it is.
     - **The landing page's line** ("Every new job, the moment it lands.") is yours to change; the count under it
       went with the jobs. The lights landing under it are made up, and nothing beside them says so; since
       2026-12-07 each is named by a general title and the country it lands in ("NURSE · GERMANY", twelve titles

@@ -116,13 +116,14 @@
   touch-action: none;
 }
 
-/* Moved after the camera by the compositor while it glides, from its top left corner (`IntelMap.tsx`). */
+/* A picture as big as it is painted, wider than the board, moved after the camera by the compositor from its top left
+   corner (`IntelMap.tsx`). */
 .intel-map canvas {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
   transform-origin: 0 0;
+  will-change: transform;
 }
 
 /* The edges of the places a tap goes into, faded in and out by the compositor as they pulse (`IntelMap.edges`),

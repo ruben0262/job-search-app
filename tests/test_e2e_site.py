@@ -5115,13 +5115,6 @@ def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and
         insert(db, CorpusJob(url=f"https://jobs.example.com/{uuid.uuid4()}", source="test", title=title,
                              company="Acme", country=country, city=city, language="en", first_seen_at=now(),
                              described_at=now(), description=f"{title}."))
-    drawn = """(selector) => {
-        const map = document.querySelector(selector);
-        if (!map?.width) return false;
-        const pixels = map.getContext("2d").getImageData(0, 0, map.width, map.height).data;
-        for (let at = 3; at < pixels.length; at += 4) if (pixels[at]) return true;
-        return false;
-    }"""
     with sync_api.sync_playwright() as playwright:
         browser, _, page = _someone(playwright, site, capsys)
         page.add_init_script("""{
@@ -5139,8 +5132,8 @@ def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and
         expect(world.locator(".map-job")).to_have_count(len(TITLES) + 2)
         expect(page.locator(".map-total strong")).to_have_text(str(len(TITLES) + 2))
         # The outlines came as the map's data, not as the page, and were drawn; the continents with jobs lit.
-        page.wait_for_function(drawn, arg=".intel-map canvas")
-        page.wait_for_function(drawn, arg=".intel-map .map-edges")
+        page.wait_for_function(MAP_DRAWN, arg=".intel-map canvas")
+        page.wait_for_function(MAP_DRAWN, arg=".intel-map .map-edges")
         page.wait_for_function("() => window.__waiting.size === 0", polling=100, timeout=5000)
 
         page.get_by_label("Pick a continent").select_option("EU")
@@ -5184,6 +5177,72 @@ def test_the_map_opens_on_the_world_and_goes_in_to_a_continent_and_a_country_and
         page.get_by_role("button", name="World").click()
         expect(world.locator(".map-job")).to_have_count(len(TITLES) + 1)
         _finds_a_town(page)
+        browser.close()
+
+
+# Whether anything is on a layer of the map, whoever painted it.
+MAP_DRAWN = """(selector) => {
+    const map = document.querySelector(selector);
+    if (!map?.width) return false;
+    const sheet = Object.assign(document.createElement("canvas"), { width: 300, height: 150 });
+    const seen = sheet.getContext("2d");
+    seen.drawImage(map, 0, 0, 300, 150);
+    return seen.getImageData(0, 0, 300, 150).data.some((value, at) => at % 4 === 3 && value);
+}"""
+
+
+def test_the_map_moves_with_a_finger_without_waiting_for_a_painting_and_goes_on_after_a_flick(site, capsys):
+    """Owner, 2026-12-30: "optimize the speed and smoothness of the map on all the devices". With every town
+    of production on it a painting was three quarters of a second of a slowed phone's page, and a drag was
+    one after another. The painter held up for good here, so no new painting comes: the map drawn goes with
+    the finger all the same, still covering the whole board, and carries on after the finger as a phone's
+    own lists do. And a map whose painter never comes, as after a deploy, is drawn by the page."""
+    base, email, _ = site
+    with sync_api.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=CHROME, headless=True)
+        context = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+        page = context.new_page()
+        _sign_up(page, base, email, capsys)
+        _onboard(page)
+        page.add_init_script("""{
+            sessionStorage.setItem("install-later", "1");
+            const tell = Worker.prototype.postMessage;
+            Worker.prototype.postMessage = function (...told) { if (!window.__held) tell.apply(this, told); };
+        }""")
+        page.goto(f"{base}/map")
+        page.wait_for_function(MAP_DRAWN, arg=".intel-map canvas")
+        page.wait_for_function(MAP_DRAWN, arg=".intel-map .map-edges")
+        page.get_by_label("Pick a continent").select_option("EU")
+        expect(page.get_by_role("region", name="Europe")).to_be_attached()
+        left = "() => document.querySelector('.intel-map canvas').getBoundingClientRect().left"
+        # Still, and painted where it is: the same place twice, a while apart.
+        page.wait_for_function(f"""() => {{
+            const [now, at] = [performance.now(), ({left})()];
+            if (window.__at?.left !== at) window.__at = {{ left: at, since: now }};
+            return now - window.__at.since > 800;
+        }}""")
+        before = page.evaluate(left)
+        page.evaluate("window.__held = true")
+        cdp = context.new_cdp_session(page)
+        finger = {"x": 300, "y": 300}
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [finger]})
+        for step in range(1, 11):
+            cdp.send("Input.dispatchTouchEvent",
+                     {"type": "touchMove", "touchPoints": [{**finger, "x": finger["x"] - 12 * step}]})
+        page.wait_for_function(f"(before) => Math.abs(({left})() - before + 120) < 2", arg=before)
+        assert page.evaluate("""() => {
+            const [map, board] = ["canvas", ""].map((part) =>
+                document.querySelector(`.intel-map ${part}`.trim()).getBoundingClientRect());
+            return map.left <= board.left && map.right >= board.right && map.top <= board.top
+                && map.bottom >= board.bottom;
+        }"""), "the board shows past the map's edge under a finger"
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        page.wait_for_function(f"(before) => ({left})() < before - 150", arg=before)
+
+        alone = context.new_page()
+        alone.route("**/painter.worker*", lambda route: route.abort())
+        alone.goto(f"{base}/map")
+        alone.wait_for_function(MAP_DRAWN, arg=".intel-map canvas")
         browser.close()
 
 
