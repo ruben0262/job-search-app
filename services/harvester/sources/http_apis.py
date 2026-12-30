@@ -17,6 +17,7 @@ Field maps and quirks below were confirmed against the live APIs (2026-06/07):
   Arbeitsagentur   GET  pc/v6/jobs (newest change first), v4 jobdetails  aenderungsdatum (Berlin)   referenznummer  (Germany)
   HZZ              GET  sezonski.hzz.hr's sitemap, each ad's page  datePosted (a day)  (Croatia's seasonal jobs)
   Net-Empregos     GET  rss.asp (its 1,000 newest, their text cut)        pubDate (RFC 822)   link  (Portugal)
+  NVA              GET  data/pub_vakance_list (newest first), each ad's record  publicesanas_laiks (Riga)  id  (Latvia)
   France Travail   POST public/v2/offres/recherche (newest first, 150 a request)  dateCreationIso (Paris)  idOffre  (France)
 
 Every adapter is a generator (`base`): it yields what it reads a page at a time, keeps what went up inside its
@@ -84,7 +85,9 @@ from libs.corpus.site_limits import (
     JOBBIRD_PAUSE,
     HIMALAYAS_LATE,
     JOBICY_MOST,
+    MEINJOB_PAUSE,
     NHS_PAGE,
+    NVA_PAGE,
     PLATSBANKEN_LAST,
     PLATSBANKEN_PAGE,
     PROFESSION_AT_ONCE,
@@ -92,8 +95,11 @@ from libs.corpus.site_limits import (
     REED_DEEPEST,
     REED_PAGE,
     SITEMAP_AT_ONCE,
+    SITEMAP_NEWEST,
+    STELLENANZEIGEN_PAUSE,
     TEACHING_PAGE,
     WEB3CAREER_MOST,
+    WILLHABEN_PAUSE,
 )
 from libs.secrets import redacting
 from libs.settings import DEFAULT_SOURCE_QUERIES_PER_CYCLE
@@ -538,12 +544,13 @@ def profession_page(response: httpx.Response) -> dict | None:
 
 
 def board_job(source: str) -> Callable[[str, dict, str | None], JobLink]:
-    """A board's job page as a job: its town, then its country by name, from the code its page gives ("AT",
-    "it"): a town alone is no country ("UTRECHT" on Jobbird, "Rapallo (GE)" on Helplavoro)."""
+    """A board's job page as a job: its town, without the postcode some write before it ("1020 Wien"), then its
+    country by name, from the code its page gives ("AT", "it") or as it names it ("Österreich"): a town alone is no
+    country ("UTRECHT" on Jobbird, "Rapallo (GE)" on Helplavoro), and a page with no town gives its country for one."""
     def job(url: str, posting: dict, posted: str | None) -> JobLink:
-        code = posting.get("country", "").upper()
-        place = ", ".join(part for part in (posting["location"], country_name(code) if len(code) == 2 else code)
-                          if part)
+        said = posting.get("country", "")
+        town = "" if posting["location"] == said else re.sub(r"^\d{4,5} ", "", posting["location"])
+        place = ", ".join(part for part in (town, country_name(said.upper()) if len(said) == 2 else said) if part)
         return JobLink(url=url, title=posting["title"], company=posting["company"], location=place, source=source,
                        date_posted=posted, snippet=posting["description"],
                        employment=posting.get("employment") or "")
@@ -558,6 +565,37 @@ def ejobs_page(response: httpx.Response) -> dict | None:
     if posting and '"Străinătate"' in page:
         posting["country"] = ""
     return posting
+
+
+def djinni_page(response: httpx.Response) -> dict | None:
+    """A Djinni ad's page: its JSON-LD, which puts a job done only remotely in no place, and says who may take it: a
+    country's people ("UA"), or Europe's."""
+    page = response.raise_for_status().text
+    posting = jsonld_posting(page)
+    if posting and not posting["country"]:
+        whose = re.search(r'"addressCountry": "([A-Z]{2})"|"addressRegion": "(Europe)"', page)
+        posting.update(location="Remote", country=(whose.group(1) or whose.group(2)) if whose else "")
+    return posting
+
+
+# What a CV.lt ad's page gives: its title, its company before it in the page's own title and its day after, its town
+# and hours, and its text, on the page or, a third of them, in the script that draws the employer's own.
+_CVLT = {"title": re.compile(r'og:title" content="([^"]*)"'), "page": re.compile(r"<title>(.*?)</title>", re.S),
+         "location": re.compile(r'Miestas:</div>\s*<div class="font-semibold">\s*([^<]*)'),
+         "employment": re.compile(r'Laikas:</div>\s*<div class="font-semibold text-end">\s*([^<]*)')}
+_CVLT_TEXT = re.compile(r"""<div class="job-offer">(.*?)<div class="lg:hidden">|loadHTMLContent\('(.*?)'\)""", re.S)
+
+
+def cvlt_page(response: httpx.Response) -> dict | None:
+    """A CV.lt ad's page, which has no JSON-LD: read from the page itself."""
+    page = response.raise_for_status().text
+    read = {name: html.unescape(found.group(1)).strip() if (found := field.search(page)) else ""
+            for name, field in _CVLT.items()}
+    text, named = _CVLT_TEXT.search(page), read.pop("page").rpartition(", ")
+    if not read["title"] or not text:
+        return None
+    return {**read, "company": named[0].removesuffix(read["title"]).strip(), "posted": named[2], "country": "LT",
+            "description": strip_html(text.group(1) or json.loads(f'"{text.group(2)}"'))}
 
 
 # The day HZZ's seasonal site last took in its ads, before its system was switched off.
@@ -588,7 +626,7 @@ def hzz_page(response: httpx.Response) -> dict | None:
 class SitemapBoard:
     """A board read from the sitemaps it publishes for crawlers (`sitemap_board`): by a run, and by the completeness
     check (`services.harvester.coverage`)."""
-    roots: tuple[str, ...]                 # its sitemaps, or the indexes naming them
+    roots: tuple[str, ...]                 # its sitemaps, the indexes naming them, or its feed (RSS) of its newest
     job: Callable[[str, dict, str | None], JobLink]
     country: str                           # where its jobs are, which its sitemaps do not say
     at_once: int = SITEMAP_AT_ONCE         # its pages read at once
@@ -599,6 +637,8 @@ class SitemapBoard:
     newest_first: bool = False             # its sitemaps list the newest first: each read to the window's edge
     last_files: int = 0                    # only its newest this many sitemaps of jobs, kept in the order of their
                                            # numbers, the newest last (0: every one)
+    newest: int = 0                        # only the jobs of its newest this many numbers, where it dates its old
+                                           # ones anew, on their pages too (0: every one)
 
 
 # eFinancialCareers' sites in Europe, each its own country's jobs, none of one in another's (2026-12-12: the UK
@@ -606,8 +646,9 @@ class SitemapBoard:
 # Italy and Sweden under ten each).
 EFINANCIALCAREERS_SITES = ("co.uk", "de", "fr", "nl", "ie", "lu", "be", "dk", "it", "se")
 
-# Each board read from its sitemaps, by the owner's consent (owner, 2026-12-12: "we have consent"), each job's
-# page whole with its schema.org JobPosting (2026-12-12 unless said):
+# Each board read from its sitemaps, each job's page whole with its schema.org JobPosting. The first seven by their
+# owners' consent (owner, 2026-12-12: "we have consent"), measured that day unless said; the rest, from willhaben on,
+# since their robots.txt lets anybody read them and their terms say nothing against it, read and measured on 2026-12-30:
 SITEMAP_BOARDS: dict[str, SitemapBoard] = {
     # Every ad Profession.hu lists: one sitemap per field of work, 23 of them, 10,301 ads in 1.7 MB, each with the
     # moment it last changed (2026-12-01). Its RSS feed, read until then, held its 15 newest, four minutes of a
@@ -640,6 +681,42 @@ SITEMAP_BOARDS: dict[str, SitemapBoard] = {
     "efinancialcareers": SitemapBoard(
         tuple(f"https://www.efinancialcareers.{site}/sitemap-secure/latestjobs/xml" for site in EFINANCIALCAREERS_SITES),
         board_job("efinancialcareers"), "", at_once=1, pause=EFINANCIALCAREERS_PAUSE),
+    # Austria's largest marketplace: 14,799 jobs, 6,458 of them dated inside two days, their pages with them, where its
+    # numbers rise by 330 to 510 a day: job 13117020, months old, said it was first published on 24 December.
+    "willhaben": SitemapBoard(("https://cache.willhaben.at/jobs/service/public/sitemaps/sitemap_job.xml",),
+                              board_job("willhaben"), "Austria", at_once=1, pause=WILLHABEN_PAUSE,
+                              newest=SITEMAP_NEWEST),
+    # One company's site for each part of Austria, and South Tyrol's: 13,467 jobs. Their sitemaps date an old one anew,
+    # its page does not. South Tyrol's gives 1,194 of its jobs in Italian too, at another address, which is not read.
+    "tirolerjobs": SitemapBoard(
+        tuple(f"https://www.{site}/sitemap.jobs.xml" for site in (
+            "tirolerjobs.at", "salzburgerjobs.at", "kaerntnerjobs.at", "steirerjobs.at", "wienerjobs.at",
+            "oberoejobs.at", "vorarlbergerjobs.at", "suedtirolerjobs.it")),
+        board_job("tirolerjobs"), "Austria", listings="/jobs/"),
+    # The Oberösterreichische Nachrichten's, Upper Austria: 974 jobs, listed without a date, each read once.
+    "nachrichten": SitemapBoard(("https://jobs.nachrichten.at/sitemap.xml",), board_job("nachrichten"), "Austria",
+                                listings="/stellenangebot/"),
+    # Austria's: 2,813 jobs, from 8 to 140 a day.
+    "meinjob": SitemapBoard(("https://meinjob.at/sitemap.xml",), board_job("meinjob"), "Austria", at_once=1,
+                            pause=MEINJOB_PAUSE, listings="/job/"),
+    # Germany's: 54,094 jobs, 8,908 dated inside two days, 9 in 120 of those gone up in them: a page's own date is true.
+    "stellenanzeigen": SitemapBoard(
+        ("https://www.stellenanzeigen.de/sitemaps/Ox5gK2ir7deJ69index-sitemap/",), board_job("stellenanzeigen"),
+        "Germany", at_once=1, pause=STELLENANZEIGEN_PAUSE, files="job-sitemap"),
+    # Germany's jobs in the environment: 930, listed without a date, each read once.
+    "greenjobs": SitemapBoard(("https://www.greenjobs.de/sitemap.xml",), board_job("greenjobs"), "Germany",
+                              listings="/stellenanzeige/"),
+    # Lithuania's: 1,098 jobs.
+    "cvlt": SitemapBoard(("https://www.cv.lt/sitemaps/sitemap_cvl_jobads_current.xml",), board_job("cvlt"),
+                         "Lithuania", read=cvlt_page),
+    # Estonia's, a small one: 72 jobs. Its large ones are read by nobody without their written consent.
+    "kandideeri": SitemapBoard(("https://www.kandideeri.ee/sitemaps/jobs-1.xml",), board_job("kandideeri"), "Estonia"),
+    # Belarus's: 12,298 jobs, some 500 new a day by their numbers, and old ones dated anew every day, on their pages too.
+    "joblab": SitemapBoard(("https://joblab.by/shared/sitemap/vacancy.xml",), board_job("joblab"), "Belarus",
+                           newest=SITEMAP_NEWEST),
+    # IT jobs in Ukraine, and remote ones for Ukraine's people, Europe's or anybody: its feed of its 100 newest, some
+    # 16 hours of them.
+    "djinni": SitemapBoard(("https://djinni.co/jobs/rss/",), board_job("djinni"), "", read=djinni_page),
 }
 
 
@@ -712,7 +789,7 @@ def job_pages(client, urls: list[str], *, at_once: int, logger,
             return _UNANSWERED
         if response.status_code >= 500:
             return _UNANSWERED
-        if response.status_code in (301, 302, 404, 410):
+        if response.is_redirect or response.status_code in (404, 410):
             return {}
         if response.status_code == 429:
             raise _SlowDown
@@ -771,6 +848,10 @@ def _day(when: str | None) -> date | None:
         return read.date() if read else None
 
 
+# The date of a listing whose sitemap gives none, so that one read is remembered (`sitemap_board`) as any other is.
+_UNDATED = "undated"
+
+
 def sitemap_listed(client, board: SitemapBoard, edge: datetime, *,
                    seen: dict[str, str] | None = None) -> tuple[dict[str, str], list[tuple[str, str, bool]]]:
     """Every job a board's sitemaps date at or after `edge`, with when, and the tag of each sitemap read. A root is a
@@ -793,8 +874,10 @@ def sitemap_listed(client, board: SitemapBoard, edge: datetime, *,
             return
         if tag:
             tags.append((address, tag, True))
-        listed.update((url, at or "") for url, at in entries
-                      if url and board.listings in url and is_since(at, edge))
+        jobs = [(url, at) for url, at in entries if url and board.listings in url]
+        if board.newest:
+            jobs = sorted(jobs, key=lambda job: int(re.search(r"\d+(?=\D*$)", job[0]).group()))[-board.newest:]
+        listed.update((url, at or _UNDATED) for url, at in jobs if is_since(at, edge))
 
     for root in board.roots:
         one(root)
@@ -803,11 +886,11 @@ def sitemap_listed(client, board: SitemapBoard, edge: datetime, *,
 
 def _sitemap(client, address: str, tag: str | None,
              edge: datetime | None) -> tuple[str, list[tuple[str, str | None]], str | None] | None:
-    """A sitemap as it arrives: whether it is an index (`sitemap`) or a list of pages (`url`), each entry's address
-    with when it last changed, and its tag; `None` when it is unchanged since the copy tagged `tag`. With `edge`, a
-    list kept newest first is read only to the first entry before it. By the tags' own names: Reed's job sitemaps
-    name the standard's namespace with "https://", its index and everybody else's with "http://" (2026-12-01). A page
-    that is no sitemap ends the read unfinished with what it says: eFinancialCareers' "Scheduled Maintenance", sent
+    """A sitemap as it arrives: whether it is an index (`sitemap`) or a list of pages (`url`, a feed's `item`s too),
+    each entry's address with when it last changed, and its tag; `None` when it is unchanged since the copy tagged
+    `tag`. With `edge`, a list kept newest first is read only to the first entry before it. By the tags' own names:
+    Reed's job sitemaps name the standard's namespace with "https://", its index and everybody else's with "http://"
+    (2026-12-01). A page that is no sitemap ends the read unfinished with what it says: eFinancialCareers' "Scheduled Maintenance", sent
     with a 200 to our address alone, was read as a sitemap of no jobs for four days (2026-12-27)."""
     def named(element) -> str:
         return element.tag.rsplit("}", 1)[-1]
@@ -818,14 +901,15 @@ def _sitemap(client, address: str, tag: str | None,
             return None
         response.raise_for_status()
         for _event, element in ET.iterparse(_Arriving(response.iter_bytes()), events=("end",)):
-            if named(element) in ("url", "sitemap"):
-                kind = named(element)
+            if named(element) in ("url", "sitemap", "item"):
+                kind = "sitemap" if named(element) == "sitemap" else "url"
                 field = {named(part): (part.text or "").strip() for part in element}
-                entries.append((field.get("loc", ""), field.get("lastmod")))
+                entries.append((field.get("loc") or field.get("link", ""),
+                                field.get("lastmod") or _rfc822(field.get("pubDate"))))
                 element.clear()
                 if edge is not None and kind == "url" and not is_since(field.get("lastmod"), edge):
                     break
-        if not entries and named(element) not in ("urlset", "sitemapindex"):
+        if not entries and named(element) not in ("urlset", "sitemapindex", "rss"):
             raise Unfinished(f"its sitemap answered with another page: {' '.join(' '.join(element.itertext()).split())}")
         return kind, entries, response.headers.get("etag")
 
@@ -1409,6 +1493,54 @@ def _rfc822(when: str | None) -> str | None:
         return parsedate_to_datetime(when).isoformat() if when else None
     except (TypeError, ValueError):
         return None
+
+
+# ── NVA (Latvia's State Employment Agency) ───────────────────────────
+
+NVA = "https://cvvp.nva.gov.lv"
+_RIGA = ZoneInfo("Europe/Riga")
+
+
+def gather_nva(cfg: dict[str, Any], logger) -> Iterator[list[JobLink]]:
+    """Latvia's State Employment Agency's vacancies, open data (CC0) and open to read: its own list, newest first to
+    the second, 100 a page, back to the last full read (some 1,200 open on 2026-12-30, 28 to 57 new a weekday), each
+    not stored yet read whole from its record: what the employer wrote and asks for, then its pay. Its file on
+    data.gov.lv has no text and is made once a night. One shorter than a job is shown with (`MIN_DESCRIPTION`, 4 of
+    60) is passed over: a script draws its page. Its contact's name, mail address and telephone are never read."""
+    max_age, stored, short = cfg.get("max_age_hours", 48), cfg.get("stored") or (lambda urls: set()), 0
+    with make_shared_client(headers=_JSON) as client:
+        def ask(what: str, **params) -> Any:
+            return client.get(f"{NVA}/data/{what}", params=params).raise_for_status().json()
+
+        def posted(ad: dict) -> str | None:
+            return _local(ad.get("publicesanas_laiks"), _RIGA)
+
+        for ads in newest_first(lambda number: ask("pub_vakance_list", limit=NVA_PAGE, offset=number * NVA_PAGE),
+                                posted, since_of(cfg), size=NVA_PAGE, until=cfg.get("until")):
+            fresh = {f"{NVA}/#/pub/vakances/{ad['id']}": ad for ad in ads if is_within_hours(posted(ad), max_age)}
+            known, out = stored(list(fresh)), []
+            for url, ad in fresh.items():
+                if url in known:
+                    continue
+                read = ask(f"pub_vakance/{ad['id']}")
+                parts = [strip_html(read.get(part) or "") for part in ("darba_apraksts", "papildus_prasibas")]
+                if read.get("alga_no_lidz"):
+                    parts.append(f"Alga: {read['alga_no_lidz']} EUR ({read.get('algas_izm_veids') or 'bruto'})")
+                text = "\n\n".join(part for part in parts if part)
+                if len(text) < MIN_DESCRIPTION:
+                    short += 1
+                    continue
+                out.append(JobLink(
+                    url=url, title=(ad.get("kla_profesija_nosaukums") or "").capitalize(),
+                    # "SIA", as everybody writes a limited company, which a quarter of them write out.
+                    company=re.sub("(?i)sabiedrība ar ierobežotu atbildību", "SIA",
+                                   ad.get("uzn_uznemums_nosaukums") or ""),
+                    location=f"{ad.get('vieta') or ''}, Latvia".lstrip(", "),
+                    source="nva", date_posted=posted(ad), snippet=text,
+                    employment=", ".join(read.get(kind) or "" for kind in ("slodze", "darba_veids"))))
+            yield out
+    if short:
+        logger.info("nva: %d vacancies passed over, under %d characters", short, MIN_DESCRIPTION)
 
 
 # ── France Travail (France's public employment service) ──────────────

@@ -22,7 +22,12 @@ BOARD_NAMES = {"linkedin": "LinkedIn", "justjoinit": "Just Join IT", "nofluffjob
                "netempregos": "Net-Empregos", "nhsjobs": "NHS Jobs",
                "apprenticeships": "Find an apprenticeship", "francetravail": "France Travail",
                "karriere": "karriere.at", "jobbird": "Jobbird", "ejobs": "eJobs", "helplavoro": "Helplavoro",
-               "efinancialcareers": "eFinancialCareers"}
+               "efinancialcareers": "eFinancialCareers",
+               # Tirolerjobs stands for its sister sites too, one for each part of Austria.
+               "willhaben": "willhaben", "tirolerjobs": "Tirolerjobs & Co.", "nachrichten": "OÖNachrichten",
+               "meinjob": "meinjob.at", "stellenanzeigen": "stellenanzeigen.de", "greenjobs": "greenjobs.de",
+               "nva": "NVA (Latvia)", "cvlt": "CV.lt", "kandideeri": "Kandideeri", "joblab": "JobLab",
+               "djinni": "Djinni"}
 
 
 def board_name(source: str) -> str:

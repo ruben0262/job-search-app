@@ -81,7 +81,7 @@ _PERMANENT = _any(
     r"nedolo[čc]en\w* [čc]as\w*", r"perioad[ăa] nedeterminat[ăa]", r"durat[ăa] nedeterminat[ăa]",
     r"tillsvidare\w*", r"tills vidare", r"fast anst[äa]llning", r"fast stilling", r"fast ansettelse",
     r"fastans[æa]t\w*", r"fast", r"vakituinen", r"toistaiseksi voimassa\w*", r"t[äa]htajatu",
-    r"beztermi[ņn]a", r"neterminuot\w*", r"αορίστου χρόνου", r"безсрочен", r"regular\w*",
+    r"beztermi[ņn]a", r"nenoteiktu laiku", r"neterminuot\w*", r"αορίστου χρόνου", r"безсрочен", r"regular\w*",
     r"alkalmazotti jogviszony", r"indefinite", r"open[- ]ended")
 
 # "Contract" alone is one, and a "permanent contract" or an "employment contract" is not (Arbeitnow's
@@ -106,7 +106,8 @@ _CONTRACT = _any(
     r"durat[ăa] determinat[ăa]", r"sezonier\w*", r"visstidsanst[äa]llning", r"tidsbegr[äa]nsad\w*",
     r"vikariat\w*", r"sommarjobb\w*", r"s[äa]songsanst[äa]llning", r"projektanst[äa]llning",
     r"midlertidig\w*", r"engasjement", r"sommerjobb", r"tidsbegr[æa]nset", r"barselsvikariat\w*",
-    r"m[äa][äa]r[äa]aikai\w*", r"sijaisuu\w*", r"t[äa]htajali\w*", r"terminuot\w*", r"ορισμένου χρόνου",
+    r"m[äa][äa]r[äa]aikai\w*", r"sijaisuu\w*", r"t[äa]htajali\w*", r"noteiktu laiku", r"terminuot\w*",
+    r"ορισμένου χρόνου",
     r"срочен договор", r"fixed", r"temp to perm", r"upp till \d+ dagar", r"v[áa]llalkoz[óo]i", r"sesong\w*",
     r"prosjekt\w*", r"[åa]rem[åa]l\w*", r"selvstendig n[æa]ringsdrivende")
 

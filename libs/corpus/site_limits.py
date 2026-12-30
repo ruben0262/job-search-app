@@ -110,6 +110,17 @@ EFINANCIALCAREERS_PAUSE = 10
 # refused every address we ask from, its robots.txt too (2026-12-13). At two seconds a run reads about 400,
 # against the 50 or so a quarter of an hour lists.
 JOBBIRD_PAUSE = 2
+# meinjob.at's, as its robots.txt asks (2026-12-30): a day's most, 140 jobs, in under half an hour.
+MEINJOB_PAUSE = 10
+# stellenanzeigen.de's, which asks for none: it dates some 9,000 jobs in two days, more than Jobbird let us
+# read at once.
+STELLENANZEIGEN_PAUSE = 1
+# willhaben's: some 400 pages in an hour, two at once with no pause, and it refused the next (429) for an hour
+# (2026-12-30). One every ten seconds is about 130 an hour, of the 330 to 510 jobs it gets a day.
+WILLHABEN_PAUSE = 10
+# The newest jobs, by the numbers ending their addresses, read of a board that dates its old ones anew
+# (`SitemapBoard.newest`): two days of willhaben's and JobLab's, whose numbers rise by up to some 500 a day.
+SITEMAP_NEWEST = 1000
 
 # ── Profession.hu ────────────────────────────────────────────────────
 
@@ -152,6 +163,11 @@ ARBEITNOW_PACE = 3.0
 
 # Its JobSearch API's page, and the furthest its search reads: no further than its 2,000th ad.
 PLATSBANKEN_PAGE, PLATSBANKEN_LAST = 100, 2000
+
+# ── NVA (Latvia) ─────────────────────────────────────────────────────
+
+# Its vacancy list's page: a request for 5,000 is refused (2026-12-30).
+NVA_PAGE = 100
 
 # ── Reed (the UK) ────────────────────────────────────────────────────
 

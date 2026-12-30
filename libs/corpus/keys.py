@@ -23,11 +23,12 @@ _GH_HOST = {"job-boards.greenhouse.io": "boards.greenhouse.io"}
 # change: a Profession.hu ad's when it is edited, or with "/sponsored" after them while promoted (160 of the
 # 6,314 live ads held were stored under another address than their sitemap's, 52 with "/sponsored"), a Reed
 # job's between its site and its API (an "&" written "amp" in one). Its number is the job (2026-12-01).
-# Czechia's labour office shows every ad at one address, its number after the "#", and Croatia's employment
-# service at one, its number after the "?" (2026-12-02).
+# Czechia's labour office and Latvia's show every ad at one address, its number after the "#", and Croatia's
+# employment service at one, its number after the "?" (2026-12-02).
 _BY_NUMBER = {"profession.hu": re.compile(r"/allas/[^/]*-(\d+)(?:/.*)?"),
               "reed.co.uk": re.compile(r"/jobs/[^/]+/(\d+)/?"),
               "up.gov.cz": re.compile(r"/volna-mista-v-cr#/volna-mista-detail/(\d+)"),
+              "cvvp.nva.gov.lv": re.compile(r"/#/pub/vakances/(\d+)"),
               "burzarada.hzz.hr": re.compile(r"/radnomjesto_ispis\.aspx\?websifra=(\d+)", re.I)}
 
 

@@ -17,6 +17,8 @@ F, P, C = "full_time", "part_time", "contract"
     ("Teilzeit, befristet", "Pflegefachkraft", None, [P, C]),
     ("zkrácený úvazek, na dobu určitou", "Uklízeč", None, [P, C]),
     ("Részmunkaidő, Alkalmazotti jogviszony", "Eladó", None, [P]),
+    ("Viena vesela slodze, Darbinieka amats uz noteiktu laiku", "Māsa", None, [F, C]),
+    ("Viena vesela slodze, Darbinieka amats uz nenoteiktu laiku", "Māsa", None, [F]),
     ("Full-time, Permanent", "Interim Finance Manager", None, [F]),
     ("Full-time", "Engineer", "This is a part-time role.", [F]),
     ("Contract", "Data Engineer", None, [F, C]),

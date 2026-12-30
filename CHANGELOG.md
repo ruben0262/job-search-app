@@ -14,6 +14,56 @@ Conventions (carried from the reference instance, `docs/saas/CODE_STRUCTURE.md` 
 
 ---
 
+## 2026-12-30 — Eleven more boards: Austria, Germany, Latvia, Lithuania, Estonia, Belarus, Ukraine
+
+**Why.** The owner: "is there any way that we can get jobs in from more places, for example, serbia, belarus, ukraine,
+turkey, latvia, estonia, moldova ... more german jobs or austrian jobs, or croatian jobs", then "lets build all the ones
+we can actually access today straight away and leave any that we need requests for".
+
+**What was looked at.** Some 60 sites: their robots.txt, their terms, whether their pages answer us, their dates and texts.
+Built are those whose robots.txt lets anybody read them, whose pages answer and whose terms say nothing against it.
+
+| Board | Where | Jobs it lists | New a day, this week | Read |
+| --- | --- | --- | --- | --- |
+| willhaben | Austria | 14,799 | 330 to 510 | its newest 1,000 by number, a page every ten seconds |
+| Tirolerjobs & Co., eight sister sites | Austria, South Tyrol | 13,467 | some 250 | 2 at once |
+| OÖNachrichten | Upper Austria | 974 | some 70 | 2 at once, each once: listed without a date |
+| meinjob.at | Austria | 2,813 | 8 to 140 | a page every ten seconds, as its robots.txt asks |
+| stellenanzeigen.de | Germany | 54,094 | some 330 | a page a second |
+| greenjobs.de | Germany | 930 | a few | 2 at once, each once: listed without a date |
+| NVA, the State Employment Agency | Latvia | some 1,200 | some 80 | its own list, newest first |
+| CV.lt | Lithuania | 1,098 | some 40 | 2 at once |
+| Kandideeri | Estonia | 72 | a few | 2 at once |
+| JobLab | Belarus | 12,298 | some 500 | its newest 1,000 by number |
+| Djinni | Ukraine, and remote in Europe | its 100 newest | some 150 | its feed, then each ad's page |
+
+The counts are Christmas week's. All but Djinni are read only while somebody has picked their country (`ONE_COUNTRY`).
+Djinni is read always: 55 of its 97 stored were remote jobs for anybody in Europe or anywhere.
+
+- **Ten are entries of `SITEMAP_BOARDS`**, read by the reader the five boards of 12 December have. What it gained: a feed
+  (RSS) read as a sitemap is, a listing with no date remembered as read, and `newest`, only a board's newest numbers.
+- **`newest`, for a board that dates its old ads anew on their own pages too.** willhaben dated 6,458 of its jobs inside two
+  days, where its numbers rise by 330 to 510 a day: job 13117020, months old, said it was first published on 24 December.
+  Read whole, some 2,000 old jobs a day would have been shown as new. The sister sites and stellenanzeigen.de date old ads
+  anew in their sitemaps alone, and their pages' own dates are kept.
+- **A page that moved no longer ends a board's read**, whatever kind of redirect says so: willhaben's 307 and tirolerjobs' 308
+  did, where a 301 or a 302 was passed over.
+- **A place without its postcode** ("1020 Wien", in no town before: 13 of wienerjobs.at's 60 newest), and one without a town no
+  longer the country's code and name ("DE, Germany").
+- **Latvian's words for a fixed term and a permanent job** (`libs.corpus.employment`). NVA's contact people are never read.
+
+**Measured.** Three runs of the harvester's own code into a scratch database, over three minutes each, all but willhaben: 4,748
+jobs stored, no board failing or refusing us; all but 60 in a country (55 of those Djinni's remote ones), and 88% with a town,
+JobLab's (in Cyrillic, which our list of towns does not read) and Djinni's aside. 79 had under 200 characters, 72 of them
+JobLab's, so are not shown. The process peaked at 507 MB, and no higher in its third run. willhaben answered some 400 pages in an
+hour, two at once, then refused (429) for an hour: hence its ten seconds, at which 24 of 24 answered in four minutes. An hour
+at that pace is not measured: Admin → Sources says if it refuses the server.
+
+**Not built, and why** (ROADMAP 76): the sites whose terms forbid it, that need asking first, and those behind a wall. No open
+board was found for Serbia, Turkey, Moldova or, beyond HZZ, Croatia.
+
+**Tests.** Each new way of reading, on the pages as the sites write them; each fails with its part of the change taken out.
+
 ## 2026-12-28 — Just Join IT dated by the day an offer went up; Croatia's seasonal jobs while HZZ's board is off
 
 **Why.** The owner: "please also fix HZZ as well fully ... we could also fix the just join it as well like you said".

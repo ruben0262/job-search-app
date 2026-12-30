@@ -240,6 +240,8 @@ def jsonld_posting(html_text: str) -> dict | None:
         town = _LOCALITY.search(html_text)
         place = (address.get("addressLocality") or (town and html.unescape(town.group(1)))
                  or address.get("addressRegion") or address.get("addressCountry") or "")
+        if isinstance(place, list):     # Djinni's: each town the job may be done in
+            place = place[0]
         if isinstance(place, dict):
             place = place.get("name", "")
         country = address.get("addressCountry") or ""

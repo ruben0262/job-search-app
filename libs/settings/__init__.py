@@ -41,6 +41,10 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     # day, so two days hold today's and yesterday's; Jobbird's and eJobs' to the second, eJobs' every one anew
     # each morning.
     "karriere": 48, "jobbird": 48, "ejobs": 48, "helplavoro": 48, "efinancialcareers": 48,
+    # The same (2026-12-30): stellenanzeigen.de's and CV.lt's date many by the day, nachrichten.at's and
+    # greenjobs.de's date none, each read once whatever this says, and Djinni's feed holds 16 hours.
+    "willhaben": 48, "tirolerjobs": 48, "nachrichten": 48, "meinjob": 48, "stellenanzeigen": 48,
+    "greenjobs": 48, "cvlt": 48, "kandideeri": 48, "joblab": 48, "djinni": 48,
     # Its whole API every run, each job of the last day kept: it lists a job from half an hour to hours after
     # it went up, and in no strict order (2026-12-01).
     "arbeitnow": 24,
@@ -70,7 +74,7 @@ DEFAULT_SOURCE_FRESHNESS_HOURS: dict[str, int] = {
     # Its feed holds its 1,000 newest jobs, a day and a quarter (2026-12-02).
     "netempregos": 48,
     # Newest first to the minute, read back to the last full read whatever this says.
-    "nhsjobs": 48, "apprenticeships": 48,
+    "nhsjobs": 48, "apprenticeships": 48, "nva": 48,
     # Newest first to the second, read back to the last full read whatever this says; a first read goes back
     # this far, a day of its offers (7,201 on 2026-12-12).
     "francetravail": 24,
@@ -95,9 +99,12 @@ HARVEST_SOURCES: tuple[str, ...] = (
     # European boards, Sweden's public employment service among them.
     "nofluffjobs", "profession", "justjoinit", "arbeitnow", "platsbanken", "reed", "teachingvacancies", "nav",
     "feinaactiva", "uradprace", "arbeitsagentur", "hzz", "netempregos",
-    "nhsjobs", "apprenticeships", "francetravail",
+    "nhsjobs", "apprenticeships", "francetravail", "nva",
     # Read from their sitemaps, by their owners' consent (owner, 2026-12-12).
     "karriere", "jobbird", "ejobs", "helplavoro", "efinancialcareers",
+    # Read from theirs, open to anybody's reading (2026-12-30).
+    "willhaben", "tirolerjobs", "nachrichten", "meinjob", "stellenanzeigen", "greenjobs", "cvlt",
+    "kandideeri", "joblab", "djinni",
     # Key-gated, enabled only with a credential.
     "findwork", "adzuna", "web3career",
     # The per-user tier, on the user's own proxy.

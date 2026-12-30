@@ -1894,6 +1894,211 @@ def test_each_board_read_from_its_sitemaps_places_its_jobs_in_their_country(monk
     assert slept == [spec.pause] * len(jobs) if spec.pause else not slept
 
 
+@pytest.mark.parametrize("board", ["willhaben", "joblab"])
+def test_an_old_ad_its_board_dates_anew_is_not_read_as_a_new_one(monkeypatch, board):
+    """willhaben dates some 2,000 old ads as first published today, on their pages too, and JobLab does so
+    too: job 13117020, months old, said 24 December. Their numbers rise as ads go up (2026-12-30), so only
+    the newest are read, however the sitemap orders them."""
+    from dataclasses import replace
+
+    from services.harvester.sources import http_apis
+
+    base = "https://jobs.example/job/koch-m-w-d"
+    numbers = [13307364, 13117020, 13307497, 998, 13305707]
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if str(request.url).endswith(".xml"):
+            return httpx.Response(200, text=_urlset([(f"{base}/{number}", _ago(1)) for number in numbers]))
+        return httpx.Response(200, text=_job_page("Koch", posted=_ago(1)))
+
+    _sitemap_read(monkeypatch, site)
+    spec = http_apis.SITEMAP_BOARDS[board]
+    assert spec.newest, "read whole, thousands of old ads a day would be new again"
+    jobs = _read(http_apis.sitemap_board(replace(spec, newest=3), {"max_age_hours": 48},
+                                         logging.getLogger("test")))
+
+    assert sorted(job.url.rsplit("/", 1)[1] for job in jobs) == ["13305707", "13307364", "13307497"]
+
+
+def test_a_listing_with_no_date_is_read_once_and_dated_by_its_page(monkeypatch):
+    """nachrichten.at's and greenjobs.de's sitemaps date nothing. A listing whose page has no job on it is
+    never stored, and was forgotten for having no date: one in four of nachrichten.at's 974 would have been
+    read again every quarter of an hour. One that moved is passed over, as one gone is, whichever way its site
+    says so: willhaben's 307 and tirolerjobs' 308 ended their whole read (2026-12-30)."""
+    base = "https://jobs.nachrichten.at/stellenangebot"
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(".xml"):
+            return httpx.Response(200, text="<urlset>" + "".join(
+                f"<url><loc>{base}/{name}</loc></url>" for name in ("weg-307", "weg-308", "koch-1", "leer-2"))
+                + "</urlset>")
+        if "/weg-" in request.url.path:
+            return httpx.Response(int(request.url.path[-3:]), headers={"Location": f"{base}/anderswo-9"})
+        return httpx.Response(200, text=_job_page("Koch", town="Linz", posted="2026-12-29T18:26:24+00:00")
+                              if request.url.path.endswith("koch-1") else "<html>Nicht mehr da</html>")
+
+    asked = _sitemap_read(monkeypatch, site)
+    kept: dict[str, str] = {}
+
+    def keep(marks) -> None:
+        # As the store keeps them (`AtsRepository.record_polls`): one with nothing to remember is not kept.
+        kept.update({key: value for key, value, alive in marks if alive and value})
+
+    cfg = {"max_age_hours": 48, "validators": (lambda: dict(kept), keep)}
+    (job,) = _read(REGISTRY["nachrichten"].adapter(cfg, logging.getLogger("test")))
+    assert (job.location, job.date_posted) == ("Linz, Austria", "2026-12-29T18:26:24+00:00")
+
+    del asked[:]
+    assert _read(REGISTRY["nachrichten"].adapter(cfg, logging.getLogger("test"))) == []
+    assert not [url for url in asked if "/stellenangebot/" in url], "none is read again"
+
+
+def test_a_board_s_place_is_its_town_and_its_country_however_its_page_writes_them():
+    """willhaben names the country in German, wienerjobs.at writes a postcode before the town ("1020 Wien", 13
+    of its 60 newest, in no town until read without it), and stellenanzeigen.de gives a job with no town its
+    country's code for one ("DE, Germany" on its card)."""
+    from libs.corpus.geo import posting_place
+    from services.harvester.sources.http_apis import board_job
+
+    def place(location: str, country: str) -> str:
+        page = {"title": "Koch", "company": "A", "location": location, "country": country, "description": ""}
+        return board_job("any")("https://x.example/1", page, None).location
+
+    assert place("Wien", "Österreich") == "Wien, Österreich"
+    assert place("1020 Wien", "AT") == "Wien, Austria"
+    assert place("DE", "DE") == "Germany" and place("Serbia", "Serbia") == "Serbia"
+    assert [posting_place(place(town, country)) for town, country in (
+        ("Wien", "Österreich"), ("1020 Wien", "AT"), ("DE", "DE"))] == [("AT", "Vienna")] * 2 + [("DE", None)]
+
+
+def test_djinni_is_read_from_its_feed_each_ad_placed_by_its_page(monkeypatch):
+    """Djinni's feed holds its 100 newest IT jobs and names neither employer nor place: each ad's page does,
+    its towns as a list, which stopped the reader. A job done only remotely is in no place there, and says who
+    may take it: Ukraine's people, Europe's or anybody, 53 of its 100 the last two (2026-12-30)."""
+    from email.utils import format_datetime
+
+    from libs.corpus.filters import parse_date
+    from libs.corpus.geo import allows, posting_place
+
+    def ad(place: str, whose: str) -> str:
+        return ('<html><script type="application/ld+json">{"@type": "JobPosting", "title": "QA Engineer", '
+                f'"applicantLocationRequirements": {whose}, "datePosted": "2026-12-30T11:45:16.328849", '
+                f'"hiringOrganization": {{"name": "EPAM"}}, "jobLocation": {place}, '
+                f'"description": "{"What you will do. " * 15}"}}</script></html>')
+
+    anyone = '{"address": {"addressCountry": null, "addressRegion": "Europe"}}'
+    ukraine = '{"address": {"addressCountry": "UA"}}'
+    kyiv = '{"address": {"addressCountry": "Ukraine", "addressLocality": ["Kyiv", "Lviv"]}}'
+    pages = {"1-office": ad(kyiv, ukraine), "2-ukraine": ad("null", ukraine), "3-europe": ad("null", anyone),
+             "4-anywhere": ad("null", "null")}
+    went_up = parse_date(_ago(2)).replace(microsecond=0)
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/jobs/rss/":
+            items = "".join(f"<item><title>QA</title><link>https://djinni.co/jobs/{name}/</link>"
+                            f"<pubDate>{format_datetime(went_up)}</pubDate></item>" for name in pages)
+            return httpx.Response(200, text=f"<rss><channel><title>Djinni</title>{items}</channel></rss>")
+        return httpx.Response(200, text=pages[request.url.path.split("/")[2]])
+
+    _sitemap_read(monkeypatch, site)
+    jobs = {job.url.split("/")[4]: job for job in _read(REGISTRY["djinni"].adapter(
+        {"max_age_hours": 48}, logging.getLogger("test")))}
+
+    assert set(jobs) == set(pages)
+    assert {name: posting_place(job.location) for name, job in jobs.items()} == {
+        "1-office": ("UA", "Kyiv"), "2-ukraine": ("UA", None), **dict.fromkeys(
+            ("3-europe", "4-anywhere"), (None, None))}
+    assert all(allows(posting_place(jobs[name].location)[0], frozenset({"HU"})) for name in (
+        "3-europe", "4-anywhere")), "shown to somebody who picked Hungary"
+    office = jobs.pop("1-office")
+    assert {job.as_corpus_row()["workplace"] for job in jobs.values()} == {"remote"}
+    assert office.company == "EPAM" and parse_date(office.date_posted) == went_up
+
+
+def test_cv_lt_is_read_from_its_pages_whichever_way_they_show_the_ad(monkeypatch):
+    """CV.lt's pages have no JSON-LD. Two in three hold the ad's text; the rest draw the employer's own page
+    from a script, and read by the page alone those were an ad with no text (Lidl's, IKI's, 2026-12-30)."""
+    text = "Prekių priėmimas ir iškrovimas, klientų aptarnavimas. " * 6
+    script = f"<p>{text}</p>".replace("<", r"\u003C").replace(">", r"\u003E").replace("/", r"\/").replace(
+        "ų", r"\u0173")
+    shown = {"own": f'<div class="job-offer"><h2>Darbo aprašymas:</h2><p>{text}</p></div>'
+                    '<div class="lg:hidden">Kiti skelbimai</div>',
+             "framed": '<iframe id="htmlContentIframe"></iframe><div class="lg:hidden">Kiti skelbimai</div>'
+                       f"<script>loadHTMLContent('{script}') }})</script>"}
+    base = "https://www.cv.lt/pardavejas"
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(".xml"):
+            return httpx.Response(200, text=_urlset([(f"{base}-{name}-1", _ago(2)) for name in shown]))
+        return httpx.Response(200, text=(
+            "<html><head><title>Lidl Lietuva, UAB Pardavėjas (-a) Palangoje, 2026-12-23</title>"
+            '<meta property="og:title" content="Pardavėjas (-a) Palangoje"></head><div>Miestas:</div>\n'
+            '<div class="font-semibold">\n Palanga</div><div class="grow">Laikas:</div>\n'
+            '<div class="font-semibold text-end">Visa darbo diena</div>'
+            + shown[request.url.path.split("-")[1]] + "</html>"))
+
+    _sitemap_read(monkeypatch, site)
+    jobs = _read(REGISTRY["cvlt"].adapter({"max_age_hours": 48}, logging.getLogger("test")))
+
+    assert len(jobs) == 2
+    for job in jobs:
+        assert (job.title, job.company, job.location) == ("Pardavėjas (-a) Palangoje", "Lidl Lietuva, UAB",
+                                                          "Palanga, Lithuania")
+        assert text.strip() in job.snippet and "Kiti skelbimai" not in job.snippet
+        assert job.date_posted == "2026-12-23", "listed anew today, it went up a week before"
+
+
+def test_nva_is_read_from_its_list_each_new_vacancy_with_its_text_and_never_its_contact(monkeypatch):
+    """Latvia's State Employment Agency lists its vacancies newest first, by Riga's clock, and each one's
+    record has its text (2026-12-30). Those not held are read whole, back to the last full read; its contact
+    person's name and telephone never are; one with less text than a job is shown with is passed over."""
+    from datetime import UTC, datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from libs.corpus.filters import parse_date
+    from libs.corpus.geo import posting_place
+    from libs.corpus.keys import canonical_url
+    from services.harvester.sources import http_apis
+
+    now = datetime.now(UTC)
+    hours = {**{n: n / 100 for n in range(1, 101)}, 101: 5, 102: 90}
+
+    def listed(n: int) -> dict:
+        return {"id": n, "publicesanas_laiks": f"{(now - timedelta(hours=hours[n])).astimezone(
+                    ZoneInfo('Europe/Riga')):%Y-%m-%d %H:%M:%S.%f}", "kla_profesija_nosaukums": "APKOPĒJS",
+                "uzn_uznemums_nosaukums": 'Sabiedrība ar ierobežotu atbildību "Belkanto"',
+                "vieta": "Ģimnāzijas iela 46, Daugavpils"}
+
+    def site(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/data/pub_vakance_list":
+            start, size = int(request.url.params["offset"]), int(request.url.params["limit"])
+            return httpx.Response(200, json=[listed(n) for n in sorted(hours)][start:start + size])
+        number = int(request.url.path.rsplit("/", 1)[1])
+        return httpx.Response(200, json={
+            "darba_apraksts": "<p>Īss.</p>" if number == 2 else f"<p>{'Telpu uzkopšana viesnīcā. ' * 12}</p>",
+            "papildus_prasibas": "<ul><li>Precizitāte</li></ul>", "alga_no_lidz": "850",
+            "algas_izm_veids": "Laika darba alga", "slodze": "Nepilna slodze",
+            "darba_veids": "Darbinieka amats uz noteiktu laiku",
+            "kontaktpersona": "Anna Bērziņa", "kontaktpersonas_talrunis": "26449106"})
+
+    asked = _sitemap_read(monkeypatch, site)
+    url = "https://cvvp.nva.gov.lv/#/pub/vakances/{}".format
+    held = {url(n) for n in range(4, 101)}
+    jobs = _read(http_apis.gather_nva({"since": now - timedelta(hours=8), "max_age_hours": 48,
+                                       "stored": lambda urls: held & set(urls)}, logging.getLogger("test")))
+
+    assert [job.url for job in jobs] == [url(1), url(3), url(101)], "its second page read too"
+    assert not [address for address in asked if address.endswith(("/50", "/102"))], "held, or too old"
+    one = jobs[0]
+    assert (one.title, one.company) == ("Apkopējs", 'SIA "Belkanto"')
+    assert posting_place(one.location) == ("LV", "Daugavpils")
+    assert abs(parse_date(one.date_posted) - (now - timedelta(hours=0.01))) < timedelta(seconds=1)
+    assert "Precizitāte" in one.snippet and "850 EUR" in one.snippet
+    assert "Bērziņa" not in one.snippet and "26449106" not in one.snippet
+    assert _kinds(one) == ["part_time", "contract"]
+    assert len({canonical_url(job.url) for job in jobs}) == 3, "each its own job, at one address"
+
+
 def test_helplavoro_s_sitemaps_are_read_only_to_the_window_s_edge(monkeypatch):
     """Helplavoro's four sitemaps are 2.2 MB each, never compressed, newest first (2026-12-12): read whole
     every run, 840 MB a day. Each is read until its first listing dated before the window."""

@@ -54,6 +54,7 @@ REGISTRY: dict[str, Source] = {
         Source("nhsjobs", http_apis.gather_nhsjobs),
         Source("apprenticeships", http_apis.gather_apprenticeships),
         Source("francetravail", http_apis.gather_francetravail),
+        Source("nva", http_apis.gather_nva),
         # Read from their sitemaps, each by its own description.
         *(Source(key, partial(http_apis.sitemap_board, board)) for key, board in http_apis.SITEMAP_BOARDS.items()),
     )

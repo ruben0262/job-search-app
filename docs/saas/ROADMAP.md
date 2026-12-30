@@ -4364,7 +4364,7 @@ work, or opening and closing sessions faster, would help):
     - **Romania, ANOFM:** its ads carry no text. **Portugal, IEFP:** no employer, no dates. **Belgium, Le Forem:** no
       text, left out by the owner (2026-12-02). VDAB: an agreement.
     - Nothing to ask for: Bulgaria (a captcha; data.egov.bg refused us, worth trying from the server), Cyprus (a
-      sign-in), Italy (SPID), Lithuania (a week behind, no ad page), Latvia (public sector only, no text), Estonia
+      sign-in), Italy (SPID), Lithuania (a week behind, no ad page), Latvia (built since, 2026-12-30: item 76), Estonia
       (no feed), Linz's 25 city jobs (CC BY, too few for a board).
 
     Once, after deploying (a run reads only its window), the week's jobs: Admin → Settings, for one run, Teaching
@@ -5094,7 +5094,7 @@ work, or opening and closing sessions faster, would help):
       - *Large private boards whose sitemaps are open to crawlers*: karriere.at, Jobbird, eJobs.ro and Helplavoro
         built on their consent (above). Smaller ones in Croatia, Slovenia, Estonia and Romania not built: **their
         owners' database right applies** whatever robots.txt allows (CV-Online Latvia v Melons, C-762/19, 2021), so
-        each needs its consent first, as these had.
+        each needs its consent first, as these had. (2026-12-30: ten more built on the owner's word: item 76.)
       - *Walled or closed:* Jobat, Nationale Vacaturebank, jobs.bg, kariera.gr, profesia.sk, cvbankas.lt,
         duunitori.fi, apec.fr (bot walls); UWV, Jobnet, AMS, Töötukassa (no reading API). Finland's KEHA needs a
         VAT number.
@@ -5249,6 +5249,32 @@ work, or opening and closing sessions faster, would help):
     - Nobody was on Starter when it lost match scores and gained cover letters (owner, 2026-12-23: "no one is
       signed up on starter so its fine"). Each paying account is emailed 30 days before a new `LEGAL_VERSION`
       (Phase 12, 8): there is still no tool to.
+
+76. **More countries, and who has to be asked** (owner, 2026-12-28: "serbia, belarus, ukraine, turkey, latvia, estonia,
+    moldova ... more german jobs or austrian jobs, or croatian jobs"; 2026-12-30: "build all the ones we can actually access
+    today ... leave any that we need requests for"). Eleven built (CHANGELOG 2026-12-30). **Waits for the owner:**
+    - **The right in a database is still its maker's**, whatever robots.txt and terms say (item 71, *CV-Online Latvia v
+      Melons*). The ten private boards built were built on the owner's word, not on theirs. Each is one line to take out, and
+      one that writes to us should be taken out the same day.
+    - **Ask first; their terms want it in writing:**
+      - *Alma Career, one message for six sites:* MojPosao (Croatia, the largest there), mojposao.ba (Bosnia),
+        vrabotuvanje.com.mk (North Macedonia), CV-Online (Estonia, Latvia, Lithuania), dirbam.lt.
+      - *CVKeskus.ee, CVMarket.lv, CVMarket.lt:* one owner. **Its terms claim 10,000 euros for each automated query.** Some 50
+        of its pages were read on 2026-12-30, before its terms were; none since, and none must be without its consent.
+      - *Infostud and HelloWorld.rs* (Serbia); *jobber.md* (Moldova: it publishes a whole feed, `/feed/`, so the easiest yes),
+        *rabota.md, lucru.md, delucru.md* (Moldova); *praca.by* (Belarus); *DOU, happymonday.ua, jobs.ua, novarobota.ua*
+        (Ukraine); *derStandard, jobs.at, Ländlejob* (Austria); *yourfirm.de, get-in-it.de* (Germany); *posao.hr, oglasnik.hr,
+        adorio.hr, freelance.hr* (Croatia); *Optius* (Slovenia); *secretcv.com, elemanonline.com.tr* (Turkey).
+    - **Closed to a program, so only a feed from them would do:** work.ua, robota.ua, dcz.gov.ua, trud.com; eleman.net,
+      yenibiris, İŞKUR, isbul.net, kariyer.net, isinolsun; heyjobs, jobware; HeadHunter's API; hokify and service.bund.de
+      (robots.txt); Töötukassa.
+    - **Serbia, Belarus, Ukraine, Turkey and Moldova are read by nobody until somebody picks them**, LinkedIn there too: in a
+      day it lists 622 jobs in Turkey, 124 in Ukraine, 16 in Moldova and 3 in Belarus (2026-12-30).
+    - **The larger gain that needs nobody's permission is still the crawl seed** (item 71): employers' own boards, 14,294 of
+      them, which had never been added on the server on 2026-12-13.
+    - **Set in code, and why** (CLAUDE.md §5): the newest 1,000 of willhaben and JobLab, the ten seconds and the one second
+      between pages (`libs/corpus/site_limits.py`): each is what the site bears, not what an operator would choose. How far
+      back each board is read is in Admin, as every board's is.
 
 ## Phase 9 — MongoDB instead of Postgres (added 2026-10-30)
 

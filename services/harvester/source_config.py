@@ -53,7 +53,10 @@ ONE_COUNTRY = {"reed": "GB", "teachingvacancies": "GB", "platsbanken": "SE", "na
                "profession": "HU", "nofluffjobs": "PL", "justjoinit": "PL", "uradprace": "CZ",
                "arbeitsagentur": "DE", "hzz": "HR", "netempregos": "PT",
                "nhsjobs": "GB", "apprenticeships": "GB", "francetravail": "FR",
-               "karriere": "AT", "jobbird": "NL", "ejobs": "RO", "helplavoro": "IT"}
+               "karriere": "AT", "jobbird": "NL", "ejobs": "RO", "helplavoro": "IT",
+               "willhaben": "AT", "tirolerjobs": "AT", "nachrichten": "AT", "meinjob": "AT",
+               "stellenanzeigen": "DE", "greenjobs": "DE", "nva": "LV", "cvlt": "LT", "kandideeri": "EE",
+               "joblab": "BY"}
 
 
 def unread(wanted: frozenset[str] | None, env: Mapping[str, str] | None = None) -> dict[str, str]:
